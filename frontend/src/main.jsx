@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import * as I from 'lucide-react';
 import './style.css';
@@ -40,10 +40,14 @@ function RoleGuard({user,roles,children}){if(!user)return <main className="conta
 function Header({page,go,q,setQ,user,logout,onAuth,unread,nUnread,mobile,setMobile}){const meta=user?roleMeta[user.role]:null;const Icon=meta?.icon||I.UserRound;return <header className="header"><div className="container nav"><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>قطعه‌یار</b><small>SMART SOURCING</small></span></button><nav className={mobile?'open':''}><button className={page==='home'?'active':''} onClick={()=>go('home')}>خانه</button><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button onClick={()=>go('rfqs')}>استعلام‌ها</button>{user&&<button onClick={()=>go('messages')}>پیام‌ها {unread>0&&<b className="nav-badge">{unread}</b>}</button>}</nav><div className="nav-actions"><div className="nav-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="جستجوی نام، OEM یا برند..."/></div>{user?<><button className="icon-btn" onClick={()=>go('notifications')}><I.Bell/>{nUnread>0&&<b className="dot">{nUnread}</b>}</button><div className="user-menu"><button className="user-btn" onClick={()=>go(user.role==='CUSTOMER'?'dashboard':user.role.includes('SUPPLIER')?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview')}><span className={'avatar '+meta.color}><Icon size={18}/></span><span className="user-name">{user.full_name}</span><small>{meta.label}</small></button><div className="user-pop"><button onClick={()=>go(user?.role==='CUSTOMER'?'dashboard':user?.role?.includes('SUPPLIER')?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview')}><I.LayoutDashboard/>پنل کاربری</button>{user.role.includes('SUPPLIER')&&<button onClick={()=>go('supplier:overview')}><I.Store/>پنل تأمین‌کننده</button>}{['ADMIN','SUPER_ADMIN'].includes(user.role)&&<button onClick={()=>go('admin:overview')}><I.ShieldCheck/>پنل مدیریتی</button>}<button onClick={()=>go('messages')}><I.Mail/>صندوق پیام</button><button onClick={logout} className="danger"><I.LogOut/>خروج</button></div></div></>:<button className="login" onClick={onAuth}><I.UserRound/>ورود / ثبت‌نام</button>}<button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<I.X/>:<I.Menu/>}</button></div></div></header>}
 function Home({go,parts,suppliers,categories=[],vehicles=[],open,q,setQ,cats,setCat,texts={},openCollection=()=>{}}) {
 const iranianBrands = ['ایران خودرو','سایپا','پارس خودرو'];
-const featuredVehicles = [
-  ...vehicles.filter(v=>iranianBrands.includes(v.brand)).slice(0,8),
-  ...vehicles.filter(v=>!iranianBrands.includes(v.brand)).slice(0,10)
+const allGalleryVehicles = [
+  ...vehicles.filter(v=>iranianBrands.includes(v.brand)),
+  ...vehicles.filter(v=>!iranianBrands.includes(v.brand))
 ];
+const [showAllVehicles,setShowAllVehicles] = useState(false);
+const galleryVehicles = showAllVehicles ? allGalleryVehicles : allGalleryVehicles.slice(0,8);
+const galleryTrack = useRef(null);
+const scrollGallery = direction => galleryTrack.current?.scrollBy({left:direction*320,behavior:'smooth'});
 const [vehiclePhotos, setVehiclePhotos] = useState({});
 useEffect(() => {
   let cancelled = false;
@@ -142,10 +146,16 @@ return <>
 </section>
 <section className="section vehicle-gallery-section">
  <div className="container">
-  <SectionHead eyebrow="VEHICLE COLLECTION" title="خودروهای ایرانی و خارجی" action="مشاهده کاتالوگ قطعات" onClick={()=>go('catalog')}/>
-  <p className="vehicle-gallery-intro">مدل خودروی موردنظر خود را در میان خودروهای ثبت‌شده در سامانه پیدا کنید.</p>
-  {featuredVehicles.length>0?<div className="vehicle-gallery-grid">
-   {featuredVehicles.map(v=><article className="vehicle-gallery-card" key={v.id} role="button" tabIndex={0} onClick={()=>openCollection({title:v.brand+' '+v.model,parts:parts.filter(p=>(p.name+' '+p.description+' '+p.brand).toLowerCase().includes(String(v.model).toLowerCase())),suppliers:suppliers.filter(x=>(x.name+' '+x.description).toLowerCase().includes(String(v.brand).toLowerCase()))})}>
+  <div className="vehicle-gallery-heading">
+   <div><span className="eyebrow">VEHICLE COLLECTION</span><h2>خودروهای ایرانی و خارجی</h2><p className="vehicle-gallery-intro">مدل خودروی موردنظر خود را در میان خودروهای ثبت‌شده در سامانه پیدا کنید.</p></div>
+   <div className="vehicle-gallery-controls">
+    <button className="vehicle-gallery-all" onClick={()=>setShowAllVehicles(v=>!v)}><I.CarFront/><span>{showAllVehicles?'نمایش کمتر':'نمایش همه'}</span></button>
+    <button className="vehicle-gallery-arrow" aria-label="خودروهای قبلی" onClick={()=>scrollGallery(-1)}><I.ChevronRight/></button>
+    <button className="vehicle-gallery-arrow" aria-label="خودروهای بعدی" onClick={()=>scrollGallery(1)}><I.ChevronLeft/></button>
+   </div>
+  </div>
+  {galleryVehicles.length>0?<div className="vehicle-gallery-grid" ref={galleryTrack}>
+   {galleryVehicles.map(v=><article className="vehicle-gallery-card" key={v.id} role="button" tabIndex={0} onClick={()=>openCollection({title:v.brand+' '+v.model,parts:parts.filter(p=>(p.name+' '+p.description+' '+p.brand).toLowerCase().includes(String(v.model).toLowerCase())),suppliers:suppliers.filter(x=>(x.name+' '+x.description).toLowerCase().includes(String(v.brand).toLowerCase()))})}>
     <div className="vehicle-gallery-photo">
      <img src={vehiclePhotos[v.id] || '/images/vehicles/car-placeholder.svg'} alt={'تصویر '+v.brand+' '+v.model} loading="lazy" decoding="async" fetchPriority="low" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='/images/vehicles/car-placeholder.svg'}}/>
      <span>{iranianBrands.includes(v.brand)?'خودروهای ایرانی':'خودروهای خارجی'}</span>
