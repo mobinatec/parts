@@ -14,8 +14,108 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    name: Database and API integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: parts_test
+          POSTGRES_USER: parts
+          POSTGRES_PASSWORD: parts_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U parts -d parts_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://parts:parts_test_password@localhost:5432/parts_test
+      SYNC_DATABASE_URL: postgresql+psycopg2://parts:parts_test_password@localhost:5432/parts_test
+      REDIS_URL: redis://localhost:6379/0
+      RABBITMQ_URL: amqp://guest:guest@localhost:5672/
+      JWT_SECRET: ci-only-jwt-secret-not-for-production
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-not-for-production
+      CORS_ORIGINS: http://localhost:5173
+      DEBUG: "true"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Apply database migrations
+        working-directory: backend
+        run: alembic upgrade head
+
+      - name: Start API
+        working-directory: backend
+        run: |
+          nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/parts-api.log 2>&1 &
+          echo $! > /tmp/parts-api.pid
+
+      - name: Verify API and database endpoints
+        run: |
+          python - <<'PY'
+          import json
+          import time
+          import urllib.error
+          import urllib.request
+
+          base = "http://127.0.0.1:8000"
+          for attempt in range(30):
+              try:
+                  with urllib.request.urlopen(base + "/api/v1/health", timeout=3) as response:
+                      assert response.status == 200
+                      payload = json.loads(response.read())
+                      assert payload.get("status") == "ok", payload
+                  break
+              except Exception:
+                  if attempt == 29:
+                      print(open("/tmp/parts-api.log").read())
+                      raise
+                  time.sleep(2)
+
+          for endpoint in ("/api/v1/parts", "/api/v1/suppliers", "/api/v1/vehicles"):
+              with urllib.request.urlopen(base + endpoint, timeout=10) as response:
+                  assert response.status == 200, endpoint
+                  payload = json.loads(response.read())
+                  assert isinstance(payload, list), (endpoint, type(payload))
+                  print(f"PASS {endpoint}: HTTP 200, {len(payload)} records")
+
+          print("PASS health endpoint and database-backed API checks")
+          PY
+
+      - name: Stop API
+        if: always()
+        run: |
+          if [ -f /tmp/parts-api.pid ]; then kill "$(cat /tmp/parts-api.pid)" || true; fi
+
   build:
     name: Build Docker images
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
