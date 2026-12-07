@@ -268,7 +268,7 @@ function RolePanel({role,go,page}){
  ]:[
   ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['کاتالوگ و قطعات',I.Package,'catalog'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['RFQ و Quote',I.FileSearch,'rfqs'],['سفارش و پرداخت',I.ShoppingBag,'orders'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
  ];
- const [stats,setStats]=useState(null),[data,setData]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState('');
+ const [stats,setStats]=useState(null),[data,setData]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(null),[saving,setSaving]=useState(false),[editError,setEditError]=useState('');
  useEffect(()=>{
    let alive=true; setLoading(true); setError(''); setData([]);
    const load=async()=>{
@@ -297,7 +297,20 @@ function RolePanel({role,go,page}){
  const cards=isSup?[['RFQ فعال',counts.rfqs??'—',I.FileSearch],['سفارش فعال',counts.orders??'—',I.ShoppingBag],['پیام','صندوق',I.MessageCircle],['اعلان','مرکز',I.Bell]]:isStaff?[['RFQ فعال',counts.rfqs??'—',I.FileSearch],['سفارش فعال',counts.orders??'—',I.ShoppingBag],['پیام','صندوق',I.MessageCircle],['اعلان','مرکز',I.Bell]]:[['کاربران',counts.users??'—',I.Users],['تأمین‌کنندگان',counts.suppliers??'—',I.Store],['RFQ',counts.rfqs??'—',I.FileSearch],['سفارش',counts.orders??'—',I.ShoppingBag]];
  const routeFor=target=>target==='messages'?'messages':target==='notifications'?'notifications':prefix+':'+target;
  const title=items.find(x=>x[2]===active)?.[0]||items[0][0];
- const action=label=>{if(typeof window!=='undefined')window.alert(label+' در نسخه فعلی آماده اتصال به API عملیاتی است.')};
+ const openEditor=(kind,row)=>{
+   const values=kind==='user'?{full_name:row.full_name,role:row.role,is_active:row.is_active}
+    :kind==='supplier'?{name:row.name,city:row.city,phone:row.phone||'',verified:row.verified,rating:row.rating??0,delivery_days:row.delivery_days??0,description:row.description||''}
+    :kind==='rfq'?{status:row.status}
+    :{status:row.status,payment_status:row.payment_status};
+   setEditError('');setEditor({kind,row,values});
+  };
+  const saveEditor=async()=>{
+   if(!editor)return;setSaving(true);setEditError('');
+   const {kind,row,values}=editor;
+   const path=kind==='user'?'/admin/users/':kind==='supplier'?'/admin/suppliers/':kind==='rfq'?'/admin/rfqs/':'/admin/orders/';
+   try{const updated=await api(path+row.id,{method:'PUT',body:JSON.stringify(values)});setData(current=>current.map(item=>item.id===row.id?{...item,...updated}:item));setEditor(null)}
+   catch(e){setEditError(e.message||'ذخیره تغییرات انجام نشد')}finally{setSaving(false)}
+  };
  return <main className="container page role-panel">
   <div className="role-hero">
    <div className={'role-icon '+m.color}><m.icon/></div>
@@ -316,13 +329,13 @@ function RolePanel({role,go,page}){
     {error&&<div className="panel-warning"><I.Info/> داده زنده بارگذاری نشد؛ اطلاعات نمایشی فعال است.</div>}
     {loading&&<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال بارگذاری...</div>}
     {!loading&&active==='overview'&&<><div className="admin-kpis">{cards.map(([t,v,Icon])=><Kpi key={t} icon={Icon} title={t} value={v}/>)}</div><div className="table-card"><div className="dash-card-head"><h3>دسترسی سریع</h3><I.Activity/></div><div className="quick-grid"><Quick icon={I.FileSearch} t="استعلام‌ها" href={"#/"+routeFor('rfqs')}/><Quick icon={I.ShoppingBag} t="سفارش‌ها" href={"#/"+routeFor('orders')}/><Quick icon={I.MessageCircle} t="صندوق پیام" href="#/messages"/><Quick icon={I.Bell} t="اعلان‌ها" href="#/notifications"/></div></div></>}
-    {!loading&&active==='users'&&prefix==='admin'&&<AdminTable title="کاربران سیستم" columns={['شناسه','نام','موبایل','نقش','وضعیت','عملیات']} rows={data.map(x=>[x.id,x.full_name,x.phone,x.role,x.is_active?'فعال':'غیرفعال',<button type="button" className="table-action" onClick={()=>action('ویرایش کاربر')}>ویرایش</button>])}/>}
-    {!loading&&active==='suppliers'&&<AdminTable title="شبکه تأمین‌کنندگان" columns={['شناسه','نام','شهر','احراز','امتیاز','تحویل','عملیات']} rows={data.map(x=>[x.id,x.name,x.city,x.verified?'احراز شده':'در انتظار',x.rating,x.delivery_days+' روز',<button type="button" className="table-action" onClick={()=>action('مدیریت تأمین‌کننده')}>مدیریت</button>])}/>}
+    {!loading&&active==='users'&&prefix==='admin'&&<AdminTable title="کاربران سیستم" columns={['شناسه','نام','موبایل','نقش','وضعیت','عملیات']} rows={data.map(x=>[x.id,x.full_name,x.phone,x.role,x.is_active?'فعال':'غیرفعال',<button type="button" className="table-action" onClick={()=>openEditor('user',x)}>ویرایش</button>])}/>}
+    {!loading&&active==='suppliers'&&<AdminTable title="شبکه تأمین‌کنندگان" columns={['شناسه','نام','شهر','احراز','امتیاز','تحویل','عملیات']} rows={data.map(x=>[x.id,x.name,x.city,x.verified?'احراز شده':'در انتظار',x.rating,x.delivery_days+' روز',<button type="button" className="table-action" onClick={()=>openEditor('supplier',x)}>مدیریت</button>])}/>}
     {!loading&&active==='catalog'&&prefix==='admin'&&<AdminContentManager section="catalog"/>}
     {!loading&&['categories','brands','vehicles','texts','media'].includes(active)&&prefix==='admin'&&<AdminContentManager section={active}/>}
     {!loading&&active==='catalog'&&prefix!=='admin'&&<AdminTable title="کاتالوگ قطعات" columns={['شناسه','قطعه','OEM','دسته','برند','موجودی','قیمت']} rows={data.map(x=>[x.id,x.name,x.oem,x.category,x.brand,x.stock,money(x.price)])}/>}
-    {!loading&&active==='rfqs'&&<AdminTable title="RFQ و استعلام‌ها" columns={['شناسه','قطعه','تعداد','وضعیت','تاریخ','عملیات']} rows={data.map(x=>[x.id,x.part_name||x.part_id,x.quantity,x.status,x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—',<button type="button" className="table-action" onClick={()=>action('مشاهده RFQ')}>مشاهده</button>])}/>}
-    {!loading&&active==='orders'&&<AdminTable title="سفارش و پرداخت" columns={['شناسه','کاربر','مبلغ','وضعیت','پرداخت','تاریخ','عملیات']} rows={data.map(x=>[x.id,x.user_name||x.user_id,money(x.total),x.status,x.payment_status,x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—',<button type="button" className="table-action" onClick={()=>action('مشاهده سفارش')}>مشاهده</button>])}/>}
+    {!loading&&active==='rfqs'&&<AdminTable title="RFQ و استعلام‌ها" columns={['شناسه','قطعه','تعداد','وضعیت','تاریخ','عملیات']} rows={data.map(x=>[x.id,x.part_name||x.part_id,x.quantity,x.status,x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—',<button type="button" className="table-action" onClick={()=>openEditor('rfq',x)}>مشاهده</button>])}/>}
+    {!loading&&active==='orders'&&<AdminTable title="سفارش و پرداخت" columns={['شناسه','کاربر','مبلغ','وضعیت','پرداخت','تاریخ','عملیات']} rows={data.map(x=>[x.id,x.user_name||x.user_id,money(x.total),x.status,x.payment_status,x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—',<button type="button" className="table-action" onClick={()=>openEditor('order',x)}>مشاهده</button>])}/>}
     {!loading&&active==='notifications'&&<div className="table-card"><div className="dash-card-head"><h3>مرکز اعلان‌ها</h3><I.Bell/></div><p className="panel-note">اعلان‌ها در مرکز پیام پلتفرم مدیریت می‌شوند.</p><a className="primary" href="#/notifications"><I.Bell/> باز کردن اعلان‌ها</a></div>}
     {!loading&&active==='audit'&&prefix==='admin'&&<AdminTable title="رویدادهای امنیتی و Audit Log" columns={['شناسه','کاربر','عملیات','منبع','IP','تاریخ']} rows={data.map(x=>[x.id,x.user_id||'سیستم',x.action,x.resource,x.ip||'—',x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—'])}/>}
     {!loading&&active==='roles'&&<InfoPanel title="نقش‌ها و دسترسی‌ها" icon={I.KeyRound} items={['CUSTOMER — خرید، استعلام و پیام','SUPPLIER — مدیریت تأمین و پاسخ RFQ','SUPPLIER_ADMIN — مدیریت کامل شرکت تأمین‌کننده','STAFF — عملیات و پیگیری RFQ/Order','ADMIN — مدیریت پلتفرم','SUPER_ADMIN — کنترل کامل سیستم']}/>}
@@ -330,6 +343,17 @@ function RolePanel({role,go,page}){
     {!loading&&active==='profile'&&<InfoPanel title="پروفایل شرکت" icon={I.Building2} items={['اطلاعات شرکت تأمین‌کننده','اطلاعات تماس','وضعیت احراز هویت','تنظیمات همکاری']}/>}
    </section>
   </div>
+  {editor&&<Modal close={()=>!saving&&setEditor(null)}><div className="simple-modal" dir="rtl"><h2>{editor.kind==='user'?'ویرایش کاربر':editor.kind==='supplier'?'مدیریت تأمین‌کننده':editor.kind==='rfq'?'مدیریت استعلام':'مدیریت سفارش'} #{editor.row.id}</h2>
+   {Object.entries(editor.values).map(([key,value])=><label key={key}>{({full_name:'نام و نام خانوادگی',role:'نقش کاربری',is_active:'وضعیت حساب',name:'نام شرکت',city:'شهر',phone:'تلفن',verified:'وضعیت احراز',rating:'امتیاز',delivery_days:'زمان تحویل (روز)',description:'توضیحات',status:'وضعیت',payment_status:'وضعیت پرداخت'})[key]||key}
+    {typeof value==='boolean'?<select value={String(value)} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value==='true'}}))}><option value="true">فعال / بله</option><option value="false">غیرفعال / خیر</option></select>
+     :key==='role'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{['CUSTOMER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN'].map(x=><option key={x}>{x}</option>)}</select>
+     :key==='status'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{(editor.kind==='rfq'?['OPEN','IN_PROGRESS','QUOTED','CLOSED','CANCELLED','REJECTED']:['PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED','CANCELLED','COMPLETED']).map(x=><option key={x}>{x}</option>)}</select>
+     :key==='payment_status'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{['UNPAID','PENDING','PAID','FAILED','REFUNDED'].map(x=><option key={x}>{x}</option>)}</select>
+     :<input type={['rating','delivery_days'].includes(key)?'number':'text'} value={value??''} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:['rating','delivery_days'].includes(key)?Number(e.target.value):e.target.value}}))}/>}
+   </label>)}
+   {editError&&<div className="error-box">{editError}</div>}
+   <div className="modal-actions"><button onClick={()=>setEditor(null)} disabled={saving}>انصراف</button><button className="primary" onClick={saveEditor} disabled={saving}>{saving?'در حال ذخیره...':'ذخیره تغییرات'}</button></div>
+  </div></Modal>}
  </main>
 }
 
