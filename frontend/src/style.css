@@ -1073,3 +1073,37 @@ footer{font-size:16px}
     overflow-x: visible !important;
   }
 }
+
+
+/* Admin menu: readable type and fixed directly beneath the two header blocks. */
+.role-panel .role-layout > aside {
+  position: sticky !important;
+  top: 253px !important;
+  align-self: start !important;
+  height: max-content !important;
+  max-height: none !important;
+  overflow: visible !important;
+  overflow-y: visible !important;
+  overflow-x: visible !important;
+}
+.role-panel .role-layout > aside a {
+  font-size: 14px !important;
+  line-height: 1.3 !important;
+  min-height: 35px !important;
+  padding: 6px 9px !important;
+  gap: 8px !important;
+}
+.role-panel .role-layout > aside a svg:first-child {
+  width: 16px !important;
+  height: 16px !important;
+  flex-basis: 16px !important;
+}
+@media (max-width: 760px) {
+  .role-panel .role-layout > aside {
+    position: sticky !important;
+    top: 205px !important;
+  }
+  .role-panel .role-layout > aside a {
+    font-size: 13px !important;
+  }
+}
