@@ -947,3 +947,11 @@ footer{font-size:16px}
 @media(max-width:700px) {
   .site-content-entry { grid-template-columns: 1fr; }
 }
+
+
+/* Keep only the admin title and toolbar beneath the main site header. */
+.role-sticky-sections {
+  position: sticky;
+  top: 78px;
+  z-index: 40;
+}
