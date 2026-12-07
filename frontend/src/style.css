@@ -914,3 +914,53 @@ footer{font-size:16px}
     overflow: visible;
   }
 }
+
+
+/* Page/section based content editor */
+.site-content-selected {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e5eaf1;
+  border-radius: 14px;
+  background: #fbfcfe;
+}
+.site-content-selected h4 {
+  margin: 0;
+  color: #155eef;
+  font-size: 16px;
+}
+.site-content-entry {
+  grid-template-columns: minmax(130px,.7fr) minmax(220px,1.5fr) minmax(150px,auto);
+  background: #fff;
+}
+.site-content-entry textarea {
+  max-width: none;
+  min-height: 100px;
+}
+.site-content-preview {
+  display: block;
+  width: 90px;
+  height: 70px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #e5eaf1;
+}
+.site-content-add {
+  padding: 14px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+}
+.site-content-add summary {
+  cursor: pointer;
+  font-weight: 750;
+  color: #155eef;
+  padding: 4px;
+}
+.site-content-add[open] {
+  display: grid;
+  gap: 12px;
+}
+@media(max-width:700px) {
+  .site-content-entry { grid-template-columns: 1fr; }
+}
