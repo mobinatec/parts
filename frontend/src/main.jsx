@@ -81,7 +81,15 @@ const vehiclePhotoData = v => {
     return hit ? {
       src: 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(hit.file) + '?width=900',
       source: hit.page
-    } : { src: '/images/vehicles/car-placeholder.svg', source: null };
+    } : (() => {
+      const make = v.brand_latin || v.brand || '';
+      const name = v.model_latin || v.model || '';
+      const params = 'make=' + encodeURIComponent(make) + '&model=' + encodeURIComponent(name);
+      return {
+        src: 'https://carapi.trustcar.info/getImage?' + params,
+        source: 'https://carapi.trustcar.info/getImage?' + params + '&format=json'
+      };
+    })();
   };
 const categoryImages = [
 "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=700&q=85",
