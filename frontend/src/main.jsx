@@ -92,16 +92,29 @@ useEffect(() => {
 }, [vehicles]);
 const categoryVisual = category => {
   const name = String(category || '').toLowerCase();
-  if (/ترمز|لنت|دیسک|کالیپر/.test(name)) return { Icon: I.Disc3, part: 'دیسک و لنت ترمز', tone: 'brake' };
-  if (/برق|باتری|استارت|دینام|الکتر/.test(name)) return { Icon: I.BatteryCharging, part: 'باتری و قطعات برقی', tone: 'electric' };
-  if (/روشنای|چراغ|لامپ/.test(name)) return { Icon: I.Lightbulb, part: 'چراغ خودرو', tone: 'light' };
-  if (/موتور| engine|پیستون|سوپاپ/.test(name)) return { Icon: I.Settings, part: 'مجموعه قطعات موتور', tone: 'engine' };
-  if (/فیلتر|روغن|هوا|سوخت/.test(name)) return { Icon: I.Filter, part: 'فیلتر خودرو', tone: 'filter' };
-  if (/تعلیق|جلوبند|کمک|فنر|فرمان/.test(name)) return { Icon: I.Gauge, part: 'قطعات جلوبندی', tone: 'suspension' };
-  if (/بدنه|آینه|سپر|درب|گلگیر/.test(name)) return { Icon: I.CarFront, part: 'قطعات بدنه', tone: 'body' };
-  if (/خنک|رادیات|آب|تهویه|کولر/.test(name)) return { Icon: I.Fan, part: 'رادیاتور و خنک‌کاری', tone: 'cooling' };
-  if (/انتقال|گیربکس|کلاچ|پلوس/.test(name)) return { Icon: I.Wrench, part: 'قطعات انتقال قدرت', tone: 'drivetrain' };
-  return { Icon: I.Cog, part: 'قطعات یدکی خودرو', tone: 'general' };
+  if (/ترمز|لنت|دیسک|کالیپر/.test(name)) return { part: 'دیسک و لنت ترمز', tone: 'brake' };
+  if (/برق|باتری|استارت|دینام|الکتر/.test(name)) return { part: 'باتری و قطعات برقی', tone: 'electric' };
+  if (/روشنای|چراغ|لامپ/.test(name)) return { part: 'چراغ خودرو', tone: 'light' };
+  if (/موتور|engine|پیستون|سوپاپ/.test(name)) return { part: 'قطعات موتور', tone: 'engine' };
+  if (/فیلتر|روغن|هوا|سوخت/.test(name)) return { part: 'فیلتر خودرو', tone: 'filter' };
+  if (/تعلیق|جلوبند|کمک|فنر|فرمان/.test(name)) return { part: 'قطعات جلوبندی', tone: 'suspension' };
+  if (/بدنه|آینه|سپر|درب|گلگیر/.test(name)) return { part: 'قطعات بدنه', tone: 'body' };
+  if (/خنک|رادیات|آب|تهویه|کولر/.test(name)) return { part: 'رادیاتور', tone: 'cooling' };
+  if (/انتقال|گیربکس|کلاچ|پلوس/.test(name)) return { part: 'گیربکس و انتقال قدرت', tone: 'drivetrain' };
+  return { part: 'قطعات یدکی خودرو', tone: 'general' };
+};
+const PartArtwork = ({ type }) => {
+  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' };
+  if (type === 'brake') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><circle cx="56" cy="49" r="36"/><circle cx="56" cy="49" r="12"/><circle cx="56" cy="49" r="25" strokeDasharray="3 5"/><path d="M88 24h17v48H88l-9-10V34z"/><circle cx="56" cy="49" r="4" fill="currentColor"/></svg>;
+  if (type === 'electric') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><rect x="22" y="27" width="76" height="55" rx="8"/><path d="M39 27v-8h12v8m18 0v-8h12v8M60 38 48 57h12l-4 14 17-22H61z" fill="currentColor" stroke="none"/></svg>;
+  if (type === 'light') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M25 57c0-23 15-38 35-38s35 15 35 38L81 72H39z"/><path d="M42 75h36m-32 8h28M60 5v8M18 22l9 8m66-8-9 8M9 53h10m82 0h10"/></svg>;
+  if (type === 'engine') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M25 34h54l12 12v32H25zM25 45H13v25h12m66-16h12v16H91M39 34V22h27v12m-20 0v-8m18 8v-8"/><circle cx="43" cy="57" r="8"/><circle cx="69" cy="57" r="8"/><path d="M38 78v8m34-8v8"/></svg>;
+  if (type === 'filter') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M34 16h52l-7 67H41z"/><path d="M34 27h52M32 37h56M31 47h58M30 57h60M29 67h62"/><path d="M47 16v-7h26v7"/></svg>;
+  if (type === 'suspension') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M60 10v12l-17 8 34 10-34 10 34 10-34 10 17 8v12"/><path d="M37 10h46M37 90h46"/></svg>;
+  if (type === 'body') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="m13 62 8-24 18-7 15-15h31l16 15 8 7 5 24-9 10H22z"/><path d="m43 31 12-10h27l12 10M29 63h62"/><circle cx="34" cy="69" r="9"/><circle cx="87" cy="69" r="9"/></svg>;
+  if (type === 'cooling') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><rect x="25" y="15" width="70" height="70" rx="5"/><path d="M36 22v56m12-56v56m12-56v56m12-56v56m12-56v56M25 32h70M25 49h70M25 66h70"/></svg>;
+  if (type === 'drivetrain') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M25 25h48l12 12v39H25z"/><path d="M85 48h18v18H85M39 25V14h20v11"/><circle cx="49" cy="49" r="10"/><circle cx="49" cy="49" r="3" fill="currentColor"/><path d="m73 43 9 9-9 9"/></svg>;
+  return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M60 9 69 17l13-2 5 13 12 6-4 13 6 12-11 8-2 14-14 1-14 9-10-10-14 1-4-13-12-7 5-13-6-12 11-8 2-14 14-1z"/><circle cx="60" cy="52" r="17"/><circle cx="60" cy="52" r="6"/></svg>;
 };
 return <>
 <section className="hero hero-new">
@@ -152,12 +165,11 @@ return <>
   <div className="home-categories">
    {cats.filter(c=>c!=='همه').slice(0,8).map(c=>{
     const visual=categoryVisual(c);
-    const Icon=visual.Icon;
     return <button className="home-category" key={c} onClick={()=>{setQ('');setCat(c);go('catalog')}}>
      <span className={`category-photo category-art ${visual.tone}`} aria-label={visual.part}>
-      <span className="part-art-orbit"/><span className="part-art-glow"/><Icon className="part-art-icon"/><small>{visual.part}</small>
+      <span className="part-art-orbit"/><span className="part-art-glow"/><PartArtwork type={visual.tone}/><small>{visual.part}</small>
      </span>
-     <span className="category-icon"><Icon/></span>
+     <span className="category-icon"><I.Package/></span>
      <b>{c}</b><small>مشاهده قطعات <I.ArrowLeft/></small>
     </button>
    })}
