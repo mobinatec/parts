@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from ..db import get_db
@@ -39,3 +39,75 @@ async def audit(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSes
     rows = (await db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(200))).all()
     return [{'id': x.id, 'user_id': x.user_id, 'action': x.action, 'resource': x.resource,
              'ip': x.ip, 'user_agent': x.user_agent, 'created_at': x.created_at.isoformat() if x.created_at else None} for x in rows]
+
+
+@router.put('/users/{user_id}')
+async def update_user(user_id: int, data: dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
+    row = await db.get(User, user_id)
+    if not row:
+        raise HTTPException(status_code=404, detail='کاربر پیدا نشد')
+    if 'full_name' in data:
+        row.full_name = str(data['full_name']).strip()[:120]
+    if 'role' in data:
+        role = str(data['role']).upper()
+        if role not in {'CUSTOMER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN','SUPER_ADMIN'}:
+            raise HTTPException(status_code=422, detail='نقش کاربری معتبر نیست')
+        if role == 'SUPER_ADMIN' and user.role != 'SUPER_ADMIN':
+            raise HTTPException(status_code=403, detail='تغییر نقش مدیر ارشد فقط برای مدیر ارشد مجاز است')
+        row.role = role
+    if 'is_active' in data:
+        row.is_active = bool(data['is_active'])
+    await db.commit()
+    await db.refresh(row)
+    return {'id':row.id,'full_name':row.full_name,'phone':row.phone,'role':row.role,'is_active':row.is_active}
+
+@router.put('/suppliers/{supplier_id}')
+async def update_supplier(supplier_id: int, data: dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
+    row = await db.get(Supplier, supplier_id)
+    if not row:
+        raise HTTPException(status_code=404, detail='تأمین‌کننده پیدا نشد')
+    for key in ('name','city','phone','description'):
+        if key in data:
+            setattr(row, key, str(data[key] or '').strip())
+    if 'verified' in data:
+        row.verified = bool(data['verified'])
+    if 'rating' in data:
+        row.rating = max(0, min(5, float(data['rating'] or 0)))
+    if 'delivery_days' in data:
+        row.delivery_days = max(0, int(data['delivery_days'] or 0))
+    await db.commit()
+    await db.refresh(row)
+    return {'id':row.id,'name':row.name,'city':row.city,'phone':row.phone,'description':row.description,'verified':row.verified,'rating':float(row.rating),'delivery_days':row.delivery_days}
+
+@router.put('/rfqs/{rfq_id}')
+async def update_rfq(rfq_id: int, data: dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
+    row = await db.get(RFQ, rfq_id)
+    if not row:
+        raise HTTPException(status_code=404, detail='استعلام پیدا نشد')
+    if 'status' in data:
+        status = str(data['status']).upper()
+        if status not in {'OPEN','IN_PROGRESS','QUOTED','CLOSED','CANCELLED','REJECTED'}:
+            raise HTTPException(status_code=422, detail='وضعیت استعلام معتبر نیست')
+        row.status = status
+    await db.commit()
+    await db.refresh(row)
+    return {'id':row.id,'status':row.status}
+
+@router.put('/orders/{order_id}')
+async def update_order(order_id: int, data: dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
+    row = await db.get(Order, order_id)
+    if not row:
+        raise HTTPException(status_code=404, detail='سفارش پیدا نشد')
+    if 'status' in data:
+        status = str(data['status']).upper()
+        if status not in {'PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED','CANCELLED','COMPLETED'}:
+            raise HTTPException(status_code=422, detail='وضعیت سفارش معتبر نیست')
+        row.status = status
+    if 'payment_status' in data:
+        payment = str(data['payment_status']).upper()
+        if payment not in {'UNPAID','PENDING','PAID','FAILED','REFUNDED'}:
+            raise HTTPException(status_code=422, detail='وضعیت پرداخت معتبر نیست')
+        row.payment_status = payment
+    await db.commit()
+    await db.refresh(row)
+    return {'id':row.id,'status':row.status,'payment_status':row.payment_status}
