@@ -62,8 +62,8 @@ const vehiclePhotoData = v => {
       { keys: ['e-class', 'کلاس e'], file: 'Mercedes-Benz_E-Class.jpg', page: 'https://commons.wikimedia.org/wiki/File:Mercedes-Benz_E-Class.jpg' },
       { keys: ['s-class', 'کلاس s'], file: 'Mercedes-Benz_S-Class.jpg', page: 'https://commons.wikimedia.org/wiki/File:Mercedes-Benz_S-Class.jpg' },
       { keys: ['g-class', 'کلاس g'], file: 'Mercedes_G-Class.jpg', page: 'https://commons.wikimedia.org/wiki/File:Mercedes_G-Class.jpg' },
-      { keys: ['peugeot 206', 'پژو ۲۰۶', 'پژو 206'], file: 'Peugeot_206_Iranian_TU3.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_206_Iranian_TU3.jpg' },
-      { keys: ['peugeot 207', 'پژو ۲۰۷', 'پژو 207'], file: 'Peugeot_207i.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_207i.jpg' },
+      { keys: ['peugeot 206', 'پژو ۲۰۶', 'پژو 206', ' 206'], file: 'Peugeot_206_Iranian_TU3.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_206_Iranian_TU3.jpg' },
+      { keys: ['peugeot 207', 'پژو ۲۰۷', 'پژو 207', ' 207'], file: 'Peugeot_207i.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_207i.jpg' },
       { keys: ['peugeot pars', 'پژو پارس', 'پارس'], file: 'Peugeot_Pars_Plus_2023-07-21.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_Pars_Plus_2023-07-21.jpg' },
       { keys: ['samand', 'سمند'], file: 'Samand.jpg', page: 'https://commons.wikimedia.org/wiki/File:Samand.jpg' },
       { keys: ['soren', 'سورن'], file: 'IKCO_Soren_Plus_01_2023-06-30.jpg', page: 'https://commons.wikimedia.org/wiki/File:IKCO_Soren_Plus_01_2023-06-30.jpg' },
@@ -79,7 +79,7 @@ const vehiclePhotoData = v => {
     ];
     const hit = entries.find(item => item.keys.some(key => model.includes(normalize(key))));
     return hit ? {
-      src: 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(hit.file) + '?width=1200',
+      src: 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(hit.file) + '?width=900',
       source: hit.page
     } : { src: '/images/vehicles/car-placeholder.svg', source: null };
   };
@@ -124,7 +124,7 @@ return <>
   {featuredVehicles.length>0?<div className="vehicle-gallery-grid">
    {featuredVehicles.map(v=><article className="vehicle-gallery-card" key={v.id}>
     <div className="vehicle-gallery-photo">
-     <img src={vehiclePhotoData(v).src} alt={'تصویر '+v.brand+' '+v.model} loading="lazy" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='/images/vehicles/car-placeholder.svg'}}/>
+     <img src={vehiclePhotoData(v).src} alt={'تصویر '+v.brand+' '+v.model} loading="lazy" decoding="async" fetchPriority="low" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='/images/vehicles/car-placeholder.svg'}}/>
      {vehiclePhotoData(v).source&&<a className="vehicle-photo-credit" href={vehiclePhotoData(v).source} target="_blank" rel="noopener noreferrer">منبع عکس</a>}
      <span>{iranianBrands.includes(v.brand)?'خودروهای ایرانی':'خودروهای خارجی'}</span>
     </div>
