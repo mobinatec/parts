@@ -23,8 +23,8 @@ const toggleCompare=id=>setCompare(x=>x.includes(id)?x.filter(v=>v!==id):x.lengt
 const sendNewMessage=(recipient,subject='گفتگوی جدید')=>{if(!user){setToast('برای ارسال پیام وارد حساب شوید');setModal('auth');return}setActive({recipient_user_id:recipient,subject});setModal('message')};
 return <div className="app"><Header page={page} go={go} q={q} setQ={setQ} user={user} logout={logout} onAuth={()=>setModal('auth')} unread={unread} nUnread={nUnread} mobile={mobile} setMobile={setMobile}/>
 {page==='home'&&<Home go={go} parts={parts} suppliers={suppliers} categories={categories} vehicles={vehicles} openCollection={data=>{setCollection(data);setModal('collection')}} q={q} setQ={setQ} cats={cats} setCat={setCat} texts={siteTexts} open={p=>{setActive(p);setModal('part')}}/>}
-{page==='catalog'&&<Catalog parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} open={p=>{setActive(p);setModal('part')}}/>}
-{page==='suppliers'&&<Suppliers suppliers={suppliers} send={sendNewMessage}/>}
+{page==='catalog'&&<Catalog texts={siteTexts} parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} open={p=>{setActive(p);setModal('part')}}/>}
+{page==='suppliers'&&<Suppliers texts={siteTexts} suppliers={suppliers} send={sendNewMessage}/>}
 {page==='dashboard'&&<Dashboard user={user} data={dashboard} go={go} setModal={setModal} unread={unread} nUnread={nUnread}/>}
 {page==='messages'&&<Messages messages={messages} setMessages={setMessages} user={user} setToast={setToast}/>}
 {page==='notifications'&&<Notifications data={notifications} setNotifications={setNotifications}/>}
@@ -159,7 +159,7 @@ return <>
 <section className="section vehicle-gallery-section">
  <div className="container">
   <div className="vehicle-gallery-heading">
-   <div><span className="eyebrow">VEHICLE COLLECTION</span><h2>خودروهای ایرانی و خارجی</h2><p className="vehicle-gallery-intro">مدل خودروی موردنظر خود را در میان خودروهای ثبت‌شده در سامانه پیدا کنید.</p></div>
+   <div><span className="eyebrow">VEHICLE COLLECTION</span><h2>{texts['home.vehicles.title']||'خودروهای ایرانی و خارجی'}</h2><p className="vehicle-gallery-intro">{texts['home.vehicles.description']||'مدل خودروی موردنظر خود را در میان خودروهای ثبت‌شده در سامانه پیدا کنید.'}</p></div>
    <div className="vehicle-gallery-controls">
     <button className="vehicle-gallery-all" onClick={()=>setShowAllVehicles(v=>!v)}><I.CarFront/><span>{showAllVehicles?'نمایش کمتر':'نمایش همه'}</span></button>
     {!showAllVehicles&&<><button className="vehicle-gallery-arrow" aria-label="خودروهای قبلی" onClick={()=>scrollGallery(-1)}><I.ChevronRight/></button>
@@ -184,7 +184,7 @@ return <>
 </section>
 <section className="section category-section">
  <div className="container">
-  <SectionHead eyebrow="EXPLORE CATEGORIES" title="دسته‌بندی قطعات" action="مشاهده همه" onClick={()=>go('catalog')}/>
+  <SectionHead eyebrow={texts['home.categories.eyebrow']||'EXPLORE CATEGORIES'} title={texts['home.categories.title']||'دسته‌بندی قطعات'} action={texts['home.categories.action']||'مشاهده همه'} onClick={()=>go('catalog')}/>
   <div className="home-categories">
    {cats.filter(c=>c!=='همه').slice(0,8).map(c=>{
     const visual=categoryVisual(c);
@@ -202,13 +202,13 @@ return <>
 </section>
 <section className="section">
  <div className="container">
-  <SectionHead eyebrow="PART CATALOG" title="قطعات موجود در کاتالوگ" action="مشاهده کاتالوگ" onClick={()=>go('catalog')}/>
+  <SectionHead eyebrow={texts['home.parts.eyebrow']||'PART CATALOG'} title={texts['home.parts.title']||'قطعات موجود در کاتالوگ'} action={texts['home.parts.action']||'مشاهده کاتالوگ'} onClick={()=>go('catalog')}/>
   {parts.length>0?<div className="product-grid">{parts.slice(0,4).map(p=><ProductCard key={p.id} p={p} open={open}/>)}</div>:<Empty title="هنوز قطعه‌ای ثبت نشده است" text="به‌محض ثبت قطعات در سامانه، محصولات این بخش نمایش داده می‌شوند."/>}
  </div>
 </section>
 <section className="section soft">
  <div className="container">
-  <SectionHead eyebrow="SUPPLY NETWORK" title="شبکه تأمین‌کنندگان" action="مشاهده تأمین‌کنندگان" onClick={()=>go('suppliers')}/>
+  <SectionHead eyebrow={texts['home.suppliers.eyebrow']||'SUPPLY NETWORK'} title={texts['home.suppliers.title']||'شبکه تأمین‌کنندگان'} action={texts['home.suppliers.action']||'مشاهده تأمین‌کنندگان'} onClick={()=>go('suppliers')}/>
   {suppliers.length>0?<div className="supplier-grid">{suppliers.slice(0,3).map(s=><SupplierCard key={s.id} s={s} send={()=>{}}/>)}</div>:<Empty title="تأمین‌کننده‌ای برای نمایش وجود ندارد" text="اطلاعات تأمین‌کنندگان پس از ثبت در سامانه نمایش داده می‌شود."/>}
  </div>
 </section>
@@ -240,8 +240,8 @@ function ProductCard({p,open,fav,toggleFav,compare,toggleCompare}){
     </div>
   </article>;
 }
-function Catalog({parts,cats,cat,setCat,brands,brand,setBrand,q,setQ,favorites,toggleFav,compare,toggleCompare,open}){return <main className="container page"><div className="page-hero"><div><span className="eyebrow">PART CATALOG</span><h1>کاتالوگ قطعات</h1><p>قطعه را با نام، کد OEM، دسته‌بندی یا برند سازنده پیدا کنید.</p></div><div className="big-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="جستجوی نام قطعه یا کد OEM..."/></div></div><div className="filter-group"><b>دسته‌بندی قطعه</b><div className="chips">{cats.map(c=><button className={cat===c?'selected':''} onClick={()=>setCat(c)} key={c}>{c}</button>)}</div></div><div className="filter-group"><b>برند سازنده</b><div className="chips">{brands.map(b=><button className={brand===b?'selected':''} onClick={()=>setBrand(b)} key={b}>{b}</button>)}</div></div><div className="product-grid">{parts.map(p=><div key={p.id} className="product-wrap"><ProductCard p={p} open={open}/><div className="card-tools"><button onClick={()=>toggleFav(p.id)}><I.Heart fill={favorites.includes(p.id)?'currentColor':'none'}/> {favorites.includes(p.id)?'محبوب':'علاقه‌مندی'}</button><button onClick={()=>toggleCompare(p.id)}><I.GitCompare/> {compare.includes(p.id)?'در مقایسه':'مقایسه'}</button></div></div>)}</div>{!parts.length&&<Empty title="قطعه‌ای پیدا نشد" text="فیلترها یا عبارت جستجو را تغییر دهید."/>}</main>}
-function Suppliers({suppliers,send}){return <main className="container page"><div className="page-hero"><div><span className="eyebrow">SUPPLIER NETWORK</span><h1>تأمین‌کنندگان</h1><p>تأمین‌کننده را بر اساس احراز هویت، شهر، امتیاز و زمان تحویل بررسی کنید.</p></div><div className="network-card"><I.ShieldCheck/><b>شبکه احراز‌شده</b><span>کنترل هویت و عملکرد</span></div></div><div className="supplier-grid">{suppliers.map(s=><SupplierCard key={s.id} s={s} send={()=>send(s.owner_user_id,'گفتگو درباره تامین قطعات')}/>)}</div></main>}
+function Catalog({texts={},parts,cats,cat,setCat,brands,brand,setBrand,q,setQ,favorites,toggleFav,compare,toggleCompare,open}){return <main className="container page"><div className="page-hero"><div><span className="eyebrow">{texts['catalog.header.eyebrow']||'PART CATALOG'}</span><h1>{texts['catalog.header.title']||'کاتالوگ قطعات'}</h1><p>{texts['catalog.header.description']||'قطعه را با نام، کد OEM، دسته‌بندی یا برند سازنده پیدا کنید.'}</p></div><div className="big-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="جستجوی نام قطعه یا کد OEM..."/></div></div><div className="filter-group"><b>دسته‌بندی قطعه</b><div className="chips">{cats.map(c=><button className={cat===c?'selected':''} onClick={()=>setCat(c)} key={c}>{c}</button>)}</div></div><div className="filter-group"><b>برند سازنده</b><div className="chips">{brands.map(b=><button className={brand===b?'selected':''} onClick={()=>setBrand(b)} key={b}>{b}</button>)}</div></div><div className="product-grid">{parts.map(p=><div key={p.id} className="product-wrap"><ProductCard p={p} open={open}/><div className="card-tools"><button onClick={()=>toggleFav(p.id)}><I.Heart fill={favorites.includes(p.id)?'currentColor':'none'}/> {favorites.includes(p.id)?'محبوب':'علاقه‌مندی'}</button><button onClick={()=>toggleCompare(p.id)}><I.GitCompare/> {compare.includes(p.id)?'در مقایسه':'مقایسه'}</button></div></div>)}</div>{!parts.length&&<Empty title="قطعه‌ای پیدا نشد" text="فیلترها یا عبارت جستجو را تغییر دهید."/>}</main>}
+function Suppliers({texts={},suppliers,send}){return <main className="container page"><div className="page-hero"><div><span className="eyebrow">{texts['suppliers.header.eyebrow']||'SUPPLIER NETWORK'}</span><h1>{texts['suppliers.header.title']||'تأمین‌کنندگان'}</h1><p>{texts['suppliers.header.description']||'تأمین‌کننده را بر اساس احراز هویت، شهر، امتیاز و زمان تحویل بررسی کنید.'}</p></div><div className="network-card"><I.ShieldCheck/><b>شبکه احراز‌شده</b><span>کنترل هویت و عملکرد</span></div></div><div className="supplier-grid">{suppliers.map(s=><SupplierCard key={s.id} s={s} send={()=>send(s.owner_user_id,'گفتگو درباره تامین قطعات')}/>)}</div></main>}
 function SupplierCard({s,send}){
   const demo = String(s.description || '').includes('نمونه نمایشی');
   return <article className="supplier-card">
