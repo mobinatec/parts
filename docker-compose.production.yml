@@ -50,6 +50,8 @@ services:
 
   backend:
     build: ./backend
+    volumes:
+      - autoparts_uploads:/app/uploads
     restart: unless-stopped
     env_file:
       - .env.production
@@ -87,6 +89,7 @@ services:
       app:
 
 volumes:
+  autoparts_uploads:
   autoparts_postgres_data:
   autoparts_redis_data:
   autoparts_rabbitmq_data:
