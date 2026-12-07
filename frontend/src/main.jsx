@@ -73,7 +73,17 @@ useEffect(() => {
       if (!response.ok) return [v.id, null];
       const data = await response.json();
       const page = Object.values(data?.query?.pages || {})[0];
-      return [v.id, page?.thumbnail?.source || null];
+      let image = page?.thumbnail?.source || null;
+      if (!image) {
+        const searchUrl = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=6&gsrsearch=' + encodeURIComponent(title + ' car') + '&prop=imageinfo&iiprop=url&iiurlwidth=640&origin=*';
+        const searchResponse = await fetch(searchUrl, { signal: controller.signal });
+        if (searchResponse.ok) {
+          const searchData = await searchResponse.json();
+          const files = Object.values(searchData?.query?.pages || {});
+          image = files.find(file => file.imageinfo?.[0]?.thumburl)?.imageinfo?.[0]?.thumburl || null;
+        }
+      }
+      return [v.id, image];
     } catch { return [v.id, null]; }
   })).then(entries => {
     if (!cancelled) setVehiclePhotos(Object.fromEntries(entries.filter(([,src]) => src)));
