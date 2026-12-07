@@ -12,7 +12,7 @@ async def vehicles(
     q: str | None = Query(default=None, max_length=120),
     db: AsyncSession = Depends(get_db),
 ):
-    stmt = select(Vehicle)
+    stmt = select(Vehicle).where(Vehicle.is_active.is_(True))
     if q and q.strip():
         term = f"%{q.strip()}%"
         stmt = stmt.where(or_(
