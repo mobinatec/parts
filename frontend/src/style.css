@@ -955,3 +955,15 @@ footer{font-size:16px}
   top: 78px;
   z-index: 40;
 }
+
+
+/* Keep admin navigation and content beneath the main site header. */
+.role-panel {
+  z-index: 30 !important;
+}
+.role-panel .role-sticky-sections,
+.role-panel .role-layout,
+.role-panel .role-layout > aside,
+.role-panel .role-content {
+  z-index: 31 !important;
+}
