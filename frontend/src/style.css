@@ -287,13 +287,13 @@ button {
   box-shadow: 0 12px 25px rgba(34,83,133,.13),inset 0 1px 5px #fff;
   transform: rotate(-12deg);
 }
-.category-art .part-art-icon {
+.category-art svg {
   position: relative;
   z-index: 1;
-  width: 66px;
-  height: 66px;
+  width: 88px;
+  height: 74px;
   color: #1769b5;
-  stroke-width: 1.45;
+  stroke-width: 2;
   filter: drop-shadow(0 5px 4px rgba(20,69,117,.15));
 }
 .category-art>small {
@@ -310,18 +310,18 @@ button {
   font-weight: 750;
 }
 .category-art.brake { background: radial-gradient(circle at 50% 45%,#fff 0%,#f0e9e7 58%,#ead4d0 100%); }
-.category-art.brake .part-art-icon { color: #b64c3c; }
+.category-art.brake svg { color: #b64c3c; }
 .category-art.electric,.category-art.light { background: radial-gradient(circle at 50% 45%,#fff 0%,#e8f4f4 58%,#d1e9e9 100%); }
-.category-art.electric .part-art-icon,.category-art.light .part-art-icon { color: #168b91; }
+.category-art.electric svg,.category-art.light svg { color: #168b91; }
 .category-art.engine { background: radial-gradient(circle at 50% 45%,#fff 0%,#e9edf4 58%,#d4dce9 100%); }
-.category-art.engine .part-art-icon { color: #485e7b; }
+.category-art.engine svg { color: #485e7b; }
 .category-art.filter { background: radial-gradient(circle at 50% 45%,#fff 0%,#f2eee4 58%,#e8dfc9 100%); }
-.category-art.filter .part-art-icon { color: #9a7734; }
+.category-art.filter svg { color: #9a7734; }
 .category-art.suspension,.category-art.drivetrain { background: radial-gradient(circle at 50% 45%,#fff 0%,#eeeafa 58%,#ded8f2 100%); }
-.category-art.suspension .part-art-icon,.category-art.drivetrain .part-art-icon { color: #6b58a8; }
+.category-art.suspension svg,.category-art.drivetrain svg { color: #6b58a8; }
 .category-art.body { background: radial-gradient(circle at 50% 45%,#fff 0%,#e8eff7 58%,#d5e2f1 100%); }
 .category-art.cooling { background: radial-gradient(circle at 50% 45%,#fff 0%,#e5f1ed 58%,#cfe6dc 100%); }
-.category-art.cooling .part-art-icon { color: #318263; }
+.category-art.cooling svg { color: #318263; }
 .home-category:hover .category-photo { transform: scale(1.015); opacity: 1; }
 .home-category:after { content: none; }
 .category-icon {
@@ -329,15 +329,18 @@ button {
   z-index: 2;
   top: 119px;
   right: 20px;
-  width: 42px;
-  height: 42px;
+  min-width: 42px;
+  height: 30px;
+  padding: 0 10px;
   display: grid;
   place-items: center;
   color: #fff;
   background: linear-gradient(145deg,#2585ed,#0756b5);
-  border: 3px solid #fff;
-  border-radius: 14px;
+  border: 2px solid #fff;
+  border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0,83,175,.22);
+  font-size: 10px;
+  font-weight: 800;
 }
 .home-category>b {
   position: static;
