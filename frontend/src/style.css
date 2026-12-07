@@ -1107,3 +1107,29 @@ footer{font-size:16px}
     font-size: 13px !important;
   }
 }
+
+
+/* Pin the admin navigation to the viewport directly below the two header blocks. */
+@media (min-width: 761px) {
+  .role-panel .role-layout > aside {
+    position: fixed !important;
+    top: 253px !important;
+    right: max(16px, calc((100vw - 1180px) / 2)) !important;
+    width: 250px !important;
+    height: max-content !important;
+    max-height: none !important;
+    overflow: visible !important;
+    z-index: 80 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+  }
+  .role-panel .role-layout > aside a,
+  .role-panel .role-layout > aside button {
+    width: 100% !important;
+    min-height: 35px !important;
+    padding: 6px 9px !important;
+    font-size: 14px !important;
+    line-height: 1.3 !important;
+  }
+}
