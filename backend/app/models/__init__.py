@@ -189,3 +189,11 @@ class PartBrand(Base):
     description: Mapped[str] = mapped_column(Text, default='')
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class SiteContent(Base):
+    __tablename__ = 'site_contents'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    content_key: Mapped[str] = mapped_column(String(180), unique=True, index=True)
+    value: Mapped[str] = mapped_column(Text, default='')
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
