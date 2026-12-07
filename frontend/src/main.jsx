@@ -325,15 +325,17 @@ function RolePanel({role,go,page}){
    catch(e){setEditError(e.message||'ذخیره تغییرات انجام نشد')}finally{setSaving(false)}
   };
  return <main className="container page role-panel">
-  <div className="role-hero">
-   <div className={'role-icon '+m.color}><m.icon/></div>
-   <div><span className="eyebrow">{isSup?'SUPPLIER CONTROL CENTER':isStaff?'OPERATIONS CONTROL CENTER':'ADMIN CONTROL CENTER'}</span><h1>{m.label}</h1><p>پنل اختصاصی این نقش؛ دسترسی‌ها در Backend نیز با RBAC کنترل می‌شوند.</p></div>
-   <span className="role-chip">RBAC • {role}</span>
-  </div>
-  <div className="workspace-toolbar">
+  <div className="role-fixed-header">
+   <div className="role-hero">
+    <div className={'role-icon '+m.color}><m.icon/></div>
+    <div><span className="eyebrow">{isSup?'SUPPLIER CONTROL CENTER':isStaff?'OPERATIONS CONTROL CENTER':'ADMIN CONTROL CENTER'}</span><h1>{m.label}</h1><p>پنل اختصاصی این نقش؛ دسترسی‌ها در Backend نیز با RBAC کنترل می‌شوند.</p></div>
+    <span className="role-chip">RBAC • {role}</span>
+   </div>
+   <div className="workspace-toolbar">
    <a className="toolbar-btn" href="/" target="_blank" rel="noopener noreferrer"><I.ExternalLink/> مشاهده سایت در تب جدید</a>
    <a className="toolbar-btn" href={"#/"+prefix+":overview"}><I.LayoutDashboard/> داشبورد</a>
    <a className="toolbar-btn" href="#/home"><I.Home/> بازگشت به سایت</a>
+   </div>
   </div>
   <div className="role-layout">
    <aside>{items.map(([t,Icon,target])=><a href={"#/"+routeFor(target)} className={active===target?'selected':''} key={t}><Icon/>{t}<I.ChevronLeft/></a>)}</aside>
