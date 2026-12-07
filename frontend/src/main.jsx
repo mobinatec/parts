@@ -44,7 +44,30 @@ const featuredVehicles = [
   ...vehicles.filter(v=>iranianBrands.includes(v.brand)).slice(0,8),
   ...vehicles.filter(v=>!iranianBrands.includes(v.brand)).slice(0,10)
 ];
-const vehiclePhoto = v => '/images/vehicles/car-placeholder.svg';
+const vehiclePhotoData = v => {
+    const model = String(v.model_latin || v.model || '').toLowerCase();
+    const entries = [
+      { keys: ['peugeot 206', 'پژو ۲۰۶', 'پژو 206'], file: 'Peugeot_206_Iranian_TU3.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_206_Iranian_TU3.jpg' },
+      { keys: ['peugeot 207', 'پژو ۲۰۷', 'پژو 207'], file: 'Peugeot_207i.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_207i.jpg' },
+      { keys: ['peugeot pars', 'پژو پارس', 'پارس'], file: 'Peugeot_Pars_Plus_2023-07-21.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_Pars_Plus_2023-07-21.jpg' },
+      { keys: ['samand', 'سمند'], file: 'Samand.jpg', page: 'https://commons.wikimedia.org/wiki/File:Samand.jpg' },
+      { keys: ['soren', 'سورن'], file: 'IKCO_Soren_Plus_01_2023-06-30.jpg', page: 'https://commons.wikimedia.org/wiki/File:IKCO_Soren_Plus_01_2023-06-30.jpg' },
+      { keys: ['dena', 'دنا'], file: 'IKCO_Dena_001.jpg', page: 'https://commons.wikimedia.org/wiki/File:IKCO_Dena_001.jpg' },
+      { keys: ['runna', 'رانا'], file: 'IKCO_Runna_01_2023-06-29.jpg', page: 'https://commons.wikimedia.org/wiki/File:IKCO_Runna_01_2023-06-29.jpg' },
+      { keys: ['tara', 'تارا'], file: 'IKCO_Tara_01_2025-04-11.jpg', page: 'https://commons.wikimedia.org/wiki/File:IKCO_Tara_01_2025-04-11.jpg' },
+      { keys: ['reera', 'ریرا', 'ری‌را'], file: 'Reera_01.jpg', page: 'https://commons.wikimedia.org/wiki/File:Reera_01.jpg' },
+      { keys: ['renault logan', 'تندر', 'l90'], file: 'Renault_Logan.jpg', page: 'https://commons.wikimedia.org/wiki/File:Renault_Logan.jpg' },
+      { keys: ['toyota corolla', 'کرولا'], file: 'Toyota_Corolla.jpg', page: 'https://commons.wikimedia.org/wiki/File:Toyota_Corolla.jpg' },
+      { keys: ['hyundai tucson', 'توسان'], file: 'Hyundai_Tucson.jpg', page: 'https://commons.wikimedia.org/wiki/File:Hyundai_Tucson.jpg' },
+      { keys: ['kia sportage', 'اسپورتیج'], file: 'Kia_Sportage.jpg', page: 'https://commons.wikimedia.org/wiki/File:Kia_Sportage.jpg' },
+      { keys: ['mercedes-benz c-class', 'c-class', 'کلاس c'], file: 'Mercedes_Benz_C_Class.jpg', page: 'https://commons.wikimedia.org/wiki/File:Mercedes_Benz_C_Class.jpg' }
+    ];
+    const hit = entries.find(item => item.keys.some(key => model.includes(key.toLowerCase())));
+    return hit ? {
+      src: 'https://commons.wikimedia.org/wiki/Special:FilePath/' + hit.file + '?width=900',
+      source: hit.page
+    } : { src: '/images/vehicles/car-placeholder.svg', source: null };
+  };
 const categoryImages = [
 "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=700&q=85",
 "https://images.unsplash.com/photo-1487754180451-c456f2e6c6e1?w=700&q=85",
@@ -86,7 +109,7 @@ return <>
   {featuredVehicles.length>0?<div className="vehicle-gallery-grid">
    {featuredVehicles.map(v=><article className="vehicle-gallery-card" key={v.id}>
     <div className="vehicle-gallery-photo">
-     <img src={vehiclePhoto(v)} alt={'تصویر نمایشی خودروی '+v.model} loading="lazy"/>
+     <img src={vehiclePhotoData(v).src} alt={'تصویر '+v.brand+' '+v.model} loading="lazy" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='/images/vehicles/car-placeholder.svg'}}/>
      <span>{iranianBrands.includes(v.brand)?'خودروهای ایرانی':'خودروهای خارجی'}</span>
     </div>
     <div className="vehicle-gallery-info">
@@ -96,7 +119,7 @@ return <>
     </div>
    </article>)}
   </div>:<Empty title="خودروها در حال بارگذاری هستند" text="فهرست خودروها از بانک اطلاعاتی دریافت می‌شود."/>}
-  <p className="vehicle-gallery-note">توجه: تصاویر برای معرفی بصری هستند و ممکن است دقیقاً متعلق به تیپ یا سال ساخت مدل نمایش‌داده‌شده نباشند.</p>
+  <p className="vehicle-gallery-note">تصاویر از Wikimedia Commons بارگذاری می‌شوند؛ برای بررسی عکاس و مجوز استفاده، صفحه منبع هر تصویر را ببینید. در صورت در دسترس نبودن عکس، تصویر جایگزین محلی نمایش داده می‌شود.</p>
  </div>
 </section>
 <section className="section category-section">
