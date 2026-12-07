@@ -165,9 +165,10 @@ return <>
   <div className="home-categories">
    {cats.filter(c=>c!=='همه').slice(0,8).map(c=>{
     const visual=categoryVisual(c);
+    const categoryRecord=categories.find(x=>x.name===c);
     return <button className="home-category" key={c} onClick={()=>{setQ('');setCat(c);go('catalog')}}>
-     <span className={`category-photo category-art ${visual.tone}`} aria-label={visual.part}>
-      <span className="part-art-orbit"/><span className="part-art-glow"/><PartArtwork type={visual.tone}/><small>{visual.part}</small>
+     <span className={`category-photo category-art ${visual.tone}`} aria-label={visual.part} style={categoryRecord?.image_url?{backgroundImage:`url(${categoryRecord.image_url})`,backgroundSize:"cover",backgroundPosition:"center"}:undefined}>
+      {!categoryRecord?.image_url&&<><span className="part-art-orbit"/><span className="part-art-glow"/><PartArtwork type={visual.tone}/><small>{visual.part}</small></>}
      </span>
      <span className="category-icon">قطعه</span>
      <b>{c}</b><small>مشاهده قطعات <I.ArrowLeft/></small>
@@ -199,7 +200,7 @@ function partImage(category='') {
 function ProductCard({p,open,fav,toggleFav,compare,toggleCompare}){
   const demo = String(p.oem || '').startsWith('DEMO-');
   return <article className="product-card">
-    <div className="product-image" style={{backgroundImage:`linear-gradient(0deg,rgba(8,20,36,.42),rgba(8,20,36,.02)),url(${partImage(p.category)})`}}>
+    <div className="product-image" style={{backgroundImage:`linear-gradient(0deg,rgba(8,20,36,.42),rgba(8,20,36,.02)),url(${p.image_url||partImage(p.category)})`}}>
       <span>{p.category}</span>{demo&&<b className="demo-label">نمونه نمایشی</b>}
     </div>
     <div className="product-body">
