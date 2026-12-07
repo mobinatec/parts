@@ -57,5 +57,8 @@ jobs:
             cd /srv/auto-parts/app
             git fetch origin main
             git reset --hard origin/main
+            mkdir -p frontend/public/images/vehicles
+            curl -fL --retry 3 --connect-timeout 15 --max-time 90 'https://images.weserv.nl/?url=images.unsplash.com%2Fphoto-1492144534655-ae79c964c9d7&w=1400&q=85' -o frontend/public/images/vehicles/hero-car.jpg
+            test -s frontend/public/images/vehicles/hero-car.jpg
             docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml build backend frontend
             docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml up -d backend frontend
