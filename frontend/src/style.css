@@ -880,7 +880,7 @@ footer{font-size:16px}
 /* Keep only the admin header, toolbar and vertical navigation fixed while scrolling. */
 .role-fixed-header {
   position: sticky;
-  top: 0;
+  top: 78px;
   z-index: 40;
   padding-top: 8px;
   background: #f6f8fb;
@@ -898,15 +898,15 @@ footer{font-size:16px}
 }
 .role-panel .role-layout > aside {
   position: sticky;
-  top: 175px;
+  top: 253px;
   align-self: start;
-  max-height: calc(100vh - 190px);
+  max-height: calc(100vh - 268px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 @media (max-width: 760px) {
   .role-fixed-header {
-    position: static;
+    top: 68px;
   }
   .role-panel .role-layout > aside {
     position: static;
