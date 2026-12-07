@@ -132,7 +132,6 @@ return <>
    {featuredVehicles.map(v=><article className="vehicle-gallery-card" key={v.id}>
     <div className="vehicle-gallery-photo">
      <img src={vehiclePhotos[v.id] || '/images/vehicles/car-placeholder.svg'} alt={'تصویر '+v.brand+' '+v.model} loading="lazy" decoding="async" fetchPriority="low" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='/images/vehicles/car-placeholder.svg'}}/>
-     {vehiclePhotoData(v).source&&<a className="vehicle-photo-credit" href={vehiclePhotoData(v).source} target="_blank" rel="noopener noreferrer">منبع عکس</a>}
      <span>{iranianBrands.includes(v.brand)?'خودروهای ایرانی':'خودروهای خارجی'}</span>
     </div>
     <div className="vehicle-gallery-info">
@@ -142,7 +141,7 @@ return <>
     </div>
    </article>)}
   </div>:<Empty title="خودروها در حال بارگذاری هستند" text="فهرست خودروها از بانک اطلاعاتی دریافت می‌شود."/>}
-  <p className="vehicle-gallery-note">تصاویر از Wikimedia Commons بارگذاری می‌شوند؛ برای بررسی عکاس و مجوز استفاده، صفحه منبع هر تصویر را ببینید. در صورت در دسترس نبودن عکس، تصویر جایگزین محلی نمایش داده می‌شود.</p>
+  <p className="vehicle-gallery-note">تصاویر با وضوح متناسب با گالری دریافت می‌شوند؛ اگر برای مدلی عکس معتبر پیدا نشود، تصویر جایگزین نمایش داده می‌شود.</p>
  </div>
 </section>
 <section className="section category-section">
