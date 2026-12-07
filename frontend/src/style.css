@@ -250,21 +250,79 @@ button {
 .category-photo {
   position: relative;
   inset: auto;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 142px;
   flex: 0 0 142px;
+  overflow: hidden;
   border-radius: 16px;
-  background-color: #dce8f5;
-  background-size: cover;
-  background-position: center;
+  background: radial-gradient(circle at 50% 45%,#fff 0%,#e8f1fb 58%,#d6e5f5 100%);
   opacity: 1;
   transition: transform .3s ease;
 }
-.home-category:hover .category-photo {
-  transform: scale(1.015);
-  opacity: 1;
+.category-art:before {
+  content: "";
+  position: absolute;
+  width: 178px;
+  height: 178px;
+  border: 1px solid rgba(37,111,184,.16);
+  border-radius: 50%;
+  box-shadow: 0 0 0 18px rgba(37,111,184,.035),0 0 0 38px rgba(37,111,184,.025);
 }
+.category-art .part-art-orbit {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  border: 1px dashed rgba(37,111,184,.28);
+  border-radius: 50%;
+}
+.category-art .part-art-glow {
+  position: absolute;
+  width: 82px;
+  height: 82px;
+  border-radius: 28px;
+  background: linear-gradient(145deg,rgba(255,255,255,.95),rgba(174,207,239,.58));
+  box-shadow: 0 12px 25px rgba(34,83,133,.13),inset 0 1px 5px #fff;
+  transform: rotate(-12deg);
+}
+.category-art .part-art-icon {
+  position: relative;
+  z-index: 1;
+  width: 66px;
+  height: 66px;
+  color: #1769b5;
+  stroke-width: 1.45;
+  filter: drop-shadow(0 5px 4px rgba(20,69,117,.15));
+}
+.category-art>small {
+  position: absolute;
+  z-index: 2;
+  bottom: 9px;
+  left: 10px;
+  padding: 4px 9px;
+  border: 1px solid rgba(255,255,255,.8);
+  border-radius: 20px;
+  background: rgba(255,255,255,.82);
+  color: #345675;
+  font-size: 10px;
+  font-weight: 750;
+}
+.category-art.brake { background: radial-gradient(circle at 50% 45%,#fff 0%,#f0e9e7 58%,#ead4d0 100%); }
+.category-art.brake .part-art-icon { color: #b64c3c; }
+.category-art.electric,.category-art.light { background: radial-gradient(circle at 50% 45%,#fff 0%,#e8f4f4 58%,#d1e9e9 100%); }
+.category-art.electric .part-art-icon,.category-art.light .part-art-icon { color: #168b91; }
+.category-art.engine { background: radial-gradient(circle at 50% 45%,#fff 0%,#e9edf4 58%,#d4dce9 100%); }
+.category-art.engine .part-art-icon { color: #485e7b; }
+.category-art.filter { background: radial-gradient(circle at 50% 45%,#fff 0%,#f2eee4 58%,#e8dfc9 100%); }
+.category-art.filter .part-art-icon { color: #9a7734; }
+.category-art.suspension,.category-art.drivetrain { background: radial-gradient(circle at 50% 45%,#fff 0%,#eeeafa 58%,#ded8f2 100%); }
+.category-art.suspension .part-art-icon,.category-art.drivetrain .part-art-icon { color: #6b58a8; }
+.category-art.body { background: radial-gradient(circle at 50% 45%,#fff 0%,#e8eff7 58%,#d5e2f1 100%); }
+.category-art.cooling { background: radial-gradient(circle at 50% 45%,#fff 0%,#e5f1ed 58%,#cfe6dc 100%); }
+.category-art.cooling .part-art-icon { color: #318263; }
+.home-category:hover .category-photo { transform: scale(1.015); opacity: 1; }
 .home-category:after { content: none; }
 .category-icon {
   position: absolute;
