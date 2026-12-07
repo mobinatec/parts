@@ -1,4 +1,5 @@
 name: Parts CI/CD
+# Retry deployment after transient GitHub Actions runner startup failure
 
 on:
   push:
