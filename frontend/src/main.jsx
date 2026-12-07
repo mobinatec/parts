@@ -44,53 +44,42 @@ const featuredVehicles = [
   ...vehicles.filter(v=>iranianBrands.includes(v.brand)).slice(0,8),
   ...vehicles.filter(v=>!iranianBrands.includes(v.brand)).slice(0,10)
 ];
-const vehiclePhotoData = v => {
-    const normalize = value => String(value || '').toLowerCase()
-      .replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
-      .replace(/[٠-٩]/g, digit => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit))
-      .replace(/[‌_-]+/g, ' ')
-      .replace(/[^a-z0-9\u0600-\u06ff ]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    const model = normalize([v.brand, v.brand_latin, v.model, v.model_latin].filter(Boolean).join(' '));
-    const entries = [
-      { keys: ['x22'], file: 'MVM_X22_01_2024-07-31.jpg', page: 'https://commons.wikimedia.org/wiki/File:MVM_X22_01_2024-07-31.jpg' },
-      { keys: ['x33'], file: 'MVM_X33_2026-10-06.jpg', page: 'https://commons.wikimedia.org/wiki/File:MVM_X33_2026-10-06.jpg' },
-      { keys: ['tiggo 5', 'تیگو ۵'], file: 'Chery_Tiggo_5.jpg', page: 'https://commons.wikimedia.org/wiki/File:Chery_Tiggo_5.jpg' },
-      { keys: ['tiggo 7', 'تیگو ۷'], file: 'Chery_Tiggo_7_-_21_June_2026.jpg', page: 'https://commons.wikimedia.org/wiki/File:Chery_Tiggo_7_-_21_June_2026.jpg' },
-      { keys: ['cs35'], file: 'Changan_CS35.jpg', page: 'https://commons.wikimedia.org/wiki/File:Changan_CS35.jpg' },
-      { keys: ['e-class', 'کلاس e'], file: 'Mercedes-Benz_E-Class.jpg', page: 'https://commons.wikimedia.org/wiki/File:Mercedes-Benz_E-Class.jpg' },
-      { keys: ['s-class', 'کلاس s'], file: 'Mercedes-Benz_S-Class.jpg', page: 'https://commons.wikimedia.org/wiki/File:Mercedes-Benz_S-Class.jpg' },
-      { keys: ['g-class', 'کلاس g'], file: 'Mercedes_G-Class.jpg', page: 'https://commons.wikimedia.org/wiki/File:Mercedes_G-Class.jpg' },
-      { keys: ['peugeot 206', 'پژو ۲۰۶', 'پژو 206', ' 206'], file: 'Peugeot_206_Iranian_TU3.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_206_Iranian_TU3.jpg' },
-      { keys: ['peugeot 207', 'پژو ۲۰۷', 'پژو 207', ' 207'], file: 'Peugeot_207i.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_207i.jpg' },
-      { keys: ['peugeot pars', 'پژو پارس', 'پارس'], file: 'Peugeot_Pars_Plus_2023-07-21.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_Pars_Plus_2023-07-21.jpg' },
-      { keys: ['samand', 'سمند'], file: 'Samand.jpg', page: 'https://commons.wikimedia.org/wiki/File:Samand.jpg' },
-      { keys: ['soren', 'سورن'], file: 'IKCO_Soren_Plus_01_2023-06-30.jpg', page: 'https://commons.wikimedia.org/wiki/File:IKCO_Soren_Plus_01_2023-06-30.jpg' },
-      { keys: ['dena', 'دنا'], file: 'IKCO_Dena_001.jpg', page: 'https://commons.wikimedia.org/wiki/File:IKCO_Dena_001.jpg' },
-      { keys: ['runna', 'رانا'], file: 'IKCO_Runna_01_2023-06-29.jpg', page: 'https://commons.wikimedia.org/wiki/File:IKCO_Runna_01_2023-06-29.jpg' },
-      { keys: ['tara', 'تارا'], file: 'IKCO_Tara_01_2025-04-11.jpg', page: 'https://commons.wikimedia.org/wiki/File:IKCO_Tara_01_2025-04-11.jpg' },
-      { keys: ['reera', 'ریرا', 'ری‌را'], file: 'Reera_01.jpg', page: 'https://commons.wikimedia.org/wiki/File:Reera_01.jpg' },
-      { keys: ['renault logan', 'تندر', 'l90'], file: 'Renault_Logan.jpg', page: 'https://commons.wikimedia.org/wiki/File:Renault_Logan.jpg' },
-      { keys: ['toyota corolla', 'کرولا'], file: 'Toyota_Corolla.jpg', page: 'https://commons.wikimedia.org/wiki/File:Toyota_Corolla.jpg' },
-      { keys: ['hyundai tucson', 'توسان'], file: 'Hyundai_Tucson.jpg', page: 'https://commons.wikimedia.org/wiki/File:Hyundai_Tucson.jpg' },
-      { keys: ['kia sportage', 'اسپورتیج'], file: 'Kia_Sportage.jpg', page: 'https://commons.wikimedia.org/wiki/File:Kia_Sportage.jpg' },
-      { keys: ['mercedes-benz c-class', 'c-class', 'کلاس c'], file: 'Mercedes_Benz_C_Class.jpg', page: 'https://commons.wikimedia.org/wiki/File:Mercedes_Benz_C_Class.jpg' }
-    ];
-    const hit = entries.find(item => item.keys.some(key => model.includes(normalize(key))));
-    return hit ? {
-      src: 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(hit.file) + '?width=900',
-      source: hit.page
-    } : (() => {
-      const make = v.brand_latin || v.brand || '';
-      const name = v.model_latin || v.model || '';
-      const params = 'make=' + encodeURIComponent(make) + '&model=' + encodeURIComponent(name);
-      return {
-        src: 'https://carapi.trustcar.info/getImage?' + params,
-        source: 'https://carapi.trustcar.info/getImage?' + params + '&format=json'
-      };
-    })();
+const [vehiclePhotos, setVehiclePhotos] = useState({});
+useEffect(() => {
+  let cancelled = false;
+  const controller = new AbortController();
+  const titleFor = v => {
+    const brand = String(v.brand_latin || '').trim();
+    const model = String(v.model_latin || v.model || '').trim();
+    const special = {
+      'Peugeot 206':'Peugeot 206','Peugeot 207':'Peugeot 207','Peugeot Pars':'Peugeot Pars',
+      'Samand':'Samand','Soren':'IKCO Soren','Dena':'IKCO Dena','Runna':'IKCO Runna',
+      'Tara':'IKCO Tara','Reera':'IKCO Reera','Pride':'Saipa Pride','Tiba':'Saipa Tiba',
+      'Saina':'Saipa Saina','Quick':'Saipa Quick','Shahin':'Saipa Shahin','Atlas':'Saipa Atlas',
+      'Renault Logan':'Renault Logan','Renault Sandero':'Renault Sandero',
+      'C-Class':'Mercedes-Benz C-Class','E-Class':'Mercedes-Benz E-Class',
+      'S-Class':'Mercedes-Benz S-Class','G-Class':'Mercedes-Benz G-Class','Mazda 3':'Mazda3'
+    };
+    if (special[model]) return special[model];
+    if (['IKCO','SAIPA','PARSKHODRO'].includes(brand)) return model;
+    return [brand, model].filter(Boolean).join(' ');
   };
+  Promise.all(vehicles.map(async v => {
+    const title = titleFor(v);
+    if (!title) return [v.id, null];
+    try {
+      const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=640&titles=' + encodeURIComponent(title) + '&origin=*';
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) return [v.id, null];
+      const data = await response.json();
+      const page = Object.values(data?.query?.pages || {})[0];
+      return [v.id, page?.thumbnail?.source || null];
+    } catch { return [v.id, null]; }
+  })).then(entries => {
+    if (!cancelled) setVehiclePhotos(Object.fromEntries(entries.filter(([,src]) => src)));
+  });
+  return () => { cancelled = true; controller.abort(); };
+}, [vehicles]);
 const categoryImages = [
 "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=700&q=85",
 "https://images.unsplash.com/photo-1487754180451-c456f2e6c6e1?w=700&q=85",
@@ -132,7 +121,7 @@ return <>
   {featuredVehicles.length>0?<div className="vehicle-gallery-grid">
    {featuredVehicles.map(v=><article className="vehicle-gallery-card" key={v.id}>
     <div className="vehicle-gallery-photo">
-     <img src={vehiclePhotoData(v).src} alt={'تصویر '+v.brand+' '+v.model} loading="lazy" decoding="async" fetchPriority="low" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='/images/vehicles/car-placeholder.svg'}}/>
+     <img src={vehiclePhotos[v.id] || '/images/vehicles/car-placeholder.svg'} alt={'تصویر '+v.brand+' '+v.model} loading="lazy" decoding="async" fetchPriority="low" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='/images/vehicles/car-placeholder.svg'}}/>
      {vehiclePhotoData(v).source&&<a className="vehicle-photo-credit" href={vehiclePhotoData(v).source} target="_blank" rel="noopener noreferrer">منبع عکس</a>}
      <span>{iranianBrands.includes(v.brand)?'خودروهای ایرانی':'خودروهای خارجی'}</span>
     </div>
