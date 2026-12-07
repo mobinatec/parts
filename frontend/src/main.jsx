@@ -66,6 +66,7 @@ useEffect(() => {
   };
   Promise.all(vehicles.map(async v => {
     const title = titleFor(v);
+    if (v.image_url) return [v.id, v.image_url];
     if (!title) return [v.id, null];
     try {
       const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=640&titles=' + encodeURIComponent(title) + '&origin=*';
