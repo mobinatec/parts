@@ -857,17 +857,19 @@ footer{font-size:16px}
 
 
 /* Admin workspace: keep the header and menu stationary; scroll only the content pane. */
-.role-panel{height:calc(100vh - 100px);min-height:520px;display:flex;flex-direction:column;overflow:hidden}
-.role-panel .role-layout{flex:1;min-height:0;overflow:hidden;grid-template-columns:250px minmax(0,1fr)}
-.role-panel .role-layout>aside{align-self:stretch;min-height:0;overflow:hidden}
-.role-panel .role-content{min-height:0;min-width:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.role-panel{width:min(100%,1600px);max-width:1600px;height:calc(100vh - 100px);min-height:520px;margin-inline:auto;display:flex;flex-direction:column;overflow:hidden}
+.role-panel .role-hero,.role-panel .workspace-toolbar{flex:0 0 auto}
+.role-panel .role-layout{flex:1;min-height:0;min-width:0;width:100%;overflow:hidden;grid-template-columns:270px minmax(0,1fr);gap:20px}
+.role-panel .role-layout>aside{align-self:stretch;min-height:0;overflow-y:auto;overflow-x:hidden;position:sticky;top:0}
+.role-panel .role-content{min-height:0;min-width:0;width:100%;max-width:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;padding-inline:clamp(12px,2vw,28px)}
 .role-panel .role-top{position:sticky;top:-20px;z-index:5;background:#fff;padding:4px 0 14px}
+@media(min-width:1500px){.role-panel .role-layout{grid-template-columns:290px minmax(0,1fr);gap:24px}}
 @media(max-width:760px){
- .role-panel{height:auto;min-height:0;overflow:visible}
+ .role-panel{width:100%;height:auto;min-height:0;overflow:visible}
  .role-panel .role-layout{display:flex;flex-direction:column;overflow:visible}
- .role-panel .role-layout>aside{overflow-x:auto;overflow-y:hidden;white-space:nowrap;display:flex;gap:6px}
+ .role-panel .role-layout>aside{overflow-x:auto;overflow-y:hidden;white-space:nowrap;display:flex;gap:6px;position:static}
  .role-panel .role-layout>aside a{flex:0 0 auto;width:auto}
- .role-panel .role-content{overflow:visible;min-height:60vh}
+ .role-panel .role-content{overflow:visible;min-height:60vh;padding-inline:0}
 }
 .site-page-content-editor{display:flex;flex-direction:column;gap:14px}
 .site-content-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
