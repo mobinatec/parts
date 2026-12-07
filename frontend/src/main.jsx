@@ -47,7 +47,19 @@ const allGalleryVehicles = [
 const [showAllVehicles,setShowAllVehicles] = useState(false);
 const galleryVehicles = showAllVehicles ? allGalleryVehicles : allGalleryVehicles.slice(0,8);
 const galleryTrack = useRef(null);
+const [galleryPaused,setGalleryPaused] = useState(false);
 const scrollGallery = direction => galleryTrack.current?.scrollBy({left:direction*320,behavior:'smooth'});
+useEffect(()=>{
+  if(galleryPaused || galleryVehicles.length<2) return;
+  const timer=window.setInterval(()=>{
+    const track=galleryTrack.current;
+    if(!track) return;
+    const atEnd=Math.abs(track.scrollLeft)+track.clientWidth>=track.scrollWidth-12;
+    if(atEnd) track.scrollTo({left:0,behavior:'smooth'});
+    else track.scrollBy({left:-320,behavior:'smooth'});
+  },3200);
+  return ()=>window.clearInterval(timer);
+},[galleryPaused,galleryVehicles.length]);
 const [vehiclePhotos, setVehiclePhotos] = useState({});
 useEffect(() => {
   let cancelled = false;
@@ -154,7 +166,7 @@ return <>
     <button className="vehicle-gallery-arrow" aria-label="خودروهای بعدی" onClick={()=>scrollGallery(1)}><I.ChevronLeft/></button>
    </div>
   </div>
-  {galleryVehicles.length>0?<div className="vehicle-gallery-grid" ref={galleryTrack}>
+  {galleryVehicles.length>0?<div className="vehicle-gallery-grid" ref={galleryTrack} onMouseEnter={()=>setGalleryPaused(true)} onMouseLeave={()=>setGalleryPaused(false)} onFocusCapture={()=>setGalleryPaused(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setGalleryPaused(false)}}>
    {galleryVehicles.map(v=><article className="vehicle-gallery-card" key={v.id} role="button" tabIndex={0} onClick={()=>openCollection({title:v.brand+' '+v.model,parts:parts.filter(p=>(p.name+' '+p.description+' '+p.brand).toLowerCase().includes(String(v.model).toLowerCase())),suppliers:suppliers.filter(x=>(x.name+' '+x.description).toLowerCase().includes(String(v.brand).toLowerCase()))})}>
     <div className="vehicle-gallery-photo">
      <img src={vehiclePhotos[v.id] || '/images/vehicles/car-placeholder.svg'} alt={'تصویر '+v.brand+' '+v.model} loading="lazy" decoding="async" fetchPriority="low" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='/images/vehicles/car-placeholder.svg'}}/>
