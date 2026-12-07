@@ -254,7 +254,7 @@ function RolePanel({role,go,page}){
  ]:isStaff?[
   ['داشبورد عملیات',I.LayoutDashboard,'overview'],['RFQ و استعلام‌ها',I.FileSearch,'rfqs'],['سفارش‌ها',I.ShoppingBag,'orders'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications']
  ]:[
-  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['کاتالوگ و قطعات',I.Package,'catalog'],['RFQ و Quote',I.FileSearch,'rfqs'],['سفارش و پرداخت',I.ShoppingBag,'orders'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
+  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['کاتالوگ و قطعات',I.Package,'catalog'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['RFQ و Quote',I.FileSearch,'rfqs'],['سفارش و پرداخت',I.ShoppingBag,'orders'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
  ];
  const [stats,setStats]=useState(null),[data,setData]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState('');
  useEffect(()=>{
@@ -264,7 +264,11 @@ function RolePanel({role,go,page}){
      if(active==='overview') { const r=await api('/admin/overview'); if(alive)setStats(r); }
      else if(active==='users'&&prefix==='admin') { const r=await api('/admin/users'); if(alive)setData(r); }
      else if(active==='suppliers') { const r=await api('/suppliers'); if(alive)setData(r); }
-     else if(active==='catalog') { const r=await api('/parts'); if(alive)setData(r); }
+     else if(active==='catalog') { const r=await api(prefix==='admin'?'/admin/content/parts':'/parts'); if(alive)setData(r); }
+     else if(active==='categories') { const r=await api('/admin/content/categories'); if(alive)setData(r); }
+     else if(active==='brands') { const r=await api('/admin/content/brands'); if(alive)setData(r); }
+     else if(active==='vehicles') { const r=await api('/admin/content/vehicles'); if(alive)setData(r); }
+     else if(active==='texts') { const r=await api('/admin/content/texts'); if(alive)setData(r); }
      else if(active==='rfqs') { const r=prefix==='admin'?await api('/admin/rfqs'):await api('/rfqs/mine'); if(alive)setData(r); }
      else if(active==='orders') { const r=prefix==='admin'?await api('/admin/orders'):await api('/orders/mine'); if(alive)setData(r); }
      else if(active==='audit'&&prefix==='admin') { const r=await api('/admin/audit'); if(alive)setData(r); }
@@ -302,7 +306,9 @@ function RolePanel({role,go,page}){
     {!loading&&active==='overview'&&<><div className="admin-kpis">{cards.map(([t,v,Icon])=><Kpi key={t} icon={Icon} title={t} value={v}/>)}</div><div className="table-card"><div className="dash-card-head"><h3>دسترسی سریع</h3><I.Activity/></div><div className="quick-grid"><Quick icon={I.FileSearch} t="استعلام‌ها" href={"#/"+routeFor('rfqs')}/><Quick icon={I.ShoppingBag} t="سفارش‌ها" href={"#/"+routeFor('orders')}/><Quick icon={I.MessageCircle} t="صندوق پیام" href="#/messages"/><Quick icon={I.Bell} t="اعلان‌ها" href="#/notifications"/></div></div></>}
     {!loading&&active==='users'&&prefix==='admin'&&<AdminTable title="کاربران سیستم" columns={['شناسه','نام','موبایل','نقش','وضعیت','عملیات']} rows={data.map(x=>[x.id,x.full_name,x.phone,x.role,x.is_active?'فعال':'غیرفعال',<button type="button" className="table-action" onClick={()=>action('ویرایش کاربر')}>ویرایش</button>])}/>}
     {!loading&&active==='suppliers'&&<AdminTable title="شبکه تأمین‌کنندگان" columns={['شناسه','نام','شهر','احراز','امتیاز','تحویل','عملیات']} rows={data.map(x=>[x.id,x.name,x.city,x.verified?'احراز شده':'در انتظار',x.rating,x.delivery_days+' روز',<button type="button" className="table-action" onClick={()=>action('مدیریت تأمین‌کننده')}>مدیریت</button>])}/>}
-    {!loading&&active==='catalog'&&<AdminTable title="کاتالوگ قطعات" columns={['شناسه','قطعه','OEM','دسته','برند','موجودی','قیمت','عملیات']} rows={data.map(x=>[x.id,x.name,x.oem,x.category,x.brand,x.stock,money(x.price),<button type="button" className="table-action" onClick={()=>action('ویرایش قطعه')}>ویرایش</button>])}/>}
+    {!loading&&active==='catalog'&&prefix==='admin'&&<AdminContentManager section="catalog"/>}
+    {!loading&&['categories','brands','vehicles','texts','media'].includes(active)&&prefix==='admin'&&<AdminContentManager section={active}/>}
+    {!loading&&active==='catalog'&&prefix!=='admin'&&<AdminTable title="کاتالوگ قطعات" columns={['شناسه','قطعه','OEM','دسته','برند','موجودی','قیمت']} rows={data.map(x=>[x.id,x.name,x.oem,x.category,x.brand,x.stock,money(x.price)])}/>
     {!loading&&active==='rfqs'&&<AdminTable title="RFQ و استعلام‌ها" columns={['شناسه','قطعه','تعداد','وضعیت','تاریخ','عملیات']} rows={data.map(x=>[x.id,x.part_name||x.part_id,x.quantity,x.status,x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—',<button type="button" className="table-action" onClick={()=>action('مشاهده RFQ')}>مشاهده</button>])}/>}
     {!loading&&active==='orders'&&<AdminTable title="سفارش و پرداخت" columns={['شناسه','کاربر','مبلغ','وضعیت','پرداخت','تاریخ','عملیات']} rows={data.map(x=>[x.id,x.user_name||x.user_id,money(x.total),x.status,x.payment_status,x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—',<button type="button" className="table-action" onClick={()=>action('مشاهده سفارش')}>مشاهده</button>])}/>}
     {!loading&&active==='notifications'&&<div className="table-card"><div className="dash-card-head"><h3>مرکز اعلان‌ها</h3><I.Bell/></div><p className="panel-note">اعلان‌ها در مرکز پیام پلتفرم مدیریت می‌شوند.</p><a className="primary" href="#/notifications"><I.Bell/> باز کردن اعلان‌ها</a></div>}
@@ -314,6 +320,38 @@ function RolePanel({role,go,page}){
   </div>
  </main>
 }
+
+function AdminContentManager({section}){
+ const [rows,setRows]=useState([]),[selected,setSelected]=useState(null),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+ const [form,setForm]=useState({});
+ const load=()=>{const path={catalog:'/admin/content/parts',categories:'/admin/content/categories',brands:'/admin/content/brands',vehicles:'/admin/content/vehicles',texts:'/admin/content/texts'}[section];if(path)api(path).then(setRows).catch(e=>setNotice(e.message));};
+ useEffect(()=>{setRows([]);setSelected(null);setForm({});setNotice('');load()},[section]);
+ const fields={
+  catalog:[['name','نام قطعه'],['oem','کد OEM'],['category','دسته‌بندی'],['brand','برند'],['price','قیمت'],['stock','موجودی'],['warranty','گارانتی'],['description','توضیحات']],
+  categories:[['name','نام دسته'],['slug','شناسه لاتین'],['description','توضیحات'],['sort_order','ترتیب نمایش']],
+  vehicles:[['brand','برند خودرو'],['model','مدل'],['year_from','از سال'],['year_to','تا سال'],['engine','موتور'],['trim','تیپ'],['generation','نسل']]
+ };
+ const start=row=>{setSelected(row||null);setForm(row?{...row}:{});setNotice('')};
+ const change=(k,v)=>setForm(x=>({...x,[k]:v}));
+ const save=async e=>{e.preventDefault();setBusy(true);setNotice('');try{
+  const path=section==='catalog'?'/admin/content/parts':section==='categories'?'/admin/content/categories':section==='vehicles'?'/admin/content/vehicles':'';
+  const method=selected?'PUT':'POST',url=selected?path+'/'+selected.id:path;
+  await api(url,{method,body:JSON.stringify(form)});setNotice('تغییرات ذخیره شد');start(null);load();
+ }catch(e){setNotice(e.message)}finally{setBusy(false)}};
+ const archive=async row=>{if(!confirm('این دسته‌بندی غیرفعال شود؟'))return;try{await api('/admin/content/categories/'+row.id,{method:'DELETE'});load();setNotice('دسته‌بندی غیرفعال شد')}catch(e){setNotice(e.message)}};
+ const saveText=async row=>{try{await api('/admin/content/texts',{method:'PUT',body:JSON.stringify(row)});setNotice('متن ذخیره شد')}catch(e){setNotice(e.message)}};
+ const upload=async e=>{const file=e.target.files?.[0];if(!file)return;const data=new FormData();data.append('file',file);try{const token=localStorage.getItem('access_token');const res=await fetch('/api/v1/admin/content/media',{method:'POST',headers:token?{Authorization:'Bearer '+token}:{},body:data});const result=await res.json();if(!res.ok)throw new Error(result.detail||'خطا در بارگذاری');setNotice('تصویر بارگذاری شد: '+result.url);await navigator.clipboard?.writeText(location.origin+result.url)}catch(err){setNotice(err.message)}};
+ const titles={catalog:'مدیریت کامل کاتالوگ قطعات',categories:'مدیریت دسته‌بندی‌ها',brands:'برندهای قطعات',vehicles:'مدیریت خودروها',texts:'ویرایش متون سایت',media:'کتابخانه تصاویر'};
+ return <div className="table-card admin-content-manager" dir="rtl">
+  <div className="dash-card-head"><h3>{titles[section]}</h3><span className="live-pill">{rows.length} رکورد</span></div>
+  {notice&&<p className="panel-note">{notice}</p>}
+  {section==='media'&&<div className="admin-edit-form"><p>تصویر را بارگذاری کنید؛ نشانی تصویر پس از بارگذاری برای استفاده در محتوای سایت نمایش داده می‌شود.</p><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={upload}/><small>حداکثر ۸ مگابایت؛ JPG، PNG، WEBP یا GIF</small></div>}
+  {section==='texts'&&<><div className="admin-edit-form"><label>کلید متن جدید<input value={form.key||''} onChange={e=>change('key',e.target.value)} placeholder="مثلاً home.hero.title"/></label><label>محتوا<textarea value={form.value||''} onChange={e=>change('value',e.target.value)}/></label><button className="primary" onClick={()=>saveText(form)}>ذخیره متن</button></div><div className="admin-content-list">{rows.map(x=><div key={x.id} className="admin-content-row"><b>{x.key}</b><textarea defaultValue={x.value} onBlur={e=>saveText({key:x.key,value:e.target.value})}/></div>)}</div></>}
+  {fields[section]&&<><button className="primary" onClick={()=>start(null)}>افزودن مورد جدید</button><form className="admin-edit-form" onSubmit={save}>{fields[section].map(([key,label])=><label key={key}>{label}{key==='description'?<textarea value={form[key]??''} onChange={e=>change(key,e.target.value)}/>:<input type={['price','stock','sort_order','year_from','year_to'].includes(key)?'number':'text'} value={form[key]??''} onChange={e=>change(key,e.target.value)}/>}</label>)}{section==='catalog'&&<label>وضعیت<select value={String(form.active!==false)} onChange={e=>change('active',e.target.value==='true')}><option value="true">فعال</option><option value="false">غیرفعال</option></select></label>}<div className="modal-actions"><button type="button" onClick={()=>start(null)}>انصراف</button><button className="primary" disabled={busy}>{busy?'در حال ذخیره...':'ذخیره'}</button></div></form></>}
+  {section!=='texts'&&section!=='media'&&<div className="admin-content-list">{rows.map(x=><div className="admin-content-row" key={x.id}><div><b>{x.name||x.brand+' '+x.model||x.key}</b><small>{x.oem||x.slug||x.country||x.description||('شناسه '+x.id)}</small></div><div className="admin-row-actions">{fields[section]&&<button className="table-action" onClick={()=>start(x)}>ویرایش</button>}{section==='categories'&&<button className="table-action" onClick={()=>archive(x)}>غیرفعال‌سازی</button>}</div></div>)}</div>}
+ </div>
+}
+
 function AdminTable({title,columns,rows}){return <div className="table-card admin-table-wrap"><div className="dash-card-head"><h3>{title}</h3><span className="live-pill">{new Intl.NumberFormat('fa-IR').format(rows.length)} رکورد</span></div>{rows.length?<div className="data-table"><table><thead><tr>{columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</tbody></table></div>:<div className="empty-mini">رکوردی برای نمایش وجود ندارد.</div>}</div>}
 function InfoPanel({title,icon:Icon,items}){return <div className="table-card info-panel"><span className="modal-icon"><Icon/></span><h3>{title}</h3><div className="info-items">{items.map((x,i)=><div key={i}><I.CheckCircle2/>{x}</div>)}</div></div>}
 
