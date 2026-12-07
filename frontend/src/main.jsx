@@ -45,7 +45,14 @@ const featuredVehicles = [
   ...vehicles.filter(v=>!iranianBrands.includes(v.brand)).slice(0,10)
 ];
 const vehiclePhotoData = v => {
-    const model = [v.brand_latin, v.model_latin, v.model].filter(Boolean).join(' ').toLowerCase();
+    const normalize = value => String(value || '').toLowerCase()
+      .replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
+      .replace(/[٠-٩]/g, digit => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit))
+      .replace(/[‌_-]+/g, ' ')
+      .replace(/[^a-z0-9\u0600-\u06ff ]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const model = normalize([v.brand, v.brand_latin, v.model, v.model_latin].filter(Boolean).join(' '));
     const entries = [
       { keys: ['x22'], file: 'MVM_X22_01_2024-07-31.jpg', page: 'https://commons.wikimedia.org/wiki/File:MVM_X22_01_2024-07-31.jpg' },
       { keys: ['x33'], file: 'MVM_X33_2026-10-06.jpg', page: 'https://commons.wikimedia.org/wiki/File:MVM_X33_2026-10-06.jpg' },
@@ -70,9 +77,9 @@ const vehiclePhotoData = v => {
       { keys: ['kia sportage', 'اسپورتیج'], file: 'Kia_Sportage.jpg', page: 'https://commons.wikimedia.org/wiki/File:Kia_Sportage.jpg' },
       { keys: ['mercedes-benz c-class', 'c-class', 'کلاس c'], file: 'Mercedes_Benz_C_Class.jpg', page: 'https://commons.wikimedia.org/wiki/File:Mercedes_Benz_C_Class.jpg' }
     ];
-    const hit = entries.find(item => item.keys.some(key => model.includes(key.toLowerCase())));
+    const hit = entries.find(item => item.keys.some(key => model.includes(normalize(key))));
     return hit ? {
-      src: 'https://commons.wikimedia.org/wiki/Special:FilePath/' + hit.file + '?width=900',
+      src: 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(hit.file) + '?width=1200',
       source: hit.page
     } : { src: '/images/vehicles/car-placeholder.svg', source: null };
   };
