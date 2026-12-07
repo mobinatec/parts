@@ -55,6 +55,8 @@ services:
     restart: unless-stopped
     env_file:
       - .env.production
+    environment:
+      UPLOAD_DIR: /app/uploads
     depends_on:
       postgres:
         condition: service_healthy
