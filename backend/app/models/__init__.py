@@ -29,6 +29,7 @@ class Vehicle(Base):
     year_to: Mapped[int | None]=mapped_column(Integer, nullable=True)
     engine: Mapped[str]=mapped_column(String(80), default='')
     image_url: Mapped[str]=mapped_column(String(500), default='')
+    is_active: Mapped[bool]=mapped_column(Boolean, default=True)
     brand_latin: Mapped[str | None]=mapped_column(String(100), nullable=True)
     model_latin: Mapped[str | None]=mapped_column(String(120), nullable=True)
     trim: Mapped[str | None]=mapped_column(String(120), nullable=True)
