@@ -268,7 +268,7 @@ function RolePanel({role,go,page}){
  ]:[
   ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['کاتالوگ و قطعات',I.Package,'catalog'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['RFQ و Quote',I.FileSearch,'rfqs'],['سفارش و پرداخت',I.ShoppingBag,'orders'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
  ];
- const [stats,setStats]=useState(null),[data,setData]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(null),[saving,setSaving]=useState(false),[editError,setEditError]=useState('');
+ const [stats,setStats]=useState(null),[data,setData]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(null),[saving,setSaving]=useState(false),[editError,setEditError]=useState(''),[passwordReset,setPasswordReset]=useState('');
  useEffect(()=>{
    let alive=true; setLoading(true); setError(''); setData([]);
    const load=async()=>{
@@ -298,12 +298,13 @@ function RolePanel({role,go,page}){
  const routeFor=target=>target==='messages'?'messages':target==='notifications'?'notifications':prefix+':'+target;
  const title=items.find(x=>x[2]===active)?.[0]||items[0][0];
  const openEditor=(kind,row)=>{
-   const values=kind==='user'?{full_name:row.full_name,role:row.role,is_active:row.is_active}
+   const values=kind==='user'?{full_name:row.full_name,phone:row.phone,email:row.email||'',company_name:row.company_name||'',city:row.city||'',address:row.address||'',postal_code:row.postal_code||'',notes:row.notes||'',role:row.role,is_active:row.is_active}
     :kind==='supplier'?{name:row.name,city:row.city,phone:row.phone||'',verified:row.verified,rating:row.rating??0,delivery_days:row.delivery_days??0,description:row.description||''}
     :kind==='rfq'?{status:row.status}
     :{status:row.status,payment_status:row.payment_status};
-   setEditError('');setEditor({kind,row,values});
+   setEditError('');setPasswordReset('');setEditor({kind,row,values});
   };
+  const resetPassword=async()=>{if(!editor||editor.kind!=='user')return;if(!window.confirm('رمز این کاربر بازنشانی شود؟ رمز فعلی بلافاصله از کار می‌افتد.'))return;setSaving(true);setEditError('');setPasswordReset('');try{const result=await api('/admin/users/'+editor.row.id+'/reset-password',{method:'POST'});setPasswordReset(result.temporary_password||'');}catch(e){setEditError(e.message||'بازنشانی رمز انجام نشد')}finally{setSaving(false)}};
   const saveEditor=async()=>{
    if(!editor)return;setSaving(true);setEditError('');
    const {kind,row,values}=editor;
@@ -329,7 +330,7 @@ function RolePanel({role,go,page}){
     {error&&<div className="panel-warning"><I.Info/> داده زنده بارگذاری نشد؛ اطلاعات نمایشی فعال است.</div>}
     {loading&&<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال بارگذاری...</div>}
     {!loading&&active==='overview'&&<><div className="admin-kpis">{cards.map(([t,v,Icon])=><Kpi key={t} icon={Icon} title={t} value={v}/>)}</div><div className="table-card"><div className="dash-card-head"><h3>دسترسی سریع</h3><I.Activity/></div><div className="quick-grid"><Quick icon={I.FileSearch} t="استعلام‌ها" href={"#/"+routeFor('rfqs')}/><Quick icon={I.ShoppingBag} t="سفارش‌ها" href={"#/"+routeFor('orders')}/><Quick icon={I.MessageCircle} t="صندوق پیام" href="#/messages"/><Quick icon={I.Bell} t="اعلان‌ها" href="#/notifications"/></div></div></>}
-    {!loading&&active==='users'&&prefix==='admin'&&<AdminTable title="کاربران سیستم" columns={['شناسه','نام','موبایل','نقش','وضعیت','عملیات']} rows={data.map(x=>[x.id,x.full_name,x.phone,x.role,x.is_active?'فعال':'غیرفعال',<button type="button" className="table-action" onClick={()=>openEditor('user',x)}>ویرایش</button>])}/>}
+    {!loading&&active==='users'&&prefix==='admin'&&<AdminTable title="کاربران سیستم" columns={['شناسه','نام','موبایل','ایمیل','شرکت','شهر','نقش','وضعیت','عملیات']} rows={data.map(x=>[x.id,x.full_name,x.phone,x.email||'—',x.company_name||'—',x.city||'—',x.role,x.is_active?'فعال':'غیرفعال',<button type="button" className="table-action" onClick={()=>openEditor('user',x)}>ویرایش</button>])}/>}
     {!loading&&active==='suppliers'&&<AdminTable title="شبکه تأمین‌کنندگان" columns={['شناسه','نام','شهر','احراز','امتیاز','تحویل','عملیات']} rows={data.map(x=>[x.id,x.name,x.city,x.verified?'احراز شده':'در انتظار',x.rating,x.delivery_days+' روز',<button type="button" className="table-action" onClick={()=>openEditor('supplier',x)}>مدیریت</button>])}/>}
     {!loading&&active==='catalog'&&prefix==='admin'&&<AdminContentManager section="catalog"/>}
     {!loading&&['categories','brands','vehicles','texts','media'].includes(active)&&prefix==='admin'&&<AdminContentManager section={active}/>}
@@ -344,15 +345,16 @@ function RolePanel({role,go,page}){
    </section>
   </div>
   {editor&&<Modal close={()=>!saving&&setEditor(null)}><div className="simple-modal" dir="rtl"><h2>{editor.kind==='user'?'ویرایش کاربر':editor.kind==='supplier'?'مدیریت تأمین‌کننده':editor.kind==='rfq'?'مدیریت استعلام':'مدیریت سفارش'} #{editor.row.id}</h2>
-   {Object.entries(editor.values).map(([key,value])=><label key={key}>{({full_name:'نام و نام خانوادگی',role:'نقش کاربری',is_active:'وضعیت حساب',name:'نام شرکت',city:'شهر',phone:'تلفن',verified:'وضعیت احراز',rating:'امتیاز',delivery_days:'زمان تحویل (روز)',description:'توضیحات',status:'وضعیت',payment_status:'وضعیت پرداخت'})[key]||key}
-    {typeof value==='boolean'?<select value={String(value)} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value==='true'}}))}><option value="true">فعال / بله</option><option value="false">غیرفعال / خیر</option></select>
+   {Object.entries(editor.values).map(([key,value])=><label key={key}>{({full_name:'نام و نام خانوادگی',phone:'شماره موبایل',email:'ایمیل',company_name:'نام شرکت / مجموعه',city:'شهر',address:'نشانی کامل',postal_code:'کد پستی',notes:'یادداشت مدیر',role:'نقش کاربری',is_active:'وضعیت حساب',name:'نام شرکت',city:'شهر',phone:'تلفن',verified:'وضعیت احراز',rating:'امتیاز',delivery_days:'زمان تحویل (روز)',description:'توضیحات',status:'وضعیت',payment_status:'وضعیت پرداخت'})[key]||key}
+    {['address','notes'].includes(key)?<textarea value={value??''} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}/>:typeof value==='boolean'?<select value={String(value)} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value==='true'}}))}><option value="true">فعال / بله</option><option value="false">غیرفعال / خیر</option></select>
      :key==='role'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{['CUSTOMER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN'].map(x=><option key={x}>{x}</option>)}</select>
      :key==='status'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{(editor.kind==='rfq'?['OPEN','IN_PROGRESS','QUOTED','CLOSED','CANCELLED','REJECTED']:['PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED','CANCELLED','COMPLETED']).map(x=><option key={x}>{x}</option>)}</select>
      :key==='payment_status'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{['UNPAID','PENDING','PAID','FAILED','REFUNDED'].map(x=><option key={x}>{x}</option>)}</select>
      :<input type={['rating','delivery_days'].includes(key)?'number':'text'} value={value??''} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:['rating','delivery_days'].includes(key)?Number(e.target.value):e.target.value}}))}/>}
    </label>)}
    {editError&&<div className="error-box">{editError}</div>}
-   <div className="modal-actions"><button onClick={()=>setEditor(null)} disabled={saving}>انصراف</button><button className="primary" onClick={saveEditor} disabled={saving}>{saving?'در حال ذخیره...':'ذخیره تغییرات'}</button></div>
+   {passwordReset&&<div className="panel-note"><b>رمز موقت جدید (فقط همین بار نمایش داده می‌شود):</b><code dir="ltr">{passwordReset}</code><button type="button" className="table-action" onClick={()=>navigator.clipboard?.writeText(passwordReset)}>کپی رمز</button><small>این رمز را امن به کاربر تحویل دهید و از او بخواهید پس از ورود آن را تغییر دهد.</small></div>}
+   <div className="modal-actions">{editor.kind==='user'&&<button type="button" onClick={resetPassword} disabled={saving}>بازنشانی رمز عبور</button>}<button onClick={()=>setEditor(null)} disabled={saving}>بستن</button><button className="primary" onClick={saveEditor} disabled={saving}>{saving?'در حال ذخیره...':'ذخیره تغییرات'}</button></div>
   </div></Modal>}
  </main>
 }
