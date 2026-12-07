@@ -636,10 +636,11 @@ footer {
   height: 100%;
   display: block;
   object-fit: cover;
-  transition: transform .3s ease;
+  object-position: center;
+  transition: none;
 }
 .vehicle-gallery-card:hover .vehicle-gallery-photo img {
-  transform: scale(1.045);
+  transform: none;
 }
 .vehicle-gallery-photo > span {
   position: absolute;
