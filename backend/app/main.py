@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+from sqlalchemy import text
 from .db import engine
 from .models import Base
 from fastapi.middleware.cors import CORSMiddleware
@@ -50,6 +51,9 @@ app.mount('/uploads', StaticFiles(directory=str(UPLOAD_DIR)), name='uploads')
 async def ensure_content_tables():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(text('ALTER TABLE categories ADD COLUMN IF NOT EXISTS image_url VARCHAR(500) NOT NULL DEFAULT \'\''))
+        await conn.execute(text('ALTER TABLE parts ADD COLUMN IF NOT EXISTS image_url VARCHAR(500) NOT NULL DEFAULT \'\''))
+        await conn.execute(text('ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS image_url VARCHAR(500) NOT NULL DEFAULT \'\''))
 
 
 @app.get("/")
