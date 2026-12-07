@@ -1020,3 +1020,56 @@ footer{font-size:16px}
     min-width: 0;
   }
 }
+
+
+/* Final admin navigation: vertical, sticky and fully visible without an inner scrollbar. */
+.role-panel .role-layout {
+  align-items: start;
+}
+.role-panel .role-layout > aside {
+  position: sticky !important;
+  top: 253px !important;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  height: max-content;
+  max-height: none !important;
+  overflow: visible !important;
+  overflow-y: visible !important;
+  overflow-x: visible !important;
+  padding: 6px;
+}
+.role-panel .role-layout > aside a {
+  display: flex;
+  align-items: center;
+  min-height: 29px;
+  padding: 4px 8px;
+  font-size: 11px;
+  line-height: 1.2;
+  gap: 7px;
+  white-space: normal;
+}
+.role-panel .role-layout > aside a svg:first-child {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+.role-panel .role-layout > aside a svg:last-child {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+}
+@media (max-width: 760px) {
+  .role-panel .role-layout > aside {
+    position: sticky !important;
+    top: 205px !important;
+    display: flex;
+    flex-direction: column;
+    height: max-content;
+    max-height: none !important;
+    overflow: visible !important;
+    overflow-y: visible !important;
+    overflow-x: visible !important;
+  }
+}
