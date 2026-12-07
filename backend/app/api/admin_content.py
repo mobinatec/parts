@@ -72,6 +72,33 @@ async def brands(user=admin,db:AsyncSession=Depends(get_db)):
     rows=(await db.scalars(select(PartBrand).order_by(PartBrand.name))).all()
     return [{"id":x.id,"name":x.name,"slug":x.slug,"country":x.country,"description":x.description,"is_active":x.is_active} for x in rows]
 
+@router.post("/brands")
+async def create_brand(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
+    name=str(payload.get("name","")).strip()
+    if not name: raise HTTPException(422,"نام برند الزامی است")
+    row=PartBrand(name=name,slug=str(payload.get("slug") or ("brand-"+uuid.uuid4().hex[:8])),country=str(payload.get("country") or ""),description=str(payload.get("description") or ""),is_active=True)
+    db.add(row)
+    try: await db.commit()
+    except Exception: await db.rollback(); raise HTTPException(409,"نام یا شناسه برند تکراری است")
+    return {"success":True,"id":row.id}
+
+@router.put("/brands/{item_id}")
+async def update_brand(item_id:int,payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
+    row=await db.get(PartBrand,item_id)
+    if not row: raise HTTPException(404,"برند پیدا نشد")
+    for k in ("name","slug","country","description","is_active"):
+        if k in payload: setattr(row,k,payload[k])
+    await db.commit()
+    return {"success":True}
+
+@router.post("/vehicles")
+async def create_vehicle(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
+    if not payload.get("brand") or not payload.get("model"): raise HTTPException(422,"برند و مدل خودرو الزامی است")
+    allowed=("brand","model","year_from","year_to","engine","image_url","brand_latin","model_latin","trim","generation","engine_code","transmission","body_type","aliases")
+    row=Vehicle(**{k:payload[k] for k in allowed if k in payload})
+    db.add(row); await db.commit()
+    return {"success":True,"id":row.id}
+
 @router.get("/vehicles")
 async def vehicles(user=admin,db:AsyncSession=Depends(get_db)):
     rows=(await db.scalars(select(Vehicle).order_by(Vehicle.brand,Vehicle.model))).all()
