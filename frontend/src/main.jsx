@@ -47,6 +47,14 @@ const featuredVehicles = [
 const vehiclePhotoData = v => {
     const model = String(v.model_latin || v.model || '').toLowerCase();
     const entries = [
+      { keys: ['x22'], file: 'MVM_X22_01_2024-07-31.jpg', page: 'https://commons.wikimedia.org/wiki/File:MVM_X22_01_2024-07-31.jpg' },
+      { keys: ['x33'], file: 'MVM_X33_2026-10-06.jpg', page: 'https://commons.wikimedia.org/wiki/File:MVM_X33_2026-10-06.jpg' },
+      { keys: ['tiggo 5', 'تیگو ۵'], file: 'Chery_Tiggo_5.jpg', page: 'https://commons.wikimedia.org/wiki/File:Chery_Tiggo_5.jpg' },
+      { keys: ['tiggo 7', 'تیگو ۷'], file: 'Chery_Tiggo_7_-_21_June_2026.jpg', page: 'https://commons.wikimedia.org/wiki/File:Chery_Tiggo_7_-_21_June_2026.jpg' },
+      { keys: ['cs35'], file: 'Changan_CS35.jpg', page: 'https://commons.wikimedia.org/wiki/File:Changan_CS35.jpg' },
+      { keys: ['e-class', 'کلاس e'], file: 'Mercedes-Benz_E-Class.jpg', page: 'https://commons.wikimedia.org/wiki/File:Mercedes-Benz_E-Class.jpg' },
+      { keys: ['s-class', 'کلاس s'], file: 'Mercedes-Benz_S-Class.jpg', page: 'https://commons.wikimedia.org/wiki/File:Mercedes-Benz_S-Class.jpg' },
+      { keys: ['g-class', 'کلاس g'], file: 'Mercedes_G-Class.jpg', page: 'https://commons.wikimedia.org/wiki/File:Mercedes_G-Class.jpg' },
       { keys: ['peugeot 206', 'پژو ۲۰۶', 'پژو 206'], file: 'Peugeot_206_Iranian_TU3.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_206_Iranian_TU3.jpg' },
       { keys: ['peugeot 207', 'پژو ۲۰۷', 'پژو 207'], file: 'Peugeot_207i.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_207i.jpg' },
       { keys: ['peugeot pars', 'پژو پارس', 'پارس'], file: 'Peugeot_Pars_Plus_2023-07-21.jpg', page: 'https://commons.wikimedia.org/wiki/File:Peugeot_Pars_Plus_2023-07-21.jpg' },
@@ -110,6 +118,7 @@ return <>
    {featuredVehicles.map(v=><article className="vehicle-gallery-card" key={v.id}>
     <div className="vehicle-gallery-photo">
      <img src={vehiclePhotoData(v).src} alt={'تصویر '+v.brand+' '+v.model} loading="lazy" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='/images/vehicles/car-placeholder.svg'}}/>
+     {vehiclePhotoData(v).source&&<a className="vehicle-photo-credit" href={vehiclePhotoData(v).source} target="_blank" rel="noopener noreferrer">منبع عکس</a>}
      <span>{iranianBrands.includes(v.brand)?'خودروهای ایرانی':'خودروهای خارجی'}</span>
     </div>
     <div className="vehicle-gallery-info">
