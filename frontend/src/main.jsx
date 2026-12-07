@@ -169,7 +169,7 @@ return <>
      <span className={`category-photo category-art ${visual.tone}`} aria-label={visual.part}>
       <span className="part-art-orbit"/><span className="part-art-glow"/><PartArtwork type={visual.tone}/><small>{visual.part}</small>
      </span>
-     <span className="category-icon"><I.Package/></span>
+     <span className="category-icon">قطعه</span>
      <b>{c}</b><small>مشاهده قطعات <I.ArrowLeft/></small>
     </button>
    })}
