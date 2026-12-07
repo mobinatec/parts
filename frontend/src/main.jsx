@@ -45,7 +45,7 @@ const featuredVehicles = [
   ...vehicles.filter(v=>!iranianBrands.includes(v.brand)).slice(0,10)
 ];
 const vehiclePhotoData = v => {
-    const model = String(v.model_latin || v.model || '').toLowerCase();
+    const model = [v.brand_latin, v.model_latin, v.model].filter(Boolean).join(' ').toLowerCase();
     const entries = [
       { keys: ['x22'], file: 'MVM_X22_01_2024-07-31.jpg', page: 'https://commons.wikimedia.org/wiki/File:MVM_X22_01_2024-07-31.jpg' },
       { keys: ['x33'], file: 'MVM_X33_2026-10-06.jpg', page: 'https://commons.wikimedia.org/wiki/File:MVM_X33_2026-10-06.jpg' },
