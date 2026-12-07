@@ -90,17 +90,19 @@ useEffect(() => {
   });
   return () => { cancelled = true; controller.abort(); };
 }, [vehicles]);
-const categoryImages = [
-"https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=700&q=85",
-"https://images.unsplash.com/photo-1487754180451-c456f2e6c6e1?w=700&q=85",
-"https://images.unsplash.com/photo-1489824904134-891ab64532f1?w=700&q=85",
-"https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=700&q=85",
-"https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=700&q=85",
-"https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?w=700&q=85",
-"https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=700&q=85",
-"https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=700&q=85"
-];
-const categoryIcons = [I.Settings,I.Disc3,I.Zap,I.CarFront];
+const categoryVisual = category => {
+  const name = String(category || '').toLowerCase();
+  if (/ترمز|لنت|دیسک|کالیپر/.test(name)) return { Icon: I.Disc3, part: 'دیسک و لنت ترمز', tone: 'brake' };
+  if (/برق|باتری|استارت|دینام|الکتر/.test(name)) return { Icon: I.BatteryCharging, part: 'باتری و قطعات برقی', tone: 'electric' };
+  if (/روشنای|چراغ|لامپ/.test(name)) return { Icon: I.Lightbulb, part: 'چراغ خودرو', tone: 'light' };
+  if (/موتور| engine|پیستون|سوپاپ/.test(name)) return { Icon: I.Settings, part: 'مجموعه قطعات موتور', tone: 'engine' };
+  if (/فیلتر|روغن|هوا|سوخت/.test(name)) return { Icon: I.Filter, part: 'فیلتر خودرو', tone: 'filter' };
+  if (/تعلیق|جلوبند|کمک|فنر|فرمان/.test(name)) return { Icon: I.Gauge, part: 'قطعات جلوبندی', tone: 'suspension' };
+  if (/بدنه|آینه|سپر|درب|گلگیر/.test(name)) return { Icon: I.CarFront, part: 'قطعات بدنه', tone: 'body' };
+  if (/خنک|رادیات|آب|تهویه|کولر/.test(name)) return { Icon: I.Fan, part: 'رادیاتور و خنک‌کاری', tone: 'cooling' };
+  if (/انتقال|گیربکس|کلاچ|پلوس/.test(name)) return { Icon: I.Wrench, part: 'قطعات انتقال قدرت', tone: 'drivetrain' };
+  return { Icon: I.Cog, part: 'قطعات یدکی خودرو', tone: 'general' };
+};
 return <>
 <section className="hero hero-new">
  <div className="container hero-grid">
@@ -148,10 +150,13 @@ return <>
  <div className="container">
   <SectionHead eyebrow="EXPLORE CATEGORIES" title="دسته‌بندی قطعات" action="مشاهده همه" onClick={()=>go('catalog')}/>
   <div className="home-categories">
-   {cats.filter(c=>c!=='همه').slice(0,8).map((c,i)=>{
-    const Icon=categoryIcons[i%categoryIcons.length];
+   {cats.filter(c=>c!=='همه').slice(0,8).map(c=>{
+    const visual=categoryVisual(c);
+    const Icon=visual.Icon;
     return <button className="home-category" key={c} onClick={()=>{setQ('');setCat(c);go('catalog')}}>
-     <span className="category-photo" style={{backgroundImage:`url(${categoryImages[i]})`}}/>
+     <span className={`category-photo category-art ${visual.tone}`} aria-label={visual.part}>
+      <span className="part-art-orbit"/><span className="part-art-glow"/><Icon className="part-art-icon"/><small>{visual.part}</small>
+     </span>
      <span className="category-icon"><Icon/></span>
      <b>{c}</b><small>مشاهده قطعات <I.ArrowLeft/></small>
     </button>
