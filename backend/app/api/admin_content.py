@@ -124,7 +124,7 @@ async def vehicles(user=admin,db:AsyncSession=Depends(get_db)):
 async def update_vehicle(item_id:int,payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     row=await db.get(Vehicle,item_id)
     if not row: raise HTTPException(404,"خودرو پیدا نشد")
-    for k in ("brand","model","year_from","year_to","engine","image_url","brand_latin","model_latin","trim","generation","engine_code","transmission","body_type","aliases"):
+    for k in ("brand","model","year_from","year_to","engine","image_url","is_active","brand_latin","model_latin","trim","generation","engine_code","transmission","body_type","aliases"):
         if k in payload: setattr(row,k,payload[k])
     await db.commit()
     return {"success":True}
