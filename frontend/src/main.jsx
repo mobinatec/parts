@@ -304,7 +304,7 @@ function RolePanel({role,go,page}){
     :{status:row.status,payment_status:row.payment_status};
    setEditError('');setPasswordReset('');setEditor({kind,row,values});
   };
-  const resetPassword=async()=>{if(!editor||editor.kind!=='user')return;if(!window.confirm('رمز این کاربر بازنشانی شود؟ رمز فعلی بلافاصله از کار می‌افتد.'))return;setSaving(true);setEditError('');setPasswordReset('');try{const result=await api('/admin/users/'+editor.row.id+'/reset-password',{method:'POST'});setPasswordReset(result.temporary_password||'');}catch(e){setEditError(e.message||'بازنشانی رمز انجام نشد')}finally{setSaving(false)}};
+  const resetPassword=async()=>{if(!editor||editor.kind!=='user')return;if(!window.confirm('رمز ورود این کاربر بازنشانی شود؟ نشست‌های فعال ممکن است تا پایان اعتبار توکن همچنان برقرار بمانند.'))return;setSaving(true);setEditError('');setPasswordReset('');try{const result=await api('/admin/users/'+editor.row.id+'/reset-password',{method:'POST'});setPasswordReset(result.temporary_password||'');}catch(e){setEditError(e.message||'بازنشانی رمز انجام نشد')}finally{setSaving(false)}};
   const saveEditor=async()=>{
    if(!editor)return;setSaving(true);setEditError('');
    const {kind,row,values}=editor;
