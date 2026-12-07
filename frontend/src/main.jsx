@@ -391,7 +391,7 @@ function AdminContentManager({section}){
  }catch(e){setNotice(e.message)}finally{setBusy(false)}};
  const archive=async row=>{if(!confirm('این دسته‌بندی غیرفعال شود؟'))return;try{await api('/admin/content/categories/'+row.id,{method:'DELETE'});load();setNotice('دسته‌بندی غیرفعال شد')}catch(e){setNotice(e.message)}};
  const saveText=async row=>{try{await api('/admin/content/texts',{method:'PUT',body:JSON.stringify(row)});setNotice('متن ذخیره شد')}catch(e){setNotice(e.message)}};
- const upload=async e=>{const file=e.target.files?.[0];if(!file)return;const data=new FormData();data.append('file',file);try{const token=localStorage.getItem('access_token');const res=await fetch('/api/v1/admin/content/media',{method:'POST',headers:token?{Authorization:'Bearer '+token}:{},body:data});const result=await res.json();if(!res.ok)throw new Error(result.detail||'خطا در بارگذاری');setNotice('تصویر بارگذاری شد: '+result.url);await navigator.clipboard?.writeText(location.origin+result.url)}catch(err){setNotice(err.message)}};
+ const upload=async e=>{const file=e.target.files?.[0];if(!file)return;const data=new FormData();data.append('file',file);try{const token=localStorage.getItem('access_token');const res=await fetch('/api/v1/admin/content/media',{method:'POST',headers:token?{Authorization:'Bearer '+token}:{},body:data});const result=await res.json();if(!res.ok)throw new Error(result.detail||'خطا در بارگذاری');setNotice('تصویر بارگذاری شد: '+result.url);await navigator.clipboard?.writeText(location.origin+result.url);return result.url}catch(err){setNotice(err.message)}};
  const titles={catalog:'مدیریت کامل کاتالوگ قطعات',categories:'مدیریت دسته‌بندی‌ها',brands:'مدیریت برندهای قطعات',vehicles:'مدیریت خودروها',texts:'ویرایش متون سایت',media:'کتابخانه تصاویر'};
  return <div className="table-card admin-content-manager" dir="rtl">
   <div className="dash-card-head"><h3>{titles[section]}</h3><span className="live-pill">{rows.length} رکورد</span></div>
@@ -400,6 +400,37 @@ function AdminContentManager({section}){
   {section==='texts'&&<SitePageContentEditor rows={rows} form={form} change={change} saveText={saveText} upload={upload} notice={notice}/ >}
   {fields[section]&&<><button className="primary" onClick={()=>start(null)}>افزودن مورد جدید</button><form className="admin-edit-form" onSubmit={save}>{fields[section].map(([key,label])=><label key={key}>{label}{key==='description'?<textarea value={form[key]??''} onChange={e=>change(key,e.target.value)}/>:<input type={['price','stock','sort_order','year_from','year_to'].includes(key)?'number':'text'} value={form[key]??''} onChange={e=>change(key,e.target.value)}/>}</label>)}{section==='catalog'&&<label>وضعیت<select value={String(form.active!==false)} onChange={e=>change('active',e.target.value==='true')}><option value="true">فعال</option><option value="false">غیرفعال</option></select></label>}<div className="modal-actions"><button type="button" onClick={()=>start(null)}>انصراف</button><button className="primary" disabled={busy}>{busy?'در حال ذخیره...':'ذخیره'}</button></div></form></>}
   {section!=='texts'&&section!=='media'&&<div className="admin-content-list">{rows.map(x=><div className="admin-content-row" key={x.id}><div><b>{x.name||x.brand+' '+x.model||x.key}</b><small>{x.oem||x.slug||x.country||x.description||('شناسه '+x.id)}</small></div><div className="admin-row-actions">{fields[section]&&<button className="table-action" onClick={()=>start(x)}>ویرایش</button>}{section==='categories'&&<button className="table-action" onClick={()=>archive(x)}>غیرفعال‌سازی</button>}</div></div>)}</div>}
+ </div>
+}
+
+function SitePageContentEditor({rows,form,change,saveText,upload,notice}){
+ const [page,setPage]=useState('home');
+ const [sectionName,setSectionName]=useState('hero');
+ const [field,setField]=useState('title');
+ const [drafts,setDrafts]=useState({});
+ const pageNames={home:'صفحه اصلی',catalog:'کاتالوگ',suppliers:'تأمین‌کنندگان',dashboard:'پنل کاربری',footer:'پاورقی',global:'بخش‌های عمومی'};
+ const pageRows=rows.filter(x=>(String(x.key||'').split('.')[0]||'global')===page);
+ const grouped=pageRows.reduce((acc,row)=>{const bits=String(row.key||'').split('.');const group=bits.length>2?bits.slice(1,-1).join('.'):(bits[1]||'عمومی');(acc[group]??=[]).push(row);return acc},{});
+ const saveDraft=async row=>{await saveText({key:row.key,value:drafts[row.key]??row.value??''});setDrafts(v=>{const n={...v};delete n[row.key];return n})};
+ const add=async()=>{const key=[page,sectionName.trim(),field.trim()].filter(Boolean).join('.');if(!sectionName.trim()||!field.trim())return;await saveText({key,value:form.value||''});change('value','')};
+ const addImage=async(key,event)=>{const url=await upload(event);if(url){setDrafts(v=>({...v,[key]:url}));await saveText({key,value:url})}};
+ return <div className="site-page-content-editor">
+  <p className="panel-note">محتوا بر اساس صفحه و بخش دسته‌بندی شده است. برای متن، عنوان یا نشانی تصویر، کلید را به شکل «صفحه.بخش.فیلد» نگه دارید؛ برای نمونه home.hero.title یا catalog.banner.image.</p>
+  <div className="site-content-toolbar">
+   <label>صفحه سایت<select value={page} onChange={e=>setPage(e.target.value)}>{Object.entries(pageNames).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+   <label>بخش جدید<input value={sectionName} onChange={e=>setSectionName(e.target.value)} placeholder="مثلاً hero یا banner"/></label>
+  </div>
+  <div className="site-content-toolbar">
+   <label>نام فیلد جدید<input value={field} onChange={e=>setField(e.target.value)} placeholder="مثلاً title، description یا image"/></label>
+   <label>محتوای اولیه<textarea value={form.value||''} onChange={e=>change('value',e.target.value)} placeholder="متن یا نشانی تصویر"/></label>
+  </div>
+  <button className="primary" type="button" onClick={add}>افزودن محتوا به این صفحه</button>
+  {!pageRows.length&&<div className="empty-mini">برای این صفحه هنوز محتوای ثبت‌شده‌ای وجود ندارد؛ از فرم بالا یک بخش اضافه کنید.</div>}
+  {Object.entries(grouped).map(([group,items])=><section className="site-content-group" key={group}><h4>{group}</h4>{items.map(row=><div className="site-content-entry" key={row.id}>
+   <div><b>{row.key}</b><small>{row.key.split('.').slice(0,-1).join(' / ')}</small></div>
+   <textarea value={drafts[row.key]??row.value??''} onChange={e=>setDrafts(v=>({...v,[row.key]:e.target.value}))}/>
+   <div className="admin-row-actions"><button className="table-action" type="button" onClick={()=>saveDraft(row)}>ذخیره</button><label className="table-action">بارگذاری تصویر<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e=>addImage(row.key,e)}/></label></div>
+  </div>)}</section>)}
  </div>
 }
 
