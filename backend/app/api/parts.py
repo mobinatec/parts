@@ -17,5 +17,5 @@ async def list_parts(request:Request,q:str='',category:str='',db:AsyncSession=De
 @router.get('/{part_id}',response_model=PartOut)
 async def get_part(part_id:int,db:AsyncSession=Depends(get_db)):
     x=await db.get(Part,part_id)
-    if not x: from fastapi import HTTPException; raise HTTPException(404,'قطعه پیدا نشد')
+    if not x or not x.active: from fastapi import HTTPException; raise HTTPException(404,'قطعه پیدا نشد')
     return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price),stock=x.stock,warranty=x.warranty,description=x.description)
