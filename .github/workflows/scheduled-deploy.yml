@@ -1,0 +1,42 @@
+name: Parts scheduled deployment
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parts-scheduled-production
+  cancel-in-progress: true
+
+jobs:
+  deploy-if-changed:
+    name: Deploy latest main commit when needed
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check and deploy production
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
+          script: |
+            set -eu
+            cd /srv/auto-parts/app
+            git fetch origin main
+            target="$(git rev-parse origin/main)"
+            current="$(git rev-parse HEAD)"
+            if [ "$current" = "$target" ]; then
+              echo "Production is already on $target; no deployment needed."
+              exit 0
+            fi
+            echo "Deploying $target (currently $current)"
+            git reset --hard origin/main
+            docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml build backend frontend
+            docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml up -d backend frontend
+            test "$(git rev-parse HEAD)" = "$target"
