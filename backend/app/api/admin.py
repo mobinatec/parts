@@ -52,6 +52,14 @@ async def update_user(user_id: int, data: dict, user=Depends(require_roles('ADMI
         raise HTTPException(status_code=404, detail='کاربر پیدا نشد')
     if 'full_name' in data:
         row.full_name = str(data['full_name']).strip()[:120]
+    if 'phone' in data:
+        phone = str(data['phone'] or '').strip()
+        if not phone:
+            raise HTTPException(status_code=422, detail='شماره موبایل نمی‌تواند خالی باشد')
+        duplicate = await db.scalar(select(User).where(User.phone == phone, User.id != user_id))
+        if duplicate:
+            raise HTTPException(status_code=409, detail='این شماره موبایل برای کاربر دیگری ثبت شده است')
+        row.phone = phone[:20]
     for key in ('email','company_name','city','address','postal_code','notes'):
         if key in data:
             value = str(data[key] or '').strip()
