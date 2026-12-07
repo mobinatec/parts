@@ -390,7 +390,7 @@ function AdminContentManager({section}){
   await api(url,{method,body:JSON.stringify(form)});setNotice('تغییرات ذخیره شد');start(null);load();
  }catch(e){setNotice(e.message)}finally{setBusy(false)}};
  const archive=async row=>{if(!confirm('این دسته‌بندی غیرفعال شود؟'))return;try{await api('/admin/content/categories/'+row.id,{method:'DELETE'});load();setNotice('دسته‌بندی غیرفعال شد')}catch(e){setNotice(e.message)}};
- const saveText=async row=>{try{await api('/admin/content/texts',{method:'PUT',body:JSON.stringify(row)});setNotice('متن ذخیره شد')}catch(e){setNotice(e.message)}};
+ const saveText=async row=>{try{await api('/admin/content/texts',{method:'PUT',body:JSON.stringify(row)});setNotice('محتوا ذخیره شد');load()}catch(e){setNotice(e.message)}};
  const upload=async e=>{const file=e.target.files?.[0];if(!file)return;const data=new FormData();data.append('file',file);try{const token=localStorage.getItem('access_token');const res=await fetch('/api/v1/admin/content/media',{method:'POST',headers:token?{Authorization:'Bearer '+token}:{},body:data});const result=await res.json();if(!res.ok)throw new Error(result.detail||'خطا در بارگذاری');setNotice('تصویر بارگذاری شد: '+result.url);await navigator.clipboard?.writeText(location.origin+result.url);return result.url}catch(err){setNotice(err.message)}};
  const titles={catalog:'مدیریت کامل کاتالوگ قطعات',categories:'مدیریت دسته‌بندی‌ها',brands:'مدیریت برندهای قطعات',vehicles:'مدیریت خودروها',texts:'ویرایش متون سایت',media:'کتابخانه تصاویر'};
  return <div className="table-card admin-content-manager" dir="rtl">
