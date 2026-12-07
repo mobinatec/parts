@@ -216,87 +216,89 @@ button {
   font-size: 22px;
 }
 
-/* Category cards */
-
+/* Automotive-style category cards */
 .category-section {
-  background: #fff;
+  background: linear-gradient(180deg,#f3f7fc 0%,#ffffff 100%);
 }
-
 .home-categories {
   display: grid;
   grid-template-columns: repeat(4,minmax(0,1fr));
-  gap: 18px;
+  gap: 20px;
 }
-
 .home-category {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
-  min-height: 225px;
-  border: 1px solid #e8ebef;
-  border-radius: 20px;
-  background: #101f35;
+  padding: 8px;
+  border: 1px solid #dce7f3;
+  border-radius: 22px;
+  background: linear-gradient(145deg,#fff,#edf3fb);
+  color: #142b49;
   text-align: right;
-  padding: 0;
-  box-shadow: 0 8px 24px rgba(16,31,53,.06);
+  box-shadow: 0 8px 22px rgba(20,54,92,.09), inset 0 1px 0 #fff;
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
 }
-
+.home-category:hover {
+  transform: translateY(-4px);
+  border-color: #8db9ed;
+  box-shadow: 0 14px 30px rgba(20,74,132,.16), inset 0 1px 0 #fff;
+}
 .category-photo {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  inset: auto;
+  display: block;
+  width: 100%;
+  height: 142px;
+  flex: 0 0 142px;
+  border-radius: 16px;
+  background-color: #dce8f5;
   background-size: cover;
   background-position: center;
-  opacity: .63;
-  transition: transform .45s ease, opacity .3s ease;
+  opacity: 1;
+  transition: transform .3s ease;
 }
-
-.home-category:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(0deg,rgba(8,19,33,.96),rgba(8,19,33,.04) 85%);
-}
-
 .home-category:hover .category-photo {
-  transform: scale(1.09);
-  opacity: .85;
+  transform: scale(1.015);
+  opacity: 1;
 }
-
+.home-category:after { content: none; }
 .category-icon {
   position: absolute;
   z-index: 2;
-  top: 16px;
-  right: 16px;
-  width: 43px;
-  height: 43px;
+  top: 119px;
+  right: 20px;
+  width: 42px;
+  height: 42px;
   display: grid;
   place-items: center;
-  color: white;
-  background: #f07824;
-  border-radius: 13px;
+  color: #fff;
+  background: linear-gradient(145deg,#2585ed,#0756b5);
+  border: 3px solid #fff;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(0,83,175,.22);
 }
-
-.home-category>b,
-.home-category>small {
-  position: absolute;
-  z-index: 2;
-  right: 17px;
-  bottom: 44px;
-  color: white;
-}
-
 .home-category>b {
-  font-size: 16px;
+  position: static;
+  z-index: 2;
+  margin: 22px 8px 5px;
+  color: #142b49;
+  font-size: 15px;
+  font-weight: 850;
 }
-
 .home-category>small {
-  bottom: 18px;
+  position: static;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #ffd1b0;
-  font-size: 10px;
+  margin: 0 8px 8px;
+  color: #2672c5;
+  font-size: 11px;
 }
-
 /* Section headings */
 
 .section-head h2 {
