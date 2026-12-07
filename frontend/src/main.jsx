@@ -327,21 +327,22 @@ function AdminContentManager({section}){
  const load=()=>{const path={catalog:'/admin/content/parts',categories:'/admin/content/categories',brands:'/admin/content/brands',vehicles:'/admin/content/vehicles',texts:'/admin/content/texts'}[section];if(path)api(path).then(setRows).catch(e=>setNotice(e.message));};
  useEffect(()=>{setRows([]);setSelected(null);setForm({});setNotice('');load()},[section]);
  const fields={
-  catalog:[['name','نام قطعه'],['oem','کد OEM'],['category','دسته‌بندی'],['brand','برند'],['price','قیمت'],['stock','موجودی'],['warranty','گارانتی'],['description','توضیحات']],
-  categories:[['name','نام دسته'],['slug','شناسه لاتین'],['description','توضیحات'],['sort_order','ترتیب نمایش']],
-  vehicles:[['brand','برند خودرو'],['model','مدل'],['year_from','از سال'],['year_to','تا سال'],['engine','موتور'],['trim','تیپ'],['generation','نسل']]
+  catalog:[['name','نام قطعه'],['image_url','نشانی تصویر'],['oem','کد OEM'],['category','دسته‌بندی'],['brand','برند'],['price','قیمت'],['stock','موجودی'],['warranty','گارانتی'],['description','توضیحات']],
+  categories:[['name','نام دسته'],['image_url','نشانی تصویر'],['slug','شناسه لاتین'],['description','توضیحات'],['sort_order','ترتیب نمایش']],
+  brands:[['name','نام برند'],['slug','شناسه لاتین'],['country','کشور سازنده'],['description','توضیحات']],
+  vehicles:[['brand','برند خودرو'],['model','مدل'],['image_url','نشانی تصویر'],['year_from','از سال'],['year_to','تا سال'],['engine','موتور'],['trim','تیپ'],['generation','نسل']]
  };
  const start=row=>{setSelected(row||null);setForm(row?{...row}:{});setNotice('')};
  const change=(k,v)=>setForm(x=>({...x,[k]:v}));
  const save=async e=>{e.preventDefault();setBusy(true);setNotice('');try{
-  const path=section==='catalog'?'/admin/content/parts':section==='categories'?'/admin/content/categories':section==='vehicles'?'/admin/content/vehicles':'';
+  const path=section==='catalog'?'/admin/content/parts':section==='categories'?'/admin/content/categories':section==='vehicles'?'/admin/content/vehicles':section==='brands'?'/admin/content/brands':'';
   const method=selected?'PUT':'POST',url=selected?path+'/'+selected.id:path;
   await api(url,{method,body:JSON.stringify(form)});setNotice('تغییرات ذخیره شد');start(null);load();
  }catch(e){setNotice(e.message)}finally{setBusy(false)}};
  const archive=async row=>{if(!confirm('این دسته‌بندی غیرفعال شود؟'))return;try{await api('/admin/content/categories/'+row.id,{method:'DELETE'});load();setNotice('دسته‌بندی غیرفعال شد')}catch(e){setNotice(e.message)}};
  const saveText=async row=>{try{await api('/admin/content/texts',{method:'PUT',body:JSON.stringify(row)});setNotice('متن ذخیره شد')}catch(e){setNotice(e.message)}};
  const upload=async e=>{const file=e.target.files?.[0];if(!file)return;const data=new FormData();data.append('file',file);try{const token=localStorage.getItem('access_token');const res=await fetch('/api/v1/admin/content/media',{method:'POST',headers:token?{Authorization:'Bearer '+token}:{},body:data});const result=await res.json();if(!res.ok)throw new Error(result.detail||'خطا در بارگذاری');setNotice('تصویر بارگذاری شد: '+result.url);await navigator.clipboard?.writeText(location.origin+result.url)}catch(err){setNotice(err.message)}};
- const titles={catalog:'مدیریت کامل کاتالوگ قطعات',categories:'مدیریت دسته‌بندی‌ها',brands:'برندهای قطعات',vehicles:'مدیریت خودروها',texts:'ویرایش متون سایت',media:'کتابخانه تصاویر'};
+ const titles={catalog:'مدیریت کامل کاتالوگ قطعات',categories:'مدیریت دسته‌بندی‌ها',brands:'مدیریت برندهای قطعات',vehicles:'مدیریت خودروها',texts:'ویرایش متون سایت',media:'کتابخانه تصاویر'};
  return <div className="table-card admin-content-manager" dir="rtl">
   <div className="dash-card-head"><h3>{titles[section]}</h3><span className="live-pill">{rows.length} رکورد</span></div>
   {notice&&<p className="panel-note">{notice}</p>}
