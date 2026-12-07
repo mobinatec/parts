@@ -957,13 +957,15 @@ footer{font-size:16px}
 }
 
 
-/* Keep admin navigation and content beneath the main site header. */
+/* Keep the two admin header sections above all other page layers. */
 .role-panel {
-  z-index: 30 !important;
+  z-index: auto !important;
 }
-.role-panel .role-sticky-sections,
+.role-panel .role-sticky-sections {
+  z-index: 1000 !important;
+}
 .role-panel .role-layout,
 .role-panel .role-layout > aside,
 .role-panel .role-content {
-  z-index: 31 !important;
+  z-index: 1 !important;
 }
