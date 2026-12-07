@@ -1,0 +1,21 @@
+from fastapi import APIRouter
+from .auth import router as auth
+from .parts import router as parts
+from .vehicles import router as vehicles
+from .suppliers import router as suppliers
+from .rfq import router as rfq
+from .orders import router as orders
+from .favorites import router as favorites
+from .users import router as users
+from .admin import router as admin
+from .messages import router as messages
+from .notifications import router as notifications
+from .supplier_memory import router as supplier_memory
+from .sms import router as sms
+from .taxonomy import router as taxonomy
+api_router=APIRouter(prefix='/api/v1')
+api_router.include_router(auth);api_router.include_router(parts);api_router.include_router(vehicles);api_router.include_router(suppliers);api_router.include_router(rfq);api_router.include_router(orders);api_router.include_router(favorites);api_router.include_router(users);api_router.include_router(admin);api_router.include_router(messages);api_router.include_router(notifications);api_router.include_router(supplier_memory);api_router.include_router(sms)
+@api_router.get('/health',tags=['System'])
+async def health_check():return {'status':'ok','service':'auto-parts-platform','version':'4.1.0'}
+
+api_router.include_router(taxonomy)

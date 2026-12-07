@@ -1,0 +1,34 @@
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+.idea/
+.vscode/
+*.log
+.env.production
+
+# Secrets and local configuration
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Local databases and backups
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.bak
+backups/
+
+# Editor and deployment backups
+*.backup
+*.backup-*
+*.before-*
+/main.jsx

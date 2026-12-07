@@ -1,0 +1,38 @@
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from ..db import get_db
+from ..models import User, AuditLog
+from ..schemas import RegisterIn, LoginIn, RefreshIn, TokenOut, UserOut, RoleRegisterOut
+from ..core.security import hash_password, verify_password, make_access, make_refresh, decode_refresh
+from ..core.rate_limit import check_limit
+from ..core.deps import current_user
+router=APIRouter(prefix='/auth',tags=['Authentication'])
+ROLES={'CUSTOMER':'مشتری','SUPPLIER':'تأمین‌کننده','SUPPLIER_ADMIN':'مدیر تأمین‌کننده','STAFF':'کارشناس','ADMIN':'مدیر سیستم','SUPER_ADMIN':'مدیر ارشد'}
+@router.get('/roles',response_model=list[RoleRegisterOut])
+async def roles():
+    return [{'role':k,'label':v,'description':('حساب خرید و استعلام قطعات' if k=='CUSTOMER' else 'حساب حرفه‌ای تامین و فروش قطعات' if k=='SUPPLIER' else 'مدیریت شرکت و کارکنان تامین‌کننده' if k=='SUPPLIER_ADMIN' else 'عملیات و پشتیبانی داخلی' if k=='STAFF' else 'مدیریت پلتفرم' if k=='ADMIN' else 'کنترل کامل سیستم')} for k,v in ROLES.items() if k in ('CUSTOMER','SUPPLIER')]
+@router.post('/register',response_model=TokenOut)
+async def register(data:RegisterIn,request:Request,db:AsyncSession=Depends(get_db)):
+    await check_limit(request,'register',10,60)
+    if await db.scalar(select(User).where(User.phone==data.phone)): raise HTTPException(409,'این شماره قبلاً ثبت شده است')
+    role=data.role if data.role in ('CUSTOMER','SUPPLIER') else 'CUSTOMER'
+    u=User(phone=data.phone.strip(),full_name=data.full_name.strip(),password_hash=hash_password(data.password),role=role);db.add(u);await db.flush()
+    db.add(AuditLog(user_id=u.id,action='REGISTER',resource='USER',ip=request.client.host if request.client else '',user_agent=request.headers.get('user-agent','')));await db.commit()
+    return TokenOut(access_token=make_access(str(u.id),u.role),refresh_token=make_refresh(str(u.id)))
+@router.post('/login',response_model=TokenOut)
+async def login(data:LoginIn,request:Request,db:AsyncSession=Depends(get_db)):
+    await check_limit(request,'login',20,60);u=await db.scalar(select(User).where(User.phone==data.phone.strip()))
+    if not u or not verify_password(data.password,u.password_hash):raise HTTPException(401,'شماره موبایل یا رمز عبور صحیح نیست')
+    return TokenOut(access_token=make_access(str(u.id),u.role),refresh_token=make_refresh(str(u.id)))
+@router.post('/refresh',response_model=TokenOut)
+async def refresh(data:RefreshIn,db:AsyncSession=Depends(get_db)):
+    try:p=decode_refresh(data.refresh_token)
+    except Exception:raise HTTPException(401,'Refresh token نامعتبر یا منقضی شده است')
+    u=await db.scalar(select(User).where(User.id==int(p['sub']),User.is_active==True))
+    if not u:raise HTTPException(401,'کاربر فعال نیست')
+    return TokenOut(access_token=make_access(str(u.id),u.role),refresh_token=make_refresh(str(u.id)))
+@router.get('/me',response_model=UserOut)
+async def me(user=Depends(current_user)):return user
+@router.post('/logout')
+async def logout():return {'ok':True,'message':'خروج انجام شد'}

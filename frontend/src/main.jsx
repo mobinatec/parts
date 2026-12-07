@@ -1,0 +1,284 @@
+import React,{useEffect,useMemo,useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import * as I from 'lucide-react';
+import './style.css';
+const API='/api/v1';
+const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان';
+const partsFallback=[];
+const suppliersFallback=[];
+async function api(path,opts={}){const token=localStorage.getItem('access_token');const headers={'Content-Type':'application/json',...(opts.headers||{})};if(token)headers.Authorization=`Bearer ${token}`;let r=await fetch(API+path,{...opts,headers});if(!r.ok){let e='خطای سرور';try{const j=await r.json();e=j.detail||e}catch{}throw new Error(e)}return r.status===204?null:r.json()}
+const roleMeta={CUSTOMER:{label:'مشتری',icon:I.UserRound,color:'customer'},SUPPLIER:{label:'تأمین‌کننده',icon:I.Store,color:'supplier'},SUPPLIER_ADMIN:{label:'مدیر تأمین‌کننده',icon:I.BriefcaseBusiness,color:'supplier'},STAFF:{label:'کارشناس عملیات',icon:I.Headset,color:'staff'},ADMIN:{label:'مدیر سیستم',icon:I.ShieldCheck,color:'admin'},SUPER_ADMIN:{label:'مدیر ارشد',icon:I.Crown,color:'admin'}};
+function routeFromHash(){if(typeof window==='undefined')return 'home';const h=window.location.hash.replace(/^#\/?/,'');return h||'home'}
+function App(){const [page,setPage]=useState(routeFromHash()),[parts,setParts]=useState(partsFallback),[vehicles,setVehicles]=useState([]),[suppliers,setSuppliers]=useState(suppliersFallback),[q,setQ]=useState(''),[cat,setCat]=useState('همه'),[brand,setBrand]=useState('همه'),[categories,setCategories]=useState([]),[brands,setBrands]=useState([]),[user,setUser]=useState(null),[modal,setModal]=useState(null),[active,setActive]=useState(null),[toast,setToast]=useState(''),[compare,setCompare]=useState([]),[favorites,setFavorites]=useState(JSON.parse(localStorage.getItem('favorites')||'[]')),[messages,setMessages]=useState([]),[unread,setUnread]=useState(0),[notifications,setNotifications]=useState([]),[nUnread,setNUnread]=useState(0),[dashboard,setDashboard]=useState(null),[mobile,setMobile]=useState(false);
+useEffect(()=>{api('/parts').then(x=>x?.length&&setParts(x)).catch(()=>{});api('/suppliers').then(x=>x?.length&&setSuppliers(x)).catch(()=>{});api('/vehicles').then(x=>Array.isArray(x)&&setVehicles(x)).catch(()=>{});api('/categories').then(x=>Array.isArray(x)&&setCategories(x)).catch(()=>{});api('/brands').then(x=>Array.isArray(x)&&setBrands(x)).catch(()=>{});api('/auth/me').then(setUser).catch(()=>{});const onHash=()=>setPage(routeFromHash());window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash)},[]);
+useEffect(()=>{localStorage.setItem('favorites',JSON.stringify(favorites))},[favorites]);
+useEffect(()=>{if(!user)return;const tick=()=>{api('/messages/inbox').then(setMessages).catch(()=>{});api('/messages/unread-count').then(x=>setUnread(x.count)).catch(()=>{});api('/notifications').then(setNotifications).catch(()=>{});api('/notifications/unread-count').then(x=>setNUnread(x.count)).catch(()=>{})};tick();const id=setInterval(tick,5000);return()=>clearInterval(id)},[user]);
+useEffect(()=>{if(toast){const t=setTimeout(()=>setToast(''),3500);return()=>clearTimeout(t)}},[toast]);
+const cats=['همه',...categories.map(x=>x.name)];const brandNames=['همه',...brands.map(x=>x.name)];const filtered=useMemo(()=>parts.filter(p=>(!q||`${p.name} ${p.oem} ${p.brand}`.toLowerCase().includes(q.toLowerCase()))&&(cat==='همه'||p.category===cat)&&(brand==='همه'||p.brand===brand)),[parts,q,cat,brand]);
+const go=p=>{if(typeof window!=='undefined'){const hash='#/'+p; if(window.location.hash!==hash)window.location.hash=hash; else setPage(p)}else setPage(p);setMobile(false);window.scrollTo({top:0,behavior:'smooth'});if(p==='dashboard'&&user)api('/users/dashboard').then(setDashboard).catch(()=>{})};
+const logout=async()=>{try{await api('/auth/logout',{method:'POST'})}catch{}localStorage.removeItem('access_token');localStorage.removeItem('refresh_token');setUser(null);setDashboard(null);setPage('home');setToast('با موفقیت خارج شدید')};
+const authSuccess=u=>{setUser(u);setModal(null);setToast('ورود با موفقیت انجام شد');const target=u.role==='CUSTOMER'?'dashboard':u.role.includes('SUPPLIER')?'supplier:overview':u.role==='STAFF'?'staff:overview':'admin:overview';go(target)};
+const toggleFav=id=>setFavorites(x=>x.includes(id)?x.filter(v=>v!==id):[...x,id]);
+const toggleCompare=id=>setCompare(x=>x.includes(id)?x.filter(v=>v!==id):x.length>=3?(setToast('حداکثر ۳ قطعه قابل مقایسه است'),x):[...x,id]);
+const sendNewMessage=(recipient,subject='گفتگوی جدید')=>{if(!user){setToast('برای ارسال پیام وارد حساب شوید');setModal('auth');return}setActive({recipient_user_id:recipient,subject});setModal('message')};
+return <div className="app"><Header page={page} go={go} q={q} setQ={setQ} user={user} logout={logout} onAuth={()=>setModal('auth')} unread={unread} nUnread={nUnread} mobile={mobile} setMobile={setMobile}/>
+{page==='home'&&<Home go={go} parts={parts} suppliers={suppliers} vehicles={vehicles} q={q} setQ={setQ} cats={cats} setCat={setCat} open={p=>{setActive(p);setModal('part')}}/>}
+{page==='catalog'&&<Catalog parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} open={p=>{setActive(p);setModal('part')}}/>}
+{page==='suppliers'&&<Suppliers suppliers={suppliers} send={sendNewMessage}/>}
+{page==='dashboard'&&<Dashboard user={user} data={dashboard} go={go} setModal={setModal} unread={unread} nUnread={nUnread}/>}
+{page==='messages'&&<Messages messages={messages} setMessages={setMessages} user={user} setToast={setToast}/>}
+{page==='notifications'&&<Notifications data={notifications} setNotifications={setNotifications}/>}
+{page==='orders'&&<SimplePage title="سفارش‌های من" icon={I.ShoppingBag} text="مدیریت سفارش‌ها، وضعیت پرداخت و رهگیری ارسال در این بخش قرار دارد."/>}
+{page==='rfqs'&&<SimplePage title="استعلام قیمت" icon={I.FileSearch} text="تمام درخواست‌های استعلام و پیشنهادهای تأمین‌کنندگان در این بخش مدیریت می‌شوند."/>}
+{page.startsWith('admin:')&&<RoleGuard user={user} roles={['ADMIN','SUPER_ADMIN']}><RolePanel role={user?.role} go={go} page={page}/></RoleGuard>}
+{page.startsWith('supplier:')&&<RoleGuard user={user} roles={['SUPPLIER','SUPPLIER_ADMIN']}><RolePanel role={user?.role} go={go} page={page}/></RoleGuard>}
+{page.startsWith('staff:')&&<RoleGuard user={user} roles={['STAFF']}><RolePanel role='STAFF' go={go} page={page}/></RoleGuard>}
+<Footer go={go}/>{compare.length>0&&<CompareBar count={compare.length} clear={()=>setCompare([])} onOpen={()=>setModal('compare')}/>}
+{modal==='auth'&&<AuthModal close={()=>setModal(null)} success={authSuccess}/>} {modal==='part'&&<PartModal part={active} close={()=>setModal(null)} onRfq={()=>{if(!user){setModal('auth')}else setModal('rfq')}}/>} {modal==='rfq'&&<RFQModal part={active} close={()=>setModal(null)} setToast={setToast}/>} {modal==='compare'&&<CompareModal parts={parts} ids={compare} close={()=>setModal(null)}/>} {modal==='message'&&<MessageModal data={active} close={()=>setModal(null)} setToast={setToast}/>} {toast&&<div className="toast"><I.CheckCircle2/> {toast}</div>}
+</div>}
+function RoleGuard({user,roles,children}){if(!user)return <main className="container page"><div className="empty-page"><span><I.LockKeyhole/></span><h1>ورود به پنل</h1><p>برای مشاهده این بخش ابتدا وارد حساب کاربری شوید.</p></div></main>;if(!roles.includes(user.role))return <main className="container page"><div className="empty-page"><span><I.ShieldX/></span><h1>دسترسی غیرمجاز</h1><p>این بخش برای نقش «{roleMeta[user.role]?.label||user.role}» در دسترس نیست.</p></div></main>;return children}
+function Header({page,go,q,setQ,user,logout,onAuth,unread,nUnread,mobile,setMobile}){const meta=user?roleMeta[user.role]:null;const Icon=meta?.icon||I.UserRound;return <header className="header"><div className="container nav"><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>قطعه‌یار</b><small>SMART SOURCING</small></span></button><nav className={mobile?'open':''}><button className={page==='home'?'active':''} onClick={()=>go('home')}>خانه</button><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button onClick={()=>go('rfqs')}>استعلام‌ها</button>{user&&<button onClick={()=>go('messages')}>پیام‌ها {unread>0&&<b className="nav-badge">{unread}</b>}</button>}</nav><div className="nav-actions"><div className="nav-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="جستجوی نام، OEM یا برند..."/></div>{user?<><button className="icon-btn" onClick={()=>go('notifications')}><I.Bell/>{nUnread>0&&<b className="dot">{nUnread}</b>}</button><div className="user-menu"><button className="user-btn" onClick={()=>go(user.role==='CUSTOMER'?'dashboard':user.role.includes('SUPPLIER')?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview')}><span className={'avatar '+meta.color}><Icon size={18}/></span><span className="user-name">{user.full_name}</span><small>{meta.label}</small></button><div className="user-pop"><button onClick={()=>go(user?.role==='CUSTOMER'?'dashboard':user?.role?.includes('SUPPLIER')?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview')}><I.LayoutDashboard/>پنل کاربری</button>{user.role.includes('SUPPLIER')&&<button onClick={()=>go('supplier:overview')}><I.Store/>پنل تأمین‌کننده</button>}{['ADMIN','SUPER_ADMIN'].includes(user.role)&&<button onClick={()=>go('admin:overview')}><I.ShieldCheck/>پنل مدیریتی</button>}<button onClick={()=>go('messages')}><I.Mail/>صندوق پیام</button><button onClick={logout} className="danger"><I.LogOut/>خروج</button></div></div></>:<button className="login" onClick={onAuth}><I.UserRound/>ورود / ثبت‌نام</button>}<button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<I.X/>:<I.Menu/>}</button></div></div></header>}
+function Home({go,parts,suppliers,vehicles=[],open,q,setQ,cats,setCat}) {
+const iranianBrands = ['ایران خودرو','سایپا','پارس خودرو'];
+const featuredVehicles = [
+  ...vehicles.filter(v=>iranianBrands.includes(v.brand)).slice(0,8),
+  ...vehicles.filter(v=>!iranianBrands.includes(v.brand)).slice(0,10)
+];
+const vehiclePhoto = v => '/images/vehicles/car-placeholder.svg';
+const categoryImages = [
+"https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=700&q=85",
+"https://images.unsplash.com/photo-1487754180451-c456f2e6c6e1?w=700&q=85",
+"https://images.unsplash.com/photo-1489824904134-891ab64532f1?w=700&q=85",
+"https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=700&q=85",
+"https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=700&q=85",
+"https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?w=700&q=85",
+"https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=700&q=85",
+"https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=700&q=85"
+];
+const categoryIcons = [I.Settings,I.Disc3,I.Zap,I.CarFront];
+return <>
+<section className="hero hero-new">
+ <div className="container hero-grid">
+  <div className="hero-copy">
+   <span className="eyebrow">SMART AUTOMOTIVE SOURCING</span>
+   <h1>قطعه مناسب خودرویتان را<br/><em>هوشمندانه</em> پیدا کنید.</h1>
+   <p>جستجوی قطعات بر اساس نام، کد OEM و برند؛ ارتباط مستقیم با شبکه تأمین‌کنندگان قطعات خودرو.</p>
+   <div className="hero-search">
+    <I.Search/>
+    <input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="نام قطعه یا کد OEM را وارد کنید..."/>
+    <button onClick={()=>go('catalog')}>جستجوی قطعه</button>
+   </div>
+   <div className="trust-row">
+    <span><I.ShieldCheck/> اطلاعات قابل بررسی</span>
+    <span><I.BadgeCheck/> جستجوی کد OEM</span>
+    <span><I.MessageCircle/> ارتباط با تأمین‌کننده</span>
+   </div>
+  </div>
+  <div className="hero-visual hero-photo">
+   <div className="hero-photo-caption"><span>قطعه‌یار</span><b>تأمین هوشمند قطعات خودرو</b></div>
+  </div>
+ </div>
+</section>
+<section className="section vehicle-gallery-section">
+ <div className="container">
+  <SectionHead eyebrow="VEHICLE COLLECTION" title="خودروهای ایرانی و خارجی" action="مشاهده کاتالوگ قطعات" onClick={()=>go('catalog')}/>
+  <p className="vehicle-gallery-intro">مدل خودروی موردنظر خود را در میان خودروهای ثبت‌شده در سامانه پیدا کنید.</p>
+  {featuredVehicles.length>0?<div className="vehicle-gallery-grid">
+   {featuredVehicles.map(v=><article className="vehicle-gallery-card" key={v.id}>
+    <div className="vehicle-gallery-photo">
+     <img src={vehiclePhoto(v)} alt={'تصویر نمایشی خودروی '+v.model} loading="lazy"/>
+     <span>{iranianBrands.includes(v.brand)?'خودروهای ایرانی':'خودروهای خارجی'}</span>
+    </div>
+    <div className="vehicle-gallery-info">
+     <small>{v.brand}</small>
+     <b>{v.model}</b>
+     <span>{v.model_latin || v.brand_latin || ''}</span>
+    </div>
+   </article>)}
+  </div>:<Empty title="خودروها در حال بارگذاری هستند" text="فهرست خودروها از بانک اطلاعاتی دریافت می‌شود."/>}
+  <p className="vehicle-gallery-note">توجه: تصاویر برای معرفی بصری هستند و ممکن است دقیقاً متعلق به تیپ یا سال ساخت مدل نمایش‌داده‌شده نباشند.</p>
+ </div>
+</section>
+<section className="section category-section">
+ <div className="container">
+  <SectionHead eyebrow="EXPLORE CATEGORIES" title="دسته‌بندی قطعات" action="مشاهده همه" onClick={()=>go('catalog')}/>
+  <div className="home-categories">
+   {cats.filter(c=>c!=='همه').slice(0,8).map((c,i)=>{
+    const Icon=categoryIcons[i%categoryIcons.length];
+    return <button className="home-category" key={c} onClick={()=>{setQ('');setCat(c);go('catalog')}}>
+     <span className="category-photo" style={{backgroundImage:`url(${categoryImages[i]})`}}/>
+     <span className="category-icon"><Icon/></span>
+     <b>{c}</b><small>مشاهده قطعات <I.ArrowLeft/></small>
+    </button>
+   })}
+  </div>
+ </div>
+</section>
+<section className="section">
+ <div className="container">
+  <SectionHead eyebrow="PART CATALOG" title="قطعات موجود در کاتالوگ" action="مشاهده کاتالوگ" onClick={()=>go('catalog')}/>
+  {parts.length>0?<div className="product-grid">{parts.slice(0,4).map(p=><ProductCard key={p.id} p={p} open={open}/>)}</div>:<Empty title="هنوز قطعه‌ای ثبت نشده است" text="به‌محض ثبت قطعات در سامانه، محصولات این بخش نمایش داده می‌شوند."/>}
+ </div>
+</section>
+<section className="section soft">
+ <div className="container">
+  <SectionHead eyebrow="SUPPLY NETWORK" title="شبکه تأمین‌کنندگان" action="مشاهده تأمین‌کنندگان" onClick={()=>go('suppliers')}/>
+  {suppliers.length>0?<div className="supplier-grid">{suppliers.slice(0,3).map(s=><SupplierCard key={s.id} s={s} send={()=>{}}/>)}</div>:<Empty title="تأمین‌کننده‌ای برای نمایش وجود ندارد" text="اطلاعات تأمین‌کنندگان پس از ثبت در سامانه نمایش داده می‌شود."/>}
+ </div>
+</section>
+</>;
+}
+function Stat({n,t}){return <div className="stat"><b>{n}</b><span>{t}</span></div>};function SectionHead({eyebrow,title,action,onClick}){return <div className="section-head"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div><button onClick={onClick}>{action}<I.ArrowLeft/></button></div>}
+
+function partImage(category='') {
+ return '/images/vehicles/part-placeholder.svg';
+}
+
+function ProductCard({p,open,fav,toggleFav,compare,toggleCompare}){
+  const demo = String(p.oem || '').startsWith('DEMO-');
+  return <article className="product-card">
+    <div className="product-image" style={{backgroundImage:`linear-gradient(0deg,rgba(8,20,36,.42),rgba(8,20,36,.02)),url(${partImage(p.category)})`}}>
+      <span>{p.category}</span>{demo&&<b className="demo-label">نمونه نمایشی</b>}
+    </div>
+    <div className="product-body">
+      <div className="product-brand">{p.brand} <span>OEM</span></div>
+      <h3>{p.name}</h3><code>{p.oem}</code><p>{p.description}</p>
+      <div className="product-meta">
+        {demo?<span>موجودی: اطلاعات نمایشی</span>:<span><I.Package/> موجودی {p.stock}</span>}
+        {!demo&&<span><I.ShieldCheck/> {p.warranty}</span>}
+      </div>
+      <div className="product-foot">
+        <strong>{demo?'قیمت نمایشی':money(p.price)}</strong>
+        <button onClick={()=>open(p)} className="primary small">جزئیات</button>
+      </div>
+    </div>
+  </article>;
+}
+function Catalog({parts,cats,cat,setCat,brands,brand,setBrand,q,setQ,favorites,toggleFav,compare,toggleCompare,open}){return <main className="container page"><div className="page-hero"><div><span className="eyebrow">PART CATALOG</span><h1>کاتالوگ قطعات</h1><p>قطعه را با نام، کد OEM، دسته‌بندی یا برند سازنده پیدا کنید.</p></div><div className="big-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="جستجوی نام قطعه یا کد OEM..."/></div></div><div className="filter-group"><b>دسته‌بندی قطعه</b><div className="chips">{cats.map(c=><button className={cat===c?'selected':''} onClick={()=>setCat(c)} key={c}>{c}</button>)}</div></div><div className="filter-group"><b>برند سازنده</b><div className="chips">{brands.map(b=><button className={brand===b?'selected':''} onClick={()=>setBrand(b)} key={b}>{b}</button>)}</div></div><div className="product-grid">{parts.map(p=><div key={p.id} className="product-wrap"><ProductCard p={p} open={open}/><div className="card-tools"><button onClick={()=>toggleFav(p.id)}><I.Heart fill={favorites.includes(p.id)?'currentColor':'none'}/> {favorites.includes(p.id)?'محبوب':'علاقه‌مندی'}</button><button onClick={()=>toggleCompare(p.id)}><I.GitCompare/> {compare.includes(p.id)?'در مقایسه':'مقایسه'}</button></div></div>)}</div>{!parts.length&&<Empty title="قطعه‌ای پیدا نشد" text="فیلترها یا عبارت جستجو را تغییر دهید."/>}</main>}
+function Suppliers({suppliers,send}){return <main className="container page"><div className="page-hero"><div><span className="eyebrow">SUPPLIER NETWORK</span><h1>تأمین‌کنندگان</h1><p>تأمین‌کننده را بر اساس احراز هویت، شهر، امتیاز و زمان تحویل بررسی کنید.</p></div><div className="network-card"><I.ShieldCheck/><b>شبکه احراز‌شده</b><span>کنترل هویت و عملکرد</span></div></div><div className="supplier-grid">{suppliers.map(s=><SupplierCard key={s.id} s={s} send={()=>send(s.owner_user_id,'گفتگو درباره تامین قطعات')}/>)}</div></main>}
+function SupplierCard({s,send}){
+  const demo = String(s.description || '').includes('نمونه نمایشی');
+  return <article className="supplier-card">
+    <div className="supplier-avatar"><I.Store/></div>
+    <div className="supplier-main">
+      <div className="supplier-title"><h3>{s.name}</h3>
+        {!demo&&s.verified&&<span><I.BadgeCheck/> احراز شده</span>}
+        {demo&&<b className="demo-label">نمونه نمایشی</b>}
+      </div>
+      <p>{s.description}</p>
+      <div className="supplier-meta">
+        <span><I.MapPin/> {s.city}</span>
+        {!demo&&<><span><I.Star/> {s.rating}</span><span><I.Truck/> {s.delivery_days} روز</span></>}
+      </div>
+      <div className="supplier-actions">
+        <button className="primary" onClick={send} disabled={demo||!s.owner_user_id}>
+          <I.MessageCircle/> {demo?'تأمین‌کننده آزمایشی':s.owner_user_id?'پیام مستقیم':'پیام در دسترس نیست'}
+        </button>
+        <button disabled={demo}>{demo?'تماس غیرفعال':<><I.Phone/> تماس</>}</button>
+      </div>
+    </div>
+  </article>;
+}
+function Dashboard({user,data,go,setModal,unread,nUnread}){if(!user)return <Empty title="ورود لازم است" text="برای مشاهده پنل کاربری وارد حساب شوید."/>;const m=roleMeta[user.role]||roleMeta.CUSTOMER;return <main className="container page dashboard"><div className="dash-hero"><div className="profile"><div className={'profile-avatar '+m.color}><m.icon size={30}/></div><div><span className="eyebrow">MY WORKSPACE</span><h1>سلام، {user.full_name}</h1><p>{m.label} • {user.phone}</p></div></div><button className="primary" onClick={()=>go('messages')}><I.MessageCircle/> صندوق پیام {unread>0&&<b>{unread}</b>}</button></div><div className="kpi-grid"><Kpi icon={I.FileSearch} title="استعلام‌ها" value={data?.rfqs??'—'}/><Kpi icon={I.ShoppingBag} title="سفارش‌ها" value={data?.orders??'—'}/><Kpi icon={I.Heart} title="علاقه‌مندی" value={data?.favorites??'—'}/><Kpi icon={I.Bell} title="اعلان جدید" value={nUnread}/></div><div className="dash-grid"><div className="dash-card"><div className="dash-card-head"><h3>دسترسی سریع</h3><I.Zap/></div><div className="quick-grid"><Quick icon={I.Search} t="جستجوی قطعه" onClick={()=>go('catalog')}/><Quick icon={I.FilePlus2} t="ثبت استعلام" onClick={()=>go('rfqs')}/><Quick icon={I.MessageCircle} t="پیام‌های من" onClick={()=>go('messages')}/><Quick icon={I.ShoppingBag} t="سفارش‌ها" onClick={()=>go('orders')}/></div></div><div className="dash-card"><div className="dash-card-head"><h3>امنیت حساب</h3><I.ShieldCheck/></div><div className="security-list"><span><I.CheckCircle2/> رمز عبور فعال</span><span><I.CheckCircle2/> نشست امن</span><span><I.MessageSquareLock/> هشدار پیام و اعلان فعال</span></div></div></div></main>}
+function Kpi({icon:Icon,title,value}){return <div className="kpi"><span><Icon/></span><div><small>{title}</small><b>{value}</b></div></div>};function Quick({icon:Icon,t,onClick,href}){return href?<a href={href}><span><Icon/></span><b>{t}</b><I.ArrowLeft/></a>:<button onClick={onClick}><span><Icon/></span><b>{t}</b><I.ArrowLeft/></button>}
+function RolePanel({role,go,page}){
+ const m=roleMeta[role]||roleMeta.ADMIN;
+ const isSup=role==='SUPPLIER'||role==='SUPPLIER_ADMIN';
+ const isStaff=role==='STAFF';
+ const prefix=isSup?'supplier':isStaff?'staff':'admin';
+ const active=page.split(':')[1]||'overview';
+ const items=isSup?[
+  ['داشبورد تأمین‌کننده',I.LayoutDashboard,'overview'],['محصولات من',I.Package,'catalog'],['RFQهای دریافتی',I.FileSearch,'rfqs'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications'],['پروفایل شرکت',I.Building2,'profile']
+ ]:isStaff?[
+  ['داشبورد عملیات',I.LayoutDashboard,'overview'],['RFQ و استعلام‌ها',I.FileSearch,'rfqs'],['سفارش‌ها',I.ShoppingBag,'orders'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications']
+ ]:[
+  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['کاتالوگ و قطعات',I.Package,'catalog'],['RFQ و Quote',I.FileSearch,'rfqs'],['سفارش و پرداخت',I.ShoppingBag,'orders'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
+ ];
+ const [stats,setStats]=useState(null),[data,setData]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState('');
+ useEffect(()=>{
+   let alive=true; setLoading(true); setError(''); setData([]);
+   const load=async()=>{
+    try{
+     if(active==='overview') { const r=await api('/admin/overview'); if(alive)setStats(r); }
+     else if(active==='users'&&prefix==='admin') { const r=await api('/admin/users'); if(alive)setData(r); }
+     else if(active==='suppliers') { const r=await api('/suppliers'); if(alive)setData(r); }
+     else if(active==='catalog') { const r=await api('/parts'); if(alive)setData(r); }
+     else if(active==='rfqs') { const r=prefix==='admin'?await api('/admin/rfqs'):await api('/rfqs/mine'); if(alive)setData(r); }
+     else if(active==='orders') { const r=prefix==='admin'?await api('/admin/orders'):await api('/orders/mine'); if(alive)setData(r); }
+     else if(active==='audit'&&prefix==='admin') { const r=await api('/admin/audit'); if(alive)setData(r); }
+    }catch(e){
+      if(!alive)return;
+      setError(e.message||'اتصال به سرور برقرار نشد');
+
+
+    }finally{if(alive)setLoading(false)}
+   };
+   load(); return()=>{alive=false};
+ },[active,prefix]);
+ const counts=stats||{};
+ const cards=isSup?[['RFQ فعال',counts.rfqs??'—',I.FileSearch],['سفارش فعال',counts.orders??'—',I.ShoppingBag],['پیام','صندوق',I.MessageCircle],['اعلان','مرکز',I.Bell]]:isStaff?[['RFQ فعال',counts.rfqs??'—',I.FileSearch],['سفارش فعال',counts.orders??'—',I.ShoppingBag],['پیام','صندوق',I.MessageCircle],['اعلان','مرکز',I.Bell]]:[['کاربران',counts.users??'—',I.Users],['تأمین‌کنندگان',counts.suppliers??'—',I.Store],['RFQ',counts.rfqs??'—',I.FileSearch],['سفارش',counts.orders??'—',I.ShoppingBag]];
+ const routeFor=target=>target==='messages'?'messages':target==='notifications'?'notifications':prefix+':'+target;
+ const title=items.find(x=>x[2]===active)?.[0]||items[0][0];
+ const action=label=>{if(typeof window!=='undefined')window.alert(label+' در نسخه فعلی آماده اتصال به API عملیاتی است.')};
+ return <main className="container page role-panel">
+  <div className="role-hero">
+   <div className={'role-icon '+m.color}><m.icon/></div>
+   <div><span className="eyebrow">{isSup?'SUPPLIER CONTROL CENTER':isStaff?'OPERATIONS CONTROL CENTER':'ADMIN CONTROL CENTER'}</span><h1>{m.label}</h1><p>پنل اختصاصی این نقش؛ دسترسی‌ها در Backend نیز با RBAC کنترل می‌شوند.</p></div>
+   <span className="role-chip">RBAC • {role}</span>
+  </div>
+  <div className="workspace-toolbar">
+   <a className="toolbar-btn" href="/" target="_blank" rel="noopener noreferrer"><I.ExternalLink/> مشاهده سایت در تب جدید</a>
+   <a className="toolbar-btn" href={"#/"+prefix+":overview"}><I.LayoutDashboard/> داشبورد</a>
+   <a className="toolbar-btn" href="#/home"><I.Home/> بازگشت به سایت</a>
+  </div>
+  <div className="role-layout">
+   <aside>{items.map(([t,Icon,target])=><a href={"#/"+routeFor(target)} className={active===target?'selected':''} key={t}><Icon/>{t}<I.ChevronLeft/></a>)}</aside>
+   <section className="role-content">
+    <div className="role-top"><div><span className="eyebrow">{prefix.toUpperCase()} / WORKSPACE</span><h2>{title}</h2></div><span className="live-pill"><i/> LIVE</span></div>
+    {error&&<div className="panel-warning"><I.Info/> داده زنده بارگذاری نشد؛ اطلاعات نمایشی فعال است.</div>}
+    {loading&&<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال بارگذاری...</div>}
+    {!loading&&active==='overview'&&<><div className="admin-kpis">{cards.map(([t,v,Icon])=><Kpi key={t} icon={Icon} title={t} value={v}/>)}</div><div className="table-card"><div className="dash-card-head"><h3>دسترسی سریع</h3><I.Activity/></div><div className="quick-grid"><Quick icon={I.FileSearch} t="استعلام‌ها" href={"#/"+routeFor('rfqs')}/><Quick icon={I.ShoppingBag} t="سفارش‌ها" href={"#/"+routeFor('orders')}/><Quick icon={I.MessageCircle} t="صندوق پیام" href="#/messages"/><Quick icon={I.Bell} t="اعلان‌ها" href="#/notifications"/></div></div></>}
+    {!loading&&active==='users'&&prefix==='admin'&&<AdminTable title="کاربران سیستم" columns={['شناسه','نام','موبایل','نقش','وضعیت','عملیات']} rows={data.map(x=>[x.id,x.full_name,x.phone,x.role,x.is_active?'فعال':'غیرفعال',<button type="button" className="table-action" onClick={()=>action('ویرایش کاربر')}>ویرایش</button>])}/>}
+    {!loading&&active==='suppliers'&&<AdminTable title="شبکه تأمین‌کنندگان" columns={['شناسه','نام','شهر','احراز','امتیاز','تحویل','عملیات']} rows={data.map(x=>[x.id,x.name,x.city,x.verified?'احراز شده':'در انتظار',x.rating,x.delivery_days+' روز',<button type="button" className="table-action" onClick={()=>action('مدیریت تأمین‌کننده')}>مدیریت</button>])}/>}
+    {!loading&&active==='catalog'&&<AdminTable title="کاتالوگ قطعات" columns={['شناسه','قطعه','OEM','دسته','برند','موجودی','قیمت','عملیات']} rows={data.map(x=>[x.id,x.name,x.oem,x.category,x.brand,x.stock,money(x.price),<button type="button" className="table-action" onClick={()=>action('ویرایش قطعه')}>ویرایش</button>])}/>}
+    {!loading&&active==='rfqs'&&<AdminTable title="RFQ و استعلام‌ها" columns={['شناسه','قطعه','تعداد','وضعیت','تاریخ','عملیات']} rows={data.map(x=>[x.id,x.part_name||x.part_id,x.quantity,x.status,x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—',<button type="button" className="table-action" onClick={()=>action('مشاهده RFQ')}>مشاهده</button>])}/>}
+    {!loading&&active==='orders'&&<AdminTable title="سفارش و پرداخت" columns={['شناسه','کاربر','مبلغ','وضعیت','پرداخت','تاریخ','عملیات']} rows={data.map(x=>[x.id,x.user_name||x.user_id,money(x.total),x.status,x.payment_status,x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—',<button type="button" className="table-action" onClick={()=>action('مشاهده سفارش')}>مشاهده</button>])}/>}
+    {!loading&&active==='notifications'&&<div className="table-card"><div className="dash-card-head"><h3>مرکز اعلان‌ها</h3><I.Bell/></div><p className="panel-note">اعلان‌ها در مرکز پیام پلتفرم مدیریت می‌شوند.</p><a className="primary" href="#/notifications"><I.Bell/> باز کردن اعلان‌ها</a></div>}
+    {!loading&&active==='audit'&&prefix==='admin'&&<AdminTable title="رویدادهای امنیتی و Audit Log" columns={['شناسه','کاربر','عملیات','منبع','IP','تاریخ']} rows={data.map(x=>[x.id,x.user_id||'سیستم',x.action,x.resource,x.ip||'—',x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—'])}/>}
+    {!loading&&active==='roles'&&<InfoPanel title="نقش‌ها و دسترسی‌ها" icon={I.KeyRound} items={['CUSTOMER — خرید، استعلام و پیام','SUPPLIER — مدیریت تأمین و پاسخ RFQ','SUPPLIER_ADMIN — مدیریت کامل شرکت تأمین‌کننده','STAFF — عملیات و پیگیری RFQ/Order','ADMIN — مدیریت پلتفرم','SUPER_ADMIN — کنترل کامل سیستم']}/>}
+    {!loading&&active==='reports'&&<InfoPanel title="گزارش‌های مدیریتی" icon={I.BarChart3} items={[`تعداد کاربران: ${counts.users??'—'}`,`تعداد تأمین‌کنندگان: ${counts.suppliers??'—'}`,`تعداد RFQ: ${counts.rfqs??'—'}`,`تعداد سفارش: ${counts.orders??'—'}`]}/>}
+    {!loading&&active==='profile'&&<InfoPanel title="پروفایل شرکت" icon={I.Building2} items={['اطلاعات شرکت تأمین‌کننده','اطلاعات تماس','وضعیت احراز هویت','تنظیمات همکاری']}/>}
+   </section>
+  </div>
+ </main>
+}
+function AdminTable({title,columns,rows}){return <div className="table-card admin-table-wrap"><div className="dash-card-head"><h3>{title}</h3><span className="live-pill">{new Intl.NumberFormat('fa-IR').format(rows.length)} رکورد</span></div>{rows.length?<div className="data-table"><table><thead><tr>{columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</tbody></table></div>:<div className="empty-mini">رکوردی برای نمایش وجود ندارد.</div>}</div>}
+function InfoPanel({title,icon:Icon,items}){return <div className="table-card info-panel"><span className="modal-icon"><Icon/></span><h3>{title}</h3><div className="info-items">{items.map((x,i)=><div key={i}><I.CheckCircle2/>{x}</div>)}</div></div>}
+
+function Messages({messages,setMessages,user,setToast}){const [selected,setSelected]=useState(messages[0]?.id),[rows,setRows]=useState([]),[body,setBody]=useState('');useEffect(()=>{if(!selected)return;api('/messages/conversations/'+selected).then(setRows).catch(()=>{})},[selected]);useEffect(()=>{if(!selected&&messages[0])setSelected(messages[0].id)},[messages,selected]);const send=async()=>{if(!body.trim())return;try{await api('/messages/conversations/'+selected+'/reply',{method:'POST',body:JSON.stringify({body})});setBody('');const r=await api('/messages/conversations/'+selected);setRows(r);api('/messages/inbox').then(setMessages)}catch(e){setToast(e.message)}};return <main className="container page inbox"><div className="page-title"><div><span className="eyebrow">INTERNAL MESSAGING</span><h1>صندوق پیام داخلی</h1><p>گفتگوی مستقیم بین مشتری، تأمین‌کننده، کارشناسان و مدیران.</p></div><span className="live-pill"><i/> LIVE</span></div><div className="inbox-layout"><aside className="conversation-list"><div className="inbox-head"><b>گفتگوها</b><span>{messages.length}</span></div>{messages.map(m=><button className={selected===m.id?'selected':''} key={m.id} onClick={()=>setSelected(m.id)}><div className="conv-avatar"><I.UserRound/></div><div><b>{m.other_user_name}</b><small>{m.subject}</small><p>{m.last_message}</p></div>{m.unread_count>0&&<em>{m.unread_count}</em>}</button>)}{!messages.length&&<div className="empty-mini">هنوز گفتگویی ندارید.</div>}</aside><section className="chat"><div className="chat-head"><div><span className="conv-avatar"><I.UserRound/></span><div><b>{messages.find(x=>x.id===selected)?.other_user_name||'گفتگو'}</b><small>{messages.find(x=>x.id===selected)?.subject||'انتخاب گفتگو'}</small></div></div><span className="online"><i/> ارتباط داخلی امن</span></div><div className="chat-body">{rows.map(r=><div key={r.id} className={'bubble '+(r.sender_id===user?.id?'mine':'')}><p>{r.body}</p><small>{new Date(r.created_at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}</small></div>)}{!rows.length&&<Empty title="گفتگو را انتخاب کنید" text="پیام‌ها و پاسخ‌ها اینجا نمایش داده می‌شوند."/>}</div><div className="composer"><textarea value={body} onChange={e=>setBody(e.target.value)} placeholder="پیام خود را بنویسید..." disabled={!selected}/><button className="primary" onClick={send} disabled={!selected}><I.Send/> ارسال</button></div></section></div></main>}
+function Notifications({data,setNotifications}){return <main className="container page"><div className="page-title"><div><span className="eyebrow">NOTIFICATION CENTER</span><h1>مرکز اعلان‌ها</h1><p>اعلان‌های سیستمی، پیام‌ها و وضعیت‌های مهم حساب.</p></div></div><div className="notification-list">{data.map(n=><article className={n.is_read?'read':''} key={n.id}><span><I.Bell/></span><div><b>{n.title}</b><p>{n.body}</p><small>{new Date(n.created_at).toLocaleString('fa-IR')}</small></div><button onClick={()=>api('/notifications/'+n.id+'/read',{method:'POST'}).then(()=>setNotifications(x=>x.map(a=>a.id===n.id?{...a,is_read:true}:a)))}>{n.is_read?'خوانده شد':'خوانده شد'}</button></article>)}{!data.length&&<Empty title="اعلانی نیست" text="وقتی پیام یا رویداد جدیدی داشته باشید اینجا نمایش داده می‌شود."/>}</div></main>}
+function AuthModal({close,success}){const [mode,setMode]=useState('login'),[role,setRole]=useState('CUSTOMER'),[form,setForm]=useState({phone:'',full_name:'',password:''}),[loading,setLoading]=useState(false),[err,setErr]=useState('');const submit=async e=>{e.preventDefault();setLoading(true);setErr('');try{const path=mode==='login'?'/auth/login':'/auth/register';const r=await api(path,{method:'POST',body:JSON.stringify(mode==='login'?{phone:form.phone,password:form.password}:{...form,role})});localStorage.setItem('access_token',r.access_token);localStorage.setItem('refresh_token',r.refresh_token);const u=await api('/auth/me');success(u)}catch(e){setErr(e.message)}finally{setLoading(false)}};return <Modal close={close}><div className="auth-modal"><div className="auth-side"><span className="brand-mark"><I.Cog/></span><span className="eyebrow">SMART PARTS ID</span><h2>حساب حرفه‌ای شما</h2><p>برای خرید، تأمین، استعلام و گفتگوی داخلی یک حساب امن بسازید.</p><div className="auth-points"><span><I.ShieldCheck/> احراز هویت و RBAC</span><span><I.MessageCircle/> صندوق پیام داخلی</span><span><I.Smartphone/> اطلاع‌رسانی پیامکی</span></div></div><div className="auth-form"><button className="close" onClick={close}><I.X/></button><div className="tabs"><button className={mode==='login'?'active':''} onClick={()=>setMode('login')}>ورود</button><button className={mode==='register'?'active':''} onClick={()=>setMode('register')}>ثبت‌نام</button></div><h2>{mode==='login'?'خوش برگشتید':'ساخت حساب جدید'}</h2><p className="muted">{mode==='login'?'اطلاعات ورود خود را وارد کنید.':'نوع حساب را انتخاب کنید و ادامه دهید.'}</p>{mode==='register'&&<div className="role-select">{[['CUSTOMER','مشتری',I.UserRound],['SUPPLIER','تأمین‌کننده',I.Store]].map(([r,t,Icon])=><button type="button" className={role===r?'selected':''} onClick={()=>setRole(r)} key={r}><Icon/><b>{t}</b><small>{r==='CUSTOMER'?'خرید و استعلام':'فروش و تأمین قطعات'}</small></button>)}</div>}<form onSubmit={submit}>{mode==='register'&&<label>نام و نام خانوادگی<input required value={form.full_name} onChange={e=>setForm({...form,full_name:e.target.value})} placeholder="مثلاً علی رضایی"/></label>}<label>شماره موبایل<input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder="09xxxxxxxxx" inputMode="tel"/></label><label>رمز عبور<input required type="password" value={form.password} onChange={e=>setForm({...form,password:e.target.value})} placeholder="حداقل ۸ کاراکتر"/></label>{err&&<div className="error-box"><I.AlertCircle/>{err}</div>}<button className="primary full" disabled={loading}>{loading?<I.LoaderCircle className="spin"/>:mode==='login'?<I.LogIn/>:<I.UserPlus/>}{loading?'در حال پردازش...':mode==='login'?'ورود امن':'ایجاد حساب'}</button></form><small className="terms">با ادامه، قوانین استفاده و سیاست حریم خصوصی پلتفرم را می‌پذیرید.</small></div></div></Modal>}
+function MessageModal({data,close,setToast}){const [body,setBody]=useState('');const send=async()=>{if(!body.trim())return;try{await api('/messages/send',{method:'POST',body:JSON.stringify({recipient_user_id:data.recipient_user_id,subject:data.subject||'گفتگوی جدید',body})});setToast('پیام ارسال شد و گیرنده اعلان دریافت کرد');close()}catch(e){setToast(e.message)}};return <Modal close={close}><div className="message-modal"><span className="modal-icon"><I.MessageCircle/></span><h2>ارسال پیام</h2><p>پیام داخلی شما برای گیرنده ثبت می‌شود و اعلان فوری ایجاد می‌کند.</p><textarea value={body} onChange={e=>setBody(e.target.value)} placeholder="متن پیام..."/><div className="modal-actions"><button onClick={close}>انصراف</button><button className="primary" onClick={send}><I.Send/> ارسال پیام</button></div></div></Modal>}
+function PartModal({part,close,onRfq}){
+  if(!part)return null;
+  const demo = String(part.oem || '').startsWith('DEMO-');
+  return <Modal close={close}><div className="part-modal">
+    <div className="product-image big"><I.Cog/></div>
+    <div><span className="eyebrow">PART DETAIL</span>
+      {demo&&<b className="demo-label">نمونه نمایشی</b>}
+      <h2>{part.name}</h2><code>{part.oem}</code><p>{part.description}</p>
+      <div className="detail-grid">
+        <span>برند <b>{part.brand}</b></span>
+        <span>موجودی <b>{demo?'نمایشی':part.stock}</b></span>
+        <span>گارانتی <b>{demo?'اطلاعات نمایشی':part.warranty}</b></span>
+        <span>قیمت <b>{demo?'نمایشی':money(part.price)}</b></span>
+      </div>
+      {demo?<p className="demo-warning">این محصول صرفاً برای نمایش و آزمایش سامانه ثبت شده است؛ قیمت و موجودی آن واقعی نیست.</p>:
+      <button className="primary full" onClick={onRfq}><I.FilePlus2/> درخواست استعلام قیمت</button>}
+    </div>
+  </div></Modal>;
+}
+function RFQModal({part,close,setToast}){const [qty,setQty]=useState(1),[note,setNote]=useState('');const send=async()=>{try{await api('/rfqs',{method:'POST',body:JSON.stringify({part_id:part.id,quantity:Number(qty),note})});setToast('استعلام با موفقیت ثبت شد');close()}catch(e){setToast(e.message)}};return <Modal close={close}><div className="simple-modal"><span className="modal-icon"><I.FileSearch/></span><h2>درخواست استعلام</h2><p>{part?.name}</p><label>تعداد<input type="number" min="1" value={qty} onChange={e=>setQty(e.target.value)}/></label><label>توضیحات<textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="برند، زمان تحویل یا توضیح تکمیلی..."/></label><button className="primary full" onClick={send}>ثبت درخواست</button></div></Modal>}
+function CompareBar({count,clear,onOpen}){return <div className="compare-bar"><span><I.GitCompare/> {count} قطعه برای مقایسه</span><button onClick={onOpen}>مشاهده مقایسه</button><button onClick={clear}><I.X/></button></div>};function CompareModal({parts,ids,close}){const ps=parts.filter(p=>ids.includes(p.id));return <Modal close={close}><div className="compare-modal"><h2>مقایسه قطعات</h2><div className="compare-grid">{ps.map(p=><div key={p.id}><h3>{p.name}</h3><code>{p.oem}</code><span>برند <b>{p.brand}</b></span><span>موجودی <b>{p.stock}</b></span><span>گارانتی <b>{p.warranty}</b></span><strong>{money(p.price)}</strong></div>)}</div></div></Modal>}
+function Modal({children,close}){return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&close()}><div className="modal">{children}</div></div>};function SimplePage({title,icon:Icon,text}){return <main className="container page"><div className="empty-page"><span><Icon/></span><h1>{title}</h1><p>{text}</p></div></main>};function Empty({title,text}){return <div className="empty"><I.SearchX/><h3>{title}</h3><p>{text}</p></div>};function Footer({go}){return <footer><div className="container footer-grid"><div><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>قطعه‌یار</b><small>SMART SOURCING</small></span></button><p>پلتفرم حرفه‌ای تأمین قطعات، استعلام، سفارش و ارتباط مستقیم.</p></div><div><h4>پلتفرم</h4><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button onClick={()=>go('rfqs')}>استعلام</button></div><div><h4>ارتباط</h4><button onClick={()=>go('messages')}>صندوق پیام</button><button onClick={()=>go('notifications')}>اعلان‌ها</button></div><div><h4>زیرساخت</h4><span><I.ShieldCheck/> RBAC + Security</span><span><I.Database/> PostgreSQL + Redis</span><span><I.MessagesSquare/> RabbitMQ + Messaging</span></div></div><div className="copyright">© ۱۴۰۵ قطعه‌یار — Professional Complete v5.0</div></footer>}
+createRoot(document.getElementById('root')).render(<App/>);

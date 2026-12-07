@@ -1,0 +1,64 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func, or_, and_
+from ..db import get_db
+from ..models import User, Conversation, ConversationMember, Message, Notification
+from ..schemas import MessageCreate, MessageReply
+from ..core.deps import current_user
+from datetime import datetime
+router=APIRouter(prefix='/messages',tags=['Messaging'])
+
+@router.get('/inbox')
+async def inbox(user=Depends(current_user), db:AsyncSession=Depends(get_db)):
+    memberships=(await db.scalars(select(ConversationMember).where(ConversationMember.user_id==user.id))).all()
+    out=[]
+    for m in memberships:
+        c=await db.get(Conversation,m.conversation_id)
+        if not c: continue
+        other=await db.scalar(select(User).join(ConversationMember,ConversationMember.user_id==User.id).where(ConversationMember.conversation_id==c.id,User.id!=user.id))
+        last=await db.scalar(select(Message).where(Message.conversation_id==c.id).order_by(Message.created_at.desc(),Message.id.desc()).limit(1))
+        unread=await db.scalar(select(func.count(Message.id)).where(Message.conversation_id==c.id,Message.sender_id!=user.id,Message.is_read==False)) or 0
+        out.append({'id':c.id,'subject':c.subject,'other_user_id':other.id if other else None,'other_user_name':other.full_name if other else 'کاربر','last_message':last.body if last else 'هنوز پیامی ارسال نشده','unread_count':unread,'updated_at':(c.updated_at or c.created_at).isoformat()})
+    return sorted(out,key=lambda x:x['updated_at'],reverse=True)
+
+@router.get('/conversations/{conversation_id}')
+async def conversation(conversation_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    member=await db.scalar(select(ConversationMember).where(ConversationMember.conversation_id==conversation_id,ConversationMember.user_id==user.id))
+    if not member: raise HTTPException(403,'به این گفتگو دسترسی ندارید')
+    rows=(await db.scalars(select(Message).where(Message.conversation_id==conversation_id).order_by(Message.created_at,Message.id))).all()
+    for r in rows:
+        if r.sender_id!=user.id:r.is_read=True
+    member.last_read_at=datetime.utcnow(); await db.commit()
+    return [{'id':r.id,'conversation_id':r.conversation_id,'sender_id':r.sender_id,'body':r.body,'is_read':r.is_read,'created_at':r.created_at.isoformat()} for r in rows]
+
+@router.post('/send')
+async def send(data:MessageCreate,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    recipient=await db.get(User,data.recipient_user_id)
+    if not recipient or not recipient.is_active: raise HTTPException(404,'گیرنده پیدا نشد')
+    c=await db.scalar(select(Conversation).join(ConversationMember,ConversationMember.conversation_id==Conversation.id).where(ConversationMember.user_id==user.id,Conversation.subject==data.subject))
+    if not c:
+        c=Conversation(subject=data.subject,created_by=user.id); db.add(c); await db.flush()
+        db.add_all([ConversationMember(conversation_id=c.id,user_id=user.id),ConversationMember(conversation_id=c.id,user_id=recipient.id)])
+    else:
+        has_recipient=await db.scalar(select(ConversationMember).where(ConversationMember.conversation_id==c.id,ConversationMember.user_id==recipient.id))
+        if not has_recipient: db.add(ConversationMember(conversation_id=c.id,user_id=recipient.id))
+    msg=Message(conversation_id=c.id,sender_id=user.id,body=data.body); db.add(msg)
+    db.add(Notification(user_id=recipient.id,title='پیام جدید',body=f'{user.full_name}: {data.body[:120]}',kind='MESSAGE'))
+    await db.commit(); await db.refresh(msg)
+    return {'ok':True,'message_id':msg.id,'conversation_id':c.id}
+
+@router.post('/conversations/{conversation_id}/reply')
+async def reply(conversation_id:int,data:MessageReply,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    member=await db.scalar(select(ConversationMember).where(ConversationMember.conversation_id==conversation_id,ConversationMember.user_id==user.id))
+    if not member: raise HTTPException(403,'دسترسی ندارید')
+    recipient=await db.scalar(select(User).join(ConversationMember,ConversationMember.user_id==User.id).where(ConversationMember.conversation_id==conversation_id,User.id!=user.id))
+    if not recipient: raise HTTPException(404,'گیرنده پیدا نشد')
+    msg=Message(conversation_id=conversation_id,sender_id=user.id,body=data.body);db.add(msg)
+    db.add(Notification(user_id=recipient.id,title='پیام جدید',body=f'{user.full_name}: {data.body[:120]}',kind='MESSAGE'))
+    await db.commit(); await db.refresh(msg)
+    return {'ok':True,'message_id':msg.id}
+
+@router.get('/unread-count')
+async def unread_count(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    n=await db.scalar(select(func.count(Message.id)).join(ConversationMember,ConversationMember.conversation_id==Message.conversation_id).where(ConversationMember.user_id==user.id,Message.sender_id!=user.id,Message.is_read==False)) or 0
+    return {'count':n}

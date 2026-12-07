@@ -1,0 +1,191 @@
+from datetime import datetime
+from sqlalchemy import String, Integer, Boolean, DateTime, ForeignKey, Text, Numeric, func, UniqueConstraint
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+class Base(DeclarativeBase): pass
+
+class User(Base):
+    __tablename__='users'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    phone: Mapped[str]=mapped_column(String(20), unique=True, index=True)
+    full_name: Mapped[str]=mapped_column(String(120))
+    password_hash: Mapped[str]=mapped_column(String(255))
+    role: Mapped[str]=mapped_column(String(30), default='CUSTOMER', index=True)
+    is_active: Mapped[bool]=mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+class Vehicle(Base):
+    __tablename__='vehicles'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    brand: Mapped[str]=mapped_column(String(80), index=True)
+    model: Mapped[str]=mapped_column(String(100), index=True)
+    year_from: Mapped[int | None]=mapped_column(Integer, nullable=True)
+    year_to: Mapped[int | None]=mapped_column(Integer, nullable=True)
+    engine: Mapped[str]=mapped_column(String(80), default='')
+    brand_latin: Mapped[str | None]=mapped_column(String(100), nullable=True)
+    model_latin: Mapped[str | None]=mapped_column(String(120), nullable=True)
+    trim: Mapped[str | None]=mapped_column(String(120), nullable=True)
+    generation: Mapped[str | None]=mapped_column(String(100), nullable=True)
+    year_from_shamsi: Mapped[int | None]=mapped_column(Integer, nullable=True)
+    year_to_shamsi: Mapped[int | None]=mapped_column(Integer, nullable=True)
+    year_from_gregorian: Mapped[int | None]=mapped_column(Integer, nullable=True)
+    year_to_gregorian: Mapped[int | None]=mapped_column(Integer, nullable=True)
+    model_year_gregorian: Mapped[int | None]=mapped_column(Integer, nullable=True)
+    engine_code: Mapped[str | None]=mapped_column(String(100), nullable=True)
+    transmission: Mapped[str | None]=mapped_column(String(80), nullable=True)
+    body_type: Mapped[str | None]=mapped_column(String(80), nullable=True)
+    aliases: Mapped[str | None]=mapped_column(Text, nullable=True)
+
+class Part(Base):
+    __tablename__='parts'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    name: Mapped[str]=mapped_column(String(180), index=True)
+    oem: Mapped[str]=mapped_column(String(80), unique=True, index=True)
+    category: Mapped[str]=mapped_column(String(100), index=True)
+    brand: Mapped[str]=mapped_column(String(100), default='')
+    price: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    stock: Mapped[int]=mapped_column(Integer, default=0)
+    warranty: Mapped[str]=mapped_column(String(80), default='')
+    description: Mapped[str]=mapped_column(Text, default='')
+    active: Mapped[bool]=mapped_column(Boolean, default=True)
+    category_id: Mapped[int | None]=mapped_column(ForeignKey('categories.id'), nullable=True, index=True)
+    brand_id: Mapped[int | None]=mapped_column(ForeignKey('part_brands.id'), nullable=True, index=True)
+
+class Supplier(Base):
+    __tablename__='suppliers'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    name: Mapped[str]=mapped_column(String(180), unique=True)
+    city: Mapped[str]=mapped_column(String(80), index=True)
+    verified: Mapped[bool]=mapped_column(Boolean, default=False)
+    rating: Mapped[float]=mapped_column(Numeric(3,2), default=0)
+    delivery_days: Mapped[int]=mapped_column(Integer, default=3)
+    phone: Mapped[str]=mapped_column(String(20), default='')
+    description: Mapped[str]=mapped_column(Text, default='')
+    owner_user_id: Mapped[int|None]=mapped_column(ForeignKey('users.id'), nullable=True, index=True)
+
+class RFQ(Base):
+    __tablename__='rfqs'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id'))
+    part_id: Mapped[int]=mapped_column(ForeignKey('parts.id'))
+    quantity: Mapped[int]=mapped_column(Integer, default=1)
+    note: Mapped[str]=mapped_column(Text, default='')
+    status: Mapped[str]=mapped_column(String(30), default='OPEN', index=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+class Quote(Base):
+    __tablename__='quotes'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    rfq_id: Mapped[int]=mapped_column(ForeignKey('rfqs.id'))
+    supplier_id: Mapped[int]=mapped_column(ForeignKey('suppliers.id'))
+    unit_price: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    delivery_days: Mapped[int]=mapped_column(Integer, default=3)
+    note: Mapped[str]=mapped_column(Text, default='')
+    status: Mapped[str]=mapped_column(String(30), default='PENDING')
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+class Order(Base):
+    __tablename__='orders'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id'))
+    total: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    status: Mapped[str]=mapped_column(String(30), default='PENDING', index=True)
+    payment_status: Mapped[str]=mapped_column(String(30), default='UNPAID')
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+class OrderItem(Base):
+    __tablename__='order_items'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    order_id: Mapped[int]=mapped_column(ForeignKey('orders.id'))
+    part_id: Mapped[int]=mapped_column(ForeignKey('parts.id'))
+    quantity: Mapped[int]=mapped_column(Integer, default=1)
+    unit_price: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+
+class Favorite(Base):
+    __tablename__='favorites'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id'))
+    part_id: Mapped[int]=mapped_column(ForeKey('parts.id')) if False else mapped_column(ForeignKey('parts.id'))
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    __table_args__=(UniqueConstraint('user_id','part_id',name='uq_favorite_user_part'),)
+
+class Conversation(Base):
+    __tablename__='conversations'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    subject: Mapped[str]=mapped_column(String(200), default='گفتگوی جدید')
+    created_by: Mapped[int]=mapped_column(ForeignKey('users.id'))
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+class ConversationMember(Base):
+    __tablename__='conversation_members'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    conversation_id: Mapped[int]=mapped_column(ForeignKey('conversations.id'))
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id'))
+    last_read_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    __table_args__=(UniqueConstraint('conversation_id','user_id',name='uq_conversation_member'),)
+
+class Message(Base):
+    __tablename__='messages'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    conversation_id: Mapped[int]=mapped_column(ForeignKey('conversations.id'), index=True)
+    sender_id: Mapped[int]=mapped_column(ForeignKey('users.id'), index=True)
+    body: Mapped[str]=mapped_column(Text)
+    is_read: Mapped[bool]=mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), index=True)
+
+class Notification(Base):
+    __tablename__='notifications'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id'), index=True)
+    title: Mapped[str]=mapped_column(String(200))
+    body: Mapped[str]=mapped_column(Text, default='')
+    kind: Mapped[str]=mapped_column(String(40), default='INFO')
+    is_read: Mapped[bool]=mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+class SupplierMemory(Base):
+    __tablename__='supplier_memory'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    supplier_id: Mapped[int]=mapped_column(ForeignKey('suppliers.id'), index=True)
+    customer_id: Mapped[int]=mapped_column(ForeignKey('users.id'), index=True)
+    preferred_brands: Mapped[str]=mapped_column(Text, default='')
+    preferred_categories: Mapped[str]=mapped_column(Text, default='')
+    notes: Mapped[str]=mapped_column(Text, default='')
+    last_contact_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    __table_args__=(UniqueConstraint('supplier_id','customer_id',name='uq_supplier_memory_pair'),)
+
+class AuditLog(Base):
+    __tablename__='audit_logs'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    user_id: Mapped[int|None]=mapped_column(ForeignKey('users.id'), nullable=True)
+    action: Mapped[str]=mapped_column(String(100))
+    resource: Mapped[str]=mapped_column(String(100))
+    ip: Mapped[str]=mapped_column(String(64), default='')
+    user_agent: Mapped[str]=mapped_column(String(500), default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+
+class Category(Base):
+    __tablename__ = 'categories'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    slug: Mapped[str] = mapped_column(String(140), unique=True, index=True)
+    description: Mapped[str] = mapped_column(Text, default='')
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey('categories.id'), nullable=True, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class PartBrand(Base):
+    __tablename__ = 'part_brands'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    slug: Mapped[str] = mapped_column(String(140), unique=True, index=True)
+    country: Mapped[str] = mapped_column(String(80), default='')
+    description: Mapped[str] = mapped_column(Text, default='')
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

@@ -1,0 +1,45 @@
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from .api import api_router
+from .config import settings
+
+app = FastAPI(
+    title="Auto Parts Platform API",
+    version="4.1.0",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None
+)
+
+origins = [x.strip() for x in settings.cors_origins.split(",") if x.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
+
+if not settings.debug:
+    allowed_hosts = [x.strip() for x in settings.allowed_hosts.split(",") if x.strip()]
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.update({
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "X-XSS-Protection": "0",
+        "Cache-Control": "no-store" if request.url.path.startswith("/api/") else "public, max-age=300"
+    })
+    return response
+
+app.include_router(api_router)
+
+@app.get("/")
+async def root():
+    return {"name": "Auto Parts Platform", "version": "4.1.0"}

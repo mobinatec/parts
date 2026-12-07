@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#edf3fa"/>
+<stop offset="1" stop-color="#d8e4f0"/>
+</linearGradient>
+</defs>
+<rect width="640" height="360" fill="url(#bg)"/>
+<circle cx="320" cy="165" r="95" fill="#23496b" opacity=".12"/>
+<g fill="#23496b">
+<path d="M302 65h36l9 28 24 10 25-14 26 26-14 25 10 24 28 9v36l-28 9-10 24 14 25-26 26-25-14-24 10-9 28h-36l-9-28-24-10-25 14-26-26 14-25-10-24-28-9v-36l28-9 10-24-14-25 26-26 25 14 24-10z"/>
+<circle cx="320" cy="191" r="48" fill="#edf3fa"/>
+<circle cx="320" cy="191" r="25" fill="#23496b"/>
+</g>
+<text x="320" y="320" text-anchor="middle" fill="#23496b" font-family="sans-serif" font-size="20" font-weight="bold">PART IMAGE</text>
+</svg>
