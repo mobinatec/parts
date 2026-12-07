@@ -986,3 +986,37 @@ footer{font-size:16px}
     overflow: visible;
   }
 }
+
+
+/* Show every admin navigation item at once; no nested menu scrolling. */
+.role-panel .role-layout > aside {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: sticky;
+  top: 253px;
+  height: max-content;
+  max-height: none;
+  overflow: visible !important;
+  padding: 8px;
+}
+.role-panel .role-layout > aside a {
+  min-width: 0;
+  min-height: 34px;
+  padding: 7px 10px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+@media (max-width: 760px) {
+  .role-panel .role-layout > aside {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    max-height: none;
+    overflow: visible !important;
+  }
+  .role-panel .role-layout > aside a {
+    min-width: 0;
+  }
+}
