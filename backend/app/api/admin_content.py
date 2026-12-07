@@ -67,6 +67,14 @@ async def update_part(item_id:int,payload:dict,user=admin,db:AsyncSession=Depend
     except Exception: await db.rollback(); raise HTTPException(409,"کد OEM تکراری یا اطلاعات نامعتبر است")
     return {"success":True}
 
+@router.delete("/parts/{item_id}")
+async def hide_part(item_id:int,user=admin,db:AsyncSession=Depends(get_db)):
+    row=await db.get(Part,item_id)
+    if not row: raise HTTPException(404,"قطعه پیدا نشد")
+    row.active=False
+    await db.commit()
+    return {"success":True,"hidden":True}
+
 @router.get("/brands")
 async def brands(user=admin,db:AsyncSession=Depends(get_db)):
     rows=(await db.scalars(select(PartBrand).order_by(PartBrand.name))).all()
@@ -91,10 +99,18 @@ async def update_brand(item_id:int,payload:dict,user=admin,db:AsyncSession=Depen
     await db.commit()
     return {"success":True}
 
+@router.delete("/brands/{item_id}")
+async def hide_brand(item_id:int,user=admin,db:AsyncSession=Depends(get_db)):
+    row=await db.get(PartBrand,item_id)
+    if not row: raise HTTPException(404,"برند پیدا نشد")
+    row.is_active=False
+    await db.commit()
+    return {"success":True,"hidden":True}
+
 @router.post("/vehicles")
 async def create_vehicle(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     if not payload.get("brand") or not payload.get("model"): raise HTTPException(422,"برند و مدل خودرو الزامی است")
-    allowed=("brand","model","year_from","year_to","engine","image_url","brand_latin","model_latin","trim","generation","engine_code","transmission","body_type","aliases")
+    allowed=("brand","model","year_from","year_to","engine","image_url","is_active","brand_latin","model_latin","trim","generation","engine_code","transmission","body_type","aliases")
     row=Vehicle(**{k:payload[k] for k in allowed if k in payload})
     db.add(row); await db.commit()
     return {"success":True,"id":row.id}
@@ -102,7 +118,7 @@ async def create_vehicle(payload:dict,user=admin,db:AsyncSession=Depends(get_db)
 @router.get("/vehicles")
 async def vehicles(user=admin,db:AsyncSession=Depends(get_db)):
     rows=(await db.scalars(select(Vehicle).order_by(Vehicle.brand,Vehicle.model))).all()
-    return [{"id":x.id,"brand":x.brand,"model":x.model,"year_from":x.year_from,"year_to":x.year_to,"engine":x.engine,"image_url":x.image_url,"trim":x.trim,"generation":x.generation} for x in rows]
+    return [{"id":x.id,"brand":x.brand,"model":x.model,"year_from":x.year_from,"year_to":x.year_to,"engine":x.engine,"image_url":x.image_url,"trim":x.trim,"generation":x.generation,"is_active":x.is_active} for x in rows]
 
 @router.put("/vehicles/{item_id}")
 async def update_vehicle(item_id:int,payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
@@ -112,6 +128,14 @@ async def update_vehicle(item_id:int,payload:dict,user=admin,db:AsyncSession=Dep
         if k in payload: setattr(row,k,payload[k])
     await db.commit()
     return {"success":True}
+
+@router.delete("/vehicles/{item_id}")
+async def hide_vehicle(item_id:int,user=admin,db:AsyncSession=Depends(get_db)):
+    row=await db.get(Vehicle,item_id)
+    if not row: raise HTTPException(404,"خودرو پیدا نشد")
+    row.is_active=False
+    await db.commit()
+    return {"success":True,"hidden":True}
 
 @router.get("/texts")
 async def texts(user=admin,db:AsyncSession=Depends(get_db)):
@@ -127,6 +151,14 @@ async def save_text(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     else: row.value=str(payload.get("value") or "")
     await db.commit()
     return {"success":True}
+
+@router.delete("/texts/{item_id}")
+async def delete_text(item_id:int,user=admin,db:AsyncSession=Depends(get_db)):
+    row=await db.get(SiteContent,item_id)
+    if not row: raise HTTPException(404,"محتوا پیدا نشد")
+    await db.delete(row)
+    await db.commit()
+    return {"success":True,"deleted":True}
 
 @router.post("/media")
 async def upload_media(file:UploadFile=File(...),user=admin):
