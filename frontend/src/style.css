@@ -878,3 +878,12 @@ footer{font-size:16px}
 .site-content-entry .table-action{white-space:nowrap}
 .site-content-group h4{margin:18px 0 8px;color:#155eef}
 @media(max-width:700px){.site-content-toolbar,.site-content-entry{grid-template-columns:1fr}}
+
+
+/* Tighten the transition between the vehicle slider and parts categories. */
+.vehicle-gallery-section{padding-bottom:28px}
+.category-section{padding-top:28px}
+@media(max-width:760px){
+ .vehicle-gallery-section{padding-bottom:20px}
+ .category-section{padding-top:20px}
+}
