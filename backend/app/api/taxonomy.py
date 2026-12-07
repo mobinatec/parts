@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
-from ..models import Category, PartBrand
+from ..models import Category, PartBrand, SiteContent
 
 router = APIRouter(tags=["Catalog taxonomy"])
 
@@ -47,3 +47,8 @@ async def list_part_brands(db: AsyncSession = Depends(get_db)):
         }
         for x in rows
     ]
+
+@router.get("/site-content")
+async def public_site_content(db: AsyncSession = Depends(get_db)):
+    rows = (await db.scalars(select(SiteContent))).all()
+    return {x.content_key: x.value for x in rows}
