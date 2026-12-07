@@ -1,4 +1,8 @@
 from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
+from .db import engine
+from .models import Base
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .api import api_router
@@ -39,6 +43,14 @@ async def security_headers(request: Request, call_next):
     return response
 
 app.include_router(api_router)
+UPLOAD_DIR = Path('/app/uploads')
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+app.mount('/uploads', StaticFiles(directory=str(UPLOAD_DIR)), name='uploads')
+@app.on_event('startup')
+async def ensure_content_tables():
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
 
 @app.get("/")
 async def root():
