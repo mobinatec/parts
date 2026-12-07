@@ -412,33 +412,49 @@ function SitePageContentEditor({rows,form,change,saveText,deleteText,upload,noti
  const [page,setPage]=useState('home');
  const [sectionName,setSectionName]=useState('hero');
  const [field,setField]=useState('title');
+ const [selectedSection,setSelectedSection]=useState('hero');
  const [drafts,setDrafts]=useState({});
  const pageNames={home:'صفحه اصلی',catalog:'کاتالوگ',suppliers:'تأمین‌کنندگان',dashboard:'پنل کاربری',footer:'پاورقی',global:'بخش‌های عمومی'};
+ const knownSections={
+  home:{hero:'بنر اصلی',vehicles:'گالری خودروها',categories:'دسته‌بندی‌ها',parts:'قطعات منتخب',suppliers:'شبکه تأمین‌کنندگان'},
+  catalog:{header:'عنوان و معرفی',filters:'فیلترها',results:'فهرست قطعات',empty:'حالت بدون نتیجه'},
+  suppliers:{header:'عنوان و معرفی',network:'معرفی شبکه',list:'فهرست تأمین‌کنندگان',empty:'حالت بدون نتیجه'},
+  dashboard:{header:'سربرگ پنل',overview:'نمای کلی',profile:'اطلاعات کاربر'},
+  footer:{about:'معرفی',platform:'پیوندهای پلتفرم',contact:'راه‌های ارتباطی',infrastructure:'زیرساخت'},
+  global:{header:'سربرگ سایت',navigation:'منوی اصلی',messages:'پیام‌ها',notifications:'اعلان‌ها'}
+ };
  const pageRows=rows.filter(x=>(String(x.key||'').split('.')[0]||'global')===page);
- const grouped=pageRows.reduce((acc,row)=>{const bits=String(row.key||'').split('.');const group=bits.length>2?bits.slice(1,-1).join('.'):(bits[1]||'عمومی');(acc[group]??=[]).push(row);return acc},{});
+ const grouped=pageRows.reduce((acc,row)=>{const bits=String(row.key||'').split('.');const group=bits.length>1?bits[1]:'عمومی';(acc[group]??=[]).push(row);return acc},{});
+ const sections={...(knownSections[page]||{})};
+ Object.keys(grouped).forEach(k=>{if(!sections[k])sections[k]=k});
+ const selectedRows=grouped[selectedSection]||[];
  const saveDraft=async row=>{await saveText({key:row.key,value:drafts[row.key]??row.value??''});setDrafts(v=>{const n={...v};delete n[row.key];return n})};
- const add=async()=>{const key=[page,sectionName.trim(),field.trim()].filter(Boolean).join('.');if(!sectionName.trim()||!field.trim())return;await saveText({key,value:form.value||''});change('value','')};
+ const add=async()=>{const key=[page,sectionName.trim(),field.trim()].filter(Boolean).join('.');if(!sectionName.trim()||!field.trim())return;await saveText({key,value:form.value||''});change('value','');setSelectedSection(sectionName.trim())};
  const addImage=async(key,event)=>{const url=await upload(event);if(url){setDrafts(v=>({...v,[key]:url}));await saveText({key,value:url})}};
  return <div className="site-page-content-editor">
-  <p className="panel-note">محتوا بر اساس صفحه و بخش دسته‌بندی شده است. برای متن، عنوان یا نشانی تصویر، کلید را به شکل «صفحه.بخش.فیلد» نگه دارید؛ برای نمونه home.hero.title یا catalog.banner.image.</p>
+  <p className="panel-note">صفحه و سپس بخش موردنظر را انتخاب کنید. محتوای ثبت‌شده همان بخش در پایین نمایش داده می‌شود و قابل ویرایش است. برای افزودن فیلد، نام بخش و فیلد را وارد کنید.</p>
   <div className="site-content-toolbar">
-   <label>صفحه سایت<select value={page} onChange={e=>setPage(e.target.value)}>{Object.entries(pageNames).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-   <label>بخش جدید<input value={sectionName} onChange={e=>setSectionName(e.target.value)} placeholder="مثلاً hero یا banner"/></label>
+   <label>صفحه سایت<select value={page} onChange={e=>{setPage(e.target.value);setSelectedSection(Object.keys(knownSections[e.target.value]||{})[0]||'عمومی')}}>{Object.entries(pageNames).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+   <label>بخش سایت<select value={selectedSection} onChange={e=>setSelectedSection(e.target.value)}>{Object.entries(sections).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
   </div>
-  <div className="site-content-toolbar">
-   <label>نام فیلد جدید<input value={field} onChange={e=>setField(e.target.value)} placeholder="مثلاً title، description یا image"/></label>
+  <div className="site-content-selected">
+   <h4>{sections[selectedSection]||selectedSection} — {pageNames[page]}</h4>
+   {selectedRows.length?selectedRows.map(row=><div className="site-content-entry" key={row.id}>
+    <div><b>{row.key.split('.').slice(2).join('.')||row.key}</b><small>{row.key}</small></div>
+    <textarea aria-label={'محتوای '+row.key} value={drafts[row.key]??row.value??''} onChange={e=>setDrafts(v=>({...v,[row.key]:e.target.value}))}/>
+    <div className="admin-row-actions"><button className="table-action" type="button" onClick={()=>saveDraft(row)}>ذخیره تغییر</button><button className="table-action danger" type="button" onClick={async()=>{if(!confirm('این محتوا حذف شود؟'))return;await deleteText(row.id);setDrafts(v=>{const n={...v};delete n[row.key];return n})}}>حذف</button><label className="table-action">بارگذاری تصویر<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e=>addImage(row.key,e)}/></label>{/^https?:\/\//i.test(String(drafts[row.key]??row.value??''))&&<img className="site-content-preview" src={drafts[row.key]??row.value} alt="پیش‌نمایش تصویر"/>}</div>
+   </div>):<div className="empty-mini">برای این بخش هنوز محتوایی ثبت نشده است. از فرم پایین، فیلد موردنظر را اضافه کنید.</div>}
+  </div>
+  <details className="site-content-add"><summary>افزودن محتوای جدید به این بخش</summary>
+   <div className="site-content-toolbar">
+    <label>نام بخش<input value={sectionName} onChange={e=>setSectionName(e.target.value)} placeholder="مثلاً hero یا banner"/></label>
+    <label>نام فیلد<input value={field} onChange={e=>setField(e.target.value)} placeholder="مثلاً title، description یا image"/></label>
+   </div>
    <label>محتوای اولیه<textarea value={form.value||''} onChange={e=>change('value',e.target.value)} placeholder="متن یا نشانی تصویر"/></label>
-  </div>
-  <button className="primary" type="button" onClick={add}>افزودن محتوا به این صفحه</button>
-  {!pageRows.length&&<div className="empty-mini">برای این صفحه هنوز محتوای ثبت‌شده‌ای وجود ندارد؛ از فرم بالا یک بخش اضافه کنید.</div>}
-  {Object.entries(grouped).map(([group,items])=><section className="site-content-group" key={group}><h4>{group}</h4>{items.map(row=><div className="site-content-entry" key={row.id}>
-   <div><b>{row.key}</b><small>{row.key.split('.').slice(0,-1).join(' / ')}</small></div>
-   <textarea value={drafts[row.key]??row.value??''} onChange={e=>setDrafts(v=>({...v,[row.key]:e.target.value}))}/>
-   <div className="admin-row-actions"><button className="table-action" type="button" onClick={()=>saveDraft(row)}>ذخیره</button><button className="table-action danger" type="button" onClick={async()=>{if(!confirm('این محتوای سایت حذف شود؟'))return;await deleteText(row.id);setDrafts(v=>{const n={...v};delete n[row.key];return n})}}>حذف</button><label className="table-action">بارگذاری تصویر<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e=>addImage(row.key,e)}/></label></div>
-  </div>)}</section>)}
+   <button className="primary" type="button" onClick={add}>افزودن فیلد به صفحه</button>
+  </details>
  </div>
 }
-
 function AdminTable({title,columns,rows}){return <div className="table-card admin-table-wrap"><div className="dash-card-head"><h3>{title}</h3><span className="live-pill">{new Intl.NumberFormat('fa-IR').format(rows.length)} رکورد</span></div>{rows.length?<div className="data-table"><table><thead><tr>{columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</tbody></table></div>:<div className="empty-mini">رکوردی برای نمایش وجود ندارد.</div>}</div>}
 function InfoPanel({title,icon:Icon,items}){return <div className="table-card info-panel"><span className="modal-icon"><Icon/></span><h3>{title}</h3><div className="info-items">{items.map((x,i)=><div key={i}><I.CheckCircle2/>{x}</div>)}</div></div>}
 
