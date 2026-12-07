@@ -54,6 +54,7 @@ class Part(Base):
     stock: Mapped[int]=mapped_column(Integer, default=0)
     warranty: Mapped[str]=mapped_column(String(80), default='')
     description: Mapped[str]=mapped_column(Text, default='')
+    image_url: Mapped[str]=mapped_column(String(500), default='')
     active: Mapped[bool]=mapped_column(Boolean, default=True)
     category_id: Mapped[int | None]=mapped_column(ForeignKey('categories.id'), nullable=True, index=True)
     brand_id: Mapped[int | None]=mapped_column(ForeignKey('part_brands.id'), nullable=True, index=True)
