@@ -15,8 +15,9 @@ concurrency:
 
 jobs:
   test:
-    name: Database and API integration tests
+    name: Database and API tests
     runs-on: ubuntu-latest
+
     services:
       postgres:
         image: postgres:16-alpine
@@ -31,6 +32,7 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
+
       redis:
         image: redis:7-alpine
         ports:
@@ -40,6 +42,7 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
+
     env:
       DATABASE_URL: postgresql+asyncpg://parts:parts_test_password@localhost:5432/parts_test
       SYNC_DATABASE_URL: postgresql+psycopg2://parts:parts_test_password@localhost:5432/parts_test
@@ -49,8 +52,9 @@ jobs:
       JWT_REFRESH_SECRET: ci-only-refresh-secret-not-for-production
       CORS_ORIGINS: http://localhost:5173
       DEBUG: "true"
+
     steps:
-      - name: Checkout source
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up Python
@@ -60,65 +64,107 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
 
-      - name: Install backend dependencies
+      - name: Install dependencies
         working-directory: backend
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Verify database connection
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          import os
+          from sqlalchemy import create_engine, text
+
+          engine = create_engine(os.environ["SYNC_DATABASE_URL"])
+          with engine.connect() as connection:
+              result = connection.execute(text("SELECT 1")).scalar_one()
+              assert result == 1
+          engine.dispose()
+          print("PASS: PostgreSQL connection and SELECT 1")
+          PY
+
       - name: Apply database migrations
         working-directory: backend
         run: alembic upgrade head
 
-      - name: Start API
+      - name: Verify migration status
+        working-directory: backend
+        run: |
+          alembic current
+          alembic heads
+
+      - name: Start backend API
         working-directory: backend
         run: |
           nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/parts-api.log 2>&1 &
           echo $! > /tmp/parts-api.pid
 
-      - name: Verify API and database endpoints
+      - name: Test health and database-backed APIs
         run: |
           python - <<'PY'
           import json
           import time
-          import urllib.error
           import urllib.request
 
           base = "http://127.0.0.1:8000"
+
           for attempt in range(30):
               try:
                   with urllib.request.urlopen(base + "/api/v1/health", timeout=3) as response:
                       assert response.status == 200
-                      payload = json.loads(response.read())
-                      assert payload.get("status") == "ok", payload
+                      health = json.loads(response.read())
+                      assert health.get("status") == "ok", health
                   break
               except Exception:
                   if attempt == 29:
-                      print(open("/tmp/parts-api.log").read())
+                      with open("/tmp/parts-api.log") as log:
+                          print(log.read())
                       raise
                   time.sleep(2)
 
-          for endpoint in ("/api/v1/parts", "/api/v1/suppliers", "/api/v1/vehicles"):
+          print("PASS: backend health endpoint")
+
+          checks = {
+              "/api/v1/parts": {"id", "name", "oem", "category"},
+              "/api/v1/suppliers": {"id", "name", "city"},
+              "/api/v1/vehicles": {"id", "brand", "model"},
+          }
+
+          for endpoint, required_fields in checks.items():
               with urllib.request.urlopen(base + endpoint, timeout=10) as response:
                   assert response.status == 200, endpoint
                   payload = json.loads(response.read())
-                  assert isinstance(payload, list), (endpoint, type(payload))
-                  print(f"PASS {endpoint}: HTTP 200, {len(payload)} records")
 
-          print("PASS health endpoint and database-backed API checks")
+              assert isinstance(payload, list), (
+                  endpoint, type(payload).__name__
+              )
+
+              for item in payload:
+                  assert isinstance(item, dict), endpoint
+                  missing = required_fields - item.keys()
+                  assert not missing, (endpoint, missing)
+
+              print(f"PASS: {endpoint} — {len(payload)} records")
+
+          print("ALL DATABASE AND API TESTS PASSED")
           PY
 
-      - name: Stop API
+      - name: Stop backend
         if: always()
         run: |
-          if [ -f /tmp/parts-api.pid ]; then kill "$(cat /tmp/parts-api.pid)" || true; fi
+          if [ -f /tmp/parts-api.pid ]; then
+            kill "$(cat /tmp/parts-api.pid)" || true
+          fi
 
   build:
     name: Build Docker images
     needs: test
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout source
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
@@ -143,6 +189,7 @@ jobs:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+
     steps:
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
@@ -157,8 +204,5 @@ jobs:
             cd /srv/auto-parts/app
             git fetch origin main
             git reset --hard origin/main
-            mkdir -p frontend/public/images/vehicles
-            curl -fL --retry 3 --connect-timeout 15 --max-time 90 'https://images.weserv.nl/?url=images.unsplash.com%2Fphoto-1492144534655-ae79c964c9d7&w=1400&q=85' -o frontend/public/images/vehicles/hero-car.jpg
-            test -s frontend/public/images/vehicles/hero-car.jpg
             docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml build backend frontend
             docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml up -d backend frontend
