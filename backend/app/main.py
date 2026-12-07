@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+import os
 from sqlalchemy import text
 from .db import engine
 from .models import Base
@@ -44,7 +45,7 @@ async def security_headers(request: Request, call_next):
     return response
 
 app.include_router(api_router)
-UPLOAD_DIR = Path('/app/uploads')
+UPLOAD_DIR = Path(os.getenv('UPLOAD_DIR', str(Path(__file__).resolve().parents[1] / 'uploads')))
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 app.mount('/uploads', StaticFiles(directory=str(UPLOAD_DIR)), name='uploads')
 @app.on_event('startup')
