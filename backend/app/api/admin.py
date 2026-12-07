@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
+import secrets
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from ..db import get_db
 from ..models import User, Part, Supplier, RFQ, Order, AuditLog
 from ..core.deps import require_roles
+from ..core.security import hash_password
 
 router = APIRouter(prefix='/admin', tags=['Admin'])
 
@@ -19,7 +21,9 @@ async def overview(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: Async
 @router.get('/users')
 async def users(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
     rows = (await db.scalars(select(User).order_by(User.id.desc()))).all()
-    return [{'id': x.id, 'full_name': x.full_name, 'phone': x.phone, 'role': x.role,
+    return [{'id': x.id, 'full_name': x.full_name, 'phone': x.phone, 'email': x.email,
+             'company_name': x.company_name, 'city': x.city, 'address': x.address,
+             'postal_code': x.postal_code, 'notes': x.notes, 'role': x.role,
              'is_active': x.is_active, 'created_at': x.created_at.isoformat() if x.created_at else None} for x in rows]
 
 @router.get('/rfqs')
@@ -48,6 +52,10 @@ async def update_user(user_id: int, data: dict, user=Depends(require_roles('ADMI
         raise HTTPException(status_code=404, detail='کاربر پیدا نشد')
     if 'full_name' in data:
         row.full_name = str(data['full_name']).strip()[:120]
+    for key in ('email','company_name','city','address','postal_code','notes'):
+        if key in data:
+            value = str(data[key] or '').strip()
+            setattr(row, key, (value.lower() or None) if key == 'email' else value)
     if 'role' in data:
         role = str(data['role']).upper()
         if role not in {'CUSTOMER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN','SUPER_ADMIN'}:
@@ -59,7 +67,22 @@ async def update_user(user_id: int, data: dict, user=Depends(require_roles('ADMI
         row.is_active = bool(data['is_active'])
     await db.commit()
     await db.refresh(row)
-    return {'id':row.id,'full_name':row.full_name,'phone':row.phone,'role':row.role,'is_active':row.is_active}
+    return {'id':row.id,'full_name':row.full_name,'phone':row.phone,'email':row.email,
+            'company_name':row.company_name,'city':row.city,'address':row.address,
+            'postal_code':row.postal_code,'notes':row.notes,'role':row.role,'is_active':row.is_active}
+
+@router.post('/users/{user_id}/reset-password')
+async def reset_user_password(user_id: int, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
+    row = await db.get(User, user_id)
+    if not row:
+        raise HTTPException(status_code=404, detail='کاربر پیدا نشد')
+    if row.role == 'SUPER_ADMIN' and user.role != 'SUPER_ADMIN':
+        raise HTTPException(status_code=403, detail='بازنشانی رمز مدیر ارشد فقط برای مدیر ارشد مجاز است')
+    temporary_password = secrets.token_urlsafe(10)
+    row.password_hash = hash_password(temporary_password)
+    db.add(AuditLog(user_id=user.id, action='ADMIN_PASSWORD_RESET', resource=f'USER:{row.id}'))
+    await db.commit()
+    return {'ok': True, 'temporary_password': temporary_password}
 
 @router.put('/suppliers/{supplier_id}')
 async def update_supplier(supplier_id: int, data: dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
