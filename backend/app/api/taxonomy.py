@@ -22,6 +22,7 @@ async def list_categories(db: AsyncSession = Depends(get_db)):
             "name": x.name,
             "slug": x.slug,
             "description": x.description,
+            "image_url": x.image_url,
             "parent_id": x.parent_id,
         }
         for x in rows
