@@ -1224,3 +1224,8 @@ footer{font-size:16px}
 
 /* Hide the admin masthead while an edit dialog is open so it cannot overlap the form. */
 .role-panel.is-editing .role-sticky-sections { display:none !important; }
+
+
+/* Narrow only the SUPER_ADMIN masthead without changing its vertical sizing. */
+.role-panel .role-hero-super-admin{width:80%;margin-inline:auto;}
+@media(max-width:760px){.role-panel .role-hero-super-admin{width:100%;}}
