@@ -1226,6 +1226,5 @@ footer{font-size:16px}
 .role-panel.is-editing .role-sticky-sections { display:none !important; }
 
 
-/* Narrow only the SUPER_ADMIN masthead without changing its vertical sizing. */
-.role-panel .role-hero-super-admin{width:80%;margin-inline:auto;}
-@media(max-width:760px){.role-panel .role-hero-super-admin{width:100%;}}
+/* Keep the masthead's full horizontal length; reduce only its vertical thickness. */
+.role-panel .role-hero-super-admin{width:100%;margin-inline:0;padding-block:14px;padding-inline:28px;}
