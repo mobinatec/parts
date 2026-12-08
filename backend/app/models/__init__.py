@@ -218,3 +218,17 @@ class SiteContent(Base):
     content_key: Mapped[str] = mapped_column(String(180), unique=True, index=True)
     value: Mapped[str] = mapped_column(Text, default='')
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class SupplierInventory(Base):
+    __tablename__='supplier_inventory'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    supplier_id: Mapped[int]=mapped_column(ForeignKey('suppliers.id', ondelete='CASCADE'), index=True)
+    part_id: Mapped[int]=mapped_column(ForeignKey('parts.id', ondelete='CASCADE'), index=True)
+    stock: Mapped[int]=mapped_column(Integer, default=0)
+    unit_price: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    sku: Mapped[str]=mapped_column(String(100), default='')
+    condition: Mapped[str]=mapped_column(String(30), default='NEW')
+    note: Mapped[str]=mapped_column(Text, default='')
+    updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    __table_args__=(UniqueConstraint('supplier_id','part_id',name='uq_supplier_inventory_part'),)
