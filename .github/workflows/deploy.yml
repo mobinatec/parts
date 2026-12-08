@@ -153,6 +153,88 @@ jobs:
           print("ALL DATABASE AND API TESTS PASSED")
           PY
 
+      - name: Exercise customer and supplier RFQ workflow
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.request
+          from sqlalchemy import create_engine
+          from sqlalchemy.orm import Session
+          from app.models import Part, Supplier
+
+          base = "http://127.0.0.1:8000/api/v1"
+
+          def request(method, path, payload=None, token=None):
+              data = None if payload is None else json.dumps(payload).encode()
+              headers = {"Content-Type": "application/json"}
+              if token:
+                  headers["Authorization"] = "Bearer " + token
+              req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+              with urllib.request.urlopen(req, timeout=15) as response:
+                  return json.loads(response.read())
+
+          customer = request("POST", "/auth/register", {
+              "phone": "09120000001", "full_name": "RFQ Test Buyer",
+              "password": "TestOnly2026!", "role": "CUSTOMER"
+          })
+          supplier_auth = request("POST", "/auth/register", {
+              "phone": "09120000002", "full_name": "RFQ Test Supplier",
+              "password": "TestOnly2026!", "role": "SUPPLIER"
+          })
+          customer_me = request("GET", "/auth/me", token=customer["access_token"])
+          supplier_me = request("GET", "/auth/me", token=supplier_auth["access_token"])
+          assert customer_me["role"] == "CUSTOMER"
+          assert supplier_me["role"] == "SUPPLIER"
+
+          engine = create_engine(os.environ["SYNC_DATABASE_URL"])
+          with Session(engine) as db:
+              part = Part(
+                  name="قطعه آزمایشی استعلام", oem="RFQ-TEST-0001",
+                  category="آزمایشی", brand="TEST", price=0, stock=0,
+                  warranty="", description="رکورد موقت برای آزمون خودکار",
+                  image_url="", active=True
+              )
+              db.add(part)
+              db.flush()
+              supplier = Supplier(
+                  name="تأمین‌کننده آزمایشی استعلام", city="تهران",
+                  verified=True, rating=4.8, delivery_days=2,
+                  phone="09120000002", description="پروفایل موقت آزمون خودکار",
+                  owner_user_id=supplier_me["id"]
+              )
+              db.add(supplier)
+              db.commit()
+              part_id = part.id
+
+          rfq = request("POST", "/rfqs", {
+              "part_id": part_id, "quantity": 3,
+              "note": "آزمون سرتاسری ثبت درخواست و دریافت قیمت"
+          }, customer["access_token"])
+          rfq_id = rfq["id"]
+
+          inbox = request("GET", "/rfqs/supplier/inbox", token=supplier_auth["access_token"])
+          assert any(item["id"] == rfq_id for item in inbox), "RFQ not visible in supplier inbox"
+
+          quote = request("POST", f"/rfqs/{rfq_id}/quotes", {
+              "unit_price": 125000, "delivery_days": 2, "note": "قیمت آزمایشی"
+          }, supplier_auth["access_token"])
+          assert quote["ok"] is True
+
+          mine = request("GET", "/rfqs/mine", token=customer["access_token"])
+          item = next((x for x in mine if x["id"] == rfq_id), None)
+          assert item is not None, "RFQ missing from customer account"
+          assert len(item["quotes"]) == 1, "Customer did not receive supplier quote"
+          assert item["quotes"][0]["unit_price"] == 125000
+          assert item["quotes"][0]["delivery_days"] == 2
+
+          print("PASS: customer and supplier accounts registered and authenticated")
+          print("PASS: supplier profile linked; RFQ created and shown in supplier inbox")
+          print("PASS: supplier quote submitted and received by customer")
+          engine.dispose()
+          PY
+
       - name: Stop backend
         if: always()
         run: |
