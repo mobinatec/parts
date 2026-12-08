@@ -311,3 +311,17 @@ class OrderReturn(Base):
     status: Mapped[str]=mapped_column(String(30), default='REQUESTED', index=True)
     admin_note: Mapped[str]=mapped_column(Text, default='')
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+
+class PartImageShare(Base):
+    __tablename__='part_image_shares'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    image_request_id: Mapped[int]=mapped_column(ForeignKey('part_image_requests.id',ondelete='CASCADE'),index=True)
+    supplier_id: Mapped[int]=mapped_column(ForeignKey('suppliers.id',ondelete='CASCADE'),index=True)
+    suggested_part_name: Mapped[str]=mapped_column(String(180),default='')
+    unit_price: Mapped[float|None]=mapped_column(Numeric(14,2),nullable=True)
+    delivery_days: Mapped[int|None]=mapped_column(Integer,nullable=True)
+    note: Mapped[str]=mapped_column(Text,default='')
+    status: Mapped[str]=mapped_column(String(30),default='SENT')
+    created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
+    __table_args__=(UniqueConstraint('image_request_id','supplier_id',name='uq_image_request_supplier'),)
