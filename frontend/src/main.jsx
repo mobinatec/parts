@@ -338,9 +338,9 @@ function RolePanel({role,go,page}){
  ]:isStaff?[
   ['داشبورد عملیات',I.LayoutDashboard,'overview'],['RFQ و استعلام‌ها',I.FileSearch,'rfqs'],['سفارش‌ها',I.ShoppingBag,'orders'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications']
  ]:[
-  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['کاتالوگ و قطعات',I.Package,'catalog'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['RFQ و Quote',I.FileSearch,'rfqs'],['سفارش و پرداخت',I.ShoppingBag,'orders'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
+  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['کاتالوگ و قطعات',I.Package,'catalog'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['سازگاری قطعات',I.Wrench,'fitments'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['RFQ و Quote',I.FileSearch,'rfqs'],['سفارش و پرداخت',I.ShoppingBag,'orders'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
  ];
- const [stats,setStats]=useState(null),[data,setData]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(null),[saving,setSaving]=useState(false),[editError,setEditError]=useState(''),[passwordReset,setPasswordReset]=useState('');
+ const [stats,setStats]=useState(null),[data,setData]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(null),[saving,setSaving]=useState(false),[editError,setEditError]=useState(''),[passwordReset,setPasswordReset]=useState(''),[fitmentVehicles,setFitmentVehicles]=useState([]),[fitmentParts,setFitmentParts]=useState([]),[fitmentForm,setFitmentForm]=useState({vehicle_id:'',part_id:'',note:'',verified:true}),[fitmentSaving,setFitmentSaving]=useState(false),[fitmentError,setFitmentError]=useState('');
  useEffect(()=>{
    let alive=true; setLoading(true); setError(''); setData([]);
    const load=async()=>{
@@ -352,6 +352,7 @@ function RolePanel({role,go,page}){
      else if(active==='categories') { const r=await api('/admin/content/categories'); if(alive)setData(r); }
      else if(active==='brands') { const r=await api('/admin/content/brands'); if(alive)setData(r); }
      else if(active==='vehicles') { const r=await api('/admin/content/vehicles'); if(alive)setData(r); }
+     else if(active==='fitments'&&prefix==='admin') { const [r,v,p]=await Promise.all([api('/fitments/admin/list'),api('/vehicles'),api('/admin/content/parts')]); if(alive){setData(r);setFitmentVehicles(v);setFitmentParts(p);if(!fitmentForm.vehicle_id&&v[0])setFitmentForm(x=>({...x,vehicle_id:String(v[0].id)}));if(!fitmentForm.part_id&&p[0])setFitmentForm(x=>({...x,part_id:String(p[0].id)}));} }
      else if(active==='texts') { const r=await api('/admin/content/texts'); if(alive)setData(r); }
      else if(active==='rfqs') { const r=prefix==='admin'?await api('/admin/rfqs'):await api('/rfqs/mine'); if(alive)setData(r); }
      else if(active==='orders') { const r=prefix==='admin'?await api('/admin/orders'):await api('/orders/mine'); if(alive)setData(r); }
@@ -377,6 +378,20 @@ function RolePanel({role,go,page}){
    setEditError('');setPasswordReset('');setEditor({kind,row,values});
   };
   const resetPassword=async()=>{if(!editor||editor.kind!=='user')return;if(!window.confirm('رمز ورود این کاربر بازنشانی شود؟ نشست‌های فعال ممکن است تا پایان اعتبار توکن همچنان برقرار بمانند.'))return;setSaving(true);setEditError('');setPasswordReset('');try{const result=await api('/admin/users/'+editor.row.id+'/reset-password',{method:'POST'});setPasswordReset(result.temporary_password||'');}catch(e){setEditError(e.message||'بازنشانی رمز انجام نشد')}finally{setSaving(false)}};
+  const saveFitment=async()=>{
+   if(!fitmentForm.vehicle_id||!fitmentForm.part_id){setFitmentError('انتخاب خودرو و قطعه الزامی است');return}
+   setFitmentSaving(true);setFitmentError('');
+   try{
+    await api('/fitments',{method:'POST',body:JSON.stringify({...fitmentForm,vehicle_id:Number(fitmentForm.vehicle_id),part_id:Number(fitmentForm.part_id)})});
+    const rows=await api('/fitments/admin/list');setData(rows);
+    setFitmentForm(x=>({...x,note:''}));
+   }catch(e){setFitmentError(e.message||'ثبت سازگاری انجام نشد')}finally{setFitmentSaving(false)}
+  };
+  const removeFitment=async id=>{
+   if(!window.confirm('این رابطه سازگاری حذف شود؟'))return;
+   try{await api('/fitments/'+id,{method:'DELETE'});setData(rows=>rows.filter(x=>x.id!==id))}
+   catch(e){setFitmentError(e.message||'حذف انجام نشد')}
+  };
   const saveEditor=async()=>{
    if(!editor)return;setSaving(true);setEditError('');
    const {kind,row,values}=editor;
@@ -407,6 +422,20 @@ function RolePanel({role,go,page}){
     {!loading&&active==='users'&&prefix==='admin'&&<AdminTable title="کاربران سیستم" columns={['شناسه','نام','موبایل','ایمیل','شرکت','شهر','نقش','وضعیت','عملیات']} rows={data.map(x=>[x.id,x.full_name,x.phone,x.email||'—',x.company_name||'—',x.city||'—',x.role,x.is_active?'فعال':'غیرفعال',<button type="button" className="table-action" onClick={()=>openEditor('user',x)}>ویرایش</button>])}/>}
     {!loading&&active==='suppliers'&&<AdminTable title="شبکه تأمین‌کنندگان" columns={['شناسه','نام','شهر','احراز','امتیاز','تحویل','عملیات']} rows={data.map(x=>[x.id,x.name,x.city,x.verified?'احراز شده':'در انتظار',x.rating,x.delivery_days+' روز',<button type="button" className="table-action" onClick={()=>openEditor('supplier',x)}>مدیریت</button>])}/>}
     {!loading&&active==='catalog'&&prefix==='admin'&&<AdminContentManager section="catalog"/>}
+    {!loading&&active==='fitments'&&prefix==='admin'&&<div className="table-card fitment-admin">
+     <div className="dash-card-head"><h3>تعریف سازگاری قطعه و خودرو</h3><span className="live-pill">{data.length} رابطه</span></div>
+     <p className="panel-note">فقط رابطه‌هایی که تأیید شده‌اند در جست‌وجوی مشتری نمایش داده می‌شوند. اطلاعات باید با کاتالوگ فنی معتبر بررسی شوند.</p>
+     <div className="fitment-form">
+      <label>خودرو<select value={fitmentForm.vehicle_id} onChange={e=>setFitmentForm(x=>({...x,vehicle_id:e.target.value}))}><option value="">انتخاب خودرو</option>{fitmentVehicles.map(v=><option key={v.id} value={v.id}>{v.brand} {v.model}{v.trim?' - '+v.trim:''}</option>)}</select></label>
+      <label>قطعه<select value={fitmentForm.part_id} onChange={e=>setFitmentForm(x=>({...x,part_id:e.target.value}))}><option value="">انتخاب قطعه</option>{fitmentParts.map(p=><option key={p.id} value={p.id}>{p.name} · {p.oem}</option>)}</select></label>
+      <label>توضیح سازگاری<input value={fitmentForm.note} onChange={e=>setFitmentForm(x=>({...x,note:e.target.value}))} placeholder="مثلاً تیپ ۵، مدل‌های ۱۳۹۵ تا ۱۴۰۰"/></label>
+      <label className="fitment-verified"><input type="checkbox" checked={fitmentForm.verified} onChange={e=>setFitmentForm(x=>({...x,verified:e.target.checked}))}/> سازگاری تأیید شده است</label>
+      <button className="primary" onClick={saveFitment} disabled={fitmentSaving}>{fitmentSaving?'در حال ثبت...':'ثبت رابطه سازگاری'}</button>
+     </div>
+     {fitmentError&&<div className="error-box">{fitmentError}</div>}
+     <AdminTable title="روابط ثبت‌شده" columns={['شناسه','خودرو','قطعه','کد OEM','وضعیت','توضیح','عملیات']} rows={data.map(x=>[x.id,x.vehicle,x.part,x.oem,x.verified?'تأییدشده':'در انتظار تأیید',x.note||'—',<button className="table-action danger" onClick={()=>removeFitment(x.id)}>حذف</button>])}/>
+    </div>}
+
     {!loading&&['categories','brands','vehicles','texts','media'].includes(active)&&prefix==='admin'&&<AdminContentManager section={active}/>}
     {!loading&&active==='catalog'&&prefix!=='admin'&&<AdminTable title="کاتالوگ قطعات" columns={['شناسه','قطعه','OEM','دسته','برند','موجودی','قیمت']} rows={data.map(x=>[x.id,x.name,x.oem,x.category,x.brand,x.stock,money(x.price)])}/>}
     {!loading&&active==='rfqs'&&<AdminTable title="RFQ و استعلام‌ها" columns={['شناسه','قطعه','تعداد','وضعیت','تاریخ','عملیات']} rows={data.map(x=>[x.id,x.part_name||x.part_id,x.quantity,x.status,x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—',<button type="button" className="table-action" onClick={()=>openEditor('rfq',x)}>مشاهده</button>])}/>}
