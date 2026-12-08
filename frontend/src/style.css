@@ -1108,3 +1108,7 @@ footer{font-size:16px}
 .part-offer-row small{font-size:10px;color:#718096}
 .part-offer-row>strong{font-size:12px;white-space:nowrap;color:var(--brand)}
 @media(max-width:650px){.supplier-inventory-manager .fitment-form{grid-template-columns:1fr}.inventory-list article{align-items:flex-start;flex-direction:column}.part-offer-row{align-items:flex-start;flex-direction:column}}
+
+
+.offer-tag{display:inline-flex;align-items:center;width:max-content;margin:4px 5px 4px 0;padding:4px 8px;border-radius:7px;background:#eaf7ef;color:#137a48;font-size:9px;font-style:normal;font-weight:700}
+.offer-tag.fast{background:#edf4ff;color:#155eef}
