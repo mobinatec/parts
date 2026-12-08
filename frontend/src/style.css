@@ -1073,3 +1073,16 @@ footer{font-size:16px}
 .my-rfq-list article>div:last-child{justify-items:end}
 .my-rfq-list article strong{padding:7px 10px;border-radius:8px;background:#eef5fb;color:#23527a;font-size:12px}
 @media(max-width:650px){.my-rfq-list article{align-items:stretch;flex-direction:column}.my-rfq-list article>div:last-child{justify-items:start}}
+
+/* Supplier quotation workflow */
+.supplier-rfq-inbox{display:grid;gap:14px}
+.supplier-rfq-card{padding:18px}
+.supplier-rfq-card .fitment-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin-top:14px}
+.supplier-rfq-card .fitment-form label{display:grid;gap:6px;font-size:13px}
+.supplier-rfq-card .fitment-form input{width:100%;min-width:0}
+.supplier-rfq-card .fitment-form button{min-height:42px}
+.rfq-quotes{display:grid;gap:8px;margin-top:12px;padding:12px;background:#f5f8fc;border-radius:12px}
+.rfq-quotes>div{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px;background:#fff;border:1px solid #e6ebf2;border-radius:9px}
+.rfq-quotes>div strong{color:#172b4d}
+.rfq-quotes>div span,.rfq-quotes>div small{font-size:12px;color:#526174}
+@media(max-width:760px){.supplier-rfq-card .fitment-form{grid-template-columns:1fr}.rfq-quotes>div{align-items:flex-start;flex-direction:column}}
