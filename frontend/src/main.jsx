@@ -40,16 +40,16 @@ function RoleGuard({user,roles,children}){if(!user)return <main className="conta
 function Header({page,go,q,setQ,user,logout,onAuth,unread,nUnread,mobile,setMobile}){const meta=user?roleMeta[user.role]:null;const Icon=meta?.icon||I.UserRound;return <header className="header"><div className="container nav"><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>قطعه‌یار</b><small>SMART SOURCING</small></span></button><nav className={mobile?'open':''}><button className={page==='home'?'active':''} onClick={()=>go('home')}>خانه</button><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button onClick={()=>go('rfqs')}>استعلام‌ها</button>{user&&<button onClick={()=>go('messages')}>پیام‌ها {unread>0&&<b className="nav-badge">{unread}</b>}</button>}</nav><div className="nav-actions"><div className="nav-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="جستجوی نام، OEM یا برند..."/></div>{user?<><button className="icon-btn" onClick={()=>go('notifications')}><I.Bell/>{nUnread>0&&<b className="dot">{nUnread}</b>}</button><div className="user-menu"><button className="user-btn" onClick={()=>go(user.role==='CUSTOMER'?'dashboard':user.role.includes('SUPPLIER')?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview')}><span className={'avatar '+meta.color}><Icon size={18}/></span><span className="user-name">{user.full_name}</span><small>{meta.label}</small></button><div className="user-pop"><button onClick={()=>go(user?.role==='CUSTOMER'?'dashboard':user?.role?.includes('SUPPLIER')?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview')}><I.LayoutDashboard/>پنل کاربری</button>{user.role.includes('SUPPLIER')&&<button onClick={()=>go('supplier:overview')}><I.Store/>پنل تأمین‌کننده</button>}{['ADMIN','SUPER_ADMIN'].includes(user.role)&&<button onClick={()=>go('admin:overview')}><I.ShieldCheck/>پنل مدیریتی</button>}<button onClick={()=>go('messages')}><I.Mail/>صندوق پیام</button><button onClick={logout} className="danger"><I.LogOut/>خروج</button></div></div></>:<button className="login" onClick={onAuth}><I.UserRound/>ورود / ثبت‌نام</button>}<button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<I.X/>:<I.Menu/>}</button></div></div></header>}
 function Home({go,parts,suppliers,categories=[],vehicles=[],open,q,setQ,cats,setCat,texts={},openCollection=()=>{}}) {
 const iranianBrands = ['ایران خودرو','سایپا','پارس خودرو'];
-const logoSearchNames = {'ایران خودرو':'Iran Khodro logo','سایپا':'SAIPA logo','پارس خودرو':'Pars Khodro logo'};
-const allGalleryBrands = Array.from(new Map(vehicles.map(v=>[String(v.brand||'').trim(),{
-  brand:String(v.brand||'').trim(),
-  latin:String(v.brand_latin||'').trim(),
-  vehicles:vehicles.filter(item=>String(item.brand||'').trim()===String(v.brand||'').trim())
-}])).values()).filter(v=>v.brand).sort((a,b)=>{
-  const ai=iranianBrands.indexOf(a.brand), bi=iranianBrands.indexOf(b.brand);
-  if(ai!==-1||bi!==-1) return (ai===-1?99:ai)-(bi===-1?99:bi);
-  return a.brand.localeCompare(b.brand,'fa');
-});
+const normalizeBrand = value => String(value||'').replace(/[‌\\s_-]+/g,'').toLowerCase();
+const allGalleryBrands = iranianBrands.map(brand=>({
+  brand,
+  vehicles:vehicles.filter(item=>normalizeBrand(item.brand)===normalizeBrand(brand))
+}));
+const brandLogos = {
+  'سایپا':'https://iranko.ir/wp-content/uploads/2026/07/saipa-logo-014752-transparent.webp',
+  'ایران خودرو':'https://iranko.ir/wp-content/uploads/2026/07/iran-khodro-logo-512-transparent.webp',
+  'پارس خودرو':'https://iranko.ir/wp-content/uploads/2026/07/pars-khodro-logo-014752-transparent.webp'
+};
 const [showAllVehicles,setShowAllVehicles] = useState(false);
 const galleryVehicles = showAllVehicles ? allGalleryBrands : allGalleryBrands.slice(0,8);
 const galleryTrack = useRef(null);
@@ -66,25 +66,6 @@ useEffect(()=>{
   },3200);
   return ()=>window.clearInterval(timer);
 },[showAllVehicles,galleryPaused,galleryVehicles.length]);
-const [brandLogos, setBrandLogos] = useState({});
-useEffect(() => {
-  let cancelled = false;
-  const controller = new AbortController();
-  Promise.all(allGalleryBrands.map(async item => {
-    const searchName = logoSearchNames[item.brand] || ((item.latin || item.brand) + ' logo');
-    try {
-      const url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent(searchName) + '&prop=imageinfo&iiprop=url&iiurlwidth=420&origin=*';
-      const response = await fetch(url,{signal:controller.signal});
-      if(!response.ok) return [item.brand,null];
-      const data = await response.json();
-      const files = Object.values(data?.query?.pages || {});
-      const match = files.find(file=>/logo|emblem|brand/i.test(file.title||'') && file.imageinfo?.[0]?.thumburl)
-        || files.find(file=>file.imageinfo?.[0]?.thumburl);
-      return [item.brand,match?.imageinfo?.[0]?.thumburl || null];
-    } catch { return [item.brand,null]; }
-  })).then(entries=>{if(!cancelled)setBrandLogos(Object.fromEntries(entries.filter(([,src])=>src)));});
-  return ()=>{cancelled=true;controller.abort();};
-},[vehicles]);
 const categoryVisual = category => {
   const name = String(category || '').toLowerCase();
   if (/ترمز|لنت|دیسک|کالیپر/.test(name)) return { part: 'دیسک و لنت ترمز', tone: 'brake' };
