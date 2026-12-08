@@ -318,6 +318,7 @@ function Catalog({texts={},parts,cats,cat,setCat,brands,brand,setBrand,q,setQ,fa
 function Suppliers({texts={},suppliers,send}){return <main className="container page"><div className="page-hero"><div><span className="eyebrow">{texts['suppliers.header.eyebrow']||'SUPPLIER NETWORK'}</span><h1>{texts['suppliers.header.title']||'تأمین‌کنندگان'}</h1><p>{texts['suppliers.header.description']||'تأمین‌کننده را بر اساس احراز هویت، شهر، امتیاز و زمان تحویل بررسی کنید.'}</p></div><div className="network-card"><I.ShieldCheck/><b>شبکه احراز‌شده</b><span>کنترل هویت و عملکرد</span></div></div><div className="supplier-grid">{suppliers.map(s=><SupplierCard key={s.id} s={s} send={()=>send(s.owner_user_id,'گفتگو درباره تامین قطعات')}/>)}</div></main>}
 function SupplierCard({s,send}){
   const demo = String(s.description || '').includes('نمونه نمایشی');
+  const canMessage = !demo && !!s.owner_user_id && !!s.account_is_active;
   return <article className="supplier-card">
     <div className="supplier-avatar"><I.Store/></div>
     <div className="supplier-main">
@@ -331,8 +332,8 @@ function SupplierCard({s,send}){
         {!demo&&<><span><I.Star/> {s.rating}</span><span><I.Truck/> {s.delivery_days} روز</span></>}
       </div>
       <div className="supplier-actions">
-        <button className="primary" onClick={send} disabled={demo||!s.owner_user_id}>
-          <I.MessageCircle/> {demo?'تأمین‌کننده آزمایشی':s.owner_user_id?'پیام مستقیم':'پیام در دسترس نیست'}
+        <button className="primary" onClick={send} disabled={!canMessage}>
+          <I.MessageCircle/> {demo?'تأمین‌کننده آزمایشی':!s.owner_user_id?'حساب متصل نیست':!s.account_is_active?'حساب غیرفعال است':'پیام مستقیم'}
         </button>
         <button disabled={demo}>{demo?'تماس غیرفعال':<><I.Phone/> تماس</>}</button>
       </div>
@@ -437,7 +438,7 @@ function RolePanel({role,go,page}){
  const title=items.find(x=>x[2]===active)?.[0]||items[0][0];
  const openEditor=(kind,row)=>{
    const values=kind==='user'?{full_name:row.full_name,phone:row.phone,email:row.email||'',company_name:row.company_name||'',city:row.city||'',address:row.address||'',postal_code:row.postal_code||'',notes:row.notes||'',role:row.role,is_active:row.is_active}
-    :kind==='supplier'?{name:row.name,city:row.city,phone:row.phone||'',verified:row.verified,rating:row.rating??0,delivery_days:row.delivery_days??0,description:row.description||'',owner_user_id:row.owner_user_id??''}
+    :kind==='supplier'?{name:row.name,city:row.city,phone:row.phone||'',verified:row.verified,is_active:!!row.account_is_active,rating:row.rating??0,delivery_days:row.delivery_days??0,description:row.description||'',owner_user_id:row.owner_user_id??''}
     :kind==='rfq'?{status:row.status}
     :{status:row.status,payment_status:row.payment_status};
    setEditError('');setPasswordReset('');setEditor({kind,row,values});
@@ -464,7 +465,7 @@ function RolePanel({role,go,page}){
    try{const updated=await api(path+row.id,{method:'PUT',body:JSON.stringify(values)});setData(current=>current.map(item=>item.id===row.id?{...item,...updated}:item));setEditor(null)}
    catch(e){setEditError(e.message||'ذخیره تغییرات انجام نشد')}finally{setSaving(false)}
   };
- return <main className="container page role-panel">
+ return <main className={`container page role-panel ${editor?'is-editing':''}`}>
    <div className="role-sticky-sections">
    <div className="role-hero">
     <div className={'role-icon '+m.color}><m.icon/></div>
