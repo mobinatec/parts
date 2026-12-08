@@ -242,6 +242,7 @@ class PartImageRequest(Base):
     description: Mapped[str]=mapped_column(Text, default='')
     status: Mapped[str]=mapped_column(String(30), default='PENDING_REVIEW', index=True)
     admin_note: Mapped[str]=mapped_column(Text, default='')
+    ai_result: Mapped[str]=mapped_column(Text, default='')
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
 
 
