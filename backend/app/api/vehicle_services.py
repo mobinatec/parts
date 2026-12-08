@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..models import (
     CustomerVehicle, Vehicle, VinLookupRequest, PartDiagram, Part,
-    PartWarranty, Supplier, Order, OrderReturn
+    PartWarranty, Supplier, Order, OrderReturn, OrderTrackingEvent,
+    WorkshopProfile, WorkshopJob, CustomerVehicle, User
 )
 from ..core.deps import current_user, require_roles
 
@@ -127,4 +128,82 @@ async def update_return(return_id:int,data:dict,user=Depends(require_roles('ADMI
     status=str(data.get('status') or row.status).upper()
     if status not in {'REQUESTED','APPROVED','REJECTED','RECEIVED','REFUNDED'}:raise HTTPException(422,'وضعیت مرجوعی معتبر نیست')
     row.status=status;row.admin_note=str(data.get('admin_note') or '')[:2000]
+    await db.commit();return {'id':row.id,'status':row.status}
+
+@router.get('/orders/{order_id}/tracking')
+async def order_tracking(order_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    order=await db.get(Order,order_id)
+    if not order or order.user_id!=user.id:raise HTTPException(404,'سفارش پیدا نشد')
+    rows=(await db.scalars(select(OrderTrackingEvent).where(OrderTrackingEvent.order_id==order_id).order_by(OrderTrackingEvent.id))).all()
+    return [{'id':x.id,'status':x.status,'title':x.title,'description':x.description,'carrier':x.carrier,'tracking_code':x.tracking_code,'created_at':x.created_at.isoformat() if x.created_at else None} for x in rows]
+
+@router.post('/admin/orders/{order_id}/tracking')
+async def add_tracking_event(order_id:int,data:dict,user=Depends(require_roles('ADMIN','SUPER_ADMIN','STAFF')),db:AsyncSession=Depends(get_db)):
+    order=await db.get(Order,order_id)
+    if not order:raise HTTPException(404,'سفارش پیدا نشد')
+    status=str(data.get('status') or '').upper()
+    allowed={'CONFIRMED','PROCESSING','PACKED','SHIPPED','IN_TRANSIT','OUT_FOR_DELIVERY','DELIVERED','CANCELLED'}
+    if status not in allowed:raise HTTPException(422,'وضعیت رهگیری معتبر نیست')
+    title=str(data.get('title') or status)[:180]
+    event=OrderTrackingEvent(order_id=order_id,status=status,title=title,description=str(data.get('description') or '')[:2000],carrier=str(data.get('carrier') or '')[:100],tracking_code=str(data.get('tracking_code') or '')[:120])
+    order.status=status
+    db.add(event);await db.commit();await db.refresh(event)
+    return {'id':event.id,'status':event.status}
+
+@router.get('/workshops')
+async def list_workshops(db:AsyncSession=Depends(get_db)):
+    rows=(await db.scalars(select(WorkshopProfile).where(WorkshopProfile.verified.is_(True)).order_by(WorkshopProfile.name).limit(200))).all()
+    return [{'id':x.id,'name':x.name,'city':x.city,'phone':x.phone,'address':x.address,'verified':x.verified} for x in rows]
+
+@router.get('/workshop/profile')
+async def workshop_profile(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    row=await db.scalar(select(WorkshopProfile).where(WorkshopProfile.owner_user_id==user.id))
+    if not row:return None
+    return {'id':row.id,'name':row.name,'city':row.city,'phone':row.phone,'address':row.address,'verified':row.verified}
+
+@router.post('/workshop/profile')
+async def save_workshop_profile(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    name=str(data.get('name') or '').strip()
+    if len(name)<3:raise HTTPException(422,'نام تعمیرگاه حداقل ۳ نویسه باشد')
+    row=await db.scalar(select(WorkshopProfile).where(WorkshopProfile.owner_user_id==user.id))
+    if not row:row=WorkshopProfile(owner_user_id=user.id,name=name);db.add(row)
+    row.name=name[:180];row.city=str(data.get('city') or '')[:100];row.phone=str(data.get('phone') or '')[:20];row.address=str(data.get('address') or '')[:1000]
+    row.verified=False
+    await db.commit();await db.refresh(row)
+    return {'id':row.id,'name':row.name,'city':row.city,'verified':row.verified,'message':'پروفایل تعمیرگاه ثبت شد و برای احراز هویت در انتظار بررسی است.'}
+
+@router.get('/workshop/jobs')
+async def workshop_jobs(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    workshop=await db.scalar(select(WorkshopProfile).where(WorkshopProfile.owner_user_id==user.id))
+    if workshop:
+        rows=(await db.execute(select(WorkshopJob,CustomerVehicle,Vehicle,User).join(CustomerVehicle,CustomerVehicle.id==WorkshopJob.customer_vehicle_id).join(Vehicle,Vehicle.id==CustomerVehicle.vehicle_id).join(User,User.id==WorkshopJob.customer_user_id).where(WorkshopJob.workshop_id==workshop.id).order_by(WorkshopJob.id.desc()))).all()
+        return [{'id:j.id,'title':j.title,'description':j.description,'status':j.status,'estimated_cost':float(j.estimated_cost or 0),'notes':j.notes,'vehicle':v.brand+' '+v.model,'customer_name':u.full_name,'created_at':j.created_at.isoformat() if j.created_at else None} for j,g,v,u in rows]
+    rows=(await db.execute(select(WorkshopJob,WorkshopProfile,CustomerVehicle,Vehicle).join(WorkshopProfile,WorkshopProfile.id==WorkshopJob.workshop_id).join(CustomerVehicle,CustomerVehicle.id==WorkshopJob.customer_vehicle_id).join(Vehicle,Vehicle.id==CustomerVehicle.vehicle_id).where(WorkshopJob.customer_user_id==user.id).order_by(WorkshopJob.id.desc()))).all()
+    return [{'id:j.id,'workshop_id:w.id,'workshop_name':w.name,'title':j.title,'description':j.description,'status':j.status,'estimated_cost':float(j.estimated_cost or 0),'vehicle':v.brand+' '+v.model,'created_at':j.created_at.isoformat() if j.created_at else None} for j,w,g,v in rows]
+
+@router.post('/workshop/jobs',status_code=201)
+async def create_workshop_job(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    try:workshop_id=int(data.get('workshop_id'));garage_id=int(data.get('customer_vehicle_id'))
+    except (TypeError,ValueError):raise HTTPException(422,'تعمیرگاه و خودرو را انتخاب کنید')
+    workshop=await db.get(WorkshopProfile,workshop_id)
+    garage=await db.get(CustomerVehicle,garage_id)
+    if not workshop or not workshop.verified:raise HTTPException(404,'تعمیرگاه تأییدشده پیدا نشد')
+    if not garage or garage.user_id!=user.id:raise HTTPException(404,'خودرو در گاراژ شما پیدا نشد')
+    title=str(data.get('title') or '').strip()
+    if len(title)<3:raise HTTPException(422,'عنوان درخواست تعمیر حداقل ۳ نویسه باشد')
+    row=WorkshopJob(workshop_id=workshop_id,customer_user_id=user.id,customer_vehicle_id=garage_id,title=title[:180],description=str(data.get('description') or '')[:3000])
+    db.add(row);await db.commit();await db.refresh(row)
+    return {'id':row.id,'status':row.status}
+
+@router.put('/workshop/jobs/{job_id}')
+async def update_workshop_job(job_id:int,data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    row=await db.get(WorkshopJob,job_id)
+    workshop=await db.scalar(select(WorkshopProfile).where(WorkshopProfile.owner_user_id==user.id))
+    if not row or not workshop or row.workshop_id!=workshop.id:raise HTTPException(404,'پرونده تعمیر پیدا نشد')
+    status=str(data.get('status') or row.status).upper()
+    if status not in {'REQUESTED','ACCEPTED','DIAGNOSIS','WAITING_PART','IN_REPAIR','READY','DELIVERED','REJECTED'}:raise HTTPException(422,'وضعیت تعمیر معتبر نیست')
+    try:cost=float(data.get('estimated_cost',row.estimated_cost or 0))
+    except (TypeError,ValueError):raise HTTPException(422,'هزینه برآوردی معتبر نیست')
+    if cost<0 or cost>1000000000000:raise HTTPException(422,'هزینه خارج از محدوده است')
+    row.status=status;row.estimated_cost=cost;row.notes=str(data.get('notes') or '')[:2000]
     await db.commit();return {'id':row.id,'status':row.status}
