@@ -1220,3 +1220,7 @@ footer{font-size:16px}
 .diagram-stage{position:relative;display:inline-block;width:100%;background:#fff;border-radius:10px;overflow:hidden}
 .diagram-stage>img{display:block;width:100%;max-height:420px;object-fit:contain}
 .diagram-pin{position:absolute;transform:translate(-50%,-50%);width:25px;height:25px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;background:#155eef;color:#fff;font-size:10px;font-weight:800;box-shadow:0 2px 8px #0004;cursor:help}
+
+
+/* Hide the admin masthead while an edit dialog is open so it cannot overlap the form. */
+.role-panel.is-editing .role-sticky-sections { display:none !important; }
