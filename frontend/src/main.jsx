@@ -40,18 +40,12 @@ function RoleGuard({user,roles,children}){if(!user)return <main className="conta
 function Header({page,go,q,setQ,user,logout,onAuth,unread,nUnread,mobile,setMobile}){const meta=user?roleMeta[user.role]:null;const Icon=meta?.icon||I.UserRound;return <header className="header"><div className="container nav"><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>قطعه‌یار</b><small>SMART SOURCING</small></span></button><nav className={mobile?'open':''}><button className={page==='home'?'active':''} onClick={()=>go('home')}>خانه</button><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button onClick={()=>go('rfqs')}>استعلام‌ها</button>{user&&<button onClick={()=>go('messages')}>پیام‌ها {unread>0&&<b className="nav-badge">{unread}</b>}</button>}</nav><div className="nav-actions"><div className="nav-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="جستجوی نام، OEM یا برند..."/></div>{user?<><button className="icon-btn" onClick={()=>go('notifications')}><I.Bell/>{nUnread>0&&<b className="dot">{nUnread}</b>}</button><div className="user-menu"><button className="user-btn" onClick={()=>go(user.role==='CUSTOMER'?'dashboard':user.role.includes('SUPPLIER')?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview')}><span className={'avatar '+meta.color}><Icon size={18}/></span><span className="user-name">{user.full_name}</span><small>{meta.label}</small></button><div className="user-pop"><button onClick={()=>go(user?.role==='CUSTOMER'?'dashboard':user?.role?.includes('SUPPLIER')?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview')}><I.LayoutDashboard/>پنل کاربری</button>{user.role.includes('SUPPLIER')&&<button onClick={()=>go('supplier:overview')}><I.Store/>پنل تأمین‌کننده</button>}{['ADMIN','SUPER_ADMIN'].includes(user.role)&&<button onClick={()=>go('admin:overview')}><I.ShieldCheck/>پنل مدیریتی</button>}<button onClick={()=>go('messages')}><I.Mail/>صندوق پیام</button><button onClick={logout} className="danger"><I.LogOut/>خروج</button></div></div></>:<button className="login" onClick={onAuth}><I.UserRound/>ورود / ثبت‌نام</button>}<button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<I.X/>:<I.Menu/>}</button></div></div></header>}
 function Home({go,parts,suppliers,categories=[],vehicles=[],open,q,setQ,cats,setCat,texts={},openCollection=()=>{}}) {
 const iranianBrands = ['ایران خودرو','سایپا','پارس خودرو'];
-const normalizeBrand = value => String(value||'').replace(/[‌\\s_-]+/g,'').toLowerCase();
-const allGalleryBrands = iranianBrands.map(brand=>({
-  brand,
-  vehicles:vehicles.filter(item=>normalizeBrand(item.brand)===normalizeBrand(brand))
-}));
-const brandLogos = {
-  'سایپا':'https://iranko.ir/wp-content/uploads/2026/07/saipa-logo-014752-transparent.webp',
-  'ایران خودرو':'https://iranko.ir/wp-content/uploads/2026/07/iran-khodro-logo-512-transparent.webp',
-  'پارس خودرو':'https://iranko.ir/wp-content/uploads/2026/07/pars-khodro-logo-014752-transparent.webp'
-};
+const allGalleryVehicles = [
+  ...vehicles.filter(v=>iranianBrands.includes(String(v.brand||'').trim())),
+  ...vehicles.filter(v=>!iranianBrands.includes(String(v.brand||'').trim()))
+];
 const [showAllVehicles,setShowAllVehicles] = useState(false);
-const galleryVehicles = showAllVehicles ? allGalleryBrands : allGalleryBrands.slice(0,8);
+const galleryVehicles = showAllVehicles ? allGalleryVehicles : allGalleryVehicles.slice(0,8);
 const galleryTrack = useRef(null);
 const [galleryPaused,setGalleryPaused] = useState(false);
 const scrollGallery = direction => galleryTrack.current?.scrollBy({left:direction*320,behavior:'smooth'});
@@ -66,6 +60,80 @@ useEffect(()=>{
   },3200);
   return ()=>window.clearInterval(timer);
 },[showAllVehicles,galleryPaused,galleryVehicles.length]);
+const [vehiclePhotos,setVehiclePhotos] = useState({});
+useEffect(()=>{
+  let cancelled=false;
+  const controller=new AbortController();
+  const latinAliases={
+    'دنا':'IKCO Dena','دنا پلاس':'IKCO Dena Plus','سمند':'IKCO Samand','سورن':'IKCO Soren',
+    'تارا':'IKCO Tara','رانا':'IKCO Runna','ریرا':'IKCO Reera','پژو ۲۰۶':'Peugeot 206','پژو 206':'Peugeot 206',
+    'پژو ۲۰۷':'Peugeot 207','پژو 207':'Peugeot 207','پژو پارس':'Peugeot Pars','پارس':'Peugeot Pars',
+    'پراید':'Saipa Pride','تیبا':'Saipa Tiba','ساینا':'Saipa Saina','کوییک':'Saipa Quick',
+    'شاهین':'Saipa Shahin','اطلس':'Saipa Atlas','سانتافه':'Hyundai Santa Fe','توسان':'Hyundai Tucson',
+    'النترا':'Hyundai Elantra','سوناتا':'Hyundai Sonata','سراتو':'Kia Cerato','اسپورتیج':'Kia Sportage',
+    'اپتیما':'Kia Optima','تویوتا کمری':'Toyota Camry','کمری':'Toyota Camry','کرولا':'Toyota Corolla',
+    'رافور':'Toyota RAV4','راو۴':'Toyota RAV4','پرادو':'Toyota Land Cruiser Prado',
+    'لندکروزر':'Toyota Land Cruiser','هایلوکس':'Toyota Hilux'
+  };
+  const clean=value=>String(value||'').trim();
+  const titleFor=v=>{
+    const model=clean(v.model_latin)||latinAliases[clean(v.model)]||clean(v.model);
+    const brand=clean(v.brand_latin)||(
+      /ایران.?خودرو/i.test(v.brand||'')?'IKCO':
+      /سایپا/i.test(v.brand||'')?'Saipa':
+      /پارس.?خودرو/i.test(v.brand||'')?'Pars Khodro':
+      /هیوندای/i.test(v.brand||'')?'Hyundai':
+      /کیا/i.test(v.brand||'')?'Kia':
+      /تویوتا/i.test(v.brand||'')?'Toyota':clean(v.brand)
+    );
+    if(!model)return brand;
+    return model.toLowerCase().includes(brand.toLowerCase())?model:[brand,model].filter(Boolean).join(' ');
+  };
+  const findImage=async v=>{
+    if(v.image_url)return {src:v.image_url,source:'تصویر ثبت‌شده در سامانه'};
+    const title=titleFor(v);
+    if(!title)return null;
+    const wikiUrl='https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=720&titles='+encodeURIComponent(title)+'&origin=*';
+    try{
+      const response=await fetch(wikiUrl,{signal:controller.signal});
+      if(response.ok){
+        const data=await response.json();
+        const page=Object.values(data?.query?.pages||{})[0];
+        const src=page?.thumbnail?.source;
+        if(src)return {src,source:'Wikipedia',pageUrl:'https://en.wikipedia.org/wiki/'+encodeURIComponent(title.replace(/ /g,'_'))};
+      }
+    }catch{}
+    try{
+      const searchUrl='https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch='+encodeURIComponent('"'+title+'" car')+'&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=720&origin=*';
+      const response=await fetch(searchUrl,{signal:controller.signal});
+      if(!response.ok)return null;
+      const data=await response.json();
+      const files=Object.values(data?.query?.pages||{});
+      const terms=title.toLowerCase().split(/\\s+/).filter(x=>x.length>2);
+      const ranked=files.map(file=>{
+        const name=String(file.title||'').toLowerCase();
+        const info=file.imageinfo?.[0];
+        const hits=terms.filter(term=>name.includes(term)).length;
+        const penalty=/logo|emblem|diagram|manual|brochure|toy|model.?car|scale|drawing|interior|engine/i.test(name)?8:0;
+        return {file,score:hits*3-penalty,info};
+      }).filter(x=>x.info?.thumburl&&x.score>0).sort((x,y)=>y.score-x.score);
+      const best=ranked[0];
+      if(!best)return null;
+      const meta=best.info.extmetadata||{};
+      return {
+        src:best.info.thumburl,
+        source:'Wikimedia Commons',
+        pageUrl:best.info.descriptionurl,
+        artist:String(meta.Artist?.value||'').replace(/<[^>]*>/g,'').slice(0,180),
+        license:String(meta.LicenseShortName?.value||'')
+      };
+    }catch{return null;}
+  };
+  Promise.all(allGalleryVehicles.map(async v=>[v.id,await findImage(v)])).then(entries=>{
+    if(!cancelled)setVehiclePhotos(Object.fromEntries(entries.filter(([,photo])=>photo?.src)));
+  });
+  return ()=>{cancelled=true;controller.abort();};
+},[vehicles]);
 const categoryVisual = category => {
   const name = String(category || '').toLowerCase();
   if (/ترمز|لنت|دیسک|کالیپر/.test(name)) return { part: 'دیسک و لنت ترمز', tone: 'brake' };
@@ -118,7 +186,7 @@ return <>
 <section className="section vehicle-gallery-section">
  <div className="container">
   <div className="vehicle-gallery-heading">
-   <div><span className="eyebrow">VEHICLE COLLECTION</span><h2>{texts['home.vehicles.title']||'برندهای خودرو'}</h2><p className="vehicle-gallery-intro">{texts['home.vehicles.description']||'برند خودروی موردنظر خود را انتخاب کنید و قطعات مرتبط را ببینید.'}</p></div>
+   <div><span className="eyebrow">VEHICLE COLLECTION</span><h2>{texts['home.vehicles.title']||'خودروهای ایرانی و خارجی'}</h2><p className="vehicle-gallery-intro">{texts['home.vehicles.description']||'مدل خودروی موردنظر خود را انتخاب کنید و قطعات مرتبط را ببینید.'}</p></div>
    <div className="vehicle-gallery-controls">
     <button className="vehicle-gallery-all" onClick={()=>setShowAllVehicles(v=>!v)}><I.CarFront/><span>{showAllVehicles?'نمایش کمتر':'نمایش همه'}</span></button>
     {!showAllVehicles&&<><button className="vehicle-gallery-arrow" aria-label="خودروهای قبلی" onClick={()=>scrollGallery(-1)}><I.ChevronRight/></button>
@@ -126,17 +194,20 @@ return <>
    </div>
   </div>
   {galleryVehicles.length>0?<div className={`vehicle-gallery-grid${showAllVehicles?' vehicle-gallery-expanded':''}`} ref={galleryTrack} onMouseEnter={()=>setGalleryPaused(true)} onMouseLeave={()=>setGalleryPaused(false)} onFocusCapture={()=>setGalleryPaused(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setGalleryPaused(false)}}>
-   {galleryVehicles.map(v=><article className="vehicle-gallery-card brand-gallery-card" key={v.brand} role="button" tabIndex={0} onClick={()=>openCollection({title:'قطعات '+v.brand,parts:parts.filter(p=>(p.name+' '+p.description+' '+p.brand).toLowerCase().includes(v.brand.toLowerCase())),suppliers:suppliers.filter(x=>(x.name+' '+x.description).toLowerCase().includes(v.brand.toLowerCase()))})}>
-    <div className="vehicle-gallery-photo brand-gallery-logo">
-     {brandLogos[v.brand] ? <img src={brandLogos[v.brand]} alt={'لوگوی '+v.brand} loading="lazy" decoding="async"/> : <div className="brand-logo-fallback">{v.brand}</div>}
+   {galleryVehicles.map(v=><article className="vehicle-gallery-card" key={v.id} role="button" tabIndex={0} onClick={()=>openCollection({title:v.brand+' '+v.model,parts:parts.filter(p=>(p.name+' '+p.description+' '+p.brand).toLowerCase().includes(String(v.model).toLowerCase())),suppliers:suppliers.filter(x=>(x.name+' '+x.description).toLowerCase().includes(String(v.brand).toLowerCase()))})}>
+    <div className="vehicle-gallery-photo">
+     <img src={vehiclePhotos[v.id]?.src || '/images/vehicles/car-placeholder.svg'} alt={'تصویر '+v.brand+' '+v.model} loading="lazy" decoding="async" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='/images/vehicles/car-placeholder.svg'}}/>
+     <span>{iranianBrands.includes(v.brand)?'خودروهای ایرانی':'خودروهای خارجی'}</span>
     </div>
     <div className="vehicle-gallery-info">
-     <b>{v.brand}</b>
-     <span>{v.vehicles.length} مدل خودرو</span>
+     <small>{v.brand}</small>
+     <b>{v.model}</b>
+     <span>{v.model_latin || v.brand_latin || ''}</span>
+     {vehiclePhotos[v.id]?.artist&&<span className="vehicle-photo-credit" title={vehiclePhotos[v.id]?.license||''}>تصویر: {vehiclePhotos[v.id].artist}</span>}
     </div>
    </article>)}
   </div>:<Empty title="خودروها در حال بارگذاری هستند" text="فهرست خودروها از بانک اطلاعاتی دریافت می‌شود."/>}
-  <p className="vehicle-gallery-note">لوگوی برندهای خودروسازی؛ برای برندهایی که نشان رسمی آن‌ها در دسترس نباشد، نام برند نمایش داده می‌شود.</p>
+  <p className="vehicle-gallery-note">تصاویر واقعی مدل خودروها از منابع تصویری دریافت می‌شوند؛ در صورت ثبت تصویر اختصاصی در پنل مدیریت، همان تصویر اولویت دارد.</p>
  </div>
 </section>
 <section className="section category-section">
