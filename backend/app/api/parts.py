@@ -181,7 +181,7 @@ async def my_image_requests(user=Depends(current_user), db: AsyncSession=Depends
 async def image_requests_admin(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession=Depends(get_db)):
     from ..models import User
     rows = (await db.execute(select(PartImageRequest, User).join(User, User.id==PartImageRequest.user_id).order_by(PartImageRequest.id.desc()).limit(200))).all()
-    return [{'id':r.id,'image_url':r.image_url,'description':r.description,'status':r.status,'admin_note':r.admin_note,'created_at':r.created_at.isoformat() if r.created_at else None,'customer_name':u.full_name,'customer_phone':u.phone} for r,u in rows]
+    return [{'id':r.id,'image_url':r.image_url,'description':r.description,'status':r.status,'admin_note':r.admin_note,'ai_result':json.loads(r.ai_result) if r.ai_result else None,'created_at':r.created_at.isoformat() if r.created_at else None,'customer_name':u.full_name,'customer_phone':u.phone} for r,u in rows]
 
 @router.put('/image-identify/admin/{request_id}')
 async def update_image_request(request_id:int, payload:dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db:AsyncSession=Depends(get_db)):
