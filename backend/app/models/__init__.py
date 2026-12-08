@@ -243,3 +243,71 @@ class PartImageRequest(Base):
     status: Mapped[str]=mapped_column(String(30), default='PENDING_REVIEW', index=True)
     admin_note: Mapped[str]=mapped_column(Text, default='')
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+
+class CustomerVehicle(Base):
+    __tablename__='customer_vehicles'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    vehicle_id: Mapped[int]=mapped_column(ForeignKey('vehicles.id'), index=True)
+    nickname: Mapped[str]=mapped_column(String(100), default='')
+    vin: Mapped[str]=mapped_column(String(17), default='', index=True)
+    plate_number: Mapped[str]=mapped_column(String(30), default='')
+    model_year: Mapped[int|None]=mapped_column(Integer, nullable=True)
+    mileage_km: Mapped[int]=mapped_column(Integer, default=0)
+    notes: Mapped[str]=mapped_column(Text, default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+class VinLookupRequest(Base):
+    __tablename__='vin_lookup_requests'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id'), index=True)
+    vin: Mapped[str]=mapped_column(String(17), index=True)
+    vehicle_id: Mapped[int|None]=mapped_column(ForeignKey('vehicles.id'), nullable=True)
+    brand_hint: Mapped[str]=mapped_column(String(100), default='')
+    model_hint: Mapped[str]=mapped_column(String(120), default='')
+    model_year: Mapped[int|None]=mapped_column(Integer, nullable=True)
+    status: Mapped[str]=mapped_column(String(30), default='PENDING_VERIFICATION')
+    admin_note: Mapped[str]=mapped_column(Text, default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+class PartDiagram(Base):
+    __tablename__='part_diagrams'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    part_id: Mapped[int]=mapped_column(ForeignKey('parts.id', ondelete='CASCADE'), index=True)
+    title: Mapped[str]=mapped_column(String(180), default='نمای انفجاری قطعه')
+    image_url: Mapped[str]=mapped_column(String(500), default='')
+    markers_json: Mapped[str]=mapped_column(Text, default='[]')
+    instructions: Mapped[str]=mapped_column(Text, default='')
+    verified: Mapped[bool]=mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    __table_args__=(UniqueConstraint('part_id',name='uq_part_diagram_part'),)
+
+class PartWarranty(Base):
+    __tablename__='part_warranties'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    part_id: Mapped[int]=mapped_column(ForeignKey('parts.id'), index=True)
+    supplier_id: Mapped[int]=mapped_column(ForeignKey('suppliers.id'), index=True)
+    order_id: Mapped[int|None]=mapped_column(ForeignKey('orders.id'), nullable=True, index=True)
+    user_id: Mapped[int|None]=mapped_column(ForeignKey('users.id'), nullable=True, index=True)
+    serial_number: Mapped[str]=mapped_column(String(120), unique=True, index=True)
+    verification_code: Mapped[str]=mapped_column(String(80), unique=True, index=True)
+    status: Mapped[str]=mapped_column(String(30), default='PENDING')
+    warranty_days: Mapped[int]=mapped_column(Integer, default=0)
+    purchased_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    expires_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    note: Mapped[str]=mapped_column(Text, default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+class OrderReturn(Base):
+    __tablename__='order_returns'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    order_id: Mapped[int]=mapped_column(ForeignKey('orders.id'), index=True)
+    order_item_id: Mapped[int|None]=mapped_column(ForeignKey('order_items.id'), nullable=True)
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id'), index=True)
+    quantity: Mapped[int]=mapped_column(Integer, default=1)
+    reason: Mapped[str]=mapped_column(String(80))
+    description: Mapped[str]=mapped_column(Text, default='')
+    status: Mapped[str]=mapped_column(String(30), default='REQUESTED', index=True)
+    admin_note: Mapped[str]=mapped_column(Text, default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
