@@ -347,7 +347,7 @@ function RolePanel({role,go,page}){
     try{
      if(active==='overview') { const r=await api('/admin/overview'); if(alive)setStats(r); }
      else if(active==='users'&&prefix==='admin') { const r=await api('/admin/users'); if(alive)setData(r); }
-     else if(active==='suppliers') { const r=await api('/suppliers'); if(alive)setData(r); }
+     else if(active==='suppliers') { const r=await api(prefix==='admin'?'/admin/suppliers':'/suppliers'); if(alive)setData(r); }
      else if(active==='catalog') { const r=await api(prefix==='admin'?'/admin/content/parts':'/parts'); if(alive)setData(r); }
      else if(active==='categories') { const r=await api('/admin/content/categories'); if(alive)setData(r); }
      else if(active==='brands') { const r=await api('/admin/content/brands'); if(alive)setData(r); }
@@ -372,7 +372,7 @@ function RolePanel({role,go,page}){
  const title=items.find(x=>x[2]===active)?.[0]||items[0][0];
  const openEditor=(kind,row)=>{
    const values=kind==='user'?{full_name:row.full_name,phone:row.phone,email:row.email||'',company_name:row.company_name||'',city:row.city||'',address:row.address||'',postal_code:row.postal_code||'',notes:row.notes||'',role:row.role,is_active:row.is_active}
-    :kind==='supplier'?{name:row.name,city:row.city,phone:row.phone||'',verified:row.verified,rating:row.rating??0,delivery_days:row.delivery_days??0,description:row.description||''}
+    :kind==='supplier'?{name:row.name,city:row.city,phone:row.phone||'',verified:row.verified,rating:row.rating??0,delivery_days:row.delivery_days??0,description:row.description||'',owner_user_id:row.owner_user_id??''}
     :kind==='rfq'?{status:row.status}
     :{status:row.status,payment_status:row.payment_status};
    setEditError('');setPasswordReset('');setEditor({kind,row,values});
@@ -420,7 +420,7 @@ function RolePanel({role,go,page}){
     {loading&&<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال بارگذاری...</div>}
     {!loading&&active==='overview'&&<><div className="admin-kpis">{cards.map(([t,v,Icon])=><Kpi key={t} icon={Icon} title={t} value={v}/>)}</div><div className="table-card"><div className="dash-card-head"><h3>دسترسی سریع</h3><I.Activity/></div><div className="quick-grid"><Quick icon={I.FileSearch} t="استعلام‌ها" href={"#/"+routeFor('rfqs')}/><Quick icon={I.ShoppingBag} t="سفارش‌ها" href={"#/"+routeFor('orders')}/><Quick icon={I.MessageCircle} t="صندوق پیام" href="#/messages"/><Quick icon={I.Bell} t="اعلان‌ها" href="#/notifications"/></div></div></>}
     {!loading&&active==='users'&&prefix==='admin'&&<AdminTable title="کاربران سیستم" columns={['شناسه','نام','موبایل','ایمیل','شرکت','شهر','نقش','وضعیت','عملیات']} rows={data.map(x=>[x.id,x.full_name,x.phone,x.email||'—',x.company_name||'—',x.city||'—',x.role,x.is_active?'فعال':'غیرفعال',<button type="button" className="table-action" onClick={()=>openEditor('user',x)}>ویرایش</button>])}/>}
-    {!loading&&active==='suppliers'&&<AdminTable title="شبکه تأمین‌کنندگان" columns={['شناسه','نام','شهر','احراز','امتیاز','تحویل','عملیات']} rows={data.map(x=>[x.id,x.name,x.city,x.verified?'احراز شده':'در انتظار',x.rating,x.delivery_days+' روز',<button type="button" className="table-action" onClick={()=>openEditor('supplier',x)}>مدیریت</button>])}/>}
+    {!loading&&active==='suppliers'&&<AdminTable title="شبکه تأمین‌کنندگان" columns={['شناسه','نام','شهر','حساب متصل','احراز','امتیاز','تحویل','عملیات']} rows={data.map(x=>[x.id,x.name,x.city,x.owner_user_id||'بدون اتصال',x.verified?'احراز شده':'در انتظار',x.rating,x.delivery_days+' روز',<button type="button" className="table-action" onClick={()=>openEditor('supplier',x)}>مدیریت</button>])}/>}
     {!loading&&active==='catalog'&&prefix==='admin'&&<AdminContentManager section="catalog"/>}
     {!loading&&active==='fitments'&&prefix==='admin'&&<div className="table-card fitment-admin">
      <div className="dash-card-head"><h3>تعریف سازگاری قطعه و خودرو</h3><span className="live-pill">{data.length} رابطه</span></div>
@@ -448,9 +448,9 @@ function RolePanel({role,go,page}){
    </section>
   </div>
   {editor&&<Modal close={()=>!saving&&setEditor(null)}><div className="simple-modal" dir="rtl"><h2>{editor.kind==='user'?'ویرایش کاربر':editor.kind==='supplier'?'مدیریت تأمین‌کننده':editor.kind==='rfq'?'مدیریت استعلام':'مدیریت سفارش'} #{editor.row.id}</h2>
-   {Object.entries(editor.values).map(([key,value])=><label key={key}>{({full_name:'نام و نام خانوادگی',phone:'شماره موبایل',email:'ایمیل',company_name:'نام شرکت / مجموعه',city:'شهر',address:'نشانی کامل',postal_code:'کد پستی',notes:'یادداشت مدیر',role:'نقش کاربری',is_active:'وضعیت حساب',name:'نام شرکت',city:'شهر',phone:'تلفن',verified:'وضعیت احراز',rating:'امتیاز',delivery_days:'زمان تحویل (روز)',description:'توضیحات',status:'وضعیت',payment_status:'وضعیت پرداخت'})[key]||key}
+   {Object.entries(editor.values).map(([key,value])=><label key={key}>{({full_name:'نام و نام خانوادگی',phone:'شماره موبایل',email:'ایمیل',company_name:'نام شرکت / مجموعه',city:'شهر',address:'نشانی کامل',postal_code:'کد پستی',notes:'یادداشت مدیر',role:'نقش کاربری',is_active:'وضعیت حساب',name:'نام شرکت',city:'شهر',phone:'تلفن',verified:'وضعیت احراز',owner_user_id:'شناسه حساب تأمین‌کننده (User ID)',rating:'امتیاز',delivery_days:'زمان تحویل (روز)',description:'توضیحات',status:'وضعیت',payment_status:'وضعیت پرداخت'})[key]||key}
     {['address','notes'].includes(key)?<textarea value={value??''} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}/>:typeof value==='boolean'?<select value={String(value)} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value==='true'}}))}><option value="true">فعال / بله</option><option value="false">غیرفعال / خیر</option></select>
-     :key==='role'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{['CUSTOMER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN'].map(x=><option key={x}>{x}</option>)}</select>
+     :key==='owner_user_id'?<input type="number" min="1" value={value??''} placeholder="شناسه کاربر با نقش تأمین‌کننده" onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}/>:key==='role'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{['CUSTOMER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN'].map(x=><option key={x}>{x}</option>)}</select>
      :key==='status'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{(editor.kind==='rfq'?['OPEN','IN_PROGRESS','QUOTED','CLOSED','CANCELLED','REJECTED']:['PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED','CANCELLED','COMPLETED']).map(x=><option key={x}>{x}</option>)}</select>
      :key==='payment_status'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{['UNPAID','PENDING','PAID','FAILED','REFUNDED'].map(x=><option key={x}>{x}</option>)}</select>
      :<input type={['rating','delivery_days'].includes(key)?'number':'text'} value={value??''} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:['rating','delivery_days'].includes(key)?Number(e.target.value):e.target.value}}))}/>}
