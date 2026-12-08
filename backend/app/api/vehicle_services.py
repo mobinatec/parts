@@ -211,7 +211,7 @@ async def update_workshop_job(job_id:int,data:dict,user=Depends(current_user),db
 @router.get('/admin/workshops')
 async def admin_workshops(user=Depends(require_roles('ADMIN','SUPER_ADMIN')),db:AsyncSession=Depends(get_db)):
     rows=(await db.execute(select(WorkshopProfile,User).join(User,User.id==WorkshopProfile.owner_user_id).order_by(WorkshopProfile.id.desc()))).all()
-    return [{'id:w.id,'owner_user_id':u.id,'owner_name':u.full_name,'name':w.name,'city':w.city,'phone':w.phone,'address':w.address,'verified':w.verified} for w,u in rows]
+    return [{'id':w.id,'owner_user_id':u.id,'owner_name':u.full_name,'name':w.name,'city':w.city,'phone':w.phone,'address':w.address,'verified':w.verified} for w,u in rows]
 
 @router.put('/admin/workshops/{workshop_id}')
 async def verify_workshop(workshop_id:int,data:dict,user=Depends(require_roles('ADMIN','SUPER_ADMIN')),db:AsyncSession=Depends(get_db)):
@@ -224,7 +224,7 @@ async def verify_workshop(workshop_id:int,data:dict,user=Depends(require_roles('
 @router.get('/admin/vin/requests')
 async def admin_vin_requests(user=Depends(require_roles('ADMIN','SUPER_ADMIN')),db:AsyncSession=Depends(get_db)):
     rows=(await db.execute(select(VinLookupRequest,User).join(User,User.id==VinLookupRequest.user_id).order_by(VinLookupRequest.id.desc()).limit(300))).all()
-    return [{'id:r.id,'user_id:u.id,'customer_name:u.full_name,'vin':r.vin,'brand_hint':r.brand_hint,'model_hint':r.model_hint,'model_year':r.model_year,'vehicle_id':r.vehicle_id,'status':r.status,'admin_note':r.admin_note} for r,u in rows]
+    return [{'id':r.id,'user_id':u.id,'customer_name':u.full_name,'vin':r.vin,'brand_hint':r.brand_hint,'model_hint':r.model_hint,'model_year':r.model_year,'vehicle_id':r.vehicle_id,'status':r.status,'admin_note':r.admin_note} for r,u in rows]
 
 @router.put('/admin/vin/requests/{request_id}')
 async def update_vin_request(request_id:int,data:dict,user=Depends(require_roles('ADMIN','SUPER_ADMIN')),db:AsyncSession=Depends(get_db)):
