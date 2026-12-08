@@ -29,7 +29,11 @@ async def users(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSes
 @router.get('/suppliers')
 async def admin_suppliers(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
     rows=(await db.scalars(select(Supplier).order_by(Supplier.id.desc()))).all()
-    return [{'id':x.id,'name':x.name,'city':x.city,'phone':x.phone,'description':x.description,'verified':x.verified,'rating':float(x.rating or 0),'delivery_days':x.delivery_days,'owner_user_id':x.owner_user_id} for x in rows]
+    out=[]
+    for x in rows:
+        owner=await db.get(User,x.owner_user_id) if x.owner_user_id else None
+        out.append({'id':x.id,'name':x.name,'city':x.city,'phone':x.phone,'description':x.description,'verified':x.verified,'rating':float(x.rating or 0),'delivery_days':x.delivery_days,'owner_user_id':x.owner_user_id,'account_is_active':bool(owner.is_active) if owner else False})
+    return out
 
 @router.get('/rfqs')
 async def rfqs(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
@@ -117,13 +121,21 @@ async def update_supplier(supplier_id: int, data: dict, user=Depends(require_rol
             row.owner_user_id=owner.id
     if 'verified' in data:
         row.verified = bool(data['verified'])
+    if 'is_active' in data:
+        if not row.owner_user_id:
+            raise HTTPException(status_code=422, detail='ابتدا حساب کاربری تأمین‌کننده را به پروفایل متصل کنید')
+        owner=await db.get(User,row.owner_user_id)
+        if not owner or owner.role not in {'SUPPLIER','SUPPLIER_ADMIN'}:
+            raise HTTPException(status_code=422, detail='حساب متصل‌شده معتبر نیست')
+        owner.is_active=bool(data['is_active'])
     if 'rating' in data:
         row.rating = max(0, min(5, float(data['rating'] or 0)))
     if 'delivery_days' in data:
         row.delivery_days = max(0, int(data['delivery_days'] or 0))
     await db.commit()
     await db.refresh(row)
-    return {'id':row.id,'name':row.name,'city':row.city,'phone':row.phone,'description':row.description,'verified':row.verified,'rating':float(row.rating),'delivery_days':row.delivery_days,'owner_user_id':row.owner_user_id}
+    owner=await db.get(User,row.owner_user_id) if row.owner_user_id else None
+    return {'id':row.id,'name':row.name,'city':row.city,'phone':row.phone,'description':row.description,'verified':row.verified,'rating':float(row.rating),'delivery_days':row.delivery_days,'owner_user_id':row.owner_user_id,'account_is_active':bool(owner.is_active) if owner else False}
 
 @router.put('/rfqs/{rfq_id}')
 async def update_rfq(rfq_id: int, data: dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
