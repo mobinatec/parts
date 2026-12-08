@@ -4,6 +4,7 @@ from .parts import router as parts
 from .vehicles import router as vehicles
 from .fitments import router as fitments
 from .suppliers import router as suppliers
+from .inventory import router as inventory
 from .rfq import router as rfq
 from .orders import router as orders
 from .favorites import router as favorites
@@ -16,7 +17,7 @@ from .sms import router as sms
 from .taxonomy import router as taxonomy
 from .admin_content import router as admin_content
 api_router=APIRouter(prefix='/api/v1')
-api_router.include_router(auth);api_router.include_router(parts);api_router.include_router(vehicles);api_router.include_router(fitments);api_router.include_router(suppliers);api_router.include_router(rfq);api_router.include_router(orders);api_router.include_router(favorites);api_router.include_router(users);api_router.include_router(admin);api_router.include_router(messages);api_router.include_router(notifications);api_router.include_router(supplier_memory);api_router.include_router(sms)
+api_router.include_router(auth);api_router.include_router(parts);api_router.include_router(vehicles);api_router.include_router(fitments);api_router.include_router(suppliers);api_router.include_router(inventory);api_router.include_router(rfq);api_router.include_router(orders);api_router.include_router(favorites);api_router.include_router(users);api_router.include_router(admin);api_router.include_router(messages);api_router.include_router(notifications);api_router.include_router(supplier_memory);api_router.include_router(sms)
 @api_router.get('/health',tags=['System'])
 async def health_check():return {'status':'ok','service':'auto-parts-platform','version':'4.1.0'}
 
