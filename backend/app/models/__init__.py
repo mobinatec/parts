@@ -232,3 +232,14 @@ class SupplierInventory(Base):
     note: Mapped[str]=mapped_column(Text, default='')
     updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
     __table_args__=(UniqueConstraint('supplier_id','part_id',name='uq_supplier_inventory_part'),)
+
+
+class PartImageRequest(Base):
+    __tablename__='part_image_requests'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id'), index=True)
+    image_url: Mapped[str]=mapped_column(String(500))
+    description: Mapped[str]=mapped_column(Text, default='')
+    status: Mapped[str]=mapped_column(String(30), default='PENDING_REVIEW', index=True)
+    admin_note: Mapped[str]=mapped_column(Text, default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
