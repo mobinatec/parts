@@ -969,3 +969,66 @@ footer{font-size:16px}
 .role-panel .role-content {
   z-index: 1 !important;
 }
+
+
+/* Brand-logo cards inspired by the reference automotive slider. */
+.vehicle-gallery-card.brand-gallery-card {
+  overflow: hidden;
+  border: 1px solid #e8edf4;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 5px 18px rgba(20,35,60,.06);
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.vehicle-gallery-card.brand-gallery-card:hover {
+  transform: translateY(-3px);
+  border-color: #c9d8ee;
+  box-shadow: 0 10px 24px rgba(20,35,60,.1);
+}
+.vehicle-gallery-photo.brand-gallery-logo {
+  height: 145px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  background: #fff;
+}
+.vehicle-gallery-photo.brand-gallery-logo img {
+  display: block;
+  width: min(100%, 190px);
+  height: 100%;
+  max-height: 100px;
+  object-fit: contain;
+}
+.brand-logo-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 92px;
+  padding: 12px;
+  color: #23344d;
+  font-size: clamp(17px, 2vw, 23px);
+  font-weight: 850;
+  text-align: center;
+  line-height: 1.5;
+}
+.brand-gallery-card .vehicle-gallery-info {
+  min-height: 66px;
+  padding: 10px 14px 13px;
+  align-items: center;
+  text-align: center;
+  border-top: 1px solid #f0f2f6;
+}
+.brand-gallery-card .vehicle-gallery-info b {
+  font-size: 15px;
+}
+.brand-gallery-card .vehicle-gallery-info span {
+  color: #78869a;
+  font-size: 12px;
+}
+@media(max-width:760px) {
+  .vehicle-gallery-photo.brand-gallery-logo { height: 120px; padding: 16px; }
+  .vehicle-gallery-photo.brand-gallery-logo img { max-height: 82px; }
+  .brand-logo-fallback { min-height: 82px; font-size: 17px; }
+}
