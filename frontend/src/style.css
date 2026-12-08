@@ -1226,9 +1226,5 @@ footer{font-size:16px}
 .role-panel.is-editing .role-sticky-sections { display:none !important; }
 
 
-/* Compact only the SUPER_ADMIN masthead vertically; preserve its full width. */
-.role-panel .role-hero-super-admin{width:100%;margin-inline:0;padding-block:4px;padding-inline:28px;gap:10px;}
-.role-panel .role-hero-super-admin .role-icon{width:36px;height:36px;min-width:36px;border-radius:11px;}
-.role-panel .role-hero-super-admin h1{font-size:20px;line-height:1.2;margin:0;}
-.role-panel .role-hero-super-admin p{font-size:10px;line-height:1.25;margin:0;}
-.role-panel .role-hero-super-admin .role-chip{padding:4px 8px;}
+/* Keep the masthead's full horizontal length; reduce only its vertical thickness. */
+.role-panel .role-hero-super-admin{width:100%;margin-inline:0;padding-block:14px;padding-inline:28px;}
