@@ -1,0 +1,130 @@
+import json
+import re
+import secrets
+from datetime import datetime, timedelta
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from ..db import get_db
+from ..models import (
+    CustomerVehicle, Vehicle, VinLookupRequest, PartDiagram, Part,
+    PartWarranty, Supplier, Order, OrderReturn
+)
+from ..core.deps import current_user, require_roles
+
+router = APIRouter(tags=['Vehicle garage, VIN, warranty and returns'])
+
+@router.get('/garage')
+async def garage(user=Depends(current_user), db:AsyncSession=Depends(get_db)):
+    rows=(await db.execute(select(CustomerVehicle,Vehicle).join(Vehicle,Vehicle.id==CustomerVehicle.vehicle_id).where(CustomerVehicle.user_id==user.id).order_by(CustomerVehicle.id.desc()))).all()
+    return [{'id':g.id,'vehicle_id':v.id,'brand':v.brand,'model':v.model,'year':g.model_year,'nickname':g.nickname,'vin':g.vin,'plate_number':g.plate_number,'mileage_km':g.mileage_km,'notes':g.notes} for g,v in rows]
+
+@router.post('/garage',status_code=201)
+async def add_garage_vehicle(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    try: vehicle_id=int(data.get('vehicle_id')); mileage=int(data.get('mileage_km') or 0)
+    except (TypeError,ValueError): raise HTTPException(422,'خودرو یا کارکرد معتبر نیست')
+    vehicle=await db.get(Vehicle,vehicle_id)
+    if not vehicle or not vehicle.is_active: raise HTTPException(404,'خودرو در کاتالوگ پیدا نشد')
+    vin=str(data.get('vin') or '').strip().upper()
+    if vin and not re.fullmatch(r'[A-HJ-NPR-Z0-9]{17}',vin): raise HTTPException(422,'شماره VIN باید ۱۷ نویسه معتبر داشته باشد')
+    if mileage<0 or mileage>5000000: raise HTTPException(422,'کارکرد خودرو معتبر نیست')
+    row=CustomerVehicle(user_id=user.id,vehicle_id=vehicle_id,nickname=str(data.get('nickname') or '')[:100],vin=vin,plate_number=str(data.get('plate_number') or '')[:30],model_year=int(data['model_year']) if data.get('model_year') else None,mileage_km=mileage,notes=str(data.get('notes') or '')[:1000])
+    db.add(row);await db.commit();await db.refresh(row)
+    return {'id':row.id,'vehicle_id':vehicle_id,'brand':vehicle.brand,'model':vehicle.model,'vin':row.vin,'mileage_km':row.mileage_km}
+
+@router.delete('/garage/{garage_id}')
+async def remove_garage_vehicle(garage_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    row=await db.get(CustomerVehicle,garage_id)
+    if not row or row.user_id!=user.id: raise HTTPException(404,'خودرو در گاراژ شما پیدا نشد')
+    await db.delete(row);await db.commit();return {'deleted':True}
+
+@router.post('/vin/lookup')
+async def vin_lookup(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    vin=str(data.get('vin') or '').strip().upper()
+    if not re.fullmatch(r'[A-HJ-NPR-Z0-9]{17}',vin): raise HTTPException(422,'VIN باید ۱۷ نویسه داشته باشد و شامل I، O یا Q نباشد')
+    existing=await db.scalar(select(VinLookupRequest).where(VinLookupRequest.vin==vin,user.id==VinLookupRequest.user_id).order_by(VinLookupRequest.id.desc()))
+    if existing: return {'request_id':existing.id,'status':existing.status,'vehicle_id':existing.vehicle_id,'message':'این VIN قبلاً ثبت شده است.'}
+    row=VinLookupRequest(user_id=user.id,vin=vin,brand_hint=str(data.get('brand_hint') or '')[:100],model_hint=str(data.get('model_hint') or '')[:120],model_year=int(data['model_year']) if data.get('model_year') else None)
+    db.add(row);await db.commit();await db.refresh(row)
+    return {'request_id':row.id,'status':row.status,'coverage':'MANUAL_VERIFICATION','message':'ساختار VIN بررسی شد؛ رمزگشایی خودکار برای همه خودروهای ایرانی هنوز پوشش تأییدشده ندارد. درخواست برای تطبیق با بانک خودرو ثبت شد.'}
+
+@router.get('/vin/requests/mine')
+async def vin_requests(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    rows=(await db.scalars(select(VinLookupRequest).where(VinLookupRequest.user_id==user.id).order_by(VinLookupRequest.id.desc()).limit(50))).all()
+    return [{'id':x.id,'vin':x.vin,'brand_hint':x.brand_hint,'model_hint':x.model_hint,'model_year':x.model_year,'status':x.status,'admin_note':x.admin_note} for x in rows]
+
+@router.get('/parts/{part_id}/diagram')
+async def get_part_diagram(part_id:int,db:AsyncSession=Depends(get_db)):
+    row=await db.scalar(select(PartDiagram).where(PartDiagram.part_id==part_id,PartDiagram.verified.is_(True)))
+    if not row:return {'available':False,'message':'برای این قطعه هنوز نقشه انفجاری تأییدشده ثبت نشده است.'}
+    try: markers=json.loads(row.markers_json or '[]')
+    except Exception: markers=[]
+    return {'available':True,'id':row.id,'title':row.title,'image_url':row.image_url,'markers':markers,'instructions':row.instructions}
+
+@router.post('/admin/parts/{part_id}/diagram')
+async def save_part_diagram(part_id:int,data:dict,user=Depends(require_roles('ADMIN','SUPER_ADMIN')),db:AsyncSession=Depends(get_db)):
+    part=await db.get(Part,part_id)
+    if not part:raise HTTPException(404,'قطعه پیدا نشد')
+    image_url=str(data.get('image_url') or '').strip()
+    if not image_url.startswith('/uploads/') and not image_url.startswith('https://'):raise HTTPException(422,'آدرس تصویر معتبر نیست')
+    markers=data.get('markers') or []
+    if not isinstance(markers,list) or len(markers)>100:raise HTTPException(422,'نقاط نقشه معتبر نیستند')
+    row=await db.scalar(select(PartDiagram).where(PartDiagram.part_id==part_id))
+    if not row:row=PartDiagram(part_id=part_id);db.add(row)
+    row.title=str(data.get('title') or 'نمای انفجاری قطعه')[:180];row.image_url=image_url;row.markers_json=json.dumps(markers,ensure_ascii=False);row.instructions=str(data.get('instructions') or '')[:5000];row.verified=bool(data.get('verified',False))
+    await db.commit();await db.refresh(row);return {'id':row.id,'verified':row.verified}
+
+@router.get('/warranties/verify/{code}')
+async def verify_warranty(code:str,db:AsyncSession=Depends(get_db)):
+    row=await db.scalar(select(PartWarranty).where(PartWarranty.verification_code==code.strip()))
+    if not row:raise HTTPException(404,'گواهی ضمانت پیدا نشد')
+    part=await db.get(Part,row.part_id);supplier=await db.get(Supplier,row.supplier_id)
+    return {'valid':row.status=='ACTIVE' and (not row.expires_at or row.expires_at>=datetime.utcnow()),'status':row.status,'part_name':part.name if part else '','oem':part.oem if part else '','supplier_name':supplier.name if supplier else '','serial_number':row.serial_number,'warranty_days':row.warranty_days,'expires_at':row.expires_at.isoformat() if row.expires_at else None,'note':row.note}
+
+@router.post('/warranties')
+async def register_warranty(data:dict,user=Depends(require_roles('SUPPLIER','SUPPLIER_ADMIN')),db:AsyncSession=Depends(get_db)):
+    supplier=await db.scalar(select(Supplier).where(Supplier.owner_user_id==user.id))
+    if not supplier:raise HTTPException(403,'حساب شما به پروفایل تأمین‌کننده متصل نیست')
+    try:part_id=int(data.get('part_id'));days=int(data.get('warranty_days',0))
+    except (TypeError,ValueError):raise HTTPException(422,'شناسه قطعه یا مدت ضمانت معتبر نیست')
+    part=await db.get(Part,part_id)
+    if not part or days<0 or days>3650:raise HTTPException(422,'قطعه یا مدت ضمانت معتبر نیست')
+    serial=str(data.get('serial_number') or '').strip()
+    if len(serial)<4 or len(serial)>120:raise HTTPException(422,'شماره سریال باید حداقل ۴ نویسه باشد')
+    if await db.scalar(select(PartWarranty).where(PartWarranty.serial_number==serial)):raise HTTPException(409,'این شماره سریال قبلاً ثبت شده است')
+    code=secrets.token_urlsafe(12)
+    row=PartWarranty(part_id=part_id,supplier_id=supplier.id,serial_number=serial,verification_code=code,status='ACTIVE',warranty_days=days,purchased_at=datetime.utcnow(),expires_at=datetime.utcnow()+timedelta(days=days) if days else None,note=str(data.get('note') or '')[:1000])
+    db.add(row);await db.commit();await db.refresh(row)
+    return {'id':row.id,'verification_code':row.verification_code,'status':row.status}
+
+@router.post('/orders/{order_id}/returns',status_code=201)
+async def request_return(order_id:int,data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    order=await db.get(Order,order_id)
+    if not order or order.user_id!=user.id:raise HTTPException(404,'سفارش پیدا نشد')
+    try:quantity=int(data.get('quantity',1))
+    except (TypeError,ValueError):raise HTTPException(422,'تعداد معتبر نیست')
+    if quantity<1 or quantity>10000:raise HTTPException(422,'تعداد مرجوعی معتبر نیست')
+    reason=str(data.get('reason') or '').strip()
+    if reason not in {'DAMAGED','WRONG_ITEM','NOT_COMPATIBLE','MISSING_PARTS','OTHER'}:raise HTTPException(422,'دلیل مرجوعی را انتخاب کنید')
+    row=OrderReturn(order_id=order_id,user_id=user.id,quantity=quantity,reason=reason,description=str(data.get('description') or '')[:2000])
+    db.add(row);await db.commit();await db.refresh(row)
+    return {'id':row.id,'status':row.status,'message':'درخواست مرجوعی ثبت شد و در انتظار بررسی است.'}
+
+@router.get('/returns/mine')
+async def my_returns(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    rows=(await db.scalars(select(OrderReturn).where(OrderReturn.user_id==user.id).order_by(OrderReturn.id.desc()))).all()
+    return [{'id':x.id,'order_id':x.order_id,'quantity':x.quantity,'reason':x.reason,'description':x.description,'status':x.status,'admin_note':x.admin_note,'created_at':x.created_at.isoformat() if x.created_at else None} for x in rows]
+
+@router.get('/admin/returns')
+async def admin_returns(user=Depends(require_roles('ADMIN','SUPER_ADMIN')),db:AsyncSession=Depends(get_db)):
+    rows=(await db.scalars(select(OrderReturn).order_by(OrderReturn.id.desc()).limit(300))).all()
+    return [{'id':x.id,'order_id':x.order_id,'user_id':x.user_id,'quantity':x.quantity,'reason':x.reason,'description':x.description,'status':x.status,'admin_note':x.admin_note} for x in rows]
+
+@router.put('/admin/returns/{return_id}')
+async def update_return(return_id:int,data:dict,user=Depends(require_roles('ADMIN','SUPER_ADMIN')),db:AsyncSession=Depends(get_db)):
+    row=await db.get(OrderReturn,return_id)
+    if not row:raise HTTPException(404,'درخواست مرجوعی پیدا نشد')
+    status=str(data.get('status') or row.status).upper()
+    if status not in {'REQUESTED','APPROVED','REJECTED','RECEIVED','REFUNDED'}:raise HTTPException(422,'وضعیت مرجوعی معتبر نیست')
+    row.status=status;row.admin_note=str(data.get('admin_note') or '')[:2000]
+    await db.commit();return {'id':row.id,'status':row.status}
