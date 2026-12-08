@@ -1086,3 +1086,25 @@ footer{font-size:16px}
 .rfq-quotes>div strong{color:#172b4d}
 .rfq-quotes>div span,.rfq-quotes>div small{font-size:12px;color:#526174}
 @media(max-width:760px){.supplier-rfq-card .fitment-form{grid-template-columns:1fr}.rfq-quotes>div{align-items:flex-start;flex-direction:column}}
+
+
+/* Supplier inventory and live offer comparison */
+.supplier-inventory-manager{display:grid;gap:16px}
+.supplier-inventory-manager .fitment-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.inventory-form-actions{display:flex;align-items:center;gap:8px;grid-column:1/-1}
+.inventory-form-actions button,.inventory-list button{border-radius:10px;padding:9px 13px;font-size:11px}
+.inventory-list{display:grid;gap:0}
+.inventory-list article{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+.inventory-list article:last-child{border-bottom:0}
+.inventory-list article>div:first-child{display:grid;gap:5px}
+.inventory-list small{font-size:10px;color:#7b8798}
+.inventory-list strong{font-size:12px}
+.inventory-list article>div:last-child{display:flex;gap:7px;flex-wrap:wrap}
+.part-supplier-offers{margin:18px 0;padding:16px;border:1px solid var(--line);border-radius:16px;background:#fbfcfe}
+.part-supplier-offers h3{font-size:13px;margin:0}
+.part-offer-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.part-offer-row:last-child{border-bottom:0}
+.part-offer-row>div{display:grid;gap:5px}
+.part-offer-row small{font-size:10px;color:#718096}
+.part-offer-row>strong{font-size:12px;white-space:nowrap;color:var(--brand)}
+@media(max-width:650px){.supplier-inventory-manager .fitment-form{grid-template-columns:1fr}.inventory-list article{align-items:flex-start;flex-direction:column}.part-offer-row{align-items:flex-start;flex-direction:column}}
