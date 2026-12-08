@@ -26,6 +26,11 @@ async def users(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSes
              'postal_code': x.postal_code, 'notes': x.notes, 'role': x.role,
              'is_active': x.is_active, 'created_at': x.created_at.isoformat() if x.created_at else None} for x in rows]
 
+@router.get('/suppliers')
+async def admin_suppliers(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
+    rows=(await db.scalars(select(Supplier).order_by(Supplier.id.desc()))).all()
+    return [{'id':x.id,'name':x.name,'city':x.city,'phone':x.phone,'description':x.description,'verified':x.verified,'rating':float(x.rating or 0),'delivery_days':x.delivery_days,'owner_user_id':x.owner_user_id} for x in rows]
+
 @router.get('/rfqs')
 async def rfqs(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
     rows = (await db.scalars(select(RFQ).order_by(RFQ.id.desc()))).all()
@@ -100,6 +105,16 @@ async def update_supplier(supplier_id: int, data: dict, user=Depends(require_rol
     for key in ('name','city','phone','description'):
         if key in data:
             setattr(row, key, str(data[key] or '').strip())
+    if 'owner_user_id' in data:
+        owner_id=data['owner_user_id']
+        if owner_id in ('',None): row.owner_user_id=None
+        else:
+            owner=await db.get(User,int(owner_id))
+            if not owner or owner.role not in {'SUPPLIER','SUPPLIER_ADMIN'}:
+                raise HTTPException(status_code=422,detail='حساب کاربری باید از نوع تأمین‌کننده باشد')
+            duplicate=await db.scalar(select(Supplier).where(Supplier.owner_user_id==owner.id,Supplier.id!=supplier_id))
+            if duplicate: raise HTTPException(status_code=409,detail='این حساب به تأمین‌کننده دیگری متصل است')
+            row.owner_user_id=owner.id
     if 'verified' in data:
         row.verified = bool(data['verified'])
     if 'rating' in data:
@@ -108,7 +123,7 @@ async def update_supplier(supplier_id: int, data: dict, user=Depends(require_rol
         row.delivery_days = max(0, int(data['delivery_days'] or 0))
     await db.commit()
     await db.refresh(row)
-    return {'id':row.id,'name':row.name,'city':row.city,'phone':row.phone,'description':row.description,'verified':row.verified,'rating':float(row.rating),'delivery_days':row.delivery_days}
+    return {'id':row.id,'name':row.name,'city':row.city,'phone':row.phone,'description':row.description,'verified':row.verified,'rating':float(row.rating),'delivery_days':row.delivery_days,'owner_user_id':row.owner_user_id}
 
 @router.put('/rfqs/{rfq_id}')
 async def update_rfq(rfq_id: int, data: dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
