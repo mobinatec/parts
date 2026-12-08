@@ -5,7 +5,7 @@ from ..db import get_db
 from ..models import Part, PartImageRequest
 from ..schemas import PartOut
 from ..core.rate_limit import check_limit
-from ..core.deps import current_user
+from ..core.deps import current_user, require_roles
 from pathlib import Path
 import uuid
 router=APIRouter(prefix='/parts',tags=['Parts'])
@@ -73,3 +73,21 @@ async def image_identify(
 async def my_image_requests(user=Depends(current_user), db: AsyncSession=Depends(get_db)):
     rows = (await db.scalars(select(PartImageRequest).where(PartImageRequest.user_id==user.id).order_by(PartImageRequest.id.desc()).limit(50))).all()
     return [{'id':x.id,'image_url':x.image_url,'description':x.description,'status':x.status,'admin_note':x.admin_note,'created_at':x.created_at.isoformat() if x.created_at else None} for x in rows]
+
+@router.get('/image-identify/admin')
+async def image_requests_admin(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession=Depends(get_db)):
+    from ..models import User
+    rows = (await db.execute(select(PartImageRequest, User).join(User, User.id==PartImageRequest.user_id).order_by(PartImageRequest.id.desc()).limit(200))).all()
+    return [{'id':r.id,'image_url':r.image_url,'description':r.description,'status':r.status,'admin_note':r.admin_note,'created_at':r.created_at.isoformat() if r.created_at else None,'customer_name':u.full_name,'customer_phone':u.phone} for r,u in rows]
+
+@router.put('/image-identify/admin/{request_id}')
+async def update_image_request(request_id:int, payload:dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db:AsyncSession=Depends(get_db)):
+    row=await db.get(PartImageRequest,request_id)
+    if not row: raise HTTPException(404,'درخواست شناسایی پیدا نشد')
+    status=str(payload.get('status') or row.status).upper()
+    if status not in {'PENDING_REVIEW','IDENTIFIED','UNIDENTIFIED','CLOSED'}:
+        raise HTTPException(422,'وضعیت درخواست معتبر نیست')
+    row.status=status
+    row.admin_note=str(payload.get('admin_note') or '')[:2000]
+    await db.commit()
+    return {'success':True,'id':row.id,'status':row.status}
