@@ -28,7 +28,7 @@ class VehicleOut(BaseModel):
     transmission:str|None=None
     body_type:str|None=None
     aliases:str|None=None
-class SupplierOut(BaseModel): model_config=ConfigDict(from_attributes=True); id:int; name:str; city:str; verified:bool; rating:float; delivery_days:int; phone:str; description:str
+class SupplierOut(BaseModel): model_config=ConfigDict(from_attributes=True); id:int; name:str; city:str; verified:bool; rating:float; delivery_days:int; phone:str; description:str; owner_user_id:int|None=None; account_is_active:bool=False
 class RFQIn(BaseModel): part_id:int; vehicle_id:int|None=None; quantity:int=Field(default=1,ge=1,le=100000); note:str=Field(default='',max_length=2000)
 class RFQQuoteOut(BaseModel):
     id:int
