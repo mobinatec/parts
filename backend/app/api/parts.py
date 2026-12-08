@@ -39,8 +39,8 @@ async def image_identify(
     if not data or len(data) > 8 * 1024 * 1024:
         raise HTTPException(413,'حجم تصویر باید کمتر از ۸ مگابایت باشد.')
     valid = (
-        (image.content_type == 'image/jpeg' and data.startswith(b'\\xff\\xd8\\xff')) or
-        (image.content_type == 'image/png' and data.startswith(b'\\x89PNG\\r\\n\\x1a\\n')) or
+        (image.content_type == 'image/jpeg' and data.startswith(b'\xff\xd8\xff')) or
+        (image.content_type == 'image/png' and data.startswith(b'\x89PNG\r\n\x1a\n')) or
         (image.content_type == 'image/webp' and data.startswith(b'RIFF') and data[8:12] == b'WEBP')
     )
     if not valid:
