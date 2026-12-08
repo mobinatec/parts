@@ -11,5 +11,8 @@ class Settings(BaseSettings):
     allowed_hosts: str='parts.mobinatec.ir,localhost,127.0.0.1'
     access_minutes: int=30
     refresh_days: int=14
+    vision_api_key: str=''
+    vision_model: str='gpt-4o-mini'
+    vision_api_url: str='https://api.openai.com/v1/chat/completions'
     model_config=SettingsConfigDict(env_file='.env', extra='ignore')
 settings=Settings()
