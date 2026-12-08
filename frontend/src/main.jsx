@@ -392,7 +392,7 @@ function RolePanel({role,go,page}){
  ]:isStaff?[
   ['داشبورد عملیات',I.LayoutDashboard,'overview'],['RFQ و استعلام‌ها',I.FileSearch,'rfqs'],['سفارش‌ها',I.ShoppingBag,'orders'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications']
  ]:[
-  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['کاتالوگ و قطعات',I.Package,'catalog'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['سازگاری قطعات',I.Wrench,'fitments'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['درخواست شناسایی با عکس',I.ScanSearch,'image_requests'],['RFQ و Quote',I.FileSearch,'rfqs'],['سفارش و پرداخت',I.ShoppingBag,'orders'],['مرجوعی‌ها',I.RefreshCcw,'returns'],['نقشه انفجاری قطعات',I.Layers,'diagrams'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
+  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['کاتالوگ و قطعات',I.Package,'catalog'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['سازگاری قطعات',I.Wrench,'fitments'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['درخواست شناسایی با عکس',I.ScanSearch,'image_requests'],['درخواست VIN',I.CarFront,'vin_requests'],['تعمیرگاه‌ها',I.Wrench,'workshops'],['RFQ و Quote',I.FileSearch,'rfqs'],['سفارش و پرداخت',I.ShoppingBag,'orders'],['مرجوعی‌ها',I.RefreshCcw,'returns'],['نقشه انفجاری قطعات',I.Layers,'diagrams'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
  ];
  const [stats,setStats]=useState(null),[data,setData]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(null),[saving,setSaving]=useState(false),[editError,setEditError]=useState(''),[passwordReset,setPasswordReset]=useState(''),[fitmentVehicles,setFitmentVehicles]=useState([]),[fitmentParts,setFitmentParts]=useState([]),[fitmentForm,setFitmentForm]=useState({vehicle_id:'',part_id:'',note:'',verified:true}),[fitmentSaving,setFitmentSaving]=useState(false),[fitmentError,setFitmentError]=useState('');
  useEffect(()=>{
@@ -412,6 +412,8 @@ function RolePanel({role,go,page}){
      else if(active==='texts') { const r=await api('/admin/content/texts'); if(alive)setData(r); }
      else if(active==='image_requests'&&prefix==='admin') { const r=await api('/parts/image-identify/admin'); if(alive)setData(r); }
      else if(active==='returns'&&prefix==='admin') { const r=await api('/admin/returns'); if(alive)setData(r); }
+     else if(active==='vin_requests'&&prefix==='admin') { const [r,v]=await Promise.all([api('/admin/vin/requests'),api('/vehicles')]); if(alive){setData(r);setFitmentVehicles(v);} }
+     else if(active==='workshops'&&prefix==='admin') { const r=await api('/admin/workshops'); if(alive)setData(r); }
      else if(active==='diagrams'&&prefix==='admin') { const r=await api('/admin/content/parts'); if(alive)setData(r); }
      else if(active==='warranties'&&isSup) { const r=await api('/parts'); if(alive)setData(r); }
      else if(active==='rfqs') { const r=prefix==='admin'?await api('/admin/rfqs'):isSup?await api('/rfqs/supplier/inbox'):await api('/rfqs/mine'); if(alive)setData(r); }
@@ -483,6 +485,8 @@ function RolePanel({role,go,page}){
     {!loading&&active==='suppliers'&&<AdminTable title="شبکه تأمین‌کنندگان" columns={['شناسه','نام','شهر','حساب متصل','احراز','امتیاز','تحویل','عملیات']} rows={data.map(x=>[x.id,x.name,x.city,x.owner_user_id||'بدون اتصال',x.verified?'احراز شده':'در انتظار',x.rating,x.delivery_days+' روز',<button type="button" className="table-action" onClick={()=>openEditor('supplier',x)}>مدیریت</button>])}/>}
     {!loading&&active==='catalog'&&prefix==='admin'&&<AdminContentManager section="catalog"/>}
     {!loading&&active==='returns'&&prefix==='admin'&&<AdminReturns rows={data} onChanged={async()=>setData(await api('/admin/returns'))}/>}
+    {!loading&&active==='vin_requests'&&prefix==='admin'&&<AdminVinRequests rows={data} vehicles={fitmentVehicles}/ >}
+    {!loading&&active==='workshops'&&prefix==='admin'&&<AdminWorkshops rows={data} onChanged={async()=>setData(await api('/admin/workshops'))}/>}
     {!loading&&active==='diagrams'&&prefix==='admin'&&<PartDiagramManager parts={data}/>}
     {!loading&&active==='warranties'&&isSup&&<SupplierWarrantyManager parts={data}/>} {!loading&&active==='image_requests'&&prefix==='admin'&&<div className="image-request-admin"><div className="table-card"><div className="dash-card-head"><h3>درخواست‌های شناسایی قطعه با عکس</h3><span className="live-pill">{data.length} درخواست</span></div><p className="panel-note">تصویرها برای بررسی انسانی ثبت می‌شوند؛ تا زمان تأیید کارشناس، هیچ نتیجه‌ای به‌عنوان تشخیص قطعی نمایش داده نمی‌شود.</p></div>{data.map(row=><ImageRequestAdminCard key={row.id} row={row} onSaved={async()=>setData(await api('/parts/image-identify/admin'))}/>) }{!data.length&&<Empty title="درخواست تصویری ثبت نشده" text="درخواست‌های مشتریان پس از ارسال عکس در اینجا دیده می‌شوند."/>}</div>}
     {!loading&&active==='fitments'&&prefix==='admin'&&<div className="table-card fitment-admin">
@@ -608,6 +612,15 @@ function SitePageContentEditor({rows,form,change,saveText,deleteText,upload,noti
    <button className="primary" type="button" onClick={add}>افزودن فیلد به صفحه</button>
   </details>
  </div>
+}
+function AdminVinRequests({rows=[],vehicles=[]}){
+ const [states,setStates]=useState({});
+ const save=async row=>{const x=states[row.id]||{};try{await api('/admin/vin/requests/'+row.id,{method:'PUT',body:JSON.stringify({status:x.status||row.status,vehicle_id:x.vehicle_id||row.vehicle_id||null,admin_note:x.note??row.admin_note??''})});window.location.reload()}catch(e){window.alert(e.message)}};
+ return <div className="table-card"><h3>درخواست‌های شناسایی VIN</h3>{rows.map(row=><article className="admin-return-row" key={row.id}><b>#{row.id} · {row.customer_name} · {row.vin}</b><span>{row.brand_hint} {row.model_hint} · {row.model_year||'سال نامشخص'}</span><div><select value={states[row.id]?.status||row.status} onChange={e=>setStates(x=>({...x,[row.id]:{...x[row.id],status:e.target.value}}))}><option value="PENDING_VERIFICATION">در انتظار بررسی</option><option value="MATCHED">تطبیق شد</option><option value="NOT_COVERED">خارج از پوشش</option><option value="REJECTED">رد شد</option></select><select value={states[row.id]?.vehicle_id||row.vehicle_id||''} onChange={e=>setStates(x=>({...x,[row.id]:{...x[row.id],vehicle_id:e.target.value}}))}><option value="">انتخاب خودرو برای تطبیق</option>{vehicles.map(v=><option key={v.id} value={v.id}>{v.brand} {v.model}</option>)}</select><input value={states[row.id]?.note??row.admin_note??''} onChange={e=>setStates(x=>({...x,[row.id]:{...x[row.id],note:e.target.value}}))} placeholder="یادداشت بررسی"/><button className="primary" onClick={()=>save(row)}>ثبت نتیجه</button></div></article>)}{!rows.length&&<Empty title="درخواست VIN وجود ندارد" text="درخواست‌های کاربران در این بخش نمایش داده می‌شوند."/>}</div>
+}
+function AdminWorkshops({rows=[],onChanged=()=>{}}){
+ const toggle=async row=>{try{await api('/admin/workshops/'+row.id,{method:'PUT',body:JSON.stringify({verified:!row.verified})});await onChanged()}catch(e){window.alert(e.message)}};
+ return <div className="table-card"><h3>احراز هویت تعمیرگاه‌ها</h3>{rows.map(row=><article className="admin-return-row" key={row.id}><b>{row.name} · {row.city}</b><span>{row.owner_name} · {row.phone} · کاربر #{row.owner_user_id}</span><p>{row.address}</p><button className={row.verified?'table-action danger':'primary'} onClick={()=>toggle(row)}>{row.verified?'لغو تأیید':'تأیید تعمیرگاه'}</button></article>)}{!rows.length&&<Empty title="تعمیرگاهی ثبت نشده" text="پروفایل‌های جدید پس از ثبت در اینجا دیده می‌شوند."/>}</div>
 }
 function AdminReturns({rows=[],onChanged=()=>{}}){
  const [notes,setNotes]=useState({}),[statuses,setStatuses]=useState({});
