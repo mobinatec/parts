@@ -1,0 +1,90 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from ..db import get_db
+from ..models import Supplier, SupplierInventory, Part
+from ..core.deps import current_user, require_roles
+
+router = APIRouter(prefix='/inventory', tags=['Supplier inventory'])
+
+async def owned_supplier(user, db):
+    supplier = await db.scalar(select(Supplier).where(Supplier.owner_user_id == user.id))
+    if not supplier:
+        raise HTTPException(status_code=403, detail='پروفایل تأمین‌کننده به حساب شما متصل نشده است.')
+    return supplier
+
+def serialize(row, part, supplier=None):
+    return {
+        'id': row.id, 'supplier_id': row.supplier_id, 'supplier_name': supplier.name if supplier else None,
+        'part_id': row.part_id, 'part_name': part.name, 'oem': part.oem, 'category': part.category,
+        'brand': part.brand, 'image_url': part.image_url, 'stock': row.stock,
+        'unit_price': float(row.unit_price or 0), 'sku': row.sku, 'condition': row.condition,
+        'note': row.note, 'updated_at': row.updated_at.isoformat() if row.updated_at else None
+    }
+
+@router.get('/mine')
+async def mine(user=Depends(require_roles('SUPPLIER','SUPPLIER_ADMIN')), db: AsyncSession=Depends(get_db)):
+    supplier = await owned_supplier(user, db)
+    rows = (await db.execute(select(SupplierInventory, Part).join(Part, Part.id == SupplierInventory.part_id)
+        .where(SupplierInventory.supplier_id == supplier.id).order_by(Part.name))).all()
+    return [serialize(row, part, supplier) for row, part in rows]
+
+@router.get('/part/{part_id}')
+async def for_part(part_id: int, db: AsyncSession=Depends(get_db)):
+    part = await db.get(Part, part_id)
+    if not part or not part.active:
+        raise HTTPException(status_code=404, detail='قطعه پیدا نشد')
+    rows = (await db.execute(select(SupplierInventory, Supplier).join(Supplier, Supplier.id == SupplierInventory.supplier_id)
+        .where(SupplierInventory.part_id == part_id, SupplierInventory.stock > 0)
+        .order_by(Supplier.verified.desc(), Supplier.rating.desc(), SupplierInventory.unit_price))).all()
+    return [{
+        'id': row.id, 'supplier_id': supplier.id, 'supplier_name': supplier.name, 'city': supplier.city,
+        'verified': supplier.verified, 'rating': float(supplier.rating or 0),
+        'delivery_days': supplier.delivery_days, 'stock': row.stock,
+        'unit_price': float(row.unit_price or 0), 'condition': row.condition,
+        'note': row.note, 'updated_at': row.updated_at.isoformat() if row.updated_at else None
+    } for row, supplier in rows]
+
+@router.post('', status_code=201)
+async def upsert(data: dict, user=Depends(require_roles('SUPPLIER','SUPPLIER_ADMIN')), db: AsyncSession=Depends(get_db)):
+    supplier = await owned_supplier(user, db)
+    try:
+        part_id = int(data.get('part_id'))
+        stock = int(data.get('stock', 0))
+        unit_price = float(data.get('unit_price', 0))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail='شناسه قطعه، موجودی و قیمت معتبر نیست.')
+    part = await db.get(Part, part_id)
+    if not part or not part.active:
+        raise HTTPException(status_code=404, detail='قطعه فعال پیدا نشد.')
+    if stock < 0 or stock > 10000000 or unit_price < 0 or unit_price > 1000000000000:
+        raise HTTPException(status_code=422, detail='موجودی یا قیمت خارج از محدوده مجاز است.')
+    condition = str(data.get('condition') or 'NEW').upper()
+    if condition not in {'NEW','USED','REFURBISHED'}:
+        raise HTTPException(status_code=422, detail='وضعیت کالا معتبر نیست.')
+    row = await db.scalar(select(SupplierInventory).where(
+        SupplierInventory.supplier_id == supplier.id, SupplierInventory.part_id == part_id))
+    if row:
+        row.stock = stock
+        row.unit_price = unit_price
+        row.sku = str(data.get('sku') or '')[:100]
+        row.condition = condition
+        row.note = str(data.get('note') or '')[:1000]
+    else:
+        row = SupplierInventory(supplier_id=supplier.id, part_id=part_id, stock=stock,
+            unit_price=unit_price, sku=str(data.get('sku') or '')[:100],
+            condition=condition, note=str(data.get('note') or '')[:1000])
+        db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return serialize(row, part, supplier)
+
+@router.delete('/{inventory_id}')
+async def delete(inventory_id: int, user=Depends(require_roles('SUPPLIER','SUPPLIER_ADMIN')), db: AsyncSession=Depends(get_db)):
+    supplier = await owned_supplier(user, db)
+    row = await db.get(SupplierInventory, inventory_id)
+    if not row or row.supplier_id != supplier.id:
+        raise HTTPException(status_code=404, detail='رکورد موجودی پیدا نشد.')
+    await db.delete(row)
+    await db.commit()
+    return {'deleted': True, 'id': inventory_id}
