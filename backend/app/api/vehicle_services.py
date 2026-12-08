@@ -207,3 +207,36 @@ async def update_workshop_job(job_id:int,data:dict,user=Depends(current_user),db
     if cost<0 or cost>1000000000000:raise HTTPException(422,'هزینه خارج از محدوده است')
     row.status=status;row.estimated_cost=cost;row.notes=str(data.get('notes') or '')[:2000]
     await db.commit();return {'id':row.id,'status':row.status}
+
+@router.get('/admin/workshops')
+async def admin_workshops(user=Depends(require_roles('ADMIN','SUPER_ADMIN')),db:AsyncSession=Depends(get_db)):
+    rows=(await db.execute(select(WorkshopProfile,User).join(User,User.id==WorkshopProfile.owner_user_id).order_by(WorkshopProfile.id.desc()))).all()
+    return [{'id:w.id,'owner_user_id':u.id,'owner_name':u.full_name,'name':w.name,'city':w.city,'phone':w.phone,'address':w.address,'verified':w.verified} for w,u in rows]
+
+@router.put('/admin/workshops/{workshop_id}')
+async def verify_workshop(workshop_id:int,data:dict,user=Depends(require_roles('ADMIN','SUPER_ADMIN')),db:AsyncSession=Depends(get_db)):
+    row=await db.get(WorkshopProfile,workshop_id)
+    if not row:raise HTTPException(404,'تعمیرگاه پیدا نشد')
+    row.verified=bool(data.get('verified',False))
+    await db.commit()
+    return {'id':row.id,'verified':row.verified}
+
+@router.get('/admin/vin/requests')
+async def admin_vin_requests(user=Depends(require_roles('ADMIN','SUPER_ADMIN')),db:AsyncSession=Depends(get_db)):
+    rows=(await db.execute(select(VinLookupRequest,User).join(User,User.id==VinLookupRequest.user_id).order_by(VinLookupRequest.id.desc()).limit(300))).all()
+    return [{'id:r.id,'user_id:u.id,'customer_name:u.full_name,'vin':r.vin,'brand_hint':r.brand_hint,'model_hint':r.model_hint,'model_year':r.model_year,'vehicle_id':r.vehicle_id,'status':r.status,'admin_note':r.admin_note} for r,u in rows]
+
+@router.put('/admin/vin/requests/{request_id}')
+async def update_vin_request(request_id:int,data:dict,user=Depends(require_roles('ADMIN','SUPER_ADMIN')),db:AsyncSession=Depends(get_db)):
+    row=await db.get(VinLookupRequest,request_id)
+    if not row:raise HTTPException(404,'درخواست VIN پیدا نشد')
+    status=str(data.get('status') or row.status).upper()
+    if status not in {'PENDING_VERIFICATION','MATCHED','NOT_COVERED','REJECTED'}:raise HTTPException(422,'وضعیت درخواست معتبر نیست')
+    vehicle_id=data.get('vehicle_id')
+    if vehicle_id:
+        vehicle=await db.get(Vehicle,int(vehicle_id))
+        if not vehicle:raise HTTPException(404,'خودرو پیدا نشد')
+        row.vehicle_id=vehicle.id
+    row.status=status;row.admin_note=str(data.get('admin_note') or '')[:2000]
+    await db.commit()
+    return {'id':row.id,'status':row.status,'vehicle_id':row.vehicle_id}
