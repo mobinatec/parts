@@ -35,6 +35,12 @@ async def admin_suppliers(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db
         out.append({'id':x.id,'name':x.name,'city':x.city,'phone':x.phone,'description':x.description,'verified':x.verified,'rating':float(x.rating or 0),'delivery_days':x.delivery_days,'owner_user_id':x.owner_user_id,'account_is_active':bool(owner.is_active) if owner else False})
     return out
 
+
+@router.get('/supplier-users')
+async def admin_supplier_users(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
+    rows=(await db.scalars(select(User).where(User.role.in_(['SUPPLIER','SUPPLIER_ADMIN'])).order_by(User.id.asc()))).all()
+    return [{'id':x.id,'full_name':x.full_name,'phone':x.phone,'role':x.role,'is_active':bool(x.is_active)} for x in rows]
+
 @router.get('/rfqs')
 async def rfqs(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
     rows = (await db.scalars(select(RFQ).order_by(RFQ.id.desc()))).all()
