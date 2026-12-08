@@ -29,8 +29,8 @@ class VehicleOut(BaseModel):
     body_type:str|None=None
     aliases:str|None=None
 class SupplierOut(BaseModel): model_config=ConfigDict(from_attributes=True); id:int; name:str; city:str; verified:bool; rating:float; delivery_days:int; phone:str; description:str
-class RFQIn(BaseModel): part_id:int; quantity:int=Field(ge=1,le=100000); note:str=Field(default='',max_length=2000)
-class RFQOut(BaseModel): id:int; part_id:int; part_name:str; quantity:int; note:str; status:str; created_at:str
+class RFQIn(BaseModel): part_id:int; vehicle_id:int|None=None; quantity:int=Field(default=1,ge=1,le=100000); note:str=Field(default='',max_length=2000)
+class RFQOut(BaseModel): id:int; part_id:int; part_name:str; vehicle_id:int|None=None; quantity:int; note:str; status:str; created_at:str
 class OrderIn(BaseModel): total:float=Field(gt=0)
 class FavoriteIn(BaseModel): part_id:int
 class MessageCreate(BaseModel): recipient_user_id:int; body:str=Field(min_length=1,max_length=5000); subject:str=Field(default='گفتگوی جدید',max_length=200)
