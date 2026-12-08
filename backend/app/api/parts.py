@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Request, UploadFile, File, Form, HTTPExc
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_
 from ..db import get_db
-from ..models import Part, PartImageRequest
+from ..models import Part, PartImageRequest, PartImageShare, Supplier
 from ..schemas import PartOut
 from ..core.rate_limit import check_limit
 from ..core.deps import current_user, require_roles
@@ -28,6 +28,7 @@ async def get_part(part_id:int,db:AsyncSession=Depends(get_db)):
 async def image_identify(
     image: UploadFile = File(...),
     description: str = Form(default=''),
+    share_with_suppliers: bool = Form(default=False),
     user=Depends(current_user),
     db: AsyncSession=Depends(get_db)
 ):
@@ -54,6 +55,13 @@ async def image_identify(
         description=description.strip()[:1000], status='PENDING_REVIEW'
     )
     db.add(request_row)
+    await db.flush()
+    supplier_count = 0
+    if share_with_suppliers:
+        suppliers = (await db.scalars(select(Supplier).where(Supplier.verified.is_(True)))).all()
+        for supplier in suppliers:
+            db.add(PartImageShare(image_request_id=request_row.id,supplier_id=supplier.id,status='SENT'))
+        supplier_count = len(suppliers)
     await db.commit()
     await db.refresh(request_row)
     matches = []
@@ -66,7 +74,7 @@ async def image_identify(
         'request_id': request_row.id, 'image_url': image_url,
         'status': request_row.status,
         'message': 'تصویر دریافت شد و برای شناسایی توسط کارشناس قطعات ثبت شد. پیشنهادهای متنی احتمالی قطعی نیستند.',
-        'matches': matches
+        'matches': matches, 'shared_with_suppliers': supplier_count
     }
 
 @router.get('/image-identify/mine')
@@ -91,3 +99,30 @@ async def update_image_request(request_id:int, payload:dict, user=Depends(requir
     row.admin_note=str(payload.get('admin_note') or '')[:2000]
     await db.commit()
     return {'success':True,'id':row.id,'status':row.status}
+
+@router.get('/image-identify/supplier/inbox')
+async def supplier_image_inbox(user=Depends(require_roles('SUPPLIER','SUPPLIER_ADMIN')),db:AsyncSession=Depends(get_db)):
+    supplier=await db.scalar(select(Supplier).where(Supplier.owner_user_id==user.id))
+    if not supplier:raise HTTPException(403,'پروفایل تأمین‌کننده به حساب شما متصل نشده است')
+    rows=(await db.execute(select(PartImageShare,PartImageRequest).join(PartImageRequest,PartImageRequest.id==PartImageShare.image_request_id).where(PartImageShare.supplier_id==supplier.id).order_by(PartImageShare.id.desc()).limit(100))).all()
+    return [{'share_id':share.id,'request_id':req.id,'image_url':req.image_url,'description':req.description,'suggested_part_name':share.suggested_part_name,'unit_price':float(share.unit_price) if share.unit_price is not None else None,'delivery_days':share.delivery_days,'note':share.note,'status':share.status,'created_at':req.created_at.isoformat() if req.created_at else None} for share,req in rows]
+
+@router.post('/image-identify/{request_id}/supplier-offer')
+async def supplier_image_offer(request_id:int,payload:dict,user=Depends(require_roles('SUPPLIER','SUPPLIER_ADMIN')),db:AsyncSession=Depends(get_db)):
+    supplier=await db.scalar(select(Supplier).where(Supplier.owner_user_id==user.id))
+    if not supplier:raise HTTPException(403,'پروفایل تأمین‌کننده به حساب شما متصل نشده است')
+    share=await db.scalar(select(PartImageShare).where(PartImageShare.image_request_id==request_id,PartImageShare.supplier_id==supplier.id))
+    if not share:raise HTTPException(404,'این درخواست تصویری برای شما ارسال نشده است')
+    try:price=float(payload.get('unit_price'));days=int(payload.get('delivery_days',3))
+    except (TypeError,ValueError):raise HTTPException(422,'قیمت و زمان تحویل معتبر نیست')
+    if price<=0 or price>1000000000000 or days<0 or days>365:raise HTTPException(422,'قیمت یا زمان تحویل خارج از محدوده است')
+    share.suggested_part_name=str(payload.get('suggested_part_name') or '')[:180]
+    share.unit_price=price;share.delivery_days=days;share.note=str(payload.get('note') or '')[:1500];share.status='OFFERED'
+    await db.commit();return {'success':True,'status':share.status}
+
+@router.get('/image-identify/{request_id}/offers')
+async def image_request_offers(request_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    req=await db.get(PartImageRequest,request_id)
+    if not req or req.user_id!=user.id:raise HTTPException(404,'درخواست پیدا نشد')
+    rows=(await db.execute(select(PartImageShare,Supplier).join(Supplier,Supplier.id==PartImageShare.supplier_id).where(PartImageShare.image_request_id==request_id,PartImageShare.status=='OFFERED').order_by(PartImageShare.unit_price))).all()
+    return [{'supplier_name':supplier.name,'verified':supplier.verified,'suggested_part_name':share.suggested_part_name,'unit_price':float(share.unit_price or 0),'delivery_days':share.delivery_days,'note':share.note} for share,supplier in rows]
