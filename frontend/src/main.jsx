@@ -509,7 +509,7 @@ function RolePanel({role,go,page}){
   };
  return <main className={`container page role-panel ${editor?'is-editing':''}`}>
    <div className="role-sticky-sections">
-   <div className="role-hero">
+   <div className={`role-hero ${role==='SUPER_ADMIN'?'role-hero-super-admin':''}`}>
     <div className={'role-icon '+m.color}><m.icon/></div>
     <div><span className="eyebrow">{isSup?'SUPPLIER CONTROL CENTER':isStaff?'OPERATIONS CONTROL CENTER':'ADMIN CONTROL CENTER'}</span><h1>{m.label}</h1><p>پنل اختصاصی این نقش؛ دسترسی‌ها در Backend نیز با RBAC کنترل می‌شوند.</p></div>
     <span className="role-chip">RBAC • {role}</span>
