@@ -1208,3 +1208,10 @@ footer{font-size:16px}
 .workshop-job-row p,.workshop-job-row small{font-size:10px;color:#718096;margin:5px 0}
 .workshop-job-row select{padding:9px;border:1px solid var(--line);border-radius:9px;font-size:10px}
 @media(max-width:700px){.supplier-image-card{grid-template-columns:1fr}.supplier-image-card>img{height:220px}.supplier-image-offer{grid-template-columns:1fr}.admin-return-row>div{grid-template-columns:1fr}.workshop-job-row{align-items:flex-start;flex-direction:column}}
+
+
+.image-supplier-offers{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.image-supplier-offers>b{font-size:12px}
+.image-supplier-offers>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:11px;background:#fff}
+.image-supplier-offers>div>span,.image-supplier-offers>div>strong{display:grid;gap:4px;font-size:11px}
+.image-supplier-offers small{font-size:9px;color:#718096;font-weight:400}
