@@ -40,6 +40,19 @@ async def list_fitments(
         'note': fitment.note
     } for fitment, part in rows]
 
+
+@router.get('/admin/list')
+async def admin_fitments(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession=Depends(get_db)):
+    rows = (await db.execute(select(VehiclePartFitment, Vehicle, Part)
+        .join(Vehicle, Vehicle.id == VehiclePartFitment.vehicle_id)
+        .join(Part, Part.id == VehiclePartFitment.part_id)
+        .order_by(Vehicle.brand, Vehicle.model, Part.name))).all()
+    return [{
+        'id': fitment.id, 'vehicle_id': vehicle.id, 'vehicle': f'{vehicle.brand} {vehicle.model}',
+        'part_id': part.id, 'part': part.name, 'oem': part.oem,
+        'note': fitment.note, 'verified': fitment.verified
+    } for fitment, vehicle, part in rows]
+
 @router.post('', status_code=201)
 async def create_fitment(data: dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession=Depends(get_db)):
     try:
