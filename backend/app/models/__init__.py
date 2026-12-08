@@ -77,10 +77,21 @@ class RFQ(Base):
     id: Mapped[int]=mapped_column(primary_key=True)
     user_id: Mapped[int]=mapped_column(ForeignKey('users.id'))
     part_id: Mapped[int]=mapped_column(ForeignKey('parts.id'))
+    vehicle_id: Mapped[int | None]=mapped_column(ForeignKey('vehicles.id'), nullable=True, index=True)
     quantity: Mapped[int]=mapped_column(Integer, default=1)
     note: Mapped[str]=mapped_column(Text, default='')
     status: Mapped[str]=mapped_column(String(30), default='OPEN', index=True)
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+class VehiclePartFitment(Base):
+    __tablename__='vehicle_part_fitments'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    vehicle_id: Mapped[int]=mapped_column(ForeignKey('vehicles.id', ondelete='CASCADE'), index=True)
+    part_id: Mapped[int]=mapped_column(ForeignKey('parts.id', ondelete='CASCADE'), index=True)
+    note: Mapped[str]=mapped_column(Text, default='')
+    verified: Mapped[bool]=mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    __table_args__=(UniqueConstraint('vehicle_id','part_id',name='uq_vehicle_part_fitment'),)
 
 class Quote(Base):
     __tablename__='quotes'
