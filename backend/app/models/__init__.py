@@ -325,3 +325,40 @@ class PartImageShare(Base):
     status: Mapped[str]=mapped_column(String(30),default='SENT')
     created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
     __table_args__=(UniqueConstraint('image_request_id','supplier_id',name='uq_image_request_supplier'),)
+
+
+class OrderTrackingEvent(Base):
+    __tablename__='order_tracking_events'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    order_id: Mapped[int]=mapped_column(ForeignKey('orders.id',ondelete='CASCADE'),index=True)
+    status: Mapped[str]=mapped_column(String(40),index=True)
+    title: Mapped[str]=mapped_column(String(180))
+    description: Mapped[str]=mapped_column(Text,default='')
+    carrier: Mapped[str]=mapped_column(String(100),default='')
+    tracking_code: Mapped[str]=mapped_column(String(120),default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
+
+class WorkshopProfile(Base):
+    __tablename__='workshop_profiles'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    owner_user_id: Mapped[int]=mapped_column(ForeignKey('users.id'),unique=True,index=True)
+    name: Mapped[str]=mapped_column(String(180))
+    city: Mapped[str]=mapped_column(String(100),default='')
+    phone: Mapped[str]=mapped_column(String(20),default='')
+    address: Mapped[str]=mapped_column(Text,default='')
+    verified: Mapped[bool]=mapped_column(Boolean,default=False)
+    created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
+
+class WorkshopJob(Base):
+    __tablename__='workshop_jobs'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    workshop_id: Mapped[int]=mapped_column(ForeignKey('workshop_profiles.id',ondelete='CASCADE'),index=True)
+    customer_user_id: Mapped[int]=mapped_column(ForeignKey('users.id'),index=True)
+    customer_vehicle_id: Mapped[int]=mapped_column(ForeignKey('customer_vehicles.id'),index=True)
+    title: Mapped[str]=mapped_column(String(180))
+    description: Mapped[str]=mapped_column(Text,default='')
+    status: Mapped[str]=mapped_column(String(40),default='REQUESTED',index=True)
+    estimated_cost: Mapped[float]=mapped_column(Numeric(14,2),default=0)
+    notes: Mapped[str]=mapped_column(Text,default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
+    updated_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now(),onupdate=func.now())
