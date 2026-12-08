@@ -8,12 +8,6 @@ from ..core.rate_limit import check_limit
 from ..core.deps import current_user, require_roles
 from pathlib import Path
 import uuid
-import asyncio
-import base64
-import json
-import urllib.request
-import urllib.error
-from ..config import settings
 router=APIRouter(prefix='/parts',tags=['Parts'])
 @router.get('',response_model=list[PartOut])
 async def list_parts(request:Request,q:str='',category:str='',db:AsyncSession=Depends(get_db)):
@@ -28,73 +22,6 @@ async def get_part(part_id:int,db:AsyncSession=Depends(get_db)):
     x=await db.get(Part,part_id)
     if not x or not x.active: from fastapi import HTTPException; raise HTTPException(404,'قطعه پیدا نشد')
     return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price),stock=x.stock,warranty=x.warranty,description=x.description)
-
-
-
-def _analyze_part_image(image_bytes: bytes, mime_type: str, description: str) -> dict:
-    """Return a cautious structured visual assessment, or raise on provider failure."""
-    if not settings.vision_api_key:
-        return {}
-    prompt = (
-        "You are an automotive spare-parts visual triage assistant. Analyze the supplied photo. "
-        "Return ONLY a JSON object with keys: is_automotive_part (boolean), part_name (string), "
-        "brand (string), oem_candidates (array of strings), category (string), vehicle_make (string), "
-        "vehicle_model (string), confidence (number 0..1), visual_description (string), "
-        "caveats (array of strings). Identify only what is visibly supported. Never invent an OEM "
-        "number, brand, vehicle fitment, or exact model. If uncertain, leave fields empty, use a low "
-        "confidence, and explain what extra angle/marking is needed. Distinguish visible printed "
-        "codes from inferred codes. Confidence is an estimate, not verification. "
-        f"Customer context (untrusted hint, not proof): {description[:1000]}"
-    )
-    payload = {
-        "model": settings.vision_model,
-        "messages": [{
-            "role": "user",
-            "content": [
-                {"type": "text", "text": prompt},
-                {"type": "image_url", "image_url": {
-                    "url": f"data:{mime_type};base64,{base64.b64encode(image_bytes).decode('ascii')}",
-                    "detail": "high"
-                }}
-            ]
-        }],
-        "response_format": {"type": "json_object"},
-        "max_tokens": 700
-    }
-    request = urllib.request.Request(
-        settings.vision_api_url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Authorization": f"Bearer {settings.vision_api_key}", "Content-Type": "application/json"},
-        method="POST"
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=35) as response:
-            result = json.loads(response.read().decode("utf-8"))
-        raw = result["choices"][0]["message"]["content"]
-        parsed = json.loads(raw)
-    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, TypeError, ValueError, UnicodeDecodeError) as exc:
-        raise RuntimeError("vision provider request failed") from exc
-
-    def clean(value, limit=240):
-        return str(value or "").strip()[:limit]
-    codes = parsed.get("oem_candidates", [])
-    caveats = parsed.get("caveats", [])
-    try:
-        confidence = max(0.0, min(1.0, float(parsed.get("confidence", 0))))
-    except (TypeError, ValueError):
-        confidence = 0.0
-    return {
-        "is_automotive_part": bool(parsed.get("is_automotive_part", False)),
-        "part_name": clean(parsed.get("part_name"), 180),
-        "brand": clean(parsed.get("brand"), 100),
-        "oem_candidates": [clean(x, 80) for x in codes[:8] if clean(x, 80)] if isinstance(codes, list) else [],
-        "category": clean(parsed.get("category"), 100),
-        "vehicle_make": clean(parsed.get("vehicle_make"), 100),
-        "vehicle_model": clean(parsed.get("vehicle_model"), 120),
-        "confidence": confidence,
-        "visual_description": clean(parsed.get("visual_description"), 1200),
-        "caveats": [clean(x, 240) for x in caveats[:6] if clean(x, 240)] if isinstance(caveats, list) else []
-    }
 
 
 @router.post('/image-identify')
@@ -123,19 +50,9 @@ async def image_identify(
     folder.mkdir(parents=True, exist_ok=True)
     (folder / filename).write_bytes(data)
     image_url = '/uploads/' + filename
-    vision_result = {}
-    vision_status = 'NOT_CONFIGURED'
-    if settings.vision_api_key:
-        try:
-            vision_result = await asyncio.to_thread(_analyze_part_image, data, image.content_type, description.strip())
-            vision_status = 'COMPLETED'
-        except Exception:
-            vision_status = 'FAILED'
-
     request_row = PartImageRequest(
         user_id=user.id, image_url=image_url,
-        description=description.strip()[:1000], status='PENDING_REVIEW',
-        ai_result=json.dumps(vision_result, ensure_ascii=False) if vision_result else ''
+        description=description.strip()[:1000], status='PENDING_REVIEW'
     )
     db.add(request_row)
     await db.flush()
@@ -148,40 +65,28 @@ async def image_identify(
     await db.commit()
     await db.refresh(request_row)
     matches = []
-    search_terms = []
-    if vision_result:
-        search_terms.extend(vision_result.get('oem_candidates', []))
-        search_terms.extend([vision_result.get('part_name', ''), vision_result.get('brand', '')])
-    search_terms.extend([x for x in description.strip().split() if len(x) > 1][:8])
-    search_terms = list(dict.fromkeys(x.strip() for x in search_terms if x.strip()))[:12]
-    if search_terms:
-        conditions = [Part.name.ilike(f'%{term}%') | Part.oem.ilike(f'%{term}%') | Part.brand.ilike(f'%{term}%') for term in search_terms]
+    terms = [x for x in description.strip().split() if len(x) > 1]
+    if terms:
+        conditions = [Part.name.ilike(f'%{term}%') | Part.oem.ilike(f'%{term}%') | Part.brand.ilike(f'%{term}%') for term in terms[:8]]
         rows = (await db.scalars(select(Part).where(Part.active.is_(True), or_(*conditions)).order_by(Part.id.desc()).limit(8))).all()
         matches = [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price or 0),stock=x.stock,warranty=x.warranty,description=x.description,image_url=x.image_url).model_dump() for x in rows]
-    if vision_status == 'COMPLETED':
-        message = 'تحلیل تصویری انجام شد؛ پیشنهادها و کدهای استخراج‌شده احتمالی‌اند و پیش از خرید باید با شماره فنی و مشخصات خودرو تطبیق داده شوند.'
-    elif vision_status == 'NOT_CONFIGURED':
-        message = 'تصویر ثبت شد، اما سرویس هوش مصنوعی هنوز روی سرور پیکربندی نشده است؛ درخواست برای بررسی کارشناس باقی ماند.'
-    else:
-        message = 'تصویر ثبت شد، اما سرویس تحلیل تصویر موقتاً پاسخ نداد؛ درخواست برای بررسی کارشناس باقی ماند.'
     return {
         'request_id': request_row.id, 'image_url': image_url,
-        'status': request_row.status, 'ai_status': vision_status,
-        'ai_result': vision_result,
-        'message': message,
+        'status': request_row.status,
+        'message': 'تصویر دریافت شد و برای شناسایی توسط کارشناس قطعات ثبت شد. پیشنهادهای متنی احتمالی قطعی نیستند.',
         'matches': matches, 'shared_with_suppliers': supplier_count
     }
 
 @router.get('/image-identify/mine')
 async def my_image_requests(user=Depends(current_user), db: AsyncSession=Depends(get_db)):
     rows = (await db.scalars(select(PartImageRequest).where(PartImageRequest.user_id==user.id).order_by(PartImageRequest.id.desc()).limit(50))).all()
-    return [{'id':x.id,'image_url':x.image_url,'description':x.description,'status':x.status,'admin_note':x.admin_note,'ai_result':json.loads(x.ai_result) if x.ai_result else None,'created_at':x.created_at.isoformat() if x.created_at else None} for x in rows]
+    return [{'id':x.id,'image_url':x.image_url,'description':x.description,'status':x.status,'admin_note':x.admin_note,'created_at':x.created_at.isoformat() if x.created_at else None} for x in rows]
 
 @router.get('/image-identify/admin')
 async def image_requests_admin(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession=Depends(get_db)):
     from ..models import User
     rows = (await db.execute(select(PartImageRequest, User).join(User, User.id==PartImageRequest.user_id).order_by(PartImageRequest.id.desc()).limit(200))).all()
-    return [{'id':r.id,'image_url':r.image_url,'description':r.description,'status':r.status,'admin_note':r.admin_note,'ai_result':json.loads(r.ai_result) if r.ai_result else None,'created_at':r.created_at.isoformat() if r.created_at else None,'customer_name':u.full_name,'customer_phone':u.phone} for r,u in rows]
+    return [{'id':r.id,'image_url':r.image_url,'description':r.description,'status':r.status,'admin_note':r.admin_note,'created_at':r.created_at.isoformat() if r.created_at else None,'customer_name':u.full_name,'customer_phone':u.phone} for r,u in rows]
 
 @router.put('/image-identify/admin/{request_id}')
 async def update_image_request(request_id:int, payload:dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db:AsyncSession=Depends(get_db)):
