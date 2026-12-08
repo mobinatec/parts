@@ -1177,3 +1177,34 @@ footer{font-size:16px}
 .part-exploded-diagram img{display:block;width:100%;max-height:420px;object-fit:contain;background:#fff;border-radius:10px}
 .part-exploded-diagram p,.part-exploded-diagram li{font-size:11px;line-height:1.9;color:#64748b}
 @media(max-width:650px){.feature-form{padding:15px}.feature-form-grid{grid-template-columns:1fr}}
+
+
+/* Supplier image requests, repair workshop portal and order tracking */
+.image-share-choice{display:flex;align-items:center;gap:8px;font-size:10px;color:#516174}
+.image-share-choice input{width:16px;height:16px}
+.supplier-image-inbox{display:grid;gap:14px}
+.supplier-image-card{display:grid;grid-template-columns:190px 1fr;gap:16px;padding:15px}
+.supplier-image-card>img{width:100%;height:180px;object-fit:contain;background:#f5f7fb;border-radius:12px}
+.supplier-image-card>div{min-width:0}
+.supplier-image-offer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.supplier-image-offer label{display:grid;gap:5px;font-size:10px;color:#607086}
+.supplier-image-offer input{min-width:0;padding:9px;border:1px solid var(--line);border-radius:9px;font:inherit}
+.supplier-image-offer button{grid-column:1/-1}
+.success-note{color:#16834f;font-size:10px}
+.admin-return-row{display:grid;gap:8px;padding:14px 0;border-bottom:1px solid var(--line);font-size:11px}
+.admin-return-row p{margin:0;color:#718096}
+.admin-return-row>div{display:grid;grid-template-columns:160px 1fr auto;gap:8px}
+.admin-return-row input,.admin-return-row select,.admin-return-row button{padding:9px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:10px}
+.order-track-card{padding:18px;margin:14px 0}
+.order-track-card>p,.order-track-card>small{font-size:11px;color:#64748b}
+.order-timeline{display:grid;gap:0;margin:16px 0;padding-right:10px;border-right:2px solid #dce6f3}
+.order-timeline>div{position:relative;padding:0 16px 16px 0;display:grid;gap:5px}
+.timeline-dot{position:absolute;right:-16px;top:3px;width:10px;height:10px;border-radius:50%;background:#2363d1;border:2px solid #fff;box-shadow:0 0 0 1px #2363d1}
+.order-timeline b{font-size:11px}
+.order-timeline small,.order-timeline p{font-size:10px;color:#718096;margin:0}
+.workshop-profile-card{padding:18px;margin:15px 0}
+.workshop-profile-card h3{margin:0 0 8px}
+.workshop-job-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.workshop-job-row p,.workshop-job-row small{font-size:10px;color:#718096;margin:5px 0}
+.workshop-job-row select{padding:9px;border:1px solid var(--line);border-radius:9px;font-size:10px}
+@media(max-width:700px){.supplier-image-card{grid-template-columns:1fr}.supplier-image-card>img{height:220px}.supplier-image-offer{grid-template-columns:1fr}.admin-return-row>div{grid-template-columns:1fr}.workshop-job-row{align-items:flex-start;flex-direction:column}}
