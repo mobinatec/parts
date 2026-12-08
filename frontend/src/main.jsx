@@ -22,7 +22,7 @@ const toggleFav=id=>setFavorites(x=>x.includes(id)?x.filter(v=>v!==id):[...x,id]
 const toggleCompare=id=>setCompare(x=>x.includes(id)?x.filter(v=>v!==id):x.length>=3?(setToast('حداکثر ۳ قطعه قابل مقایسه است'),x):[...x,id]);
 const sendNewMessage=(recipient,subject='گفتگوی جدید')=>{if(!user){setToast('برای ارسال پیام وارد حساب شوید');setModal('auth');return}setActive({recipient_user_id:recipient,subject});setModal('message')};
 return <div className="app"><Header page={page} go={go} q={q} setQ={setQ} user={user} logout={logout} onAuth={()=>setModal('auth')} unread={unread} nUnread={nUnread} mobile={mobile} setMobile={setMobile}/>
-{page==='home'&&<Home go={go} parts={parts} suppliers={suppliers} categories={categories} vehicles={vehicles} openCollection={data=>{setCollection(data);setModal('collection')}} q={q} setQ={setQ} cats={cats} setCat={setCat} texts={siteTexts} open={p=>{setActive(p);setModal('part')}}/>}
+{page==='home'&&<Home go={go} parts={parts} suppliers={suppliers} categories={categories} vehicles={vehicles} user={user} onAuth={()=>setModal('auth')} openCollection={data=>{setCollection(data);setModal('collection')}} q={q} setQ={setQ} cats={cats} setCat={setCat} texts={siteTexts} open={p=>{setActive(p);setModal('part')}}/>}
 {page==='catalog'&&<Catalog texts={siteTexts} parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} open={p=>{setActive(p);setModal('part')}}/>}
 {page==='suppliers'&&<Suppliers texts={siteTexts} suppliers={suppliers} send={sendNewMessage}/>}
 {page==='dashboard'&&<Dashboard texts={siteTexts} user={user} data={dashboard} go={go} setModal={setModal} unread={unread} nUnread={nUnread}/>}
@@ -38,7 +38,38 @@ return <div className="app"><Header page={page} go={go} q={q} setQ={setQ} user={
 </div>}
 function RoleGuard({user,roles,children}){if(!user)return <main className="container page"><div className="empty-page"><span><I.LockKeyhole/></span><h1>ورود به پنل</h1><p>برای مشاهده این بخش ابتدا وارد حساب کاربری شوید.</p></div></main>;if(!roles.includes(user.role))return <main className="container page"><div className="empty-page"><span><I.ShieldX/></span><h1>دسترسی غیرمجاز</h1><p>این بخش برای نقش «{roleMeta[user.role]?.label||user.role}» در دسترس نیست.</p></div></main>;return children}
 function Header({page,go,q,setQ,user,logout,onAuth,unread,nUnread,mobile,setMobile}){const meta=user?roleMeta[user.role]:null;const Icon=meta?.icon||I.UserRound;return <header className="header"><div className="container nav"><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>قطعه‌یار</b><small>SMART SOURCING</small></span></button><nav className={mobile?'open':''}><button className={page==='home'?'active':''} onClick={()=>go('home')}>خانه</button><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button onClick={()=>go('rfqs')}>استعلام‌ها</button>{user&&<button onClick={()=>go('messages')}>پیام‌ها {unread>0&&<b className="nav-badge">{unread}</b>}</button>}</nav><div className="nav-actions"><div className="nav-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="جستجوی نام، OEM یا برند..."/></div>{user?<><button className="icon-btn" onClick={()=>go('notifications')}><I.Bell/>{nUnread>0&&<b className="dot">{nUnread}</b>}</button><div className="user-menu"><button className="user-btn" onClick={()=>go(user.role==='CUSTOMER'?'dashboard':user.role.includes('SUPPLIER')?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview')}><span className={'avatar '+meta.color}><Icon size={18}/></span><span className="user-name">{user.full_name}</span><small>{meta.label}</small></button><div className="user-pop"><button onClick={()=>go(user?.role==='CUSTOMER'?'dashboard':user?.role?.includes('SUPPLIER')?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview')}><I.LayoutDashboard/>پنل کاربری</button>{user.role.includes('SUPPLIER')&&<button onClick={()=>go('supplier:overview')}><I.Store/>پنل تأمین‌کننده</button>}{['ADMIN','SUPER_ADMIN'].includes(user.role)&&<button onClick={()=>go('admin:overview')}><I.ShieldCheck/>پنل مدیریتی</button>}<button onClick={()=>go('messages')}><I.Mail/>صندوق پیام</button><button onClick={logout} className="danger"><I.LogOut/>خروج</button></div></div></>:<button className="login" onClick={onAuth}><I.UserRound/>ورود / ثبت‌نام</button>}<button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<I.X/>:<I.Menu/>}</button></div></div></header>}
-function Home({go,parts,suppliers,categories=[],vehicles=[],open,q,setQ,cats,setCat,texts={},openCollection=()=>{}}) {
+function VehiclePartsFinder({vehicles=[],user,onAuth=()=>{}}) {
+ const [vehicleId,setVehicleId]=useState('');
+ const [query,setQuery]=useState('');
+ const [results,setResults]=useState([]);
+ const [loading,setLoading]=useState(false);
+ const [message,setMessage]=useState('');
+ const [requesting,setRequesting]=useState(null);
+ const search=async()=>{
+  if(!vehicleId){setMessage('ابتدا خودروی خود را انتخاب کنید.');return}
+  setLoading(true);setMessage('');setResults([]);
+  try{const params=new URLSearchParams({vehicle_id:vehicleId,q:query});const rows=await api('/fitments?'+params.toString());setResults(Array.isArray(rows)?rows:[]);if(!rows?.length)setMessage('برای این خودرو هنوز قطعه سازگارِ تأییدشده‌ای در کاتالوگ ثبت نشده است.')}
+  catch(e){setMessage(e.message||'دریافت قطعات سازگار انجام نشد.')}finally{setLoading(false)}
+ };
+ const requestQuote=async part=>{
+  if(!user){onAuth();return}
+  setRequesting(part.part_id);setMessage('');
+  try{await api('/rfqs',{method:'POST',body:JSON.stringify({part_id:part.part_id,vehicle_id:Number(vehicleId),quantity:1,note:'درخواست استعلام قیمت برای '+part.vehicle})});setMessage('درخواست استعلام قیمت شما ثبت شد؛ از بخش درخواست‌های من می‌توانید وضعیت آن را پیگیری کنید.')}
+  catch(e){setMessage(e.message||'ثبت درخواست انجام نشد.')}finally{setRequesting(null)}
+ };
+ return <section className="section vehicle-parts-finder"><div className="container">
+  <div className="finder-heading"><span className="eyebrow">FITMENT CHECK</span><h2>قطعه سازگار با خودروی خود را پیدا کنید</h2><p>خودرو را انتخاب کنید تا فقط قطعاتی نمایش داده شوند که سازگاری آن‌ها تأیید شده است.</p></div>
+  <div className="finder-controls">
+   <label><span>خودرو</span><select value={vehicleId} onChange={e=>{setVehicleId(e.target.value);setResults([]);setMessage('')}}><option value="">انتخاب برند و مدل خودرو</option>{vehicles.map(v=><option key={v.id} value={v.id}>{v.brand} {v.model}{v.trim?' - '+v.trim:''}{v.year_from_shamsi?' ('+v.year_from_shamsi+')':''}</option>)}</select></label>
+   <label><span>نام قطعه یا کد OEM</span><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>e.key==='Enter'&&search()} placeholder="مثلاً لنت ترمز یا کد قطعه"/></label>
+   <button onClick={search} disabled={loading||!vehicleId}>{loading?'در حال جستجو...':'نمایش قطعات سازگار'} <I.Search/></button>
+  </div>
+  {message&&<p className="finder-message" role="status">{message}</p>}
+  {results.length>0&&<div className="finder-results">{results.map(part=><article className="finder-result" key={part.part_id}><div><small>{part.category} · {part.brand||'بدون برند'}</small><b>{part.name}</b><span>کد OEM: {part.oem}</span>{part.note&&<span>{part.note}</span>}</div><div className="finder-result-action"><strong>{new Intl.NumberFormat('fa-IR').format(part.price)} تومان</strong><small>{part.stock>0?'موجود در انبار':'نیازمند استعلام موجودی'}</small><button onClick={()=>requestQuote(part)} disabled={requesting===part.part_id}>{requesting===part.part_id?'در حال ثبت...':'استعلام قیمت'} <I.ArrowLeft/></button></div></article>)}</div>}
+  <p className="finder-footnote">فقط سازگاری‌هایی نمایش داده می‌شوند که در سامانه توسط مدیر تأیید شده باشند؛ نتیجه جست‌وجو به‌تنهایی تضمین سازگاری نیست.</p>
+ </div></section>
+}
+function Home({go,parts,suppliers,categories=[],vehicles=[],open,q,setQ,cats,setCat,texts={},openCollection=()=>{},user,onAuth=()=>{}}) {
 const iranianBrands = ['ایران خودرو','سایپا','پارس خودرو'];
 const allGalleryVehicles = [
   ...vehicles.filter(v=>iranianBrands.includes(String(v.brand||'').trim())),
@@ -183,6 +214,7 @@ return <>
   </div>
  </div>
 </section>
+<VehiclePartsFinder vehicles={vehicles} user={user} onAuth={onAuth}/>
 <section className="section vehicle-gallery-section">
  <div className="container">
   <div className="vehicle-gallery-heading">
