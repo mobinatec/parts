@@ -1064,3 +1064,12 @@ footer{font-size:16px}
 .fitment-form>button{align-self:center;min-height:44px}
 .fitment-admin .table-card{padding:0;border:0}
 @media(max-width:700px){.fitment-form{grid-template-columns:1fr}}
+
+.my-rfq-list{display:grid;gap:12px}
+.my-rfq-list article{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.my-rfq-list article>div{display:grid;gap:6px}
+.my-rfq-list article small,.my-rfq-list article span{font-size:11px;color:#718096}
+.my-rfq-list article b{font-size:16px;color:#173653}
+.my-rfq-list article>div:last-child{justify-items:end}
+.my-rfq-list article strong{padding:7px 10px;border-radius:8px;background:#eef5fb;color:#23527a;font-size:12px}
+@media(max-width:650px){.my-rfq-list article{align-items:stretch;flex-direction:column}.my-rfq-list article>div:last-child{justify-items:start}}
