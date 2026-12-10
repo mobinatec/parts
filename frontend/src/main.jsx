@@ -107,6 +107,40 @@ function VehiclePartsFinder({vehicles=[],user,onAuth=()=>{},openPart=()=>{}}) {
   <p className="finder-footnote">{mode==='vehicle'?'فقط سازگاری‌هایی نمایش داده می‌شوند که در سامانه توسط مدیر تأیید شده باشند.':'نتایج بر اساس اطلاعات ثبت‌شده در کاتالوگ نمایش داده می‌شوند؛ برای اطمینان از سازگاری، خودرو را نیز انتخاب کنید.'}</p>
  </div></section>
 }
+
+const academyArticles = [
+ {id:'brakes',category:'سیستم ترمز',title:'لنت و دیسک ترمز چه کاری انجام می‌دهند؟',summary:'با نقش اصطکاک در توقف خودرو و نشانه‌های رایج فرسودگی آشنا شوید.',time:'۴ دقیقه',icon:I.Disc3,tone:'brake',function:'لنت ترمز با ایجاد اصطکاک روی سطح دیسک (یا کاسه در برخی خودروها) انرژی حرکت را به گرما تبدیل می‌کند. دیسک نیز سطح تماس و انتقال حرارت را فراهم می‌کند.',symptoms:['صدای سوت یا ساییدگی هنگام ترمزگیری','لرزش پدال یا فرمان هنگام کاهش سرعت','کاهش محسوس قدرت ترمز یا تغییر غیرعادی حس پدال'],checks:['ضخامت لنت و وضعیت سطح دیسک باید توسط فرد متخصص بررسی شود.','وجود روغن یا گریس روی سطح اصطکاک می‌تواند عملکرد ترمز را مختل کند.'],tips:['قطعه را بر اساس مدل، سال ساخت و تیپ دقیق خودرو انتخاب کنید.','در بسیاری از خودروها لنت‌های یک محور باید به‌صورت جفت تعویض شوند.','پس از نصب، دستورالعمل آب‌بندی سازنده و بررسی عملکرد ترمز رعایت شود.']},
+ {id:'oil-filter',category:'روغن و روانکاری',title:'فیلتر روغن؛ نگهبان سلامت موتور',summary:'ببینید فیلتر روغن چگونه ذرات آلاینده را از روغن جدا می‌کند.',time:'۳ دقیقه',icon:I.Filter,tone:'filter',function:'فیلتر روغن ذرات و آلودگی‌های معلق در روغن موتور را جذب می‌کند تا گردش روغن تمیز در مدار روانکاری ادامه یابد.',symptoms:['روشن شدن چراغ هشدار فشار روغن؛ این هشدار را جدی بگیرید','نشتی روغن اطراف محل نصب فیلتر','استفاده طولانی‌تر از بازه سرویس توصیه‌شده'],checks:['سطح روغن و نشتی اطراف فیلتر را بررسی کنید.','چراغ فشار روغن می‌تواند دلایل مختلفی داشته باشد و فقط به فیلتر مربوط نیست؛ در صورت روشن ماندن، موتور را خاموش و بررسی تخصصی انجام دهید.'],tips:['فیلتر باید با موتور و مشخصات سازنده خودرو سازگار باشد.','تعویض فیلتر معمولاً هم‌زمان با سرویس روغن و طبق برنامه نگهداری انجام می‌شود.','به کیفیت آب‌بندی و نصب صحیح واشر توجه کنید.']},
+ {id:'battery',category:'سیستم برق',title:'باتری خودرو و نشانه‌های ضعیف شدن آن',summary:'وظیفه باتری، تفاوت ظرفیت‌ها و علائم نیاز به بررسی را بشناسید.',time:'۴ دقیقه',icon:I.BatteryCharging,tone:'battery',function:'باتری انرژی الکتریکی لازم برای استارت و تأمین برق خودرو در زمان خاموش بودن موتور را فراهم می‌کند و در کنار سیستم شارژ کار می‌کند.',symptoms:['استارت کند یا دشوار، به‌ویژه پس از توقف طولانی','کم‌نور شدن چراغ‌ها یا افت عملکرد تجهیزات برقی','نیاز مکرر به باتری‌به‌باتری'],checks:['اتصالات و بست‌ها از نظر شل بودن یا خوردگی بررسی شوند.','ولتاژ باتری و عملکرد دینام باید با ابزار مناسب تست شود.','مصرف‌کننده برقی باقی‌مانده یا ایراد سیستم شارژ نیز می‌تواند باتری را تخلیه کند.'],tips:['ابعاد، قطب‌بندی، ظرفیت و جریان استارت باید با توصیه سازنده هماهنگ باشد.','تاریخ تولید و شرایط نگهداری باتری را بررسی کنید.','باتری فرسوده را مطابق ضوابط محیط‌زیستی تحویل مراکز بازیافت دهید.']},
+ {id:'suspension',category:'سیستم تعلیق',title:'کمک‌فنر چه نقشی در کنترل خودرو دارد؟',summary:'تفاوت فنر و کمک‌فنر و علائم کاهش عملکرد سیستم تعلیق.',time:'۴ دقیقه',icon:I.Gauge,tone:'suspension',function:'فنر وزن خودرو و ضربه‌های مسیر را جذب می‌کند؛ کمک‌فنر نوسان فنر را کنترل می‌کند تا تماس چرخ با سطح جاده و پایداری خودرو بهتر حفظ شود.',symptoms:['ادامه نوسان بدنه پس از عبور از دست‌انداز','نشتی روغن روی بدنه کمک‌فنر','سایش نامنظم تایر یا کاهش پایداری در مسیر ناهموار'],checks:['کمک‌فنرها، بوش‌ها، اتصالات و لاستیک‌ها باید با هم بررسی شوند.','سایش تایر و تنظیم زوایای چرخ نیز می‌تواند بر رفتار خودرو اثر بگذارد.'],tips:['نوع و محل نصب قطعه (جلو یا عقب) و تیپ خودرو را دقیق تطبیق دهید.','در صورت توصیه سازنده یا متخصص، قطعات یک محور به‌صورت جفت تعویض شوند.','پس از تعمیر سیستم تعلیق، بررسی تنظیم زوایای چرخ را فراموش نکنید.']}
+];
+function AcademySection(){
+ const [active,setActive]=useState(null);
+ return <section className="section parts-academy">
+  <div className="container">
+   <div className="academy-heading"><div><span className="eyebrow">PARTS KNOWLEDGE HUB</span><h2>آکادمی قطعه‌یار</h2><p>قطعات خودرو را بهتر بشناسید؛ از وظیفه و علائم خرابی تا نکات انتخاب و نگهداری.</p></div><span className="academy-heading-mark"><I.BookOpenCheck/></span></div>
+   <div className="academy-grid">
+    {academyArticles.map(article=>{const Icon=article.icon;return <article className="academy-card" key={article.id}>
+     <div className={'academy-art '+article.tone}><span className="academy-art-orbit"/><Icon/></div>
+     <div className="academy-card-body"><div className="academy-meta"><span>{article.category}</span><small><I.Clock3/>{article.time} مطالعه</small></div><h3>{article.title}</h3><p>{article.summary}</p><button type="button" onClick={()=>setActive(article)}>مطالعه راهنما <I.ArrowLeft/></button></div>
+    </article>})}
+   </div>
+   <div className="academy-note"><I.Lightbulb/><span>این مطالب برای آشنایی عمومی هستند؛ تشخیص قطعی عیب و انتخاب قطعه باید با توجه به مشخصات خودرو و بررسی متخصص انجام شود.</span></div>
+  </div>
+  {active&&<div className="academy-overlay" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setActive(null)}}>
+   <article className="academy-dialog" role="dialog" aria-modal="true" aria-labelledby="academy-dialog-title">
+    <button className="academy-close" type="button" aria-label="بستن" onClick={()=>setActive(null)}><I.X/></button>
+    <span className="eyebrow">{active.category} · راهنمای آموزشی</span><h2 id="academy-dialog-title">{active.title}</h2><p className="academy-lead">{active.summary}</p>
+    <section><h3><I.Settings/> وظیفه این قطعه چیست؟</h3><p>{active.function}</p></section>
+    <section><h3><I.AlertTriangle/> چه نشانه‌هایی را جدی بگیریم؟</h3><ul>{active.symptoms.map(item=><li key={item}>{item}</li>)}</ul></section>
+    <section><h3><I.SearchCheck/> چه چیزهایی بررسی شود؟</h3><ul>{active.checks.map(item=><li key={item}>{item}</li>)}</ul></section>
+    <section><h3><I.ShieldCheck/> نکات انتخاب و نگهداری</h3><ul>{active.tips.map(item=><li key={item}>{item}</li>)}</ul></section>
+    <div className="academy-dialog-foot">برای انتخاب قطعه سازگار، نام خودرو، مدل، سال ساخت و در صورت امکان کد OEM را با اطلاعات قطعه تطبیق دهید.</div>
+   </article>
+  </div>}
+ </section>;
+}
+
 function Home({go,parts,suppliers,categories=[],vehicles=[],open,q,setQ,cats,setCat,texts={},openCollection=()=>{},user,onAuth=()=>{}}) {
 const iranianBrands = ['ایران خودرو','سایپا','پارس خودرو'];
 const allGalleryVehicles = [
@@ -298,6 +332,8 @@ return <>
   </div>
  </div>
 </section>
+<AcademySection/>
+
 <section className="section">
  <div className="container">
   <SectionHead eyebrow={texts['home.parts.eyebrow']||'PART CATALOG'} title={texts['home.parts.title']||'قطعات موجود در کاتالوگ'} action={texts['home.parts.action']||'مشاهده کاتالوگ'} onClick={()=>go('catalog')}/>
