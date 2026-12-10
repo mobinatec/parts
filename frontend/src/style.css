@@ -1228,3 +1228,33 @@ footer{font-size:16px}
 
 /* Keep the masthead's full horizontal length; reduce only its vertical thickness. */
 .role-panel .role-hero-super-admin{width:100%;margin-inline:0;padding-block:14px;padding-inline:28px;}
+
+
+/* Primary three-path part search */
+.primary-part-search{padding-top:38px;padding-bottom:42px;background:linear-gradient(180deg,#f5f8fc 0%,#fff 100%)}
+.primary-part-search .finder-heading{margin-bottom:20px}
+.part-search-shell{max-width:1040px;margin:0 auto;padding:10px;border:1px solid #dfe7f1;border-radius:20px;background:#fff;box-shadow:0 12px 32px rgba(20,45,75,.07)}
+.part-search-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:4px;background:#f2f5f9;border-radius:14px}
+.part-search-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border:0;border-radius:10px;background:transparent;color:#607086;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.part-search-tabs button svg{width:17px;height:17px}
+.part-search-tabs button.active{background:#fff;color:#145c9e;box-shadow:0 2px 8px rgba(20,45,75,.09)}
+.primary-finder-controls{grid-template-columns:repeat(2,minmax(0,1fr)) auto;margin-top:8px;border:0;background:#fff;padding:12px 8px 6px}
+.primary-finder-controls .finder-query-field{grid-column:span 2}
+.primary-finder-controls:has(.finder-query-field:only-child){grid-template-columns:minmax(0,1fr) auto}
+.primary-finder-controls:has(.finder-query-field:only-child) .finder-query-field{grid-column:auto}
+.primary-finder-controls label span{font-size:12px}
+.primary-finder-controls input,.primary-finder-controls select{height:48px}
+.primary-finder-controls>button{height:48px;white-space:nowrap}
+.finder-results-heading{display:flex;justify-content:space-between;align-items:center;margin:4px 0 2px;color:#18314d;font-size:13px}
+.finder-results-heading span{font-size:11px;color:#718096}
+.finder-result-buttons{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.finder-result-action .finder-detail-button{background:#eef4fb;color:#24527d}
+@media(max-width:760px){
+ .primary-part-search{padding-top:26px;padding-bottom:30px}
+ .part-search-tabs button{font-size:10px;gap:5px;padding:8px 4px}
+ .part-search-tabs button svg{width:15px;height:15px}
+ .primary-finder-controls,.primary-finder-controls:has(.finder-query-field:only-child){grid-template-columns:1fr}
+ .primary-finder-controls .finder-query-field{grid-column:auto}
+ .primary-finder-controls>button{width:100%}
+ .finder-result-buttons{display:grid;grid-template-columns:1fr 1fr}
+}
