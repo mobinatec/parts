@@ -62,7 +62,7 @@ function VehiclePartsFinder({vehicles=[],user,onAuth=()=>{},openPart=()=>{}}) {
    let rows=[];
    if(mode==='vehicle'){
     const params=new URLSearchParams({vehicle_id:vehicleId,q:query.trim()});
-    rows=await api('/fitments?'+params.toString());
+    rows=await api('/fitments?'+params.toString());\n    rows=(Array.isArray(rows)?rows:[]).map(part=>({...part,id:part.part_id}));
    }else{
     const params=new URLSearchParams({q:query.trim()});
     rows=await api('/parts?'+params.toString());
