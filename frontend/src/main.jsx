@@ -43,35 +43,67 @@ return <div className="app"><Header page={page} go={go} q={q} setQ={setQ} user={
 </div>}
 function RoleGuard({user,roles,children}){if(!user)return <main className="container page"><div className="empty-page"><span><I.LockKeyhole/></span><h1>ورود به پنل</h1><p>برای مشاهده این بخش ابتدا وارد حساب کاربری شوید.</p></div></main>;if(!roles.includes(user.role))return <main className="container page"><div className="empty-page"><span><I.ShieldX/></span><h1>دسترسی غیرمجاز</h1><p>این بخش برای نقش «{roleMeta[user.role]?.label||user.role}» در دسترس نیست.</p></div></main>;return children}
 function Header({page,go,q,setQ,user,logout,onAuth,unread,nUnread,mobile,setMobile}){const meta=user?roleMeta[user.role]:null;const Icon=meta?.icon||I.UserRound;return <header className="header"><div className="container nav"><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>قطعه‌یار</b><small>SMART SOURCING</small></span></button><nav className={mobile?'open':''}><button className={page==='home'?'active':''} onClick={()=>go('home')}>خانه</button><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button onClick={()=>go('rfqs')}>استعلام‌ها</button><button onClick={()=>go('warranty')}>اصالت و ضمانت</button>{user&&<button onClick={()=>go('messages')}>پیام‌ها {unread>0&&<b className="nav-badge">{unread}</b>}</button>}</nav><div className="nav-actions"><div className="nav-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="جستجوی نام، OEM یا برند..."/></div>{user?<><button className="icon-btn" onClick={()=>go('notifications')}><I.Bell/>{nUnread>0&&<b className="dot">{nUnread}</b>}</button><div className="user-menu"><button className="user-btn" onClick={()=>go(user.role==='CUSTOMER'?'dashboard':user.role.includes('SUPPLIER')?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview')}><span className={'avatar '+meta.color}><Icon size={18}/></span><span className="user-name">{user.full_name}</span><small>{meta.label}</small></button><div className="user-pop"><button onClick={()=>go(user?.role==='CUSTOMER'?'dashboard':user?.role?.includes('SUPPLIER')?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview')}><I.LayoutDashboard/>پنل کاربری</button>{user.role.includes('SUPPLIER')&&<button onClick={()=>go('supplier:overview')}><I.Store/>پنل تأمین‌کننده</button>}{['ADMIN','SUPER_ADMIN'].includes(user.role)&&<button onClick={()=>go('admin:overview')}><I.ShieldCheck/>پنل مدیریتی</button>}<button onClick={()=>go('messages')}><I.Mail/>صندوق پیام</button><button onClick={logout} className="danger"><I.LogOut/>خروج</button></div></div></>:<button className="login" onClick={onAuth}><I.UserRound/>ورود / ثبت‌نام</button>}<button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<I.X/>:<I.Menu/>}</button></div></div></header>}
-function VehiclePartsFinder({vehicles=[],user,onAuth=()=>{}}) {
+function VehiclePartsFinder({vehicles=[],user,onAuth=()=>{},openPart=()=>{}}) {
+ const [mode,setMode]=useState('name');
+ const [brand,setBrand]=useState('');
  const [vehicleId,setVehicleId]=useState('');
  const [query,setQuery]=useState('');
  const [results,setResults]=useState([]);
  const [loading,setLoading]=useState(false);
  const [message,setMessage]=useState('');
  const [requesting,setRequesting]=useState(null);
+ const vehicleBrands=useMemo(()=>[...new Set(vehicles.map(v=>v.brand).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa')),[vehicles]);
+ const brandVehicles=useMemo(()=>vehicles.filter(v=>!brand||v.brand===brand),[vehicles,brand]);
  const search=async()=>{
-  if(!vehicleId){setMessage('ابتدا خودروی خود را انتخاب کنید.');return}
+  if(mode==='vehicle'&&!vehicleId){setMessage('ابتدا برند و مدل خودرو را انتخاب کنید.');return}
+  if(mode!=='vehicle'&&!query.trim()){setMessage(mode==='oem'?'کد OEM را وارد کنید.':'نام قطعه را وارد کنید.');return}
   setLoading(true);setMessage('');setResults([]);
-  try{const params=new URLSearchParams({vehicle_id:vehicleId,q:query});const rows=await api('/fitments?'+params.toString());setResults(Array.isArray(rows)?rows:[]);if(!rows?.length)setMessage('برای این خودرو هنوز قطعه سازگارِ تأییدشده‌ای در کاتالوگ ثبت نشده است.')}
-  catch(e){setMessage(e.message||'دریافت قطعات سازگار انجام نشد.')}finally{setLoading(false)}
+  try{
+   let rows=[];
+   if(mode==='vehicle'){
+    const params=new URLSearchParams({vehicle_id:vehicleId,q:query.trim()});
+    rows=await api('/fitments?'+params.toString());
+   }else{
+    const params=new URLSearchParams({q:query.trim()});
+    rows=await api('/parts?'+params.toString());
+    rows=(Array.isArray(rows)?rows:[]).map(part=>({...part,part_id:part.id,vehicle:''}));
+   }
+   setResults(Array.isArray(rows)?rows:[]);
+   if(!rows?.length)setMessage(mode==='vehicle'?'برای این خودرو هنوز قطعه سازگارِ تأییدشده‌ای در کاتالوگ ثبت نشده است.':'قطعه‌ای با این عبارت پیدا نشد؛ نام یا کد را بررسی کنید.');
+  }catch(e){setMessage(e.message||'جستجو انجام نشد.')}finally{setLoading(false)}
  };
  const requestQuote=async part=>{
   if(!user){onAuth();return}
   setRequesting(part.part_id);setMessage('');
-  try{await api('/rfqs',{method:'POST',body:JSON.stringify({part_id:part.part_id,vehicle_id:Number(vehicleId),quantity:1,note:'درخواست استعلام قیمت برای '+part.vehicle})});setMessage('درخواست استعلام قیمت شما ثبت شد؛ از بخش درخواست‌های من می‌توانید وضعیت آن را پیگیری کنید.')}
-  catch(e){setMessage(e.message||'ثبت درخواست انجام نشد.')}finally{setRequesting(null)}
+  try{
+   const payload={part_id:part.part_id,quantity:1,note:mode==='vehicle'?'درخواست استعلام قیمت برای '+(part.vehicle||'خودروی انتخاب‌شده'):'درخواست استعلام قیمت از جستجوی قطعه'};
+   if(mode==='vehicle')payload.vehicle_id=Number(vehicleId);
+   await api('/rfqs',{method:'POST',body:JSON.stringify(payload)});
+   setMessage('درخواست استعلام قیمت شما ثبت شد؛ از بخش درخواست‌های من می‌توانید وضعیت آن را پیگیری کنید.');
+  }catch(e){setMessage(e.message||'ثبت درخواست انجام نشد.')}finally{setRequesting(null)}
  };
- return <section className="section vehicle-parts-finder"><div className="container">
-  <div className="finder-heading"><span className="eyebrow">FITMENT CHECK</span><h2>قطعه سازگار با خودروی خود را پیدا کنید</h2><p>خودرو را انتخاب کنید تا فقط قطعاتی نمایش داده شوند که سازگاری آن‌ها تأیید شده است.</p></div>
-  <div className="finder-controls">
-   <label><span>خودرو</span><select value={vehicleId} onChange={e=>{setVehicleId(e.target.value);setResults([]);setMessage('')}}><option value="">انتخاب برند و مدل خودرو</option>{vehicles.map(v=><option key={v.id} value={v.id}>{v.brand} {v.model}{v.trim?' - '+v.trim:''}{v.year_from_shamsi?' ('+v.year_from_shamsi+')':''}</option>)}</select></label>
-   <label><span>نام قطعه یا کد OEM</span><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>e.key==='Enter'&&search()} placeholder="مثلاً لنت ترمز یا کد قطعه"/></label>
-   <button onClick={search} disabled={loading||!vehicleId}>{loading?'در حال جستجو...':'نمایش قطعات سازگار'} <I.Search/></button>
+ const submit=e=>{e?.preventDefault?.();search()};
+ return <section className="section vehicle-parts-finder primary-part-search"><div className="container">
+  <div className="finder-heading"><span className="eyebrow">SMART PART SEARCH</span><h2>قطعه موردنظرت را سریع پیدا کن</h2><p>با نام قطعه، شماره فنی OEM یا انتخاب خودروی خود جستجو کن.</p></div>
+  <div className="part-search-shell">
+   <div className="part-search-tabs" role="tablist" aria-label="روش جستجوی قطعه">
+    <button type="button" className={mode==='name'?'active':''} onClick={()=>{setMode('name');setResults([]);setMessage('')}}><I.Search/> جستجوی نام قطعه</button>
+    <button type="button" className={mode==='oem'?'active':''} onClick={()=>{setMode('oem');setResults([]);setMessage('')}}><I.ScanLine/> جستجوی کد OEM</button>
+    <button type="button" className={mode==='vehicle'?'active':''} onClick={()=>{setMode('vehicle');setResults([]);setMessage('')}}><I.CarFront/> انتخاب خودرو</button>
+   </div>
+   <form className="finder-controls primary-finder-controls" onSubmit={submit}>
+    {mode==='vehicle'&&<>
+     <label><span>برند خودرو</span><select value={brand} onChange={e=>{setBrand(e.target.value);setVehicleId('');setResults([]);setMessage('')}}><option value="">انتخاب سازنده</option>{vehicleBrands.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+     <label><span>مدل خودرو</span><select value={vehicleId} onChange={e=>{setVehicleId(e.target.value);setResults([]);setMessage('')}} disabled={!brand}><option value="">انتخاب مدل</option>{brandVehicles.map(v=><option key={v.id} value={v.id}>{v.model}{v.trim?' - '+v.trim:''}{v.year_from_shamsi?' · '+v.year_from_shamsi:''}{v.year_to_shamsi?' تا '+v.year_to_shamsi:''}</option>)}</select></label>
+     <label className="finder-query-field"><span>نام قطعه یا OEM (اختیاری)</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="مثلاً لنت ترمز یا 04465-0D150"/></label>
+    </>}
+    {mode!=='vehicle'&&<label className="finder-query-field"><span>{mode==='oem'?'شماره فنی / کد OEM':'نام قطعه'}</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={mode==='oem'?'مثلاً 04465-0D150':'مثلاً لنت ترمز جلو، فیلتر روغن...'}/></label>}
+    <button type="submit" disabled={loading||(mode==='vehicle'?!vehicleId:!query.trim())}>{loading?'در حال جستجو...':'جستجوی قطعات'} <I.Search/></button>
+   </form>
   </div>
   {message&&<p className="finder-message" role="status">{message}</p>}
-  {results.length>0&&<div className="finder-results">{results.map(part=><article className="finder-result" key={part.part_id}><div><small>{part.category} · {part.brand||'بدون برند'}</small><b>{part.name}</b><span>کد OEM: {part.oem}</span>{part.note&&<span>{part.note}</span>}</div><div className="finder-result-action"><strong>{new Intl.NumberFormat('fa-IR').format(part.price)} تومان</strong><small>{part.stock>0?'موجود در انبار':'نیازمند استعلام موجودی'}</small><button onClick={()=>requestQuote(part)} disabled={requesting===part.part_id}>{requesting===part.part_id?'در حال ثبت...':'استعلام قیمت'} <I.ArrowLeft/></button></div></article>)}</div>}
-  <p className="finder-footnote">فقط سازگاری‌هایی نمایش داده می‌شوند که در سامانه توسط مدیر تأیید شده باشند؛ نتیجه جست‌وجو به‌تنهایی تضمین سازگاری نیست.</p>
+  {results.length>0&&<div className="finder-results"><div className="finder-results-heading"><b>نتایج جستجو</b><span>{new Intl.NumberFormat('fa-IR').format(results.length)} قطعه</span></div>{results.map(part=><article className="finder-result" key={part.part_id}><div><small>{part.category} · {part.brand||'بدون برند'}</small><b>{part.name}</b><span>کد OEM: {part.oem||'ثبت نشده'}</span>{part.vehicle&&<span>خودرو: {part.vehicle}</span>}{part.note&&<span>{part.note}</span>}</div><div className="finder-result-action"><strong>{new Intl.NumberFormat('fa-IR').format(part.price)} تومان</strong><small>{part.stock>0?'موجود در انبار':'نیازمند استعلام موجودی'}</small><div className="finder-result-buttons"><button type="button" className="finder-detail-button" onClick={()=>openPart(part)}>جزئیات قطعه</button><button type="button" onClick={()=>requestQuote(part)} disabled={requesting===part.part_id}>{requesting===part.part_id?'در حال ثبت...':'استعلام قیمت'} <I.ArrowLeft/></button></div></div></article>)}</div>}
+  <p className="finder-footnote">{mode==='vehicle'?'فقط سازگاری‌هایی نمایش داده می‌شوند که در سامانه توسط مدیر تأیید شده باشند.':'نتایج بر اساس اطلاعات ثبت‌شده در کاتالوگ نمایش داده می‌شوند؛ برای اطمینان از سازگاری، خودرو را نیز انتخاب کنید.'}</p>
  </div></section>
 }
 function Home({go,parts,suppliers,categories=[],vehicles=[],open,q,setQ,cats,setCat,texts={},openCollection=()=>{},user,onAuth=()=>{}}) {
@@ -219,7 +251,7 @@ return <>
   </div>
  </div>
 </section>
-<VehiclePartsFinder vehicles={vehicles} user={user} onAuth={onAuth}/>
+<VehiclePartsFinder vehicles={vehicles} user={user} onAuth={onAuth} openPart={open}/>
 <section className="section vehicle-gallery-section">
  <div className="container">
   <div className="vehicle-gallery-heading">
