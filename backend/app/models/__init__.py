@@ -261,6 +261,31 @@ class CustomerVehicle(Base):
     notes: Mapped[str]=mapped_column(Text, default='')
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
 
+class VehiclePartServiceRecord(Base):
+    __tablename__='vehicle_part_service_records'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    customer_vehicle_id: Mapped[int]=mapped_column(ForeignKey('customer_vehicles.id',ondelete='CASCADE'),index=True)
+    part_id: Mapped[int|None]=mapped_column(ForeignKey('parts.id'),nullable=True,index=True)
+    part_name: Mapped[str]=mapped_column(String(180),default='')
+    brand: Mapped[str]=mapped_column(String(100),default='')
+    supplier_name: Mapped[str]=mapped_column(String(180),default='')
+    installed_at: Mapped[datetime|None]=mapped_column(DateTime,nullable=True)
+    mileage_km: Mapped[int]=mapped_column(Integer,default=0)
+    next_due_km: Mapped[int|None]=mapped_column(Integer,nullable=True)
+    satisfaction: Mapped[int|None]=mapped_column(Integer,nullable=True)
+    notes: Mapped[str]=mapped_column(Text,default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
+
+class VehicleOwnershipTransfer(Base):
+    __tablename__='vehicle_ownership_transfers'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    customer_vehicle_id: Mapped[int]=mapped_column(ForeignKey('customer_vehicles.id',ondelete='CASCADE'),index=True)
+    from_user_id: Mapped[int]=mapped_column(ForeignKey('users.id'),index=True)
+    token: Mapped[str]=mapped_column(String(100),unique=True,index=True)
+    expires_at: Mapped[datetime]=mapped_column(DateTime)
+    used_at: Mapped[datetime|None]=mapped_column(DateTime,nullable=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
+
 class VinLookupRequest(Base):
     __tablename__='vin_lookup_requests'
     id: Mapped[int]=mapped_column(primary_key=True)

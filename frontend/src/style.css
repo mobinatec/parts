@@ -1457,3 +1457,40 @@ footer{font-size:16px}
 @media(max-width:900px){.home-categories{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.hero-new .hero-photo{min-height:330px}.photo-hero-cta{width:100%;padding:11px 12px}.photo-hero-cta strong{font-size:12px}.photo-hero-cta small{font-size:8px}.home-categories{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.home-category .category-photo{height:88px;flex-basis:88px}.home-category .category-icon{top:72px}.home-photo-finder-anchor .image-part-finder{margin:14px 0 22px;padding:15px}}
 @media(prefers-reduced-motion:reduce){.symptom-float,.symptom-float:before{animation:none}.photo-hero-cta,.home-category{transition:none}}
+
+
+/* High-visibility photo identification CTA in the homepage hero */
+.photo-hero-cta{width:min(100%,460px);min-height:94px;padding:18px 22px;gap:17px;border:2px solid rgba(255,255,255,.62);border-radius:20px;background:linear-gradient(115deg,#ff7a1a,#ff9d32 58%,#f4b044);box-shadow:0 16px 38px rgba(0,0,0,.32),0 0 0 7px rgba(255,157,50,.22);color:#fff}
+.photo-hero-cta:hover{transform:translateY(-4px) scale(1.015);box-shadow:0 20px 46px rgba(0,0,0,.36),0 0 0 9px rgba(255,157,50,.3)}
+.photo-hero-cta>svg:first-child{width:42px;height:42px;stroke-width:2.4}
+.photo-hero-cta>span{gap:5px}
+.photo-hero-cta strong{font-size:21px;line-height:1.5;font-weight:900;letter-spacing:-.3px}
+.photo-hero-cta small{font-size:12px;line-height:1.7;color:#fff;font-weight:700}
+.photo-hero-cta>svg:last-child{width:23px;height:23px;stroke-width:2.5}
+.vehicle-dossier{display:grid;gap:18px;margin-top:12px;padding:16px;border:1px solid #dce7f3;border-radius:16px;background:linear-gradient(145deg,#f8fbff,#fff)}
+.vehicle-dossier section{min-width:0}
+.vehicle-dossier .dash-card-head{margin-bottom:8px}
+.vehicle-dossier .dash-card-head h3{font-size:14px}
+.garage-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+.garage-actions .table-action{display:inline-flex;align-items:center;gap:5px;font-size:10px}
+.garage-compatible-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:11px 12px;border:1px solid #e3ebf5;border-radius:11px;background:#fff;text-align:right;margin-top:7px}
+.garage-compatible-row:hover{border-color:#9bbcf2;background:#f6f9ff}
+.garage-compatible-row span{display:grid;gap:4px}
+.garage-compatible-row b{font-size:12px}
+.garage-compatible-row small{font-size:10px;color:#718096}
+.garage-compatible-row svg{color:#155eef;flex:0 0 auto}
+.garage-history-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid #e7edf5}
+.garage-history-row>div{display:grid;gap:4px;min-width:0}
+.garage-history-row b{font-size:12px}
+.garage-history-row small{font-size:10px;color:#718096;line-height:1.8}
+.garage-history-row p{font-size:11px;line-height:1.8;color:#526174;margin:2px 0}
+.garage-record-form{display:grid;gap:12px;padding:15px;border:1px solid #dfe8f3;border-radius:14px;background:#fff}
+.garage-record-form h4{margin:0;font-size:13px}
+.garage-record-form label{display:grid;gap:6px;font-size:10px;color:#526174}
+.garage-record-form input,.garage-record-form select,.garage-record-form textarea{padding:10px 11px;font-size:11px;border-radius:10px}
+.garage-record-form textarea{min-height:70px}
+.garage-transfer-link{display:grid;gap:9px;padding:14px;border:1px solid #b9d8c8;border-radius:13px;background:#f1faf5}
+.garage-transfer-link b{font-size:12px;color:#176b43}
+.garage-transfer-link p{font-size:10px;line-height:1.8;color:#526174;margin:0}
+.garage-transfer-link input{font-size:10px;direction:ltr;text-align:left}
+@media(max-width:650px){.photo-hero-cta{width:100%;min-height:82px;padding:13px 14px;gap:12px}.photo-hero-cta>svg:first-child{width:34px;height:34px}.photo-hero-cta strong{font-size:17px}.photo-hero-cta small{font-size:10px}.garage-actions{display:grid;grid-template-columns:1fr}.garage-actions>*{width:100%;justify-content:center}.vehicle-dossier{padding:11px}.garage-record-form .feature-form-grid{grid-template-columns:1fr}}
