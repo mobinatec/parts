@@ -1579,3 +1579,59 @@ footer{font-size:16px}
 @media(max-width:760px){
  .role-panel-admin .role-layout>aside{height:auto;max-height:none;overflow-x:auto;overflow-y:hidden}
 }
+
+
+/* Admin sidebar is a true viewport rail: flush to both screen edges.
+   Keep the page masthead and workspace entirely in the remaining column. */
+@media(min-width:761px){
+ .role-panel-admin .role-sticky-sections,
+ .role-panel-admin .role-layout{
+  margin-inline-start:268px;
+ }
+ .role-panel-admin .role-layout{
+  display:block;
+  min-width:0;
+ }
+ .role-panel-admin .role-layout>aside{
+  position:fixed !important;
+  inset-block:0 !important;
+  inset-inline-start:0 !important;
+  inset-inline-end:auto !important;
+  width:250px !important;
+  height:100vh !important;
+  height:100dvh !important;
+  min-height:0 !important;
+  max-height:none !important;
+  margin:0 !important;
+  border-radius:0 !important;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  align-self:stretch;
+  z-index:1200 !important;
+  display:flex;
+  flex-direction:column;
+  padding:16px 12px !important;
+ }
+ .role-panel-admin .role-layout>aside a{flex:0 0 auto}
+ .role-panel-admin .role-layout>aside::-webkit-scrollbar{width:7px}
+ .role-panel-admin .role-layout>aside::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:20px}
+ .role-panel-admin .role-layout>aside::-webkit-scrollbar-track{background:transparent}
+ .role-panel-admin .role-content{min-width:0}
+}
+@media(max-width:760px){
+ .role-panel-admin .role-sticky-sections,
+ .role-panel-admin .role-layout{margin-inline-start:0}
+ .role-panel-admin .role-layout>aside{
+  position:relative !important;
+  inset:auto !important;
+  width:auto !important;
+  height:auto !important;
+  min-height:0 !important;
+  max-height:none !important;
+  border-radius:20px !important;
+  overflow-x:auto !important;
+  overflow-y:hidden !important;
+ }
+}
