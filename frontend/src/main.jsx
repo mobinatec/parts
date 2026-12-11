@@ -699,7 +699,7 @@ function RolePanel({role,go,page}){
  const prefix=isSup?'supplier':isStaff?'staff':'admin';
  const active=page.split(':')[1]||'overview';
  const items=isSup?[
-  ['داشبورد تأمین‌کننده',I.LayoutDashboard,'overview'],['محصولات من',I.Package,'catalog'],['موجودی و قیمت من',I.Boxes,'inventory'],['درخواست‌های تصویری قطعه',I.Image,'image_inbox'],['ثبت ضمانت قطعات',I.BadgeCheck,'warranties'],['RFQهای دریافتی',I.FileSearch,'rfqs'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications'],['پروفایل شرکت',I.Building2,'profile']
+  ['داشبورد تأمین‌کننده',I.LayoutDashboard,'overview'],['محصولات من',I.Package,'catalog'],['درخواست‌های تصویری قطعه',I.Image,'image_inbox'],['ثبت ضمانت قطعات',I.BadgeCheck,'warranties'],['RFQهای دریافتی',I.FileSearch,'rfqs'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications'],['پروفایل شرکت',I.Building2,'profile']
  ]:isStaff?[
   ['داشبورد عملیات',I.LayoutDashboard,'overview'],['RFQ و استعلام‌ها',I.FileSearch,'rfqs'],['سفارش‌ها',I.ShoppingBag,'orders'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications']
  ]:[
@@ -713,7 +713,7 @@ function RolePanel({role,go,page}){
      if(active==='overview') { const r=await api('/admin/overview'); if(alive)setStats(r); }
      else if(active==='users'&&prefix==='admin') { const r=await api('/admin/users'); if(alive)setData(r); }
      else if(active==='suppliers') { if(prefix==='admin'){const [r,accounts]=await Promise.all([api('/admin/suppliers'),api('/admin/supplier-users')]);if(alive){setData(r);setSupplierUsers(accounts)}}else{const r=await api('/suppliers');if(alive)setData(r)} }
-     else if(active==='catalog') { const r=await api(prefix==='admin'?'/admin/content/parts':'/parts'); if(alive)setData(r); }
+     else if(active==='catalog') { const r=await api(prefix==='admin'?'/admin/content/parts':isSup?'/inventory/mine':'/parts'); if(alive)setData(r); }
      else if(active==='inventory'&&isSup) { const r=await api('/inventory/mine'); if(alive)setData(r); }
      else if(active==='image_inbox'&&isSup) { const r=await api('/parts/image-identify/supplier/inbox'); if(alive)setData(r); }
      else if(active==='categories') { const r=await api('/admin/content/categories'); if(alive)setData(r); }
@@ -815,7 +815,8 @@ function RolePanel({role,go,page}){
     </div>}
 
     {!loading&&['categories','brands','vehicles','texts','media'].includes(active)&&prefix==='admin'&&<AdminContentManager section={active}/>}
-    {!loading&&active==='catalog'&&prefix!=='admin'&&<AdminTable title="کاتالوگ قطعات" columns={['شناسه','قطعه','OEM','دسته','برند','موجودی','قیمت']} rows={data.map(x=>[x.id,x.name,x.oem,x.category,x.brand,x.stock,money(x.price)])}/>}
+    {!loading&&active==='catalog'&&isSup&&<SupplierInventoryManager rows={data} onChanged={async()=>setData(await api('/inventory/mine'))}/>}
+    {!loading&&active==='catalog'&&prefix!=='admin'&&!isSup&&<AdminTable title="کاتالوگ قطعات" columns={['شناسه','قطعه','OEM','دسته','برند','موجودی','قیمت']} rows={data.map(x=>[x.id,x.name,x.oem,x.category,x.brand,x.stock,money(x.price)])}/>}
     {!loading&&active==='inventory'&&isSup&&<SupplierInventoryManager rows={data} onChanged={async()=>setData(await api('/inventory/mine'))}/>}
     {!loading&&active==='image_inbox'&&isSup&&<div className="image-supplier-inbox">{data.map(row=><SupplierImageRequestCard key={row.share_id} row={row}/>) }{!data.length&&<Empty title="درخواست تصویری ندارید" text="تصاویر قطعاتی که مشتریان برای تأمین‌کنندگان تأییدشده ارسال می‌کنند اینجا نمایش داده می‌شود."/>}</div>}
     {!loading&&active==='rfqs'&&isSup&&<div className="supplier-rfq-inbox"><div className="table-card"><div className="dash-card-head"><h3>درخواست‌های قیمت قابل پاسخ</h3><span className="live-pill">{data.length} درخواست</span></div><p className="panel-note">برای هر درخواست می‌توانید قیمت واحد و زمان تحویل پیشنهاد دهید. پیشنهادهای شما برای مشتری قابل مقایسه خواهد بود.</p></div>{data.map(x=><SupplierRFQCard key={x.id} row={x} onSaved={async()=>setData(await api('/rfqs/supplier/inbox'))}/>) }{!data.length&&<Empty title="درخواست فعالی وجود ندارد" text="درخواست‌های جدید مشتریان در این بخش نمایش داده می‌شوند."/>}</div>}{!loading&&active==='rfqs'&&!isSup&&<AdminTable title="RFQ و استعلام‌ها" columns={['شناسه','قطعه','تعداد','وضعیت','تاریخ','عملیات']} rows={data.map(x=>[x.id,x.part_name||x.part_id,x.quantity,x.status,x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—',<button type="button" className="table-action" onClick={()=>openEditor('rfq',x)}>مشاهده</button>])}/>}
