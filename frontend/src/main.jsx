@@ -441,7 +441,7 @@ return <>
   </div>
  </div>
 </section>
-<div id="home-photo-finder" className="home-photo-finder-anchor"><ImagePartFinder user={user} onAuth={onAuth} openPart={open}/></div>
+<div className="home-photo-finder-anchor"><ImagePartFinder user={user} onAuth={onAuth} openPart={open}/></div>
 <section className="section hunter-promo"><div className="container hunter-promo-inner"><div><span className="eyebrow">SMART OFFER HUNTER</span><h2>به‌جای جستجو بین فروشنده‌ها، بهترین پیشنهاد را پیدا کن.</h2><p>استاتور قیمت‌ها، برند، اعتبار فروشنده و زمان ارسال را کنار هم می‌گذارد تا راحت‌تر تصمیم بگیری.</p></div><button className="primary" onClick={()=>go('hunter')}>شروع شکار بهترین پیشنهاد <I.ArrowLeft/></button></div></section>
 <section className="section vehicle-gallery-section">
  <div className="container">
