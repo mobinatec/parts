@@ -16,12 +16,12 @@ async def list_parts(request:Request,q:str='',category:str='',db:AsyncSession=De
     if q: stmt=stmt.where(or_(Part.name.ilike(f'%{q}%'),Part.oem.ilike(f'%{q}%'),Part.brand.ilike(f'%{q}%')))
     if category: stmt=stmt.where(Part.category==category)
     rows=(await db.scalars(stmt.order_by(Part.id.desc()).limit(100))).all()
-    return [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price),stock=x.stock,warranty=x.warranty,description=x.description,image_url=x.image_url) for x in rows]
+    return [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price),stock=x.stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs) for x in rows]
 @router.get('/{part_id}',response_model=PartOut)
 async def get_part(part_id:int,db:AsyncSession=Depends(get_db)):
     x=await db.get(Part,part_id)
     if not x or not x.active: from fastapi import HTTPException; raise HTTPException(404,'قطعه پیدا نشد')
-    return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price),stock=x.stock,warranty=x.warranty,description=x.description)
+    return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price),stock=x.stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs)
 
 
 @router.post('/image-identify')
@@ -126,3 +126,19 @@ async def image_request_offers(request_id:int,user=Depends(current_user),db:Asyn
     if not req or req.user_id!=user.id:raise HTTPException(404,'درخواست پیدا نشد')
     rows=(await db.execute(select(PartImageShare,Supplier).join(Supplier,Supplier.id==PartImageShare.supplier_id).where(PartImageShare.image_request_id==request_id,PartImageShare.status=='OFFERED').order_by(PartImageShare.unit_price))).all()
     return [{'supplier_name':supplier.name,'verified':supplier.verified,'suggested_part_name':share.suggested_part_name,'unit_price':float(share.unit_price or 0),'delivery_days':share.delivery_days,'note':share.note} for share,supplier in rows]
+
+
+@router.patch('/{part_id}/identity')
+async def update_part_identity(part_id:int, payload:dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db:AsyncSession=Depends(get_db)):
+    part=await db.get(Part,part_id)
+    if not part:
+        raise HTTPException(404,'قطعه پیدا نشد')
+    country=str(payload.get('manufacturer_country') or '').strip()
+    status=str(payload.get('authenticity_status') or 'UNKNOWN').upper()
+    if status not in {'UNKNOWN','VERIFIED_GENUINE','BRAND_NEW','AFTERMARKET','REFURBISHED','COUNTERFEIT_SUSPECTED'}:
+        raise HTTPException(422,'وضعیت اصالت معتبر نیست')
+    part.manufacturer_country=country[:80]
+    part.authenticity_status=status
+    part.technical_specs=str(payload.get('technical_specs') or '')[:5000]
+    await db.commit()
+    return {'success':True,'id':part.id,'manufacturer_country':part.manufacturer_country,'authenticity_status':part.authenticity_status,'technical_specs':part.technical_specs}

@@ -1334,3 +1334,24 @@ footer{font-size:16px}
 .symptom-safety svg{flex:0 0 20px;margin-top:3px}.symptom-safety p{font-size:11px;line-height:2;margin:0}
 .symptom-footnote{font-size:10px;color:var(--muted);line-height:1.9}
 @media(max-width:700px){.symptom-page{padding-top:20px}.symptom-hero{padding:24px}.symptom-input{padding:16px}.symptom-fields,.symptom-candidates{grid-template-columns:1fr}.symptom-input>.primary{width:100%;justify-content:center}}
+
+
+/* Part identity card */
+.part-identity-card{margin:18px 0;padding:17px;border:1px solid #dce5ef;border-radius:16px;background:linear-gradient(145deg,#fbfdff,#f4f8fc);display:grid;gap:14px}
+.part-identity-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.part-identity-heading>svg{width:25px;height:25px;color:#155eef}
+.part-identity-heading>div{display:grid;gap:3px;flex:1}
+.part-identity-heading>div b{font-size:14px}
+.part-identity-heading>div small,.part-identity-note{font-size:10px;color:#718096}
+.identity-verified,.identity-unverified{padding:5px 9px;border-radius:20px;font-size:10px;font-weight:800;background:#fff2df;color:#95601c}
+.identity-verified{background:#e5f6ed;color:#08784b}
+.part-identity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.part-identity-grid span{display:grid;gap:5px;padding:10px;border:1px solid #e8edf3;border-radius:10px;background:#fff;font-size:10px;color:#718096}
+.part-identity-grid b{font-size:12px;color:#1c3048;overflow-wrap:anywhere}
+.part-identity-specs,.part-identity-suppliers{display:grid;gap:8px;padding-top:12px;border-top:1px solid #e3eaf2}
+.part-identity-specs>b,.part-identity-suppliers>b{font-size:11px}
+.part-identity-specs p,.part-identity-suppliers>p{margin:0;color:#64748b;font-size:10px;line-height:2;white-space:pre-wrap}
+.part-identity-suppliers>div{display:flex;justify-content:space-between;gap:12px;padding:10px;border:1px solid #e6ecf3;border-radius:10px;background:#fff;font-size:10px}
+.part-identity-suppliers>div span{display:grid;gap:5px}
+.part-identity-suppliers small{font-size:9px;color:#718096}
+@media(max-width:520px){.part-identity-grid{grid-template-columns:1fr}.part-identity-suppliers>div{flex-direction:column}}
