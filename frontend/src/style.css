@@ -1553,3 +1553,29 @@ footer{font-size:16px}
  .user-btn{min-height:42px;grid-template-columns:34px auto auto;gap:5px}
  .user-menu-chevron{display:block}
 }
+
+
+/* Admin workspace: full-viewport sidebar with an independent scroll area */
+@media(min-width:761px){
+ .role-panel-admin .role-layout{align-items:start}
+ .role-panel-admin .role-layout>aside{
+  position:sticky;
+  top:12px;
+  height:calc(100vh - 24px);
+  min-height:420px;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  align-self:start;
+  display:flex;
+  flex-direction:column;
+ }
+ .role-panel-admin .role-layout>aside::-webkit-scrollbar{width:7px}
+ .role-panel-admin .role-layout>aside::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:20px}
+ .role-panel-admin .role-layout>aside::-webkit-scrollbar-track{background:transparent}
+ .role-panel-admin .role-layout>aside a{flex:0 0 auto}
+}
+@media(max-width:760px){
+ .role-panel-admin .role-layout>aside{height:auto;max-height:none;overflow-x:auto;overflow-y:hidden}
+}
