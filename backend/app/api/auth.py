@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from ..db import get_db
-from ..models import User, AuditLog
+from ..models import User, AuditLog, Supplier
 from ..schemas import RegisterIn, LoginIn, RefreshIn, TokenOut, UserOut, RoleRegisterOut
 from ..core.security import hash_password, verify_password, make_access, make_refresh, decode_refresh
 from ..core.rate_limit import check_limit
@@ -18,6 +18,12 @@ async def register(data:RegisterIn,request:Request,db:AsyncSession=Depends(get_d
     if await db.scalar(select(User).where(User.phone==data.phone)): raise HTTPException(409,'این شماره قبلاً ثبت شده است')
     role=data.role if data.role in ('CUSTOMER','SUPPLIER') else 'CUSTOMER'
     u=User(phone=data.phone.strip(),full_name=data.full_name.strip(),password_hash=hash_password(data.password),role=role);db.add(u);await db.flush()
+    if role == 'SUPPLIER':
+        supplier = await db.scalar(select(Supplier).where(Supplier.phone == u.phone))
+        if supplier and supplier.owner_user_id is None:
+            supplier.owner_user_id = u.id
+        else:
+            db.add(Supplier(name=f'{u.full_name} - {u.phone}', city='', verified=False, rating=0, delivery_days=0, phone=u.phone, description='پروفایل اولیه تأمین‌کننده؛ تکمیل اطلاعات شرکت در مرحله بعد.', owner_user_id=u.id))
     db.add(AuditLog(user_id=u.id,action='REGISTER',resource='USER',ip=request.client.host if request.client else '',user_agent=request.headers.get('user-agent','')));await db.commit()
     return TokenOut(access_token=make_access(str(u.id),u.role),refresh_token=make_refresh(str(u.id)))
 @router.post('/login',response_model=TokenOut)
