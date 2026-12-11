@@ -13,6 +13,25 @@ depends_on = None
 
 
 def upgrade():
+    # customer_vehicles was historically created by SQLAlchemy create_all at API startup,
+    # rather than by an Alembic revision. Create it here when upgrading a fresh database.
+    op.execute("""
+        CREATE TABLE IF NOT EXISTS customer_vehicles (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            vehicle_id INTEGER NOT NULL REFERENCES vehicles(id),
+            nickname VARCHAR(100) NOT NULL DEFAULT '',
+            vin VARCHAR(17) NOT NULL DEFAULT '',
+            plate_number VARCHAR(30) NOT NULL DEFAULT '',
+            model_year INTEGER,
+            mileage_km INTEGER NOT NULL DEFAULT 0,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT now()
+        )
+    """)
+    op.execute("CREATE INDEX IF NOT EXISTS ix_customer_vehicles_user_id ON customer_vehicles(user_id)")
+    op.execute("CREATE INDEX IF NOT EXISTS ix_customer_vehicles_vehicle_id ON customer_vehicles(vehicle_id)")
+    op.execute("CREATE INDEX IF NOT EXISTS ix_customer_vehicles_vin ON customer_vehicles(vin)")
     op.create_table(
         "vehicle_part_service_records",
         sa.Column("id", sa.Integer(), primary_key=True),
