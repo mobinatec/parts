@@ -1494,3 +1494,7 @@ footer{font-size:16px}
 .garage-transfer-link p{font-size:10px;line-height:1.8;color:#526174;margin:0}
 .garage-transfer-link input{font-size:10px;direction:ltr;text-align:left}
 @media(max-width:650px){.photo-hero-cta{width:100%;min-height:82px;padding:13px 14px;gap:12px}.photo-hero-cta>svg:first-child{width:34px;height:34px}.photo-hero-cta strong{font-size:17px}.photo-hero-cta small{font-size:10px}.garage-actions{display:grid;grid-template-columns:1fr}.garage-actions>*{width:100%;justify-content:center}.vehicle-dossier{padding:11px}.garage-record-form .feature-form-grid{grid-template-columns:1fr}}
+
+
+.garage-due-now{display:block;padding:7px 9px;border-radius:8px;background:#fff0ed;color:#c43222!important;font-weight:800}
+.garage-due-later{display:block;padding:7px 9px;border-radius:8px;background:#eef7ff;color:#245a91!important}
