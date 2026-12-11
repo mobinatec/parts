@@ -40,7 +40,7 @@ return <div className="app"><Header page={page} go={go} q={q} setQ={setQ} user={
 {page.startsWith('admin:')&&<RoleGuard user={user} roles={['ADMIN','SUPER_ADMIN']}><RolePanel role={user?.role} go={go} page={page}/></RoleGuard>}
 {page.startsWith('supplier:')&&<RoleGuard user={user} roles={['SUPPLIER','SUPPLIER_ADMIN']}><RolePanel role={user?.role} go={go} page={page}/></RoleGuard>}
 {page.startsWith('staff:')&&<RoleGuard user={user} roles={['STAFF']}><RolePanel role='STAFF' go={go} page={page}/></RoleGuard>}
-<Footer go={go} texts={siteTexts}/>{compare.length>0&&<CompareBar count={compare.length} clear={()=>setCompare([])} onOpen={()=>setModal('compare')}/>}
+<Footer go={go} texts={siteTexts}/>{page!=='symptoms'&&<button type="button" className="symptom-float" onClick={()=>go('symptoms')}><I.Stethoscope/><span><b>قطعه‌یابی با شرح مشکل</b><small>راهنمای انتخاب قطعه</small></span><I.ArrowLeft/></button>}{compare.length>0&&<CompareBar count={compare.length} clear={()=>setCompare([])} onOpen={()=>setModal('compare')}/>}
 {modal==='auth'&&<AuthModal close={()=>setModal(null)} success={authSuccess}/>} {modal==='collection'&&<CollectionModal data={collection} close={()=>setModal(null)} openPart={p=>{setActive(p);setModal('part')}}/>} {modal==='part'&&<PartModal part={active} close={()=>setModal(null)} onRfq={()=>{if(!user){setModal('auth')}else setModal('rfq')}}/>} {modal==='rfq'&&<RFQModal part={active} close={()=>setModal(null)} setToast={setToast}/>} {modal==='compare'&&<CompareModal parts={parts} ids={compare} close={()=>setModal(null)}/>} {modal==='message'&&<MessageModal data={active} close={()=>setModal(null)} setToast={setToast}/>} {toast&&<div className="toast"><I.CheckCircle2/> {toast}</div>}
 </div>}
 
@@ -159,7 +159,45 @@ function BestOfferHunter({parts=[],user,onAuth,go,setToast}){
 }
 
 function RoleGuard({user,roles,children}){if(!user)return <main className="container page"><div className="empty-page"><span><I.LockKeyhole/></span><h1>ورود به پنل</h1><p>برای مشاهده این بخش ابتدا وارد حساب کاربری شوید.</p></div></main>;if(!roles.includes(user.role))return <main className="container page"><div className="empty-page"><span><I.ShieldX/></span><h1>دسترسی غیرمجاز</h1><p>این بخش برای نقش «{roleMeta[user.role]?.label||user.role}» در دسترس نیست.</p></div></main>;return children}
-function Header({page,go,q,setQ,user,logout,onAuth,unread,nUnread,mobile,setMobile}){const meta=user?roleMeta[user.role]:null;const Icon=meta?.icon||I.UserRound;return <header className="header"><div className="container nav"><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>استاتور</b><small>SMART SOURCING</small></span></button><nav className={mobile?'open':''}><button className={page==='home'?'active':''} onClick={()=>go('home')}>خانه</button><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button className={page==='hunter'?'active':''} onClick={()=>go('hunter')}>شکارچی بهترین پیشنهاد</button><button className={page==='symptoms'?'active':''} onClick={()=>go('symptoms')}>قطعه‌یابی با شرح مشکل</button><button onClick={()=>go('rfqs')}>استعلام‌ها</button><button onClick={()=>go('warranty')}>اصالت و ضمانت</button>{user&&<button onClick={()=>go('messages')}>پیام‌ها {unread>0&&<b className="nav-badge">{unread}</b>}</button>}</nav><div className="nav-actions"><div className="nav-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="جستجوی نام، OEM یا برند..."/></div>{user?<><button className="icon-btn" onClick={()=>go('notifications')}><I.Bell/>{nUnread>0&&<b className="dot">{nUnread}</b>}</button><div className="user-menu"><button className="user-btn" onClick={()=>go(user.role==='CUSTOMER'?'dashboard':user.role.includes('SUPPLIER')?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview')}><span className={'avatar '+meta.color}><Icon size={18}/></span><span className="user-name">{user.full_name}</span><small>{meta.label}</small></button><div className="user-pop"><button onClick={()=>go(user?.role==='CUSTOMER'?'dashboard':user?.role?.includes('SUPPLIER')?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview')}><I.LayoutDashboard/>پنل کاربری</button>{user.role.includes('SUPPLIER')&&<button onClick={()=>go('supplier:overview')}><I.Store/>پنل تأمین‌کننده</button>}{['ADMIN','SUPER_ADMIN'].includes(user.role)&&<button onClick={()=>go('admin:overview')}><I.ShieldCheck/>پنل مدیریتی</button>}<button onClick={()=>go('messages')}><I.Mail/>صندوق پیام</button><button onClick={logout} className="danger"><I.LogOut/>خروج</button></div></div></>:<button className="login" onClick={onAuth}><I.UserRound/>ورود / ثبت‌نام</button>}<button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<I.X/>:<I.Menu/>}</button></div></div></header>}
+function Header({page,go,q,setQ,user,logout,onAuth,unread,nUnread,mobile,setMobile}){const meta=user?roleMeta[user.role]:null;const Icon=meta?.icon||I.UserRound;return <header className="header"><div className="container nav"><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>استاتور</b><small>SMART SOURCING</small></span></button><nav className={mobile?'open':''}><button className={page==='home'?'active':''} onClick={()=>go('home')}>خانه</button><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button className={page==='hunter'?'active':''} onClick={()=>go('hunter')}>شکارچی بهترین پیشنهاد</button><button onClick={()=>go('rfqs')}>استعلام‌ها</button><button onClick={()=>go('warranty')}>اصالت و ضمانت</button>{user&&<button onClick={()=>go('messages')}>پیام‌ها {unread>0&&<b className="nav-badge">{unread}</b>}</button>}</nav><div className="nav-actions"><div className="nav-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="جستجوی نام، OEM یا برند..."/></div>{user?<><button className="icon-btn" onClick={()=>go('notifications')}><I.Bell/>{nUnread>0&&<b className="dot">{nUnread}</b>}</button><div className="user-menu"><button className="user-btn" onClick={()=>go(user.role==='CUSTOMER'?'dashboard':user.role.includes('SUPPLIER')?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview')}><span className={'avatar '+meta.color}><Icon size={18}/></span><span className="user-name">{user.full_name}</span><small>{meta.label}</small></button><div className="user-pop"><button onClick={()=>go(user?.role==='CUSTOMER'?'dashboard':user?.role?.includes('SUPPLIER')?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview')}><I.LayoutDashboard/>پنل کاربری</button>{user.role.includes('SUPPLIER')&&<button onClick={()=>go('supplier:overview')}><I.Store/>پنل تأمین‌کننده</button>}{['ADMIN','SUPER_ADMIN'].includes(user.role)&&<button onClick={()=>go('admin:overview')}><I.ShieldCheck/>پنل مدیریتی</button>}<button onClick={()=>go('messages')}><I.Mail/>صندوق پیام</button><button onClick={logout} className="danger"><I.LogOut/>خروج</button></div></div></>:<button className="login" onClick={onAuth}><I.UserRound/>ورود / ثبت‌نام</button>}<button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<I.X/>:<I.Menu/>}</button></div></div></header>}
+function PhotoPartFinder({parts=[],categories=[],openPart=()=>{}}){
+ const [photo,setPhoto]=useState('');
+ const [fileName,setFileName]=useState('');
+ const [query,setQuery]=useState('');
+ const [category,setCategory]=useState('همه');
+ const [searched,setSearched]=useState(false);
+ const [error,setError]=useState('');
+ const fileRef=useRef(null);
+ const availableCategories=useMemo(()=>['همه',...new Set(categories.map(x=>x.name).filter(Boolean))],[categories]);
+ const results=useMemo(()=>parts.filter(p=>(category==='همه'||p.category===category)&&(!query.trim()||[p.name,p.oem,p.brand,p.category,p.description].filter(Boolean).join(' ').toLowerCase().includes(query.trim().toLowerCase()))),[parts,category,query]);
+ const choosePhoto=e=>{
+  const file=e.target.files?.[0];if(!file)return;
+  if(!file.type.startsWith('image/')){setError('لطفاً یک فایل تصویری انتخاب کنید.');return}
+  if(file.size>8*1024*1024){setError('حجم تصویر باید کمتر از ۸ مگابایت باشد.');return}
+  const reader=new FileReader();reader.onload=()=>{setPhoto(String(reader.result||''));setFileName(file.name);setError('');setSearched(false)};reader.onerror=()=>setError('خواندن تصویر انجام نشد.');reader.readAsDataURL(file);
+ };
+ return <section className="section photo-part-finder"><div className="container">
+  <div className="finder-heading"><span className="eyebrow">FIND PART BY PHOTO</span><h2>قطعه را با عکس پیدا کن</h2><p>از قطعه عکس بگیر یا تصویرش را بارگذاری کن؛ سپس گزینه‌های کاتالوگ را با عکس و مشخصات مقایسه کن.</p></div>
+  <div className="photo-finder-shell">
+   <div className="photo-upload-area">
+    <input ref={fileRef} type="file" accept="image/*" capture="environment" onChange={choosePhoto} hidden/>
+    {photo?<div className="photo-preview"><img src={photo} alt="پیش‌نمایش تصویر قطعه"/><button type="button" onClick={()=>{setPhoto('');setFileName('');if(fileRef.current)fileRef.current.value=''}}>حذف تصویر <I.Trash2/></button></div>:<button type="button" className="photo-upload-button" onClick={()=>fileRef.current?.click()}><I.Camera/><b>انتخاب یا گرفتن عکس قطعه</b><small>فرمت‌های تصویری · حداکثر ۸ مگابایت</small><span><I.Upload/> بارگذاری تصویر</span></button>}
+    {fileName&&<small className="photo-file-name">{fileName}</small>}
+   </div>
+   <div className="photo-search-fields">
+    <label>نام قطعه یا کد حک‌شده روی آن (اختیاری)<input value={query} onChange={e=>{setQuery(e.target.value);setSearched(false)}} placeholder="مثلاً پمپ آب، 04465-0D150..."/></label>
+    <label>دسته‌بندی قطعه<select value={category} onChange={e=>{setCategory(e.target.value);setSearched(false)}}>{availableCategories.map(x=><option key={x}>{x}</option>)}</select></label>
+    <button className="primary" type="button" disabled={!photo&&!query.trim()} onClick={()=>{setSearched(true);setError('')}}>نمایش قطعات قابل مقایسه <I.Search/></button>
+    <p className="photo-search-note">تصویر برای مقایسه دیداری در این مرحله استفاده می‌شود؛ تطبیق خودکار هوش مصنوعی فعال نیست. برای نتیجه دقیق‌تر، نام یا کد روی قطعه را هم وارد کن.</p>
+   </div>
+  </div>
+  {error&&<p className="finder-message" role="alert">{error}</p>}
+  {searched&&<div className="photo-match-results"><div className="finder-results-heading"><b>قطعات کاتالوگ برای مقایسه</b><span>{new Intl.NumberFormat('fa-IR').format(results.length)} مورد</span></div>
+   {results.length?<div className="photo-match-grid">{results.slice(0,12).map(p=><button type="button" className="photo-match-card" key={p.id} onClick={()=>openPart(p)}><img src={p.image_url||partImage(p.category)} alt={p.name} loading="lazy"/><span><b>{p.name}</b><small>{p.category||'بدون دسته'} · {p.brand||'بدون برند'}</small><code>{p.oem||'کد فنی ثبت نشده'}</code></span><I.ArrowLeft/></button>)}</div>:<p className="photo-no-results">قطعه‌ای با این مشخصات پیدا نشد. عبارت یا دسته‌بندی را تغییر بده.</p>}
+  </div>}
+ </div></section>
+}
+
 function VehiclePartsFinder({vehicles=[],user,onAuth=()=>{},openPart=()=>{}}) {
  const [mode,setMode]=useState('name');
  const [brand,setBrand]=useState('');
@@ -403,7 +441,7 @@ return <>
   </div>
  </div>
 </section>
-<VehiclePartsFinder vehicles={vehicles} user={user} onAuth={onAuth} openPart={open}/>
+<PhotoPartFinder parts={parts} categories={categories} openPart={open}/>
 <section className="section hunter-promo"><div className="container hunter-promo-inner"><div><span className="eyebrow">SMART OFFER HUNTER</span><h2>به‌جای جستجو بین فروشنده‌ها، بهترین پیشنهاد را پیدا کن.</h2><p>استاتور قیمت‌ها، برند، اعتبار فروشنده و زمان ارسال را کنار هم می‌گذارد تا راحت‌تر تصمیم بگیری.</p></div><button className="primary" onClick={()=>go('hunter')}>شروع شکار بهترین پیشنهاد <I.ArrowLeft/></button></div></section>
 <section className="section vehicle-gallery-section">
  <div className="container">
@@ -899,13 +937,8 @@ function CollectionModal({data,close,openPart}){if(!data)return null;return <Mod
     <div><span className="eyebrow">PART DETAIL</span>
       {demo&&<b className="demo-label">نمونه نمایشی</b>}
       <h2>{part.name}</h2><code>{part.oem}</code><p>{part.description}</p>
-      <div className="detail-grid">
-        <span>برند <b>{part.brand}</b></span>
-        <span>موجودی <b>{demo?'نمایشی':part.stock}</b></span>
-        <span>گارانتی <b>{demo?'اطلاعات نمایشی':part.warranty}</b></span>
-        <span>قیمت <b>{demo?'نمایشی':money(part.price)}</b></span>
-      </div>
-      <section className="part-identity-card">
+      <button type="button" className="identity-jump" onClick={()=>document.getElementById('part-identity-card')?.scrollIntoView({behavior:'smooth',block:'start'})}><I.Fingerprint/> مشاهده شناسنامه و اصالت این قطعه <I.ArrowDown/></button>
+      <section id="part-identity-card" className="part-identity-card">
         <div className="part-identity-heading"><I.Fingerprint/><div><b>شناسنامه قطعه</b><small>اطلاعات سازنده، مشخصات فنی و اصالت</small></div><span className={part.authenticity_status==='VERIFIED_GENUINE'?'identity-verified':'identity-unverified'}>{part.authenticity_status==='VERIFIED_GENUINE'?'اصالت تأییدشده':part.authenticity_status==='AFTERMARKET'?'تولید متفرقه':part.authenticity_status==='REFURBISHED'?'بازسازی‌شده':part.authenticity_status==='COUNTERFEIT_SUSPECTED'?'مشکوک به تقلب':'نیازمند بررسی'}</span></div>
         <div className="part-identity-grid">
           <span>برند سازنده<b>{part.brand||'ثبت نشده'}</b></span>
@@ -917,6 +950,13 @@ function CollectionModal({data,close,openPart}){if(!data)return null;return <Mod
         <div className="part-identity-suppliers"><b>اطلاعات تأمین‌کننده</b>{offersLoading?<p>در حال دریافت اطلاعات...</p>:offers.length?offers.map(o=><div key={o.id}><span>{o.supplier_name}<small>{o.city} · {o.verified?'تأمین‌کننده احراز‌شده':'احرازنشده'} · {o.condition==='NEW'?'نو':o.condition==='USED'?'کارکرده':'بازسازی‌شده'}</small></span><span>کد داخلی: {o.sku||'ثبت نشده'}<small>موجودی: {o.stock} · تحویل: {o.delivery_days} روز</small></span></div>):<p>هنوز اطلاعات تأمین‌کننده‌ای برای این قطعه ثبت نشده است.</p>}</div>
         <small className="part-identity-note">وضعیت اصالت فقط در صورت وجود مستندات و تأیید معتبر قابل اتکاست؛ اطلاعات ثبت‌نشده به‌معنای تأیید اصالت نیست.</small>
       </section>
+      <div className="detail-grid">
+        <span>برند <b>{part.brand}</b></span>
+        <span>موجودی <b>{demo?'نمایشی':part.stock}</b></span>
+        <span>گارانتی <b>{demo?'اطلاعات نمایشی':part.warranty}</b></span>
+        <span>قیمت <b>{demo?'نمایشی':money(part.price)}</b></span>
+      </div>
+
       {diagram&&<div className="part-exploded-diagram"><h3>{diagram.title}</h3><div className="diagram-stage"><img src={diagram.image_url} alt={diagram.title}/>{diagram.markers?.filter(x=>Number.isFinite(Number(x.x))&&Number.isFinite(Number(x.y))).map((x,i)=><span className="diagram-pin" key={i} style={{left:Number(x.x)+'%',top:Number(x.y)+'%'}} title={x.label||x.name||('جزء '+(i+1))}>{i+1}</span>)}</div>{diagram.instructions&&<p>{diagram.instructions}</p>}{diagram.markers?.length>0&&<ol>{diagram.markers.map((x,i)=><li key={i}>{x.label||x.name||('جزء '+(i+1))}{x.description?' — '+x.description:''}</li>)}</ol>}</div>}{!demo&&<div className="part-supplier-offers"><div className="dash-card-head"><h3>موجودی تأمین‌کنندگان</h3><span className="live-pill">{offers.length} پیشنهاد</span></div>{offersLoading?<p>در حال بررسی موجودی فروشندگان...</p>:offers.length?offers.map((offer,index)=><div className="part-offer-row" key={offer.id}><div><b>{offer.supplier_name}</b><small>{offer.city} · {offer.verified?'تأمین‌کننده احراز‌شده':'احرازنشده'} · {offer.condition==='NEW'?'نو':offer.condition==='USED'?'کارکرده':'بازسازی‌شده'}</small><small>موجودی: {offer.stock} · تحویل معمول: {offer.delivery_days} روز</small></div><strong>{money(offer.unit_price)}</strong></div>):<p className="panel-note">هنوز موجودی مستقلی از تأمین‌کنندگان برای این قطعه ثبت نشده است؛ می‌توانید استعلام قیمت بفرستید.</p>}</div>}
       {demo?<p className="demo-warning">این محصول صرفاً برای نمایش و آزمایش سامانه ثبت شده است؛ قیمت و موجودی آن واقعی نیست.</p>:
       <button className="primary full" onClick={onRfq}><I.FilePlus2/> درخواست استعلام قیمت</button>}
