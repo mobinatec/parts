@@ -659,7 +659,7 @@ function RolePanel({role,go,page}){
  const prefix=isSup?'supplier':isStaff?'staff':'admin';
  const active=page.split(':')[1]||'overview';
  const items=isSup?[
-  ['داشبورد تأمین‌کننده',I.LayoutDashboard,'overview'],['محصولات من',I.Package,'catalog'],['موجودی و قیمت من',I.Boxes,'inventory'],['درخواست‌های تصویری قطعه',I.ImageSearch,'image_inbox'],['ثبت ضمانت قطعات',I.BadgeCheck,'warranties'],['RFQهای دریافتی',I.FileSearch,'rfqs'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications'],['پروفایل شرکت',I.Building2,'profile']
+  ['داشبورد تأمین‌کننده',I.LayoutDashboard,'overview'],['محصولات من',I.Package,'catalog'],['موجودی و قیمت من',I.Boxes,'inventory'],['درخواست‌های تصویری قطعه',I.Image,'image_inbox'],['ثبت ضمانت قطعات',I.BadgeCheck,'warranties'],['RFQهای دریافتی',I.FileSearch,'rfqs'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications'],['پروفایل شرکت',I.Building2,'profile']
  ]:isStaff?[
   ['داشبورد عملیات',I.LayoutDashboard,'overview'],['RFQ و استعلام‌ها',I.FileSearch,'rfqs'],['سفارش‌ها',I.ShoppingBag,'orders'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications']
  ]:[
