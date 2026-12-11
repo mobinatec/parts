@@ -33,6 +33,19 @@ async def add_garage_vehicle(data:dict,user=Depends(current_user),db:AsyncSessio
     db.add(row);await db.commit();await db.refresh(row)
     return {'id':row.id,'vehicle_id':vehicle_id,'brand':vehicle.brand,'model':vehicle.model,'vin':row.vin,'mileage_km':row.mileage_km}
 
+@router.patch('/garage/{garage_id}')
+async def update_garage_vehicle(garage_id:int,data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    row=await db.get(CustomerVehicle,garage_id)
+    if not row or row.user_id!=user.id:
+        raise HTTPException(404,'خودرو در گاراژ شما پیدا نشد')
+    try: mileage=int(data.get('mileage_km'))
+    except (TypeError,ValueError): raise HTTPException(422,'کارکرد معتبر نیست')
+    if mileage<0 or mileage>5000000:
+        raise HTTPException(422,'کارکرد خودرو معتبر نیست')
+    row.mileage_km=mileage
+    await db.commit()
+    return {'id':row.id,'mileage_km':row.mileage_km}
+
 @router.delete('/garage/{garage_id}')
 async def remove_garage_vehicle(garage_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
     row=await db.get(CustomerVehicle,garage_id)
@@ -82,10 +95,16 @@ async def add_garage_part_history(garage_id:int,data:dict,user=Depends(current_u
         raise HTTPException(422,'کارکرد بعدی یا امتیاز رضایت معتبر نیست')
     part_name=str(data.get('part_name') or (part.name if part else '')).strip()
     if not part_name: raise HTTPException(422,'نام قطعه را وارد کنید')
+    if part:
+        verified=await db.scalar(select(VehiclePartFitment).where(VehiclePartFitment.vehicle_id==garage.vehicle_id,VehiclePartFitment.part_id==part.id,VehiclePartFitment.verified.is_(True)))
+        if not verified:
+            raise HTTPException(422,'این قطعه هنوز برای خودروی شما به‌عنوان قطعه سازگار تأیید نشده است')
     row=VehiclePartServiceRecord(customer_vehicle_id=garage_id,part_id=part.id if part else None,part_name=part_name[:180],
         brand=str(data.get('brand') or (part.brand if part else ''))[:100],supplier_name=str(data.get('supplier_name') or '')[:180],
         installed_at=installed,mileage_km=mileage,next_due_km=next_due,satisfaction=satisfaction,notes=str(data.get('notes') or '')[:3000])
-    db.add(row);await db.commit();await db.refresh(row)
+    db.add(row)
+    if mileage>garage.mileage_km: garage.mileage_km=mileage
+    await db.commit();await db.refresh(row)
     return {'id':row.id,'part_name':row.part_name,'brand':row.brand,'mileage_km':row.mileage_km}
 
 @router.delete('/garage/{garage_id}/history/{record_id}')
