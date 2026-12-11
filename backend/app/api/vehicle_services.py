@@ -9,7 +9,7 @@ from ..db import get_db
 from ..models import (
     CustomerVehicle, Vehicle, VinLookupRequest, PartDiagram, Part,
     PartWarranty, Supplier, Order, OrderReturn, OrderTrackingEvent,
-    WorkshopProfile, WorkshopJob, CustomerVehicle, User
+    WorkshopProfile, WorkshopJob, CustomerVehicle, User, VehiclePartFitment, VehiclePartServiceRecord, VehicleOwnershipTransfer
 )
 from ..core.deps import current_user, require_roles
 
@@ -38,6 +38,87 @@ async def remove_garage_vehicle(garage_id:int,user=Depends(current_user),db:Asyn
     row=await db.get(CustomerVehicle,garage_id)
     if not row or row.user_id!=user.id: raise HTTPException(404,'خودرو در گاراژ شما پیدا نشد')
     await db.delete(row);await db.commit();return {'deleted':True}
+
+@router.get('/garage/{garage_id}/compatible-parts')
+async def garage_compatible_parts(garage_id:int,q:str='',user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    garage=await db.get(CustomerVehicle,garage_id)
+    if not garage or garage.user_id!=user.id:
+        raise HTTPException(404,'خودرو در گاراژ شما پیدا نشد')
+    stmt=select(Part,VehiclePartFitment).join(VehiclePartFitment,VehiclePartFitment.part_id==Part.id).where(
+        VehiclePartFitment.vehicle_id==garage.vehicle_id,
+        VehiclePartFitment.verified.is_(True),Part.active.is_(True))
+    if q.strip():
+        term='%'+q.strip()+'%'
+        stmt=stmt.where(Part.name.ilike(term)|Part.oem.ilike(term)|Part.brand.ilike(term)|Part.category.ilike(term))
+    rows=(await db.execute(stmt.order_by(Part.category,Part.name).limit(100))).all()
+    return [{'id':p.id,'name':p.name,'oem':p.oem,'brand':p.brand,'category':p.category,'price':float(p.price or 0),'stock':p.stock,'image_url':p.image_url,'fitment_note':fit.note} for p,fit in rows]
+
+@router.get('/garage/{garage_id}/history')
+async def garage_part_history(garage_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    garage=await db.get(CustomerVehicle,garage_id)
+    if not garage or garage.user_id!=user.id:
+        raise HTTPException(404,'خودرو در گاراژ شما پیدا نشد')
+    rows=(await db.scalars(select(VehiclePartServiceRecord).where(VehiclePartServiceRecord.customer_vehicle_id==garage_id).order_by(VehiclePartServiceRecord.installed_at.desc(),VehiclePartServiceRecord.id.desc()))).all()
+    return [{'id':x.id,'part_id':x.part_id,'part_name':x.part_name,'brand':x.brand,'supplier_name':x.supplier_name,'installed_at':x.installed_at.isoformat() if x.installed_at else None,'mileage_km':x.mileage_km,'next_due_km':x.next_due_km,'satisfaction':x.satisfaction,'notes':x.notes} for x in rows]
+
+@router.post('/garage/{garage_id}/history',status_code=201)
+async def add_garage_part_history(garage_id:int,data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    garage=await db.get(CustomerVehicle,garage_id)
+    if not garage or garage.user_id!=user.id:
+        raise HTTPException(404,'خودرو در گاراژ شما پیدا نشد')
+    part_id=data.get('part_id')
+    part=None
+    if part_id:
+        try: part=await db.get(Part,int(part_id))
+        except (TypeError,ValueError): raise HTTPException(422,'شناسه قطعه معتبر نیست')
+        if not part: raise HTTPException(404,'قطعه پیدا نشد')
+    try:
+        mileage=int(data.get('mileage_km') or 0)
+        next_due=int(data['next_due_km']) if data.get('next_due_km') not in (None,'') else None
+        installed=datetime.fromisoformat(str(data['installed_at'])) if data.get('installed_at') else None
+        satisfaction=int(data['satisfaction']) if data.get('satisfaction') not in (None,'') else None
+    except (TypeError,ValueError): raise HTTPException(422,'تاریخ، کارکرد یا امتیاز واردشده معتبر نیست')
+    if mileage<0 or (next_due is not None and next_due<mileage) or (satisfaction is not None and satisfaction not in range(1,6)):
+        raise HTTPException(422,'کارکرد بعدی یا امتیاز رضایت معتبر نیست')
+    part_name=str(data.get('part_name') or (part.name if part else '')).strip()
+    if not part_name: raise HTTPException(422,'نام قطعه را وارد کنید')
+    row=VehiclePartServiceRecord(customer_vehicle_id=garage_id,part_id=part.id if part else None,part_name=part_name[:180],
+        brand=str(data.get('brand') or (part.brand if part else ''))[:100],supplier_name=str(data.get('supplier_name') or '')[:180],
+        installed_at=installed,mileage_km=mileage,next_due_km=next_due,satisfaction=satisfaction,notes=str(data.get('notes') or '')[:3000])
+    db.add(row);await db.commit();await db.refresh(row)
+    return {'id':row.id,'part_name':row.part_name,'brand':row.brand,'mileage_km':row.mileage_km}
+
+@router.delete('/garage/{garage_id}/history/{record_id}')
+async def delete_garage_part_history(garage_id:int,record_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    garage=await db.get(CustomerVehicle,garage_id)
+    row=await db.get(VehiclePartServiceRecord,record_id)
+    if not garage or garage.user_id!=user.id or not row or row.customer_vehicle_id!=garage_id:
+        raise HTTPException(404,'سابقه قطعه پیدا نشد')
+    await db.delete(row);await db.commit();return {'deleted':True}
+
+@router.post('/garage/{garage_id}/transfer')
+async def create_garage_transfer(garage_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    garage=await db.get(CustomerVehicle,garage_id)
+    if not garage or garage.user_id!=user.id:
+        raise HTTPException(404,'خودرو در گاراژ شما پیدا نشد')
+    token=secrets.token_urlsafe(32)
+    row=VehicleOwnershipTransfer(customer_vehicle_id=garage_id,from_user_id=user.id,token=token,expires_at=datetime.utcnow()+timedelta(days=7))
+    db.add(row);await db.commit()
+    return {'token':token,'expires_at':row.expires_at.isoformat(),'message':'پیوند انتقال مالکیت تا ۷ روز معتبر است. با پذیرش آن، خودرو و تمام سوابق قطعات به حساب مالک جدید منتقل می‌شود.'}
+
+@router.post('/garage/transfer/accept')
+async def accept_garage_transfer(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    token=str(data.get('token') or '').strip()
+    row=await db.scalar(select(VehicleOwnershipTransfer).where(VehicleOwnershipTransfer.token==token,VehicleOwnershipTransfer.used_at.is_(None)))
+    if not row or row.expires_at<datetime.utcnow():
+        raise HTTPException(404,'پیوند انتقال نامعتبر یا منقضی شده است')
+    garage=await db.get(CustomerVehicle,row.customer_vehicle_id)
+    if not garage or garage.user_id!=row.from_user_id or garage.user_id==user.id:
+        raise HTTPException(409,'مالکیت خودرو تغییر کرده یا انتقال قابل انجام نیست')
+    garage.user_id=user.id
+    row.used_at=datetime.utcnow()
+    await db.commit()
+    return {'transferred':True,'garage_id':garage.id,'message':'خودرو و تمام سوابق ثبت‌شده آن به گاراژ شما منتقل شد.'}
 
 @router.post('/vin/lookup')
 async def vin_lookup(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
