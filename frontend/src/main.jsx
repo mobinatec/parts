@@ -167,21 +167,24 @@ function PhotoPartFinder({parts=[],categories=[],openPart=()=>{}}){
  const [category,setCategory]=useState('همه');
  const [searched,setSearched]=useState(false);
  const [error,setError]=useState('');
- const fileRef=useRef(null);
+ const galleryRef=useRef(null);
+ const cameraRef=useRef(null);
  const availableCategories=useMemo(()=>['همه',...new Set(categories.map(x=>x.name).filter(Boolean))],[categories]);
  const results=useMemo(()=>parts.filter(p=>(category==='همه'||p.category===category)&&(!query.trim()||[p.name,p.oem,p.brand,p.category,p.description].filter(Boolean).join(' ').toLowerCase().includes(query.trim().toLowerCase()))),[parts,category,query]);
  const choosePhoto=e=>{
   const file=e.target.files?.[0];if(!file)return;
-  if(!file.type.startsWith('image/')){setError('لطفاً یک فایل تصویری انتخاب کنید.');return}
-  if(file.size>8*1024*1024){setError('حجم تصویر باید کمتر از ۸ مگابایت باشد.');return}
+  if(!file.type.startsWith('image/')){setError('لطفاً یک فایل تصویری انتخاب کنید.');e.target.value='';return}
+  if(file.size>8*1024*1024){setError('حجم تصویر باید کمتر از ۸ مگابایت باشد.');e.target.value='';return}
   const reader=new FileReader();reader.onload=()=>{setPhoto(String(reader.result||''));setFileName(file.name);setError('');setSearched(false)};reader.onerror=()=>setError('خواندن تصویر انجام نشد.');reader.readAsDataURL(file);
  };
+ const clearPhoto=()=>{setPhoto('');setFileName('');setSearched(false);if(galleryRef.current)galleryRef.current.value='';if(cameraRef.current)cameraRef.current.value=''};
  return <section className="section photo-part-finder"><div className="container">
-  <div className="finder-heading"><span className="eyebrow">FIND PART BY PHOTO</span><h2>قطعه را با عکس پیدا کن</h2><p>از قطعه عکس بگیر یا تصویرش را بارگذاری کن؛ سپس گزینه‌های کاتالوگ را با عکس و مشخصات مقایسه کن.</p></div>
+  <div className="finder-heading"><span className="eyebrow">FIND PART BY PHOTO</span><h2>قطعه را با عکس پیدا کن</h2><p>با دوربین عکس بگیر یا از گالری و فایل‌های دستگاه تصویر انتخاب کن؛ سپس گزینه‌های کاتالوگ را مقایسه کن.</p></div>
   <div className="photo-finder-shell">
    <div className="photo-upload-area">
-    <input ref={fileRef} type="file" accept="image/*" capture="environment" onChange={choosePhoto} hidden/>
-    {photo?<div className="photo-preview"><img src={photo} alt="پیش‌نمایش تصویر قطعه"/><button type="button" onClick={()=>{setPhoto('');setFileName('');if(fileRef.current)fileRef.current.value=''}}>حذف تصویر <I.Trash2/></button></div>:<button type="button" className="photo-upload-button" onClick={()=>fileRef.current?.click()}><I.Camera/><b>انتخاب یا گرفتن عکس قطعه</b><small>فرمت‌های تصویری · حداکثر ۸ مگابایت</small><span><I.Upload/> بارگذاری تصویر</span></button>}
+    <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={choosePhoto} hidden/>
+    <input ref={galleryRef} type="file" accept="image/*" onChange={choosePhoto} hidden/>
+    {photo?<div className="photo-preview"><img src={photo} alt="پیش‌نمایش تصویر قطعه"/><div className="photo-preview-actions"><button type="button" onClick={()=>galleryRef.current?.click()}><I.Images/> تغییر از گالری یا فایل‌ها</button><button type="button" onClick={()=>cameraRef.current?.click()}><I.Camera/> عکس جدید</button><button type="button" onClick={clearPhoto}>حذف تصویر <I.Trash2/></button></div></div>:<div className="photo-upload-choices"><p>روش انتخاب تصویر را مشخص کن</p><button type="button" className="photo-upload-button" onClick={()=>cameraRef.current?.click()}><I.Camera/><b>گرفتن عکس با دوربین</b><small>باز کردن دوربین دستگاه</small></button><button type="button" className="photo-upload-button gallery-choice" onClick={()=>galleryRef.current?.click()}><I.Images/><b>انتخاب از گالری یا فایل‌ها</b><small>انتخاب تصویر ذخیره‌شده در دستگاه</small><span><I.Upload/> انتخاب تصویر</span></button></div>}
     {fileName&&<small className="photo-file-name">{fileName}</small>}
    </div>
    <div className="photo-search-fields">
