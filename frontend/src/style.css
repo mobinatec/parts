@@ -1539,3 +1539,17 @@ footer{font-size:16px}
  .password-input-wrap{gap:5px}
  .password-visibility-toggle{min-width:68px;padding:0 7px}
 }
+
+/* Accessible tap-driven account menu, including touch devices */
+.user-menu.open .user-pop{display:block}
+.user-pop-heading{display:grid;gap:3px;padding:10px 11px 9px;margin-bottom:4px;border-bottom:1px solid var(--line);text-align:right}
+.user-pop-heading b{font-size:12px;color:var(--ink)}
+.user-pop-heading small{font-size:10px;color:var(--muted)}
+.user-menu-chevron{color:#8793a5}
+@media(max-width:760px){
+ .user-menu{position:relative}
+ .user-menu .user-pop{position:absolute;top:calc(100% + 10px);right:auto;left:0;width:min(245px,calc(100vw - 24px));max-height:70vh;overflow-y:auto;z-index:80;box-shadow:0 18px 50px rgba(17,36,65,.18)}
+ .user-menu.open .user-pop{display:block}
+ .user-btn{min-height:42px;grid-template-columns:34px auto auto;gap:5px}
+ .user-menu-chevron{display:block}
+}
