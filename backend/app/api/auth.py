@@ -22,8 +22,8 @@ async def register(data:RegisterIn,request:Request,db:AsyncSession=Depends(get_d
         supplier = await db.scalar(select(Supplier).where(Supplier.phone == u.phone))
         if supplier and supplier.owner_user_id is None:
             supplier.owner_user_id = u.id
-        elif not supplier:
-            db.add(Supplier(name=f'{u.full_name} - {u.phone[-4:]}', city='', verified=False, rating=0, delivery_days=0, phone=u.phone, description='پروفایل اولیه تأمین‌کننده؛ تکمیل اطلاعات شرکت در مرحله بعد.', owner_user_id=u.id))
+        else:
+            db.add(Supplier(name=f'{u.full_name} - {u.phone}', city='', verified=False, rating=0, delivery_days=0, phone=u.phone, description='پروفایل اولیه تأمین‌کننده؛ تکمیل اطلاعات شرکت در مرحله بعد.', owner_user_id=u.id))
     db.add(AuditLog(user_id=u.id,action='REGISTER',resource='USER',ip=request.client.host if request.client else '',user_agent=request.headers.get('user-agent','')));await db.commit()
     return TokenOut(access_token=make_access(str(u.id),u.role),refresh_token=make_refresh(str(u.id)))
 @router.post('/login',response_model=TokenOut)
