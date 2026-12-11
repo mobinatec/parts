@@ -24,6 +24,7 @@ const sendNewMessage=(recipient,subject='گفتگوی جدید')=>{if(!user){set
 return <div className="app"><Header page={page} go={go} q={q} setQ={setQ} user={user} logout={logout} onAuth={()=>setModal('auth')} unread={unread} nUnread={nUnread} mobile={mobile} setMobile={setMobile}/>
 {page==='home'&&<Home go={go} parts={parts} suppliers={suppliers} categories={categories} vehicles={vehicles} user={user} onAuth={()=>setModal('auth')} openCollection={data=>{setCollection(data);setModal('collection')}} q={q} setQ={setQ} cats={cats} setCat={setCat} texts={siteTexts} open={p=>{setActive(p);setModal('part')}}/>}
 {page==='hunter'&&<BestOfferHunter parts={parts} user={user} onAuth={()=>setModal('auth')} go={go} setToast={setToast}/>}
+{page==='symptoms'&&<SymptomPartFinder parts={parts} go={go} setQ={setQ}/>}
 {page==='catalog'&&<Catalog texts={siteTexts} parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} user={user} onAuth={()=>setModal('auth')} open={p=>{setActive(p);setModal('part')}}/>}
 {page==='suppliers'&&<Suppliers texts={siteTexts} suppliers={suppliers} send={sendNewMessage}/>}
 {page==='dashboard'&&<Dashboard texts={siteTexts} user={user} data={dashboard} go={go} setModal={setModal} unread={unread} nUnread={nUnread}/>}
@@ -42,6 +43,55 @@ return <div className="app"><Header page={page} go={go} q={q} setQ={setQ} user={
 <Footer go={go} texts={siteTexts}/>{compare.length>0&&<CompareBar count={compare.length} clear={()=>setCompare([])} onOpen={()=>setModal('compare')}/>}
 {modal==='auth'&&<AuthModal close={()=>setModal(null)} success={authSuccess}/>} {modal==='collection'&&<CollectionModal data={collection} close={()=>setModal(null)} openPart={p=>{setActive(p);setModal('part')}}/>} {modal==='part'&&<PartModal part={active} close={()=>setModal(null)} onRfq={()=>{if(!user){setModal('auth')}else setModal('rfq')}}/>} {modal==='rfq'&&<RFQModal part={active} close={()=>setModal(null)} setToast={setToast}/>} {modal==='compare'&&<CompareModal parts={parts} ids={compare} close={()=>setModal(null)}/>} {modal==='message'&&<MessageModal data={active} close={()=>setModal(null)} setToast={setToast}/>} {toast&&<div className="toast"><I.CheckCircle2/> {toast}</div>}
 </div>}
+
+
+function SymptomPartFinder({parts=[],go,setQ}){
+ const [problem,setProblem]=useState('');
+ const [noise,setNoise]=useState('نامشخص');
+ const [when,setWhen]=useState('فقط با روشن شدن کولر');
+ const [place,setPlace]=useState('نامشخص');
+ const [result,setResult]=useState(false);
+ const rules=[
+  {keys:['کولر','تهویه','ac','air condition'],title:'صدای غیرعادی هنگام کار کولر',items:[
+   {name:'موتور دمنده (بلوور) و پروانه',why:'اگر صدا از داخل کابین و متناسب با دور فن تغییر می‌کند، این بخش‌ها می‌توانند درگیر باشند.',search:'بلوور'},
+   {name:'کمپرسور کولر و کلاچ آن',why:'اگر صدا دقیقاً با درگیر شدن کولر شروع می‌شود، کمپرسور، کلاچ یا یاتاقان آن از گزینه‌های بررسی هستند.',search:'کمپرسور کولر'},
+   {name:'تسمه و هرزگرد/تسمه‌سفت‌کن',why:'سوت یا جیغ از محفظه موتور می‌تواند با تسمه یا پولی‌ها مرتبط باشد.',search:'تسمه کولر'},
+   {name:'فن کندانسور و اتصالات لوله‌ها',why:'لرزش، برخورد پره یا شل بودن پایه‌ها و لوله‌ها هم ممکن است صدا ایجاد کند.',search:'فن کندانسور'}
+  ],checks:['کولر را خاموش و روشن کنید و فقط زمان شروع صدا را یادداشت کنید.','با تغییر سرعت فن کابین بررسی کنید آیا شدت صدا تغییر می‌کند.','بدون نزدیک شدن به قطعات متحرک، محل تقریبی صدا را از داخل کابین یا بیرون مشخص کنید.']},
+  {keys:['ترمز','سوت چرخ','صدای چرخ'],title:'صدای غیرعادی در ناحیه ترمز یا چرخ',items:[
+   {name:'لنت ترمز',why:'سوت هنگام ترمزگیری می‌تواند با لنت یا تماس سطحی مرتبط باشد.',search:'لنت ترمز'},
+   {name:'دیسک ترمز',why:'لرزش یا صدای سایشی ممکن است نیازمند بررسی دیسک و سطح تماس باشد.',search:'دیسک ترمز'},
+   {name:'بلبرینگ چرخ',why:'صدای زوزه که با سرعت خودرو تغییر می‌کند می‌تواند از مجموعه چرخ باشد.',search:'بلبرینگ چرخ'}
+  ],checks:['مشخص کنید صدا فقط هنگام ترمزگیری است یا در حرکت عادی هم شنیده می‌شود.','به لرزش پدال، کشیدن خودرو یا کاهش عملکرد ترمز توجه کنید.']},
+  {keys:['استارت','روشن نمی','باتری'],title:'مشکل روشن شدن خودرو',items:[
+   {name:'باتری',why:'ضعف برق یا افت ولتاژ یکی از احتمال‌هاست.',search:'باتری خودرو'},
+   {name:'استارت و اتصالات',why:'صدای تق‌تق یا چرخش کند ممکن است از استارت یا اتصالات برق باشد.',search:'استارت خودرو'},
+   {name:'دینام',why:'اگر مشکل شارژ یا روشن شدن چراغ باتری وجود دارد، سیستم شارژ هم باید بررسی شود.',search:'دینام'}
+  ],checks:['شدت نور چراغ‌ها هنگام استارت را مشاهده کنید.','توجه کنید صدای استارت وجود دارد یا موتور اصلاً نمی‌چرخد.']}
+ ];
+ const normalized=problem.toLowerCase();
+ const matched=rules.find(r=>r.keys.some(k=>normalized.includes(k)))||null;
+ const candidates=matched?matched.items:[{name:'سیستم مرتبط با شرح مشکل',why:'شرح مشکل برای محدود کردن قطعات کافی نیست؛ جزئیات بیشتری لازم است.',search:''}];
+ const related=matched?parts.filter(p=>matched.items.some(i=>[i.search,p.name,p.category].filter(Boolean).some(v=>String(v).toLowerCase().includes(String(v).toLowerCase())&&String(p.name+' '+p.category+' '+p.oem).toLowerCase().includes(String(i.search).toLowerCase())))):[]; 
+ const analyze=()=>{setResult(true)};
+ const openCatalog=term=>{setQ(term);go('catalog')};
+ return <main className="container page symptom-page">
+  <header className="symptom-hero"><span className="eyebrow">STATOUR SYMPTOM GUIDE</span><h1>قطعه‌یابی با توضیح مشکل</h1><p>مشکل خودرو را مثل گفت‌وگو با تعمیرکار توصیف کن؛ استاتور چند مسیر احتمالی برای بررسی و پیدا کردن قطعه پیشنهاد می‌دهد.</p></header>
+  <section className="symptom-input card"><label>چه مشکلی مشاهده می‌کنی؟<textarea rows="3" value={problem} onChange={e=>{setProblem(e.target.value);setResult(false)}} placeholder="مثلاً: وقتی کولر را روشن می‌کنم از داخل موتور صدای جیرجیر می‌آید..."/></label>
+   <div className="symptom-fields"><label>نوع صدا<select value={noise} onChange={e=>setNoise(e.target.value)}><option>نامشخص</option><option>سوت یا جیغ</option><option>تق‌تق یا ضربه</option><option>غرغر یا زوزه</option><option>سایش یا خرخر</option><option>لرزش و جیرجیر</option></select></label>
+   <label>چه زمانی رخ می‌دهد؟<select value={when} onChange={e=>setWhen(e.target.value)}><option>فقط با روشن شدن کولر</option><option>هنگام ترمزگیری</option><option>هنگام استارت</option><option>در حرکت و با افزایش سرعت</option><option>همیشه</option></select></label>
+   <label>محل تقریبی صدا<select value={place} onChange={e=>setPlace(e.target.value)}><option>نامشخص</option><option>داخل کابین</option><option>محفظه موتور</option><option>نزدیک یکی از چرخ‌ها</option></select></label></div>
+   <button className="primary" type="button" disabled={!problem.trim()} onClick={analyze}>بررسی احتمالات و قطعات مرتبط <I.Search/></button>
+  </section>
+  {result&&<section className="symptom-results">
+   <div className="symptom-result-heading"><span className="eyebrow">POSSIBLE DIRECTIONS</span><h2>{matched?matched.title:'برای راهنمایی دقیق‌تر، جزئیات بیشتری لازم است'}</h2><p>برداشت اولیه از توضیح شما: «{problem}» · نوع صدا: {noise} · زمان: {when} · محل: {place}</p></div>
+   {matched?<><div className="symptom-candidates">{candidates.map((item,i)=><article className="symptom-candidate" key={item.name}><span>{(i+1).toLocaleString('fa-IR')}</span><div><h3>{item.name}</h3><p>{item.why}</p><button type="button" onClick={()=>openCatalog(item.search)}>جست‌وجوی این قطعه در کاتالوگ <I.ArrowLeft/></button></div></article>)}</div>
+   <div className="symptom-checks"><h3>چه چیزهایی را می‌توانی بدون باز کردن قطعات مشاهده کنی؟</h3><ul>{matched.checks.map(x=><li key={x}>{x}</li>)}</ul></div></>:<div className="symptom-checks"><p>برای نمونه، زمان وقوع، نوع صدا، محل تقریبی و اینکه مشکل با تغییر سرعت خودرو یا روشن/خاموش کردن یک سیستم تغییر می‌کند را توضیح بده. فعلاً از روی این شرح نمی‌توان قطعه مشخصی پیشنهاد کرد.</p></div>}
+   <div className="symptom-safety"><I.AlertTriangle/><p><b>توجه:</b> این راهنما تشخیص قطعی یا جایگزین بازدید تعمیرکار نیست. اگر صدای فلزی شدید، دود یا بوی سوختگی، افت عملکرد ترمز/فرمان، داغ شدن یا هشدار جدی خودرو وجود دارد، رانندگی را متوقف و خودرو را ایمن بررسی کنید. قطعات متحرک و مدار کولر را خودتان باز نکنید.</p></div>
+   <p className="symptom-footnote">پیشنهادها احتمالی‌اند؛ پیش از خرید، سازگاری قطعه با مدل و سال خودرو، کد OEM و نظر متخصص را بررسی کنید.</p>
+  </section>}
+ </main>
+}
 
 function BestOfferHunter({parts=[],user,onAuth,go,setToast}){
  const [partId,setPartId]=useState('');
@@ -109,7 +159,7 @@ function BestOfferHunter({parts=[],user,onAuth,go,setToast}){
 }
 
 function RoleGuard({user,roles,children}){if(!user)return <main className="container page"><div className="empty-page"><span><I.LockKeyhole/></span><h1>ورود به پنل</h1><p>برای مشاهده این بخش ابتدا وارد حساب کاربری شوید.</p></div></main>;if(!roles.includes(user.role))return <main className="container page"><div className="empty-page"><span><I.ShieldX/></span><h1>دسترسی غیرمجاز</h1><p>این بخش برای نقش «{roleMeta[user.role]?.label||user.role}» در دسترس نیست.</p></div></main>;return children}
-function Header({page,go,q,setQ,user,logout,onAuth,unread,nUnread,mobile,setMobile}){const meta=user?roleMeta[user.role]:null;const Icon=meta?.icon||I.UserRound;return <header className="header"><div className="container nav"><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>استاتور</b><small>SMART SOURCING</small></span></button><nav className={mobile?'open':''}><button className={page==='home'?'active':''} onClick={()=>go('home')}>خانه</button><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button className={page==='hunter'?'active':''} onClick={()=>go('hunter')}>شکارچی بهترین پیشنهاد</button><button onClick={()=>go('rfqs')}>استعلام‌ها</button><button onClick={()=>go('warranty')}>اصالت و ضمانت</button>{user&&<button onClick={()=>go('messages')}>پیام‌ها {unread>0&&<b className="nav-badge">{unread}</b>}</button>}</nav><div className="nav-actions"><div className="nav-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="جستجوی نام، OEM یا برند..."/></div>{user?<><button className="icon-btn" onClick={()=>go('notifications')}><I.Bell/>{nUnread>0&&<b className="dot">{nUnread}</b>}</button><div className="user-menu"><button className="user-btn" onClick={()=>go(user.role==='CUSTOMER'?'dashboard':user.role.includes('SUPPLIER')?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview')}><span className={'avatar '+meta.color}><Icon size={18}/></span><span className="user-name">{user.full_name}</span><small>{meta.label}</small></button><div className="user-pop"><button onClick={()=>go(user?.role==='CUSTOMER'?'dashboard':user?.role?.includes('SUPPLIER')?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview')}><I.LayoutDashboard/>پنل کاربری</button>{user.role.includes('SUPPLIER')&&<button onClick={()=>go('supplier:overview')}><I.Store/>پنل تأمین‌کننده</button>}{['ADMIN','SUPER_ADMIN'].includes(user.role)&&<button onClick={()=>go('admin:overview')}><I.ShieldCheck/>پنل مدیریتی</button>}<button onClick={()=>go('messages')}><I.Mail/>صندوق پیام</button><button onClick={logout} className="danger"><I.LogOut/>خروج</button></div></div></>:<button className="login" onClick={onAuth}><I.UserRound/>ورود / ثبت‌نام</button>}<button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<I.X/>:<I.Menu/>}</button></div></div></header>}
+function Header({page,go,q,setQ,user,logout,onAuth,unread,nUnread,mobile,setMobile}){const meta=user?roleMeta[user.role]:null;const Icon=meta?.icon||I.UserRound;return <header className="header"><div className="container nav"><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>استاتور</b><small>SMART SOURCING</small></span></button><nav className={mobile?'open':''}><button className={page==='home'?'active':''} onClick={()=>go('home')}>خانه</button><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button className={page==='hunter'?'active':''} onClick={()=>go('hunter')}>شکارچی بهترین پیشنهاد</button><button className={page==='symptoms'?'active':''} onClick={()=>go('symptoms')}>قطعه‌یابی با شرح مشکل</button><button onClick={()=>go('rfqs')}>استعلام‌ها</button><button onClick={()=>go('warranty')}>اصالت و ضمانت</button>{user&&<button onClick={()=>go('messages')}>پیام‌ها {unread>0&&<b className="nav-badge">{unread}</b>}</button>}</nav><div className="nav-actions"><div className="nav-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="جستجوی نام، OEM یا برند..."/></div>{user?<><button className="icon-btn" onClick={()=>go('notifications')}><I.Bell/>{nUnread>0&&<b className="dot">{nUnread}</b>}</button><div className="user-menu"><button className="user-btn" onClick={()=>go(user.role==='CUSTOMER'?'dashboard':user.role.includes('SUPPLIER')?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview')}><span className={'avatar '+meta.color}><Icon size={18}/></span><span className="user-name">{user.full_name}</span><small>{meta.label}</small></button><div className="user-pop"><button onClick={()=>go(user?.role==='CUSTOMER'?'dashboard':user?.role?.includes('SUPPLIER')?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview')}><I.LayoutDashboard/>پنل کاربری</button>{user.role.includes('SUPPLIER')&&<button onClick={()=>go('supplier:overview')}><I.Store/>پنل تأمین‌کننده</button>}{['ADMIN','SUPER_ADMIN'].includes(user.role)&&<button onClick={()=>go('admin:overview')}><I.ShieldCheck/>پنل مدیریتی</button>}<button onClick={()=>go('messages')}><I.Mail/>صندوق پیام</button><button onClick={logout} className="danger"><I.LogOut/>خروج</button></div></div></>:<button className="login" onClick={onAuth}><I.UserRound/>ورود / ثبت‌نام</button>}<button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<I.X/>:<I.Menu/>}</button></div></div></header>}
 function VehiclePartsFinder({vehicles=[],user,onAuth=()=>{},openPart=()=>{}}) {
  const [mode,setMode]=useState('name');
  const [brand,setBrand]=useState('');
