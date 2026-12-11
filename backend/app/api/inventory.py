@@ -9,8 +9,26 @@ router = APIRouter(prefix='/inventory', tags=['Supplier inventory'])
 
 async def owned_supplier(user, db):
     supplier = await db.scalar(select(Supplier).where(Supplier.owner_user_id == user.id))
-    if not supplier:
-        raise HTTPException(status_code=403, detail='پروفایل تأمین‌کننده به حساب شما متصل نشده است.')
+    if supplier:
+        return supplier
+
+    # Claim an unowned supplier profile with the same verified login phone, if one exists.
+    supplier = await db.scalar(select(Supplier).where(
+        Supplier.phone == user.phone, Supplier.owner_user_id.is_(None)
+    ))
+    if supplier:
+        supplier.owner_user_id = user.id
+    else:
+        # Self-heal supplier accounts created before automatic profile provisioning was added.
+        supplier = Supplier(
+            name=f'{user.full_name} - {user.phone}', city='', verified=False,
+            rating=0, delivery_days=0, phone=user.phone,
+            description='پروفایل اولیه تأمین‌کننده؛ تکمیل اطلاعات شرکت در مرحله بعد.',
+            owner_user_id=user.id
+        )
+        db.add(supplier)
+    await db.commit()
+    await db.refresh(supplier)
     return supplier
 
 def serialize(row, part, supplier=None):
