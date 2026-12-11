@@ -5,7 +5,7 @@ class LoginIn(BaseModel): phone:str; password:str
 class RefreshIn(BaseModel): refresh_token:str
 class TokenOut(BaseModel): access_token:str; refresh_token:str; token_type:str='bearer'
 class UserOut(BaseModel): model_config=ConfigDict(from_attributes=True); id:int; phone:str; full_name:str; role:str; is_active:bool
-class PartOut(BaseModel): model_config=ConfigDict(from_attributes=True); id:int; name:str; oem:str; category:str; brand:str; price:float; stock:int; warranty:str; description:str; image_url:str=''
+class PartOut(BaseModel): model_config=ConfigDict(from_attributes=True); id:int; name:str; oem:str; category:str; brand:str; price:float; stock:int; warranty:str; description:str; image_url:str=''; manufacturer_country:str=''; authenticity_status:str='UNKNOWN'; technical_specs:str=''
 class VehicleOut(BaseModel):
     model_config=ConfigDict(from_attributes=True)
     id:int
