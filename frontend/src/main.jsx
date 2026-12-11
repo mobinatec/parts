@@ -23,6 +23,7 @@ const toggleCompare=id=>setCompare(x=>x.includes(id)?x.filter(v=>v!==id):x.lengt
 const sendNewMessage=(recipient,subject='گفتگوی جدید')=>{if(!user){setToast('برای ارسال پیام وارد حساب شوید');setModal('auth');return}setActive({recipient_user_id:recipient,subject});setModal('message')};
 return <div className="app"><Header page={page} go={go} q={q} setQ={setQ} user={user} logout={logout} onAuth={()=>setModal('auth')} unread={unread} nUnread={nUnread} mobile={mobile} setMobile={setMobile}/>
 {page==='home'&&<Home go={go} parts={parts} suppliers={suppliers} categories={categories} vehicles={vehicles} user={user} onAuth={()=>setModal('auth')} openCollection={data=>{setCollection(data);setModal('collection')}} q={q} setQ={setQ} cats={cats} setCat={setCat} texts={siteTexts} open={p=>{setActive(p);setModal('part')}}/>}
+{page==='hunter'&&<BestOfferHunter parts={parts} user={user} onAuth={()=>setModal('auth')} go={go} setToast={setToast}/>}
 {page==='catalog'&&<Catalog texts={siteTexts} parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} user={user} onAuth={()=>setModal('auth')} open={p=>{setActive(p);setModal('part')}}/>}
 {page==='suppliers'&&<Suppliers texts={siteTexts} suppliers={suppliers} send={sendNewMessage}/>}
 {page==='dashboard'&&<Dashboard texts={siteTexts} user={user} data={dashboard} go={go} setModal={setModal} unread={unread} nUnread={nUnread}/>}
@@ -41,8 +42,74 @@ return <div className="app"><Header page={page} go={go} q={q} setQ={setQ} user={
 <Footer go={go} texts={siteTexts}/>{compare.length>0&&<CompareBar count={compare.length} clear={()=>setCompare([])} onOpen={()=>setModal('compare')}/>}
 {modal==='auth'&&<AuthModal close={()=>setModal(null)} success={authSuccess}/>} {modal==='collection'&&<CollectionModal data={collection} close={()=>setModal(null)} openPart={p=>{setActive(p);setModal('part')}}/>} {modal==='part'&&<PartModal part={active} close={()=>setModal(null)} onRfq={()=>{if(!user){setModal('auth')}else setModal('rfq')}}/>} {modal==='rfq'&&<RFQModal part={active} close={()=>setModal(null)} setToast={setToast}/>} {modal==='compare'&&<CompareModal parts={parts} ids={compare} close={()=>setModal(null)}/>} {modal==='message'&&<MessageModal data={active} close={()=>setModal(null)} setToast={setToast}/>} {toast&&<div className="toast"><I.CheckCircle2/> {toast}</div>}
 </div>}
+
+function BestOfferHunter({parts=[],user,onAuth,go,setToast}){
+ const [partId,setPartId]=useState('');
+ const [quantity,setQuantity]=useState(1);
+ const [priority,setPriority]=useState('balanced');
+ const [requestId,setRequestId]=useState(null);
+ const [offers,setOffers]=useState([]);
+ const [loading,setLoading]=useState(false);
+ const [submitting,setSubmitting]=useState(false);
+ const [note,setNote]=useState('');
+ const selected=parts.find(p=>String(p.id)===String(partId));
+ const loadOffers=async id=>{
+  setLoading(true);
+  try{
+   const rows=await api('/rfqs/mine');
+   const row=(Array.isArray(rows)?rows:[]).find(x=>Number(x.id)===Number(id));
+   setOffers(row?.quotes||[]);
+   if(!row?.quotes?.length)setNote('هنوز پیشنهادی ثبت نشده است. با ثبت پیشنهاد از سوی فروشنده‌ها، همین‌جا مقایسه نمایش داده می‌شود.');
+   else setNote('');
+  }catch(e){setNote(e.message||'دریافت پیشنهادها انجام نشد.')}
+  finally{setLoading(false)}
+ };
+ const start=async e=>{
+  e.preventDefault();
+  if(!user){onAuth();return}
+  if(!selected){setNote('ابتدا قطعه موردنظر را انتخاب کنید.');return}
+  setSubmitting(true);setNote('');
+  try{
+   const row=await api('/rfqs',{method:'POST',body:JSON.stringify({part_id:Number(partId),quantity:Number(quantity),note:'درخواست از شکارچی بهترین پیشنهاد استاتور؛ اولویت مقایسه: '+({balanced:'متعادل',price:'کمترین قیمت',quality:'کیفیت و اعتبار',delivery:'ارسال سریع'}[priority])})});
+   setRequestId(row.id);setOffers([]);setNote('درخواست شما برای تأمین‌کنندگان ثبت شد. پس از دریافت قیمت‌ها، دکمه «به‌روزرسانی پیشنهادها» را بزنید.');
+  }catch(e){setNote(e.message||'ثبت درخواست ناموفق بود.')}
+  finally{setSubmitting(false)}
+ };
+ const ranked=useMemo(()=>{
+  if(!offers.length)return [];
+  const prices=offers.map(x=>Number(x.unit_price)||0).filter(x=>x>0),days=offers.map(x=>Number(x.delivery_days)||0);
+  const minP=Math.min(...prices),maxP=Math.max(...prices),minD=Math.min(...days),maxD=Math.max(...days);
+  const weights=priority==='price'?{price:.65,quality:.2,delivery:.15}:priority==='quality'?{price:.2,quality:.65,delivery:.15}:priority==='delivery'?{price:.2,quality:.2,delivery:.6}:{price:.4,quality:.35,delivery:.25};
+  return offers.map(o=>{
+   const p=Number(o.unit_price)||0,d=Number(o.delivery_days)||0,r=Number(o.rating)||0;
+   const priceScore=maxP===minP?100:100*(maxP-p)/(maxP-minP);
+   const deliveryScore=maxD===minD?100:100*(maxD-d)/(maxD-minD);
+   const qualityScore=Math.min(100,(r/5)*80+(o.verified?20:0));
+   return {...o,score:Math.round(priceScore*weights.price+qualityScore*weights.quality+deliveryScore*weights.delivery)};
+  }).sort((a,b)=>b.score-a.score);
+ },[offers,priority]);
+ return <main className="container page hunter-page">
+  <div className="hunter-hero"><span className="eyebrow">STATOUR SMART SOURCING</span><h1>شکارچی بهترین پیشنهاد</h1><p>یک درخواست ثبت کن؛ استاتور پیشنهاد فروشنده‌ها را جمع می‌کند و بر اساس اولویت تو مقایسه می‌کند.</p><div className="hunter-points"><span><I.BadgeCheck/> قیمت شفاف</span><span><I.ShieldCheck/> اعتبار فروشنده</span><span><I.Truck/> زمان ارسال</span><span><I.Award/> برند و کیفیت</span></div></div>
+  <div className="hunter-layout">
+   <form className="hunter-form" onSubmit={start}><h2>درخواست مقایسه پیشنهادها</h2><p>قطعه و معیار انتخاب را مشخص کن تا استاتور استعلام را برای فروشندگان ارسال کند.</p>
+    <label>قطعه موردنظر<select value={partId} onChange={e=>setPartId(e.target.value)} required><option value="">انتخاب از کاتالوگ قطعات</option>{parts.map(p=><option key={p.id} value={p.id}>{p.name} · {p.brand||'بدون برند'} · {p.oem}</option>)}</select></label>
+    {selected&&<div className="hunter-part-summary"><b>{selected.name}</b><span>برند: {selected.brand||'ثبت نشده'} · OEM: {selected.oem||'ثبت نشده'}</span><small>قیمت مرجع کاتالوگ: {money(selected.price)}</small></div>}
+    <label>تعداد<input type="number" min="1" max="1000" value={quantity} onChange={e=>setQuantity(Math.max(1,Math.min(1000,Number(e.target.value)||1)))}/></label>
+    <label>اولویت انتخاب<select value={priority} onChange={e=>setPriority(e.target.value)}><option value="balanced">متعادل؛ قیمت، کیفیت و ارسال</option><option value="price">کمترین قیمت</option><option value="quality">کیفیت و اعتبار فروشنده</option><option value="delivery">سریع‌ترین ارسال</option></select></label>
+    <button className="primary full" type="submit" disabled={submitting}>{submitting?'در حال ثبت درخواست...':'ارسال درخواست برای فروشندگان'} <I.ArrowLeft/></button>
+    {requestId&&<button type="button" className="hunter-refresh" onClick={()=>loadOffers(requestId)} disabled={loading}>{loading?'در حال دریافت...':'به‌روزرسانی پیشنهادها'} <I.RefreshCw/></button>}
+    {note&&<div className="hunter-note" role="status">{note}</div>}
+   </form>
+   <section className="hunter-results"><div className="hunter-results-head"><div><span className="eyebrow">OFFER COMPARISON</span><h2>مقایسه پیشنهادها</h2></div><span className="hunter-count">{offers.length.toLocaleString('fa-IR')} پیشنهاد</span></div>
+    {!requestId&&!offers.length?<div className="hunter-empty"><I.ClipboardList/><b>هنوز درخواستی ثبت نشده</b><span>بعد از ثبت درخواست، پیشنهادهای فروشنده‌ها در این بخش رتبه‌بندی می‌شوند.</span></div>:!ranked.length?<div className="hunter-empty"><I.Hourglass/><b>منتظر پیشنهاد فروشنده‌ها</b><span>به محض ثبت قیمت و زمان تحویل، مقایسه در اینجا نمایش داده می‌شود.</span></div>:<div className="hunter-offers">{ranked.map((o,i)=><article className={'hunter-offer '+(i===0?'top-offer':'')} key={o.id}><div className="hunter-offer-rank">{i===0?<I.Trophy/>:'#'+(i+1).toLocaleString('fa-IR')}</div><div className="hunter-offer-main"><div className="hunter-offer-title"><b>{o.supplier_name}</b>{o.verified&&<span className="verified-tag"><I.BadgeCheck/> تأییدشده</span>}</div><div className="hunter-metrics"><span><small>قیمت واحد</small><b>{money(o.unit_price)}</b></span><span><small>ارسال</small><b>{Number(o.delivery_days).toLocaleString('fa-IR')} روز</b></span><span><small>امتیاز فروشنده</small><b>{Number(o.rating).toLocaleString('fa-IR')} از ۵</b></span><span><small>امتیاز تطبیق</small><b>{o.score.toLocaleString('fa-IR')} از ۱۰۰</b></span></div>{o.note&&<p>{o.note}</p>}</div></article>)}</div>}
+    <div className="hunter-disclaimer">رتبه‌بندی بر اساس داده‌های ثبت‌شده فروشنده‌ها و اولویت انتخاب شماست. امتیاز کیفیت از امتیاز و تأیید فروشنده محاسبه می‌شود؛ اصالت برند و کیفیت فیزیکی قطعه باید با مدارک و شرایط ضمانت بررسی شود.</div>
+   </section>
+  </div>
+ </main>
+}
+
 function RoleGuard({user,roles,children}){if(!user)return <main className="container page"><div className="empty-page"><span><I.LockKeyhole/></span><h1>ورود به پنل</h1><p>برای مشاهده این بخش ابتدا وارد حساب کاربری شوید.</p></div></main>;if(!roles.includes(user.role))return <main className="container page"><div className="empty-page"><span><I.ShieldX/></span><h1>دسترسی غیرمجاز</h1><p>این بخش برای نقش «{roleMeta[user.role]?.label||user.role}» در دسترس نیست.</p></div></main>;return children}
-function Header({page,go,q,setQ,user,logout,onAuth,unread,nUnread,mobile,setMobile}){const meta=user?roleMeta[user.role]:null;const Icon=meta?.icon||I.UserRound;return <header className="header"><div className="container nav"><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>استاتور</b><small>SMART SOURCING</small></span></button><nav className={mobile?'open':''}><button className={page==='home'?'active':''} onClick={()=>go('home')}>خانه</button><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button onClick={()=>go('rfqs')}>استعلام‌ها</button><button onClick={()=>go('warranty')}>اصالت و ضمانت</button>{user&&<button onClick={()=>go('messages')}>پیام‌ها {unread>0&&<b className="nav-badge">{unread}</b>}</button>}</nav><div className="nav-actions"><div className="nav-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="جستجوی نام، OEM یا برند..."/></div>{user?<><button className="icon-btn" onClick={()=>go('notifications')}><I.Bell/>{nUnread>0&&<b className="dot">{nUnread}</b>}</button><div className="user-menu"><button className="user-btn" onClick={()=>go(user.role==='CUSTOMER'?'dashboard':user.role.includes('SUPPLIER')?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview')}><span className={'avatar '+meta.color}><Icon size={18}/></span><span className="user-name">{user.full_name}</span><small>{meta.label}</small></button><div className="user-pop"><button onClick={()=>go(user?.role==='CUSTOMER'?'dashboard':user?.role?.includes('SUPPLIER')?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview')}><I.LayoutDashboard/>پنل کاربری</button>{user.role.includes('SUPPLIER')&&<button onClick={()=>go('supplier:overview')}><I.Store/>پنل تأمین‌کننده</button>}{['ADMIN','SUPER_ADMIN'].includes(user.role)&&<button onClick={()=>go('admin:overview')}><I.ShieldCheck/>پنل مدیریتی</button>}<button onClick={()=>go('messages')}><I.Mail/>صندوق پیام</button><button onClick={logout} className="danger"><I.LogOut/>خروج</button></div></div></>:<button className="login" onClick={onAuth}><I.UserRound/>ورود / ثبت‌نام</button>}<button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<I.X/>:<I.Menu/>}</button></div></div></header>}
+function Header({page,go,q,setQ,user,logout,onAuth,unread,nUnread,mobile,setMobile}){const meta=user?roleMeta[user.role]:null;const Icon=meta?.icon||I.UserRound;return <header className="header"><div className="container nav"><button className="brand" onClick={()=>go('home')}><span className="brand-mark"><I.Cog/></span><span><b>استاتور</b><small>SMART SOURCING</small></span></button><nav className={mobile?'open':''}><button className={page==='home'?'active':''} onClick={()=>go('home')}>خانه</button><button onClick={()=>go('catalog')}>کاتالوگ</button><button onClick={()=>go('suppliers')}>تأمین‌کنندگان</button><button className={page==='hunter'?'active':''} onClick={()=>go('hunter')}>شکارچی بهترین پیشنهاد</button><button onClick={()=>go('rfqs')}>استعلام‌ها</button><button onClick={()=>go('warranty')}>اصالت و ضمانت</button>{user&&<button onClick={()=>go('messages')}>پیام‌ها {unread>0&&<b className="nav-badge">{unread}</b>}</button>}</nav><div className="nav-actions"><div className="nav-search"><I.Search/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="جستجوی نام، OEM یا برند..."/></div>{user?<><button className="icon-btn" onClick={()=>go('notifications')}><I.Bell/>{nUnread>0&&<b className="dot">{nUnread}</b>}</button><div className="user-menu"><button className="user-btn" onClick={()=>go(user.role==='CUSTOMER'?'dashboard':user.role.includes('SUPPLIER')?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview')}><span className={'avatar '+meta.color}><Icon size={18}/></span><span className="user-name">{user.full_name}</span><small>{meta.label}</small></button><div className="user-pop"><button onClick={()=>go(user?.role==='CUSTOMER'?'dashboard':user?.role?.includes('SUPPLIER')?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview')}><I.LayoutDashboard/>پنل کاربری</button>{user.role.includes('SUPPLIER')&&<button onClick={()=>go('supplier:overview')}><I.Store/>پنل تأمین‌کننده</button>}{['ADMIN','SUPER_ADMIN'].includes(user.role)&&<button onClick={()=>go('admin:overview')}><I.ShieldCheck/>پنل مدیریتی</button>}<button onClick={()=>go('messages')}><I.Mail/>صندوق پیام</button><button onClick={logout} className="danger"><I.LogOut/>خروج</button></div></div></>:<button className="login" onClick={onAuth}><I.UserRound/>ورود / ثبت‌نام</button>}<button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<I.X/>:<I.Menu/>}</button></div></div></header>}
 function VehiclePartsFinder({vehicles=[],user,onAuth=()=>{},openPart=()=>{}}) {
  const [mode,setMode]=useState('name');
  const [brand,setBrand]=useState('');
@@ -287,6 +354,7 @@ return <>
  </div>
 </section>
 <VehiclePartsFinder vehicles={vehicles} user={user} onAuth={onAuth} openPart={open}/>
+<section className="section hunter-promo"><div className="container hunter-promo-inner"><div><span className="eyebrow">SMART OFFER HUNTER</span><h2>به‌جای جستجو بین فروشنده‌ها، بهترین پیشنهاد را پیدا کن.</h2><p>استاتور قیمت‌ها، برند، اعتبار فروشنده و زمان ارسال را کنار هم می‌گذارد تا راحت‌تر تصمیم بگیری.</p></div><button className="primary" onClick={()=>go('hunter')}>شروع شکار بهترین پیشنهاد <I.ArrowLeft/></button></div></section>
 <section className="section vehicle-gallery-section">
  <div className="container">
   <div className="vehicle-gallery-heading">
