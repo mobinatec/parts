@@ -41,7 +41,7 @@ async def for_part(part_id: int, db: AsyncSession=Depends(get_db)):
         'id': row.id, 'supplier_id': supplier.id, 'supplier_name': supplier.name, 'city': supplier.city,
         'verified': supplier.verified, 'rating': float(supplier.rating or 0),
         'delivery_days': supplier.delivery_days, 'stock': row.stock,
-        'unit_price': float(row.unit_price or 0), 'condition': row.condition,
+        'unit_price': float(row.unit_price or 0), 'sku': row.sku, 'condition': row.condition,
         'note': row.note, 'updated_at': row.updated_at.isoformat() if row.updated_at else None
     } for row, supplier in rows]
 
