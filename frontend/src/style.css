@@ -1498,3 +1498,15 @@ footer{font-size:16px}
 
 .garage-due-now{display:block;padding:7px 9px;border-radius:8px;background:#fff0ed;color:#c43222!important;font-weight:800}
 .garage-due-later{display:block;padding:7px 9px;border-radius:8px;background:#eef7ff;color:#245a91!important}
+
+.photo-upload-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.photo-upload-choices>p{grid-column:1/-1;margin:0 0 3px;color:#53657a;font-size:11px;font-weight:700}
+.photo-upload-choices .photo-upload-button{min-height:220px;padding:14px}
+.photo-upload-choices .photo-upload-button b{text-align:center;line-height:1.8}
+.photo-upload-button.gallery-choice{background:linear-gradient(145deg,#fffaf5,#fff2e8);border-color:#f1c8a9}
+.photo-preview{grid-template-rows:minmax(150px,1fr) auto;gap:12px;padding:12px}
+.photo-preview img{grid-row:1;max-height:250px}
+.photo-preview-actions{grid-row:2;display:flex;flex-wrap:wrap;justify-content:center;gap:7px;width:100%}
+.photo-preview-actions button{position:static;background:#172b44;color:#fff}
+.photo-preview-actions button:last-child{background:#fff0ee;color:#b42318}
+@media(max-width:640px){.photo-upload-choices{grid-template-columns:1fr}.photo-upload-choices .photo-upload-button{min-height:150px}.photo-preview-actions button{font-size:9px;padding:8px}}
