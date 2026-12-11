@@ -772,7 +772,7 @@ function RolePanel({role,go,page}){
    try{const updated=await api(path+row.id,{method:'PUT',body:JSON.stringify(values)});setData(current=>current.map(item=>item.id===row.id?{...item,...updated}:item));setEditor(null)}
    catch(e){setEditError(e.message||'ذخیره تغییرات انجام نشد')}finally{setSaving(false)}
   };
- return <main className={`container page role-panel ${editor?'is-editing':''}`}>
+ return <main className={`container page role-panel ${prefix==='admin'?'role-panel-admin':''} ${editor?'is-editing':''}`}>
    <div className="role-sticky-sections">
    <div className={`role-hero ${role==='SUPER_ADMIN'?'role-hero-super-admin':''}`}>
     <div className={'role-icon '+m.color}><m.icon/></div>
