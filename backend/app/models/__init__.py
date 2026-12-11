@@ -59,6 +59,9 @@ class Part(Base):
     active: Mapped[bool]=mapped_column(Boolean, default=True)
     category_id: Mapped[int | None]=mapped_column(ForeignKey('categories.id'), nullable=True, index=True)
     brand_id: Mapped[int | None]=mapped_column(ForeignKey('part_brands.id'), nullable=True, index=True)
+    manufacturer_country: Mapped[str]=mapped_column(String(80), default='')
+    authenticity_status: Mapped[str]=mapped_column(String(40), default='UNKNOWN')
+    technical_specs: Mapped[str]=mapped_column(Text, default='')
 
 class Supplier(Base):
     __tablename__='suppliers'
