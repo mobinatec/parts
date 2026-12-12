@@ -74,8 +74,12 @@ async def update_order(order_id:int,payload:dict,user=admin,db:AsyncSession=Depe
     if 'payment_status' in payload:
         payment=str(payload['payment_status']).upper()
         if payment not in {'UNPAID','PENDING','PAID','FAILED','REFUNDED'}: raise HTTPException(422,'وضعیت پرداخت معتبر نیست')
-        if payment in {'PAID','REFUNDED'} and payment!=o.payment_status:
-            raise HTTPException(409,'پرداخت موفق یا استرداد وجه فقط پس از تأیید تراکنش واقعی در درگاه مجاز است.')
+        if o.payment_status=='PAID' and payment!='PAID':
+            raise HTTPException(409,'تراکنش پرداخت‌شده را نمی‌توان بدون فرایند رسمی استرداد تغییر داد.')
+        if payment=='REFUNDED' and payment!=o.payment_status:
+            raise HTTPException(409,'ثبت استرداد فقط پس از تأیید بازگشت وجه در درگاه مجاز است.')
+        if payment=='PAID' and payment!=o.payment_status:
+            raise HTTPException(409,'برای ثبت پرداخت از عملیات تطبیق وجه یا تأیید تراکنش درگاه استفاده کنید.')
         o.payment_status=payment
     if o.status!=old_status or any(k in payload for k in ('shipping_carrier','tracking_code')):
         title={'PENDING':'در انتظار بررسی','CONFIRMED':'سفارش تأیید شد','PROCESSING':'در حال آماده‌سازی','PACKED':'بسته‌بندی شد','SHIPPED':'تحویل به حامل ارسال','DELIVERED':'تحویل مشتری شد','COMPLETED':'سفارش تکمیل شد','CANCELLED':'سفارش لغو شد'}.get(o.status,'به‌روزرسانی سفارش')
