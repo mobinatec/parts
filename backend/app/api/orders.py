@@ -16,6 +16,10 @@ CENT=Decimal('0.01')
 def dec(value):
     return Decimal(str(value or 0)).quantize(CENT,rounding=ROUND_HALF_UP)
 
+@router.get('/payment/config')
+async def payment_config():
+    return {'zarinpal_configured':bool(os.getenv('ZARINPAL_MERCHANT_ID','').strip()),'cash_on_delivery':True}
+
 def order_out(o,items=None):
     result={'id':o.id,'user_id':o.user_id,'total':float(o.total or 0),'subtotal':float(o.subtotal or 0),'discount':float(o.discount or 0),'shipping_cost':float(o.shipping_cost or 0),'status':o.status,'payment_status':o.payment_status,'shipping_name':o.shipping_name,'shipping_phone':o.shipping_phone,'shipping_city':o.shipping_city,'shipping_address':o.shipping_address,'shipping_postal_code':o.shipping_postal_code,'shipping_method':o.shipping_method,'shipping_carrier':o.shipping_carrier,'tracking_code':o.tracking_code,'customer_note':o.customer_note,'coupon_code':o.coupon_code,'created_at':o.created_at.isoformat() if o.created_at else None}
     if items is not None: result['items']=items
