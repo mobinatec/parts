@@ -22,7 +22,7 @@ const toggleFav=id=>setFavorites(x=>x.includes(id)?x.filter(v=>v!==id):[...x,id]
 const toggleCompare=id=>setCompare(x=>x.includes(id)?x.filter(v=>v!==id):x.length>=3?(setToast('حداکثر ۳ قطعه قابل مقایسه است'),x):[...x,id]);
 const sendNewMessage=(recipient,subject='گفتگوی جدید')=>{if(!user){setToast('برای ارسال پیام وارد حساب شوید');setModal('auth');return}setActive({recipient_user_id:recipient,subject});setModal('message')};
 return <div className="app"><Header page={page} go={go} q={q} setQ={setQ} user={user} logout={logout} onAuth={()=>setModal('auth')} unread={unread} nUnread={nUnread} mobile={mobile} setMobile={setMobile}/>
-{page==='home'&&<Home go={go} parts={parts} suppliers={suppliers} categories={categories} vehicles={vehicles} user={user} onAuth={()=>setModal('auth')} openCollection={data=>{setCollection(data);setModal('collection')}} q={q} setQ={setQ} cats={cats} setCat={setCat} texts={siteTexts} open={p=>{setActive(p);setModal('part')}}/>}
+{page==='home'&&<Home go={go} parts={parts} suppliers={suppliers} categories={categories} vehicles={vehicles} user={user} onAuth={()=>setModal('auth')} openPhoto={()=>setModal('photo')} openFinder={()=>setModal('vehicleFinder')} openCollection={data=>{setCollection(data);setModal('collection')}} q={q} setQ={setQ} cats={cats} setCat={setCat} texts={siteTexts} open={p=>{setActive(p);setModal('part')}}/>}
 {page==='hunter'&&<BestOfferHunter parts={parts} user={user} onAuth={()=>setModal('auth')} go={go} setToast={setToast}/>}
 {page==='symptoms'&&<SymptomPartFinder parts={parts} go={go} setQ={setQ}/>}
 {page==='catalog'&&<Catalog texts={siteTexts} parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} user={user} onAuth={()=>setModal('auth')} open={p=>{setActive(p);setModal('part')}}/>}
@@ -41,7 +41,7 @@ return <div className="app"><Header page={page} go={go} q={q} setQ={setQ} user={
 {page.startsWith('supplier:')&&<RoleGuard user={user} roles={['SUPPLIER','SUPPLIER_ADMIN']}><RolePanel role={user?.role} go={go} page={page}/></RoleGuard>}
 {page.startsWith('staff:')&&<RoleGuard user={user} roles={['STAFF']}><RolePanel role='STAFF' go={go} page={page}/></RoleGuard>}
 <Footer go={go} texts={siteTexts}/>{page!=='symptoms'&&<button type="button" className="symptom-float" onClick={()=>go('symptoms')}><I.Stethoscope/><span><b>قطعه‌یابی با شرح مشکل</b><small>راهنمای انتخاب قطعه</small></span><I.ArrowLeft/></button>}{compare.length>0&&<CompareBar count={compare.length} clear={()=>setCompare([])} onOpen={()=>setModal('compare')}/>}
-{modal==='auth'&&<AuthModal close={()=>setModal(null)} success={authSuccess}/>} {modal==='collection'&&<CollectionModal data={collection} close={()=>setModal(null)} openPart={p=>{setActive(p);setModal('part')}}/>} {modal==='part'&&<PartModal part={active} close={()=>setModal(null)} onRfq={()=>{if(!user){setModal('auth')}else setModal('rfq')}}/>} {modal==='rfq'&&<RFQModal part={active} close={()=>setModal(null)} setToast={setToast}/>} {modal==='compare'&&<CompareModal parts={parts} ids={compare} close={()=>setModal(null)}/>} {modal==='message'&&<MessageModal data={active} close={()=>setModal(null)} setToast={setToast}/>} {toast&&<div className="toast"><I.CheckCircle2/> {toast}</div>}
+{modal==='auth'&&<AuthModal close={()=>setModal(null)} success={authSuccess}/>} {modal==='photo'&&<Modal close={()=>setModal(null)}><div className="ux-modal-shell"><div className="ux-modal-head"><div><span className="eyebrow">PHOTO IDENTIFICATION</span><h2>شناسایی قطعه با تصویر</h2><p>عکس قطعه را بفرست تا درخواست بررسی کارشناسی ثبت شود.</p></div><button type="button" className="ux-modal-close" onClick={()=>setModal(null)} aria-label="بستن"><I.X/></button></div><ImagePartFinder user={user} onAuth={()=>setModal('auth')} openPart={p=>{setActive(p);setModal('part')}}/></div></Modal>} {modal==='vehicleFinder'&&<Modal close={()=>setModal(null)}><div className="ux-modal-shell"><div className="ux-modal-head"><div><span className="eyebrow">SMART VEHICLE MATCH</span><h2>جستجو و تطبیق قطعه با خودرو</h2><p>نام قطعه، کد OEM یا مدل خودرو را انتخاب کن.</p></div><button type="button" className="ux-modal-close" onClick={()=>setModal(null)} aria-label="بستن"><I.X/></button></div><VehiclePartsFinder vehicles={vehicles} user={user} onAuth={()=>setModal('auth')} openPart={p=>{setActive(p);setModal('part')}}/></div></Modal>} {modal==='collection'&&<CollectionModal data={collection} close={()=>setModal(null)} openPart={p=>{setActive(p);setModal('part')}}/>} {modal==='part'&&<PartModal part={active} close={()=>setModal(null)} onRfq={()=>{if(!user){setModal('auth')}else setModal('rfq')}}/>} {modal==='rfq'&&<RFQModal part={active} close={()=>setModal(null)} setToast={setToast}/>} {modal==='compare'&&<CompareModal parts={parts} ids={compare} close={()=>setModal(null)}/>} {modal==='message'&&<MessageModal data={active} close={()=>setModal(null)} setToast={setToast}/>} {toast&&<div className="toast"><I.CheckCircle2/> {toast}</div>}
 </div>}
 
 
@@ -306,221 +306,57 @@ function AcademySection(){
  </section>;
 }
 
-function Home({go,parts,suppliers,categories=[],vehicles=[],open,q,setQ,cats,setCat,texts={},openCollection=()=>{},user,onAuth=()=>{}}) {
-const iranianBrands = ['ایران خودرو','سایپا','پارس خودرو'];
-const allGalleryVehicles = [
-  ...vehicles.filter(v=>iranianBrands.includes(String(v.brand||'').trim())),
-  ...vehicles.filter(v=>!iranianBrands.includes(String(v.brand||'').trim()))
-];
-const [showAllVehicles,setShowAllVehicles] = useState(false);
-const galleryVehicles = showAllVehicles ? allGalleryVehicles : allGalleryVehicles.slice(0,8);
-const galleryTrack = useRef(null);
-const [galleryPaused,setGalleryPaused] = useState(false);
-const scrollGallery = direction => galleryTrack.current?.scrollBy({left:direction*320,behavior:'smooth'});
-useEffect(()=>{
-  if(showAllVehicles || galleryPaused || galleryVehicles.length<2) return;
-  const timer=window.setInterval(()=>{
-    const track=galleryTrack.current;
-    if(!track) return;
-    const atEnd=Math.abs(track.scrollLeft)+track.clientWidth>=track.scrollWidth-12;
-    if(atEnd) track.scrollTo({left:0,behavior:'smooth'});
-    else track.scrollBy({left:-320,behavior:'smooth'});
-  },3200);
-  return ()=>window.clearInterval(timer);
-},[showAllVehicles,galleryPaused,galleryVehicles.length]);
-const [vehiclePhotos,setVehiclePhotos] = useState({});
-useEffect(()=>{
-  let cancelled=false;
-  const controller=new AbortController();
-  const latinAliases={
-    'دنا':'IKCO Dena','دنا پلاس':'IKCO Dena Plus','سمند':'IKCO Samand','سورن':'IKCO Soren',
-    'تارا':'IKCO Tara','رانا':'IKCO Runna','ریرا':'IKCO Reera','پژو ۲۰۶':'Peugeot 206','پژو 206':'Peugeot 206',
-    'پژو ۲۰۷':'Peugeot 207','پژو 207':'Peugeot 207','پژو پارس':'Peugeot Pars','پارس':'Peugeot Pars',
-    'پراید':'Saipa Pride','تیبا':'Saipa Tiba','ساینا':'Saipa Saina','کوییک':'Saipa Quick',
-    'شاهین':'Saipa Shahin','اطلس':'Saipa Atlas','سانتافه':'Hyundai Santa Fe','توسان':'Hyundai Tucson',
-    'النترا':'Hyundai Elantra','سوناتا':'Hyundai Sonata','سراتو':'Kia Cerato','اسپورتیج':'Kia Sportage',
-    'اپتیما':'Kia Optima','تویوتا کمری':'Toyota Camry','کمری':'Toyota Camry','کرولا':'Toyota Corolla',
-    'رافور':'Toyota RAV4','راو۴':'Toyota RAV4','پرادو':'Toyota Land Cruiser Prado',
-    'لندکروزر':'Toyota Land Cruiser','هایلوکس':'Toyota Hilux'
-  };
-  const clean=value=>String(value||'').trim();
-  const titleFor=v=>{
-    const model=clean(v.model_latin)||latinAliases[clean(v.model)]||clean(v.model);
-    const brand=clean(v.brand_latin)||(
-      /ایران.?خودرو/i.test(v.brand||'')?'IKCO':
-      /سایپا/i.test(v.brand||'')?'Saipa':
-      /پارس.?خودرو/i.test(v.brand||'')?'Pars Khodro':
-      /هیوندای/i.test(v.brand||'')?'Hyundai':
-      /کیا/i.test(v.brand||'')?'Kia':
-      /تویوتا/i.test(v.brand||'')?'Toyota':clean(v.brand)
-    );
-    if(!model)return brand;
-    return model.toLowerCase().includes(brand.toLowerCase())?model:[brand,model].filter(Boolean).join(' ');
-  };
-  const findImage=async v=>{
-    if(v.image_url)return {src:v.image_url,source:'تصویر ثبت‌شده در سامانه'};
-    const title=titleFor(v);
-    if(!title)return null;
-    const wikiUrl='https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=720&titles='+encodeURIComponent(title)+'&origin=*';
-    try{
-      const response=await fetch(wikiUrl,{signal:controller.signal});
-      if(response.ok){
-        const data=await response.json();
-        const page=Object.values(data?.query?.pages||{})[0];
-        const src=page?.thumbnail?.source;
-        if(src)return {src,source:'Wikipedia',pageUrl:'https://en.wikipedia.org/wiki/'+encodeURIComponent(title.replace(/ /g,'_'))};
-      }
-    }catch{}
-    try{
-      const searchUrl='https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch='+encodeURIComponent('"'+title+'" car')+'&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=720&origin=*';
-      const response=await fetch(searchUrl,{signal:controller.signal});
-      if(!response.ok)return null;
-      const data=await response.json();
-      const files=Object.values(data?.query?.pages||{});
-      const terms=title.toLowerCase().split(/\\s+/).filter(x=>x.length>2);
-      const ranked=files.map(file=>{
-        const name=String(file.title||'').toLowerCase();
-        const info=file.imageinfo?.[0];
-        const hits=terms.filter(term=>name.includes(term)).length;
-        const penalty=/logo|emblem|diagram|manual|brochure|toy|model.?car|scale|drawing|interior|engine/i.test(name)?8:0;
-        return {file,score:hits*3-penalty,info};
-      }).filter(x=>x.info?.thumburl&&x.score>0).sort((x,y)=>y.score-x.score);
-      const best=ranked[0];
-      if(!best)return null;
-      const meta=best.info.extmetadata||{};
-      return {
-        src:best.info.thumburl,
-        source:'Wikimedia Commons',
-        pageUrl:best.info.descriptionurl,
-        artist:String(meta.Artist?.value||'').replace(/<[^>]*>/g,'').slice(0,180),
-        license:String(meta.LicenseShortName?.value||'')
-      };
-    }catch{return null;}
-  };
-  Promise.all(allGalleryVehicles.map(async v=>[v.id,await findImage(v)])).then(entries=>{
-    if(!cancelled)setVehiclePhotos(Object.fromEntries(entries.filter(([,photo])=>photo?.src)));
-  });
-  return ()=>{cancelled=true;controller.abort();};
-},[vehicles]);
-const categoryVisual = category => {
-  const name = String(category || '').toLowerCase();
-  if (/ترمز|لنت|دیسک|کالیپر/.test(name)) return { part: 'دیسک و لنت ترمز', tone: 'brake' };
-  if (/برق|باتری|استارت|دینام|الکتر/.test(name)) return { part: 'باتری و قطعات برقی', tone: 'electric' };
-  if (/روشنای|چراغ|لامپ/.test(name)) return { part: 'چراغ خودرو', tone: 'light' };
-  if (/موتور|engine|پیستون|سوپاپ/.test(name)) return { part: 'قطعات موتور', tone: 'engine' };
-  if (/فیلتر|روغن|هوا|سوخت/.test(name)) return { part: 'فیلتر خودرو', tone: 'filter' };
-  if (/تعلیق|جلوبند|کمک|فنر|فرمان/.test(name)) return { part: 'قطعات جلوبندی', tone: 'suspension' };
-  if (/بدنه|آینه|سپر|درب|گلگیر/.test(name)) return { part: 'قطعات بدنه', tone: 'body' };
-  if (/خنک|رادیات|آب|تهویه|کولر/.test(name)) return { part: 'رادیاتور', tone: 'cooling' };
-  if (/انتقال|گیربکس|کلاچ|پلوس/.test(name)) return { part: 'گیربکس و انتقال قدرت', tone: 'drivetrain' };
-  return { part: 'قطعات یدکی خودرو', tone: 'general' };
-};
-const PartArtwork = ({ type }) => {
-  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' };
-  if (type === 'brake') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><circle cx="56" cy="49" r="36"/><circle cx="56" cy="49" r="12"/><circle cx="56" cy="49" r="25" strokeDasharray="3 5"/><path d="M88 24h17v48H88l-9-10V34z"/><circle cx="56" cy="49" r="4" fill="currentColor"/></svg>;
-  if (type === 'electric') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><rect x="22" y="27" width="76" height="55" rx="8"/><path d="M39 27v-8h12v8m18 0v-8h12v8M60 38 48 57h12l-4 14 17-22H61z" fill="currentColor" stroke="none"/></svg>;
-  if (type === 'light') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M25 57c0-23 15-38 35-38s35 15 35 38L81 72H39z"/><path d="M42 75h36m-32 8h28M60 5v8M18 22l9 8m66-8-9 8M9 53h10m82 0h10"/></svg>;
-  if (type === 'engine') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M25 34h54l12 12v32H25zM25 45H13v25h12m66-16h12v16H91M39 34V22h27v12m-20 0v-8m18 8v-8"/><circle cx="43" cy="57" r="8"/><circle cx="69" cy="57" r="8"/><path d="M38 78v8m34-8v8"/></svg>;
-  if (type === 'filter') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M34 16h52l-7 67H41z"/><path d="M34 27h52M32 37h56M31 47h58M30 57h60M29 67h62"/><path d="M47 16v-7h26v7"/></svg>;
-  if (type === 'suspension') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M60 10v12l-17 8 34 10-34 10 34 10-34 10 17 8v12"/><path d="M37 10h46M37 90h46"/></svg>;
-  if (type === 'body') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="m13 62 8-24 18-7 15-15h31l16 15 8 7 5 24-9 10H22z"/><path d="m43 31 12-10h27l12 10M29 63h62"/><circle cx="34" cy="69" r="9"/><circle cx="87" cy="69" r="9"/></svg>;
-  if (type === 'cooling') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><rect x="25" y="15" width="70" height="70" rx="5"/><path d="M36 22v56m12-56v56m12-56v56m12-56v56m12-56v56M25 32h70M25 49h70M25 66h70"/></svg>;
-  if (type === 'drivetrain') return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M25 25h48l12 12v39H25z"/><path d="M85 48h18v18H85M39 25V14h20v11"/><circle cx="49" cy="49" r="10"/><circle cx="49" cy="49" r="3" fill="currentColor"/><path d="m73 43 9 9-9 9"/></svg>;
-  return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M60 9 69 17l13-2 5 13 12 6-4 13 6 12-11 8-2 14-14 1-14 9-10-10-14 1-4-13-12-7 5-13-6-12 11-8 2-14 14-1z"/><circle cx="60" cy="52" r="17"/><circle cx="60" cy="52" r="6"/></svg>;
-};
-return <>
-<section className="hero hero-new home-reference-hero">
- <div className="container home-reference-inner">
-  <div className="home-reference-copy">
-   <span className="eyebrow">SMART AUTOMOTIVE SOURCING</span>
-   <h1>قطعه درست،<br/>برای خودروی شما<br/><em>هوشمندانه پیدا کن</em></h1>
-   <p>{texts['home.hero.subtitle']||'جست‌وجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
-   <form className="home-reference-search" onSubmit={e=>{e.preventDefault();go('catalog')}}>
-    <input value={q} onChange={e=>setQ(e.target.value)} placeholder="نام قطعه، کد OEM یا مدل خودرو..." aria-label="جستجوی قطعه، کد OEM یا مدل خودرو"/>
-    <button type="submit" aria-label="جستجو"><I.Search/></button>
-   </form>
-   <div className="home-reference-shortcuts">
-    <button type="button" onClick={()=>go('catalog')}><I.ShieldCheck/> جستجو با کد OEM</button>
-    <button type="button" onClick={()=>go('catalog')}><I.CarFront/> تطبیق با خودرو</button>
-    <button type="button" onClick={()=>go('suppliers')}><I.Handshake/> تأمین‌کنندگان معتبر</button>
-   </div>
-  </div>
- </div>
-</section>
-<section className="home-reference-actions container">
- <button type="button" className="home-photo-banner" onClick={()=>document.querySelector('.home-photo-finder-anchor')?.scrollIntoView({behavior:'smooth',block:'start'})}>
-  <span className="home-photo-banner-icon"><I.Camera/></span>
-  <span className="home-photo-banner-copy"><b>قطعه رو نمی‌شناسی؟</b><strong>عکسش رو بفرست</strong><small>تصویر را ارسال کن و درخواست بررسی کارشناسی ثبت کن</small></span>
-  <span className="home-photo-banner-cta">شناسایی قطعه <I.ArrowLeft/></span>
- </button>
- <button type="button" className="home-request-banner" onClick={()=>go('catalog')}>
-  <span className="home-request-icon"><I.FilePlus2/></span>
-  <span><b>درخواست قطعه</b><small>پیداش نکردی؟ از کاتالوگ شروع کن و برای قطعه موردنظر استعلام بگیر.</small></span>
-  <I.ChevronLeft/>
- </button>
-</section>
-<div className="home-photo-finder-anchor"><ImagePartFinder user={user} onAuth={onAuth} openPart={open}/></div>
-<section className="section hunter-promo"><div className="container hunter-promo-inner"><div><span className="eyebrow">SMART OFFER HUNTER</span><h2>به‌جای جستجو بین فروشنده‌ها، بهترین پیشنهاد را پیدا کن.</h2><p>استاتور قیمت‌ها، برند، اعتبار فروشنده و زمان ارسال را کنار هم می‌گذارد تا راحت‌تر تصمیم بگیری.</p></div><button className="primary" onClick={()=>go('hunter')}>شروع شکار بهترین پیشنهاد <I.ArrowLeft/></button></div></section>
-<section className="section vehicle-gallery-section">
- <div className="container">
-  <div className="vehicle-gallery-heading">
-   <div><span className="eyebrow">VEHICLE COLLECTION</span><h2>{texts['home.vehicles.title']||'خودروهای ایرانی و خارجی'}</h2><p className="vehicle-gallery-intro">{texts['home.vehicles.description']||'مدل خودروی موردنظر خود را انتخاب کنید و قطعات مرتبط را ببینید.'}</p></div>
-   <div className="vehicle-gallery-controls">
-    <button className="vehicle-gallery-all" onClick={()=>setShowAllVehicles(v=>!v)}><I.CarFront/><span>{showAllVehicles?'نمایش کمتر':'نمایش همه'}</span></button>
-    {!showAllVehicles&&<><button className="vehicle-gallery-arrow" aria-label="خودروهای قبلی" onClick={()=>scrollGallery(-1)}><I.ChevronRight/></button>
-    <button className="vehicle-gallery-arrow" aria-label="خودروهای بعدی" onClick={()=>scrollGallery(1)}><I.ChevronLeft/></button></> }
-   </div>
-  </div>
-  {galleryVehicles.length>0?<div className={`vehicle-gallery-grid${showAllVehicles?' vehicle-gallery-expanded':''}`} ref={galleryTrack} onMouseEnter={()=>setGalleryPaused(true)} onMouseLeave={()=>setGalleryPaused(false)} onFocusCapture={()=>setGalleryPaused(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setGalleryPaused(false)}}>
-   {galleryVehicles.map(v=><article className="vehicle-gallery-card" key={v.id} role="button" tabIndex={0} onClick={()=>openCollection({title:v.brand+' '+v.model,parts:parts.filter(p=>(p.name+' '+p.description+' '+p.brand).toLowerCase().includes(String(v.model).toLowerCase())),suppliers:suppliers.filter(x=>(x.name+' '+x.description).toLowerCase().includes(String(v.brand).toLowerCase()))})}>
-    <div className="vehicle-gallery-photo">
-     <img src={vehiclePhotos[v.id]?.src || '/images/vehicles/car-placeholder.svg'} alt={'تصویر '+v.brand+' '+v.model} loading="lazy" decoding="async" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='/images/vehicles/car-placeholder.svg'}}/>
-     <span>{iranianBrands.includes(v.brand)?'خودروهای ایرانی':'خودروهای خارجی'}</span>
+function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat,texts={},user,onAuth=()=>{},openPhoto=()=>{},openFinder=()=>{}}) {
+ const featured=parts.slice(0,3);
+ const categoryIcons=[I.Disc3,I.Filter,I.Zap,I.CarFront,I.Settings,I.Lightbulb];
+ const categoryNames=cats.filter(x=>x!=='همه').slice(0,6);
+ return <>
+  <section className="hero hero-new home-reference-hero">
+   <div className="container home-reference-inner">
+    <div className="home-reference-copy">
+     <span className="eyebrow">SMART AUTOMOTIVE SOURCING</span>
+     <h1>قطعه درست،<br/>برای خودروی شما<br/><em>هوشمندانه پیدا کن</em></h1>
+     <p>{texts['home.hero.subtitle']||'جست‌وجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
+     <form className="home-reference-search" onSubmit={e=>{e.preventDefault();go('catalog')}}>
+      <input value={q} onChange={e=>setQ(e.target.value)} placeholder="نام قطعه، کد OEM یا مدل خودرو..." aria-label="جستجوی قطعه، کد OEM یا مدل خودرو"/>
+      <button type="submit" aria-label="جستجو"><I.Search/></button>
+     </form>
+     <div className="home-reference-shortcuts">
+      <button type="button" onClick={()=>{setQ('');go('catalog')}}><I.ShieldCheck/> جستجو با کد OEM</button>
+      <button type="button" onClick={openFinder}><I.CarFront/> تطبیق با خودرو</button>
+      <button type="button" onClick={()=>go('suppliers')}><I.Handshake/> شبکه تأمین‌کنندگان</button>
+     </div>
     </div>
-    <div className="vehicle-gallery-info">
-     <small>{v.brand}</small>
-     <b>{v.model}</b>
-     <span>{v.model_latin || v.brand_latin || ''}</span>
-     {vehiclePhotos[v.id]?.artist&&<span className="vehicle-photo-credit" title={vehiclePhotos[v.id]?.license||''}>تصویر: {vehiclePhotos[v.id].artist}</span>}
+   </div>
+  </section>
+  <section className="home-reference-actions container">
+   <button type="button" className="home-photo-banner" onClick={openPhoto}>
+    <span className="home-photo-banner-icon"><I.Camera/></span>
+    <span className="home-photo-banner-copy"><b>قطعه رو نمی‌شناسی؟</b><strong>عکسش رو بفرست</strong><small>عکس را ارسال کن و درخواست بررسی کارشناسی ثبت کن</small></span>
+    <span className="home-photo-banner-cta">شناسایی قطعه <I.ArrowLeft/></span>
+   </button>
+   <button type="button" className="home-request-banner" onClick={()=>go('catalog')}>
+    <span className="home-request-icon"><I.FilePlus2/></span>
+    <span><b>درخواست قطعه</b><small>پیداش نکردی؟ مشخصاتش را پیدا کن و برای تأمین استعلام بگیر.</small></span>
+    <I.ChevronLeft/>
+   </button>
+  </section>
+  <section className="section home-category-strip">
+   <div className="container">
+    <div className="home-section-heading"><div><span className="eyebrow">EXPLORE PARTS</span><h2>دسته‌بندی قطعات</h2><p>مستقیم برو سراغ گروه قطعه موردنظرت.</p></div><button type="button" onClick={()=>go('catalog')}>همه دسته‌ها <I.ArrowLeft/></button></div>
+    <div className="home-category-rail">
+     {categoryNames.map((name,index)=>{const Icon=categoryIcons[index%categoryIcons.length];return <button type="button" className="home-category-tile" key={name} onClick={()=>{setCat(name);go('catalog')}}><span><Icon/></span><b>{name}</b><small>مشاهده قطعات <I.ArrowLeft/></small></button>})}
     </div>
-   </article>)}
-  </div>:<Empty title="خودروها در حال بارگذاری هستند" text="فهرست خودروها از بانک اطلاعاتی دریافت می‌شود."/>}
-  <p className="vehicle-gallery-note">تصاویر واقعی مدل خودروها از منابع تصویری دریافت می‌شوند؛ در صورت ثبت تصویر اختصاصی در پنل مدیریت، همان تصویر اولویت دارد.</p>
- </div>
-</section>
-<section className="section category-section">
- <div className="container">
-  <SectionHead eyebrow={texts['home.categories.eyebrow']||'EXPLORE CATEGORIES'} title={texts['home.categories.title']||'دسته‌بندی قطعات'} action={texts['home.categories.action']||'مشاهده همه'} onClick={()=>go('catalog')}/>
-  <div className="home-categories">
-   {cats.filter(c=>c!=='همه').slice(0,8).map(c=>{
-    const visual=categoryVisual(c);
-    const categoryRecord=categories.find(x=>x.name===c);
-    return <button className="home-category" key={c} onClick={()=>openCollection({title:c,parts:parts.filter(p=>p.category===c),suppliers:suppliers.filter(x=>(x.description+' '+x.name).toLowerCase().includes(c.toLowerCase()))})}>
-     <span className={`category-photo category-art ${visual.tone}`} aria-label={visual.part} style={categoryRecord?.image_url?{backgroundImage:`url(${categoryRecord.image_url})`,backgroundSize:"cover",backgroundPosition:"center"}:undefined}>
-      {!categoryRecord?.image_url&&<><span className="part-art-orbit"/><span className="part-art-glow"/><PartArtwork type={visual.tone}/><small>{visual.part}</small></>}
-     </span>
-     <span className="category-icon">قطعه</span>
-     <b>{c}</b><small>مشاهده قطعات <I.ArrowLeft/></small>
-    </button>
-   })}
-  </div>
- </div>
-</section>
-<AcademySection/>
-
-<section className="section">
- <div className="container">
-  <SectionHead eyebrow={texts['home.parts.eyebrow']||'PART CATALOG'} title={texts['home.parts.title']||'قطعات موجود در کاتالوگ'} action={texts['home.parts.action']||'مشاهده کاتالوگ'} onClick={()=>go('catalog')}/>
-  {parts.length>0?<div className="product-grid">{parts.slice(0,4).map(p=><ProductCard key={p.id} p={p} open={open}/>)}</div>:<Empty title="هنوز قطعه‌ای ثبت نشده است" text="به‌محض ثبت قطعات در سامانه، محصولات این بخش نمایش داده می‌شوند."/>}
- </div>
-</section>
-<section className="section soft">
- <div className="container">
-  <SectionHead eyebrow={texts['home.suppliers.eyebrow']||'SUPPLY NETWORK'} title={texts['home.suppliers.title']||'شبکه تأمین‌کنندگان'} action={texts['home.suppliers.action']||'مشاهده تأمین‌کنندگان'} onClick={()=>go('suppliers')}/>
-  {suppliers.length>0?<div className="supplier-grid">{suppliers.slice(0,3).map(s=><SupplierCard key={s.id} s={s} send={()=>{}}/>)}</div>:<Empty title="تأمین‌کننده‌ای برای نمایش وجود ندارد" text="اطلاعات تأمین‌کنندگان پس از ثبت در سامانه نمایش داده می‌شود."/>}
- </div>
-</section>
-</>;
+   </div>
+  </section>
+  <section className="section home-featured-section">
+   <div className="container">
+    <div className="home-section-heading"><div><span className="eyebrow">FEATURED PARTS</span><h2>قطعات پیشنهادی</h2><p>گزیده‌ای از قطعات ثبت‌شده در کاتالوگ استاتور.</p></div><button type="button" onClick={()=>go('catalog')}>مشاهده کاتالوگ <I.ArrowLeft/></button></div>
+    {featured.length?<div className="product-grid home-featured-grid">{featured.map(p=><ProductCard key={p.id} p={p} open={open}/>)}</div>:<Empty title="هنوز قطعه‌ای ثبت نشده است" text="به‌زودی محصولات کاتالوگ اینجا نمایش داده می‌شوند."/>}
+   </div>
+  </section>
+  <section className="home-trust-band"><div className="container"><div><I.ShieldCheck/><span><b>جستجوی دقیق</b><small>نام، کد OEM و خودرو</small></span></div><div><I.GitCompare/><span><b>مقایسه هوشمند</b><small>قیمت و زمان تحویل</small></span></div><div><I.Handshake/><span><b>شبکه تأمین</b><small>ارتباط با فروشندگان</small></span></div></div></section>
+ </>;
 }
 function Stat({n,t}){return <div className="stat"><b>{n}</b><span>{t}</span></div>};function SectionHead({eyebrow,title,action,onClick}){return <div className="section-head"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div><button onClick={onClick}>{action}<I.ArrowLeft/></button></div>}
 
