@@ -171,6 +171,8 @@ async def update_order(order_id: int, data: dict, user=Depends(require_roles('AD
         payment = str(data['payment_status']).upper()
         if payment not in {'UNPAID','PENDING','PAID','FAILED','REFUNDED'}:
             raise HTTPException(status_code=422, detail='وضعیت پرداخت معتبر نیست')
+        if payment in {'PAID','REFUNDED'} and payment != row.payment_status:
+            raise HTTPException(status_code=409, detail='وضعیت پرداخت موفق یا مستردشده باید بر اساس تراکنش تأییدشده در درگاه ثبت شود')
         row.payment_status = payment
     await db.commit()
     await db.refresh(row)
