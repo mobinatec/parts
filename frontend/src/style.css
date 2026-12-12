@@ -2174,7 +2174,17 @@ button:disabled{cursor:not-allowed;opacity:.55}
 @media(max-width:760px){
  .home-special-offers>#home-special-rail{width:100%;max-width:100%}
  .home-rail-heading{width:100%}
- .home-product-rail{gap:9px}
+ /* Allow native horizontal finger swipes on mobile while retaining hidden scrollbars. */
+ .home-product-rail{
+  gap:9px;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  touch-action:pan-x pan-y!important;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-x:contain;
+  scrollbar-width:none!important;
+ }
+ .home-product-rail::-webkit-scrollbar{display:none!important}
  .home-product-rail>*{flex-basis:clamp(142px,43vw,190px)}
 }
 @media(prefers-reduced-motion:reduce){
