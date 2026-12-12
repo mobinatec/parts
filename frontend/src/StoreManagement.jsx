@@ -34,7 +34,9 @@ export function StoreAdminPanel({section='store_overview'}){
  </div>;
 }
 export function StoreCartPage({cart=[],setCart=()=>{},user,onAuth=()=>{},go=()=>{}}){
- const [coupon,setCoupon]=useState(''),[shipping,setShipping]=useState({shipping_name:user?.full_name||'',shipping_phone:user?.phone||'',shipping_city:user?.city||'',shipping_address:user?.address||'',shipping_postal_code:user?.postal_code||'',customer_note:''}),[method,setMethod]=useState('ZARINPAL'),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [coupon,setCoupon]=useState(''),[shipping,setShipping]=useState({shipping_name:user?.full_name||'',shipping_phone:user?.phone||'',shipping_city:user?.city||'',shipping_address:user?.address||'',shipping_postal_code:user?.postal_code||'',customer_note:''}),[method,setMethod]=useState('COD'),[gatewayReady,setGatewayReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ useEffect(()=>{storeApi('/orders/payment/config').then(x=>{setGatewayReady(!!x.zarinpal_configured);if(x.zarinpal_configured)setMethod('ZARINPAL')}).catch(()=>setGatewayReady(false))},[]);
+ useEffect(()=>{if(user)setShipping(v=>({...v,shipping_name:v.shipping_name||user.full_name||'',shipping_phone:v.shipping_phone||user.phone||'',shipping_city:v.shipping_city||user.city||'',shipping_address:v.shipping_address||user.address||'',shipping_postal_code:v.shipping_postal_code||user.postal_code||''}))},[user?.id]);
  const subtotal=cart.reduce((s,x)=>s+Number(x.price||0)*x.quantity,0);
  const change=(id,quantity)=>setCart(rows=>rows.map(x=>x.id===id?{...x,quantity:Math.max(1,Math.min(Number(x.stock)||1000,quantity))}:x));
  const remove=id=>setCart(rows=>rows.filter(x=>x.id!==id));
