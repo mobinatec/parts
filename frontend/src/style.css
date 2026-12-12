@@ -2190,3 +2190,97 @@ button:disabled{cursor:not-allowed;opacity:.55}
 @media(prefers-reduced-motion:reduce){
  .home-product-rail{scroll-behavior:auto}
 }
+
+
+/* Contact center and professional CRM ticketing */
+.contact-page{background:#f4f7fb;padding-bottom:70px}
+.contact-hero{background:radial-gradient(circle at 15% 15%,rgba(255,151,35,.18),transparent 30%),linear-gradient(120deg,#071d38,#103c68);color:#fff;padding:62px 0 74px;overflow:hidden}
+.contact-hero-inner{display:grid;grid-template-columns:1.35fr .65fr;gap:40px;align-items:center}
+.contact-hero .eyebrow{color:#ffad4d;letter-spacing:1.5px;font-weight:800}
+.contact-hero h1{font-size:clamp(28px,4vw,43px);line-height:1.65;margin:12px 0;color:#fff;max-width:760px}
+.contact-hero p{color:#cfdaea;font-size:15px;line-height:2.1;max-width:720px}
+.contact-hero-actions{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-top:25px}
+.contact-call-primary{display:flex;align-items:center;gap:13px;background:#f28a18;color:#fff;text-decoration:none;padding:13px 20px;border-radius:16px;box-shadow:0 12px 28px rgba(0,0,0,.2);min-width:235px;justify-content:center}
+.contact-call-primary>svg{width:24px;height:24px}
+.contact-call-primary span{display:grid;gap:3px;text-align:right}
+.contact-call-primary small{font-size:11px;color:#fff0d9}
+.contact-call-primary b{font-size:21px;letter-spacing:1px;font-variant-numeric:tabular-nums}
+.contact-response-note{display:flex;align-items:center;gap:8px;color:#d4dfed;font-size:12px}
+.contact-hero-art{justify-self:center;display:grid;justify-items:center;gap:12px;color:#fff}
+.contact-orbit{width:160px;height:160px;border-radius:45px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.03));display:grid;place-items:center;box-shadow:0 25px 55px rgba(0,0,0,.22);transform:rotate(-7deg)}
+.contact-orbit svg{width:76px;height:76px;color:#ff9b2f;transform:rotate(7deg)}
+.contact-hero-art>span{font-size:17px;font-weight:800}.contact-hero-art small{font-size:9px;color:#a8bed7;letter-spacing:2px}
+.contact-workspace{margin-top:-28px;position:relative}
+.contact-benefits{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:28px}
+.contact-benefits article{background:#fff;border:1px solid #e6edf5;border-radius:18px;padding:20px;box-shadow:0 12px 32px rgba(14,39,69,.06)}
+.contact-benefits article>span{width:42px;height:42px;border-radius:13px;background:#edf4fc;color:#1c5487;display:grid;place-items:center;margin-bottom:12px}
+.contact-benefits b{display:block;color:#102b49;font-size:15px}.contact-benefits p{font-size:12px;color:#78889a;margin:5px 0 0;line-height:1.9}
+.contact-form-layout{display:grid;grid-template-columns:.72fr 1.28fr;gap:22px;align-items:start}
+.contact-form-intro{padding:25px 12px}.contact-form-intro .eyebrow{font-size:10px;color:#d97706;font-weight:900;letter-spacing:1.4px}
+.contact-form-intro h2{font-size:26px;color:#102b49;margin:10px 0}.contact-form-intro>p{font-size:14px;line-height:2.1;color:#738399}
+.contact-info-line{display:flex;align-items:center;gap:10px;border-top:1px solid #e0e8f1;padding:15px 0;color:#52677f;font-size:12px}
+.contact-info-line svg{color:#d97706;flex:none}.contact-info-line b{margin-right:auto;color:#173b61;font-size:13px;text-align:left}
+.contact-form-card{background:#fff;border:1px solid #e2eaf3;border-radius:22px;padding:25px;box-shadow:0 18px 48px rgba(13,40,70,.08)}
+.contact-form-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #edf1f6;padding-bottom:16px;margin-bottom:18px}
+.contact-form-heading>div{display:grid;gap:5px}.contact-form-heading b{font-size:17px;color:#122e4b}.contact-form-heading small{font-size:11px;color:#8795a7}
+.contact-form-heading>span{display:flex;align-items:center;gap:6px;color:#1c5b8f;background:#edf5fc;border-radius:9px;padding:8px 10px;font-size:9px;font-weight:900;letter-spacing:.5px}
+.contact-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.contact-fields label{display:grid;gap:7px;color:#40566e;font-size:12px;font-weight:700}
+.contact-fields input,.contact-fields select,.contact-fields textarea{width:100%;border:1px solid #dce5ef;border-radius:11px;padding:12px 13px;background:#fbfcfe;color:#1a3048;font:inherit;font-size:13px;outline:none;min-height:46px}
+.contact-fields textarea{resize:vertical;min-height:125px;line-height:1.9}
+.contact-fields input:focus,.contact-fields select:focus,.contact-fields textarea:focus{border-color:#3e78ad;box-shadow:0 0 0 3px rgba(49,113,169,.1);background:#fff}
+.contact-field-wide{grid-column:1/-1}
+.contact-submit{width:100%;margin-top:17px;border-radius:12px;padding:14px;background:linear-gradient(110deg,#f39826,#e77812);color:#fff;font-size:14px;font-weight:800;display:flex;justify-content:center;align-items:center;gap:9px;box-shadow:0 9px 20px rgba(222,119,20,.18)}
+.contact-submit:disabled{opacity:.65}
+.ticket-created-success{display:flex;gap:13px;align-items:flex-start;background:#effaf4;border:1px solid #bce7cd;border-radius:13px;padding:15px;margin-top:14px;color:#187144}
+.ticket-created-success>svg{flex:none;width:24px;height:24px}.ticket-created-success>div{display:grid;gap:5px}.ticket-created-success b{font-size:14px}.ticket-created-success span,.ticket-created-success small{font-size:11px;color:#387957}.ticket-created-success strong{font-size:22px;letter-spacing:1px;color:#105c36}
+.footer-grid{align-items:start}
+.footer-brand-col{min-width:0}
+.footer-phone-card{display:flex;align-items:center;gap:11px;width:max-content;max-width:100%;padding:12px 14px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(255,255,255,.07);color:#fff;text-decoration:none;margin-top:16px}
+.footer-phone-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;background:#f28a18;color:#fff;flex:none}
+.footer-phone-card>span:nth-child(2){display:grid;gap:4px;text-align:right}
+.footer-phone-card small{font-size:10px;color:#bdcde0}
+.footer-phone-card b{font-size:18px;line-height:1.4;letter-spacing:1px;color:#fff;font-variant-numeric:tabular-nums}
+.footer-phone-card>svg:last-child{width:15px;color:#f6a342;margin-right:4px}
+.footer-grid>div:not(:first-child) a{font-size:14px;color:#c1d0e1;text-align:right;text-decoration:none}
+.support-desk{display:grid;gap:16px}
+.support-desk-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.support-desk-kpis>div{background:#f6f9fd;border:1px solid #e4ebf3;border-radius:13px;padding:13px;display:grid;gap:5px}
+.support-desk-kpis small{font-size:11px;color:#77879a}.support-desk-kpis b{font-size:23px;color:#163b60}
+.support-desk-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border:1px solid #e5ebf2;border-radius:13px;background:#fff}
+.support-desk-toolbar b{font-size:14px;color:#183a5b}
+.support-desk-toolbar select,.ticket-controls select{border:1px solid #d9e3ed;border-radius:9px;padding:9px;background:#fff;color:#29425d;font:inherit;font-size:12px}
+.support-desk-layout{display:grid;grid-template-columns:minmax(260px,.78fr) minmax(0,1.5fr);border:1px solid #e3eaf2;border-radius:16px;overflow:hidden;background:#fff;min-height:550px}
+.support-desk-list{border-left:1px solid #e7edf4;max-height:720px;overflow:auto}
+.support-desk-list>button{display:grid;gap:5px;text-align:right;width:100%;padding:14px;border-bottom:1px solid #edf1f5;position:relative}
+.support-desk-list>button.selected{background:#f1f7fd;box-shadow:inset -3px 0 #e88a20}
+.support-ticket-number{font-size:10px;color:#b56a14;font-weight:800}
+.support-desk-list>button b{font-size:13px;color:#193957}.support-desk-list>button small{font-size:10px;color:#75869a}
+.support-desk-list>button p{font-size:10px;color:#8996a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;padding-left:4px}
+.ticket-status{font-style:normal;display:inline-flex;align-items:center;width:max-content;padding:5px 8px;border-radius:8px;font-size:10px;font-weight:800;background:#eef3f8;color:#49627b}
+.ticket-status.new,.ticket-status.open{background:#fff4e5;color:#a75c08}.ticket-status.in_progress{background:#eaf3ff;color:#1c5b9c}.ticket-status.waiting_customer{background:#fff8dc;color:#946d00}.ticket-status.resolved,.ticket-status.closed{background:#e9f8ef;color:#187244}
+.support-desk-detail{padding:18px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.ticket-detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:13px;border-bottom:1px solid #edf1f5}
+.ticket-detail-head>div{min-width:0}.ticket-detail-head small{font-size:10px;color:#9a6a2c}.ticket-detail-head h3{font-size:16px;color:#183a5b;margin:5px 0}.ticket-detail-head span{font-size:10px;color:#8794a4}
+.ticket-controls{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.ticket-controls label{display:grid;gap:5px;font-size:10px;color:#697c91}
+.ticket-thread{display:flex;flex-direction:column;gap:10px;overflow:auto;max-height:340px;padding:5px 2px}
+.ticket-thread article{max-width:88%;padding:12px 14px;border-radius:13px;background:#f0f5fb;border:1px solid #e3ebf4}
+.ticket-thread article.customer-message{align-self:flex-start;background:#f3f7fc}
+.ticket-thread article.agent-message{align-self:flex-end;background:#eaf4ff;border-color:#d7e8f8}
+.ticket-thread article.internal-message{align-self:stretch;max-width:100%;background:#fff8e9;border-color:#f4dfb8}
+.ticket-thread article b{font-size:11px;color:#254766}.ticket-thread article p{font-size:12px;line-height:1.9;color:#435b73;margin:5px 0}.ticket-thread article small{font-size:9px;color:#8b9aac}
+.ticket-reply-form{display:grid;gap:9px;border-top:1px solid #edf1f5;padding-top:13px}
+.ticket-reply-form textarea{width:100%;border:1px solid #dce5ef;border-radius:11px;padding:11px;font:inherit;font-size:12px;resize:vertical}
+.ticket-reply-form .primary{justify-self:start;padding:10px 16px}
+.ticket-internal-toggle{display:flex;align-items:center;gap:7px;font-size:11px;color:#8a5c14}
+.support-customer-page .page-title{align-items:center}
+.support-customer-layout{display:grid;grid-template-columns:.75fr 1.25fr;gap:14px;margin-top:20px}
+.support-ticket-list,.support-ticket-detail{background:#fff;border:1px solid #e4ebf3;border-radius:16px;overflow:hidden;min-width:0}
+.support-ticket-list>button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:right;padding:15px;border-bottom:1px solid #edf1f5}
+.support-ticket-list>button.selected{background:#f0f6fc}
+.support-ticket-list>button span{display:grid;gap:5px}.support-ticket-list>button b{font-size:12px;color:#203d5b}.support-ticket-list>button small{font-size:10px;color:#8493a4}
+.support-ticket-detail{padding:18px;min-height:450px;display:flex;flex-direction:column;gap:12px}
+.support-customer-page .ticket-thread{flex:1;max-height:440px}
+@media(max-width:850px){.contact-hero-inner{grid-template-columns:1fr}.contact-hero-art{display:none}.contact-form-layout{grid-template-columns:1fr}.contact-form-intro{padding:12px 4px}.support-desk-layout{grid-template-columns:1fr}.support-desk-list{border-left:0;border-bottom:1px solid #e7edf4;max-height:300px}.support-customer-layout{grid-template-columns:1fr}}
+@media(max-width:600px){.contact-hero{padding:42px 0 60px}.contact-hero h1{font-size:27px}.contact-hero p{font-size:13px}.contact-benefits{grid-template-columns:1fr;gap:9px}.contact-benefits article{display:grid;grid-template-columns:42px 1fr;gap:0 12px;padding:13px}.contact-benefits article>span{grid-row:span 2;margin:0}.contact-benefits p{margin:2px 0 0}.contact-form-card{padding:16px;border-radius:16px}.contact-fields{grid-template-columns:1fr}.contact-field-wide{grid-column:auto}.contact-form-heading{align-items:flex-start}.contact-form-heading>span{font-size:8px}.contact-info-line{flex-wrap:wrap}.contact-info-line b{width:100%;margin-right:26px;text-align:right}.footer-phone-card{width:100%;justify-content:space-between}.footer-phone-card b{font-size:20px}.support-desk-kpis{grid-template-columns:1fr 1fr}.support-desk-toolbar{align-items:flex-start;flex-direction:column}.ticket-controls{grid-template-columns:1fr}.support-desk-detail{padding:12px}.ticket-detail-head{flex-direction:column}.ticket-thread article{max-width:100%}.support-ticket-list>button{align-items:flex-start;flex-direction:column}}
