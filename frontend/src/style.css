@@ -2690,3 +2690,41 @@ body,.app{background:#F2F0EA;color:#28363B}
 @media(max-width:1050px){.store-category-rail{grid-template-columns:repeat(4,minmax(0,1fr))}.store-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.storefront-hero{gap:24px;padding:32px}.store-layout{grid-template-columns:210px minmax(0,1fr)}}
 @media(max-width:760px){.premium-catalog{padding-top:16px}.storefront-hero{grid-template-columns:1fr;padding:25px 20px;gap:22px;border-radius:18px}.storefront-copy h1{font-size:27px}.storefront-benefits{gap:9px 13px}.store-trust-strip{grid-template-columns:repeat(2,1fr);gap:15px 8px;padding:17px 0 24px}.store-trust-strip span{justify-content:flex-start;font-size:10px}.store-category-heading{margin-top:25px}.store-category-heading h2{font-size:19px}.store-category-rail{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.store-category-rail>button{padding:12px 4px}.store-category-rail>button>span{width:38px;height:38px}.store-layout{display:block;margin-top:18px}.store-filters{display:none;position:static;margin-bottom:18px}.store-filters.open{display:block}.store-mobile-filter{display:flex;align-items:center;gap:6px;border:1px solid #e1ded6;background:#fff;border-radius:9px;padding:9px;font-size:11px;color:#53635d}.store-results-head{align-items:flex-start;flex-direction:column}.store-result-actions{width:100%;justify-content:space-between;flex-wrap:wrap}.store-result-actions label{margin-right:auto}.store-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.store-product-grid .product-image{height:135px}.store-product-grid .product-body{padding:10px}.store-product-grid .product-body h3{font-size:12px;min-height:46px}.store-product-grid .product-body p{display:none}.store-product-grid .product-foot{gap:5px;flex-wrap:wrap}.store-product-grid .product-foot strong{font-size:12px}.store-product-grid .product-foot .primary{padding:7px 10px;font-size:10px}.store-product-grid .card-tools{padding:7px 8px}.store-product-grid .card-tools button{font-size:9px}.store-product-grid.list-view .product-wrap{grid-template-columns:minmax(0,1fr)}.store-product-grid.list-view .product-card{grid-template-columns:110px 1fr}.store-product-grid.list-view .product-image{min-height:150px}.store-product-grid.list-view .card-tools{flex-direction:row;border:0;border-top:1px solid #eeeae2;border-radius:0 0 12px 12px}.product-detail-route .modal-backdrop{padding:12px 10px;min-height:calc(100vh - 70px)}.product-detail-route .part-modal{grid-template-columns:1fr;padding:16px;gap:20px}.product-detail-route .part-modal>.product-image.big{min-height:240px}.product-detail-route .part-modal h2{font-size:22px}}
 @media(max-width:390px){.store-category-rail{grid-template-columns:repeat(2,minmax(0,1fr))}.store-product-grid{grid-template-columns:1fr}.store-result-actions label{font-size:10px}.storefront-search{padding:15px}.storefront-search>div{gap:5px}.storefront-search>div button{padding:0 12px}}
+
+/* Readability pass: restore a comfortable Persian type scale across navigation and dense UI. */
+body{font-size:15px}
+.header .nav nav button{font-size:14px;padding:10px 9px;line-height:1.6}
+.header .nav nav .store-nav-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#293e44;color:#fff;border:1px solid #293e44;border-radius:11px;padding:10px 13px;font-weight:800;white-space:nowrap}
+.header .nav nav .store-nav-link:hover,.header .nav nav .store-nav-link.active{background:#a96f49;border-color:#a96f49;color:#fff}
+.header .user-pop button{font-size:13.5px;line-height:1.7;padding:12px}
+.header .user-pop-heading b{font-size:14px}
+.header .user-pop-heading small{font-size:12px}
+.header .user-btn span:not(.avatar){font-size:13px}
+.header .user-btn small{font-size:11px}
+.header .login{font-size:14px}
+.footer-grid button{font-size:14px}
+.footer-grid .footer-store-link{font-weight:800;color:#a96f49}
+.role-layout aside button{font-size:13px;line-height:1.65;padding:13px 12px}
+.role-layout aside button svg{width:18px;height:18px;flex-shrink:0}
+.role-content{font-size:14px}
+.role-content .role-top h2,.role-content .role-top h3{font-size:17px}
+.role-content .table-action,.role-content .primary{font-size:13px}
+.eyebrow{font-size:11px;letter-spacing:1.3px}
+small,.panel-note,.muted{font-size:max(12px,.88em)}
+.chips button,.store-filter-option,.store-result-actions label{font-size:13px}
+.product-brand,.product-meta,.card-tools button{font-size:12px}
+.product-body p,.supplier-main p{font-size:12px}
+.nav-badge,.dot{font-size:11px;min-width:19px;height:19px}
+@media(max-width:1180px){
+ .header .nav nav button{font-size:13px;padding:9px 7px}
+}
+@media(max-width:1050px){
+ .header .nav nav button{font-size:15px;padding:12px 14px}
+ .header .nav nav .store-nav-link{justify-content:flex-start}
+ .header .user-pop button{font-size:14px}
+}
+@media(max-width:600px){
+ body{font-size:15px}
+ .header .nav nav button{font-size:15px}
+ .footer-grid button{font-size:14px}
+}
