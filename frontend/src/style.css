@@ -2558,3 +2558,53 @@ body,.app{background:#F2F0EA;color:#28363B}
  .home-reference-shortcuts button{min-height:36px;padding:6px 10px;font-size:10px}
 }
 @media(max-width:380px){.home-reference-copy h1{font-size:26px!important}}
+
+
+/* Prevent the leading phone digit from being clipped in RTL/flex layouts. */
+.footer-phone-card,
+.contact-call-primary {
+  direction: rtl;
+  overflow: visible;
+}
+.footer-phone-card > span:nth-child(2),
+.contact-call-primary > span {
+  min-width: max-content;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+.footer-phone-card bdi,
+.contact-call-primary bdi,
+.contact-info-line b[dir="ltr"] {
+  direction: ltr !important;
+  unicode-bidi: isolate !important;
+  display: inline-block !important;
+  flex: 0 0 auto !important;
+  width: max-content !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  overflow: visible !important;
+  white-space: nowrap !important;
+  text-align: left !important;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0 !important;
+}
+@media (max-width: 600px) {
+  .footer-phone-card,
+  .contact-call-primary {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: visible;
+  }
+  .footer-phone-card > span:nth-child(2),
+  .contact-call-primary > span {
+    flex: 1 0 auto;
+    min-width: max-content;
+    overflow: visible;
+  }
+  .footer-phone-card bdi,
+  .contact-call-primary bdi {
+    font-size: clamp(13px, 3.8vw, 16px) !important;
+    line-height: 1.7;
+  }
+}
