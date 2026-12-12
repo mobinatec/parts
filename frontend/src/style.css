@@ -3154,3 +3154,10 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
   pointer-events:none!important;
  }
 }
+
+
+/* Footer must paint above the fixed admin sidebar. */
+footer{
+ position:relative;
+ z-index:1201;
+}
