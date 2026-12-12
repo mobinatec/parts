@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..models import Order, OrderItem, Part, User, PaymentTransaction, StoreCoupon, OrderTrackingEvent
 from ..core.deps import current_user
+from ..integrations import zarinpal_merchant, send_sms
 
 router=APIRouter(prefix='/orders',tags=['Orders'])
 CENT=Decimal('0.01')
@@ -17,8 +18,8 @@ def dec(value):
     return Decimal(str(value or 0)).quantize(CENT,rounding=ROUND_HALF_UP)
 
 @router.get('/payment/config')
-async def payment_config():
-    return {'zarinpal_configured':bool(os.getenv('ZARINPAL_MERCHANT_ID','').strip()),'cash_on_delivery':True}
+async def payment_config(db:AsyncSession=Depends(get_db)):
+    return {'zarinpal_configured':bool(await zarinpal_merchant(db)),'cash_on_delivery':True}
 
 def order_out(o,items=None):
     result={'id':o.id,'user_id':o.user_id,'total':float(o.total or 0),'subtotal':float(o.subtotal or 0),'discount':float(o.discount or 0),'shipping_cost':float(o.shipping_cost or 0),'status':o.status,'payment_status':o.payment_status,'shipping_name':o.shipping_name,'shipping_phone':o.shipping_phone,'shipping_city':o.shipping_city,'shipping_address':o.shipping_address,'shipping_postal_code':o.shipping_postal_code,'shipping_method':o.shipping_method,'shipping_carrier':o.shipping_carrier,'tracking_code':o.tracking_code,'customer_note':o.customer_note,'coupon_code':o.coupon_code,'created_at':o.created_at.isoformat() if o.created_at else None}
@@ -76,6 +77,8 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
     if coupon: coupon.used_count+=1
     db.add(OrderTrackingEvent(order_id=o.id,status='PENDING',title='سفارش ثبت شد',description='سفارش با موفقیت در استاتور ثبت شد.'))
     await db.commit();await db.refresh(o)
+    try: await send_sms(db,phone,f'سفارش شما در استاتور ثبت شد. شماره سفارش: {o.id}')
+    except Exception: pass
     return order_out(o,[{'part_id':p.id,'name':p.name,'oem':p.oem,'quantity':q,'unit_price':float(price),'line_total':float(price*q)} for p,q,price in lines])
 
 @router.get('/mine')
@@ -99,7 +102,7 @@ async def start_payment(order_id:int,user=Depends(current_user),db:AsyncSession=
     order=await db.get(Order,order_id)
     if not order or order.user_id!=user.id: raise HTTPException(404,'سفارش پیدا نشد')
     if order.payment_status=='PAID': return {'paid':True,'order_id':order.id}
-    merchant=os.getenv('ZARINPAL_MERCHANT_ID','').strip()
+    merchant=await zarinpal_merchant(db)
     if not merchant: raise HTTPException(503,'درگاه زرین‌پال هنوز در تنظیمات امن سرور فعال نشده است؛ متغیر ZARINPAL_MERCHANT_ID باید تنظیم شود.')
     base=os.getenv('PUBLIC_BASE_URL','https://parts.mobinatec.ir').rstrip('/')
     callback=base+'/api/v1/orders/payment/callback'
@@ -148,6 +151,8 @@ async def payment_callback(Authority:str='',Status:str='',db:AsyncSession=Depend
         order.payment_status='PAID';order.status='CONFIRMED'
         db.add(OrderTrackingEvent(order_id=order.id,status='CONFIRMED',title='پرداخت تأیید شد',description='پرداخت سفارش با موفقیت از درگاه زرین‌پال تأیید شد.'))
         await db.commit()
+        try: await send_sms(db,order.shipping_phone or '',f'پرداخت سفارش {order.id} در استاتور با موفقیت تأیید شد.')
+        except Exception: pass
         return RedirectResponse(base+f'/#/payment-result?status=success&order_id={order.id}')
     tx.status='FAILED';tx.message=str((body.get('errors') or {}).get('message') or block.get('message') or 'تراکنش تأیید نشد')
     order.payment_status='FAILED';await db.commit()
