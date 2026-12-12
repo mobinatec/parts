@@ -335,6 +335,11 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
     <span className="home-photo-banner-copy"><b>قطعه رو نمی‌شناسی؟</b><strong>عکسش رو بفرست</strong><small>عکس را ارسال کن و درخواست بررسی کارشناسی ثبت کن</small></span>
     <span className="home-photo-banner-cta">شناسایی قطعه <I.ArrowLeft/></span>
    </button>
+   <button type="button" className="home-hunter-banner" onClick={()=>go('hunter')}>
+    <span className="home-hunter-icon"><I.Trophy/></span>
+    <span className="home-hunter-copy"><b>شکار بهترین پیشنهاد</b><strong>قیمت‌ها را مقایسه کن، هوشمندانه بخر</strong><small>از بین پیشنهاد تأمین‌کنندگان، بهترین ترکیب قیمت و زمان تحویل را پیدا کن.</small></span>
+    <span className="home-hunter-cta">شروع شکار <I.ArrowLeft/></span>
+   </button>
    <button type="button" className="home-request-banner" onClick={()=>go('catalog')}>
     <span className="home-request-icon"><I.FilePlus2/></span>
     <span><b>درخواست قطعه</b><small>پیداش نکردی؟ مشخصاتش را پیدا کن و برای تأمین استعلام بگیر.</small></span>
