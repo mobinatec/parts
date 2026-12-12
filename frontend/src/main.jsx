@@ -331,6 +331,19 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
  const categoryIcons=[I.Disc3,I.Filter,I.Zap,I.CarFront,I.Settings,I.Lightbulb];
  const categoryNames=cats.filter(x=>x!=='همه').slice(0,6);
  const offers=parts.filter(p=>Number(p.stock)>0).slice(0,12);
+ useEffect(()=>{
+  const ids=['home-special-rail','home-featured-rail'];
+  const timers=ids.map(id=>setInterval(()=>{
+   const rail=document.getElementById(id);
+   if(!rail||rail.matches(':hover')||rail.contains(document.activeElement)||rail.scrollWidth<=rail.clientWidth+4)return;
+   const card=rail.firstElementChild;
+   const gap=parseFloat(getComputedStyle(rail).columnGap||getComputedStyle(rail).gap)||0;
+   const step=(card?.getBoundingClientRect().width||rail.clientWidth*.75)+gap;
+   const atEnd=rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-8;
+   rail.scrollTo({left:atEnd?0:Math.min(rail.scrollLeft+step,rail.scrollWidth-rail.clientWidth),behavior:'smooth'});
+  },3600));
+  return()=>timers.forEach(clearInterval);
+ },[offers.length,featured.length]);
  return <>
   <section className="hero hero-new home-reference-hero">
    <div className="container home-reference-inner">
@@ -387,7 +400,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
 }
 function Stat({n,t}){return <div className="stat"><b>{n}</b><span>{t}</span></div>};function SectionHead({eyebrow,title,action,onClick}){return <div className="section-head"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div><button onClick={onClick}>{action}<I.ArrowLeft/></button></div>}
 
-function scrollHomeRail(id,direction){const rail=document.getElementById(id);if(rail)rail.scrollBy({left:direction*rail.clientWidth*.78,behavior:'smooth'});}
+function scrollHomeRail(id,direction){const rail=document.getElementById(id);if(!rail)return;const card=rail.firstElementChild;const gap=parseFloat(getComputedStyle(rail).columnGap||getComputedStyle(rail).gap)||0;const step=(card?.getBoundingClientRect().width||rail.clientWidth*.78)+gap;const next=rail.scrollLeft+direction*step;const max=rail.scrollWidth-rail.clientWidth;rail.scrollTo({left:next<0?max:next>max?0:next,behavior:'smooth'});}
 
 function partImage(category='') {
  return '/images/vehicles/part-placeholder.svg';
