@@ -285,11 +285,12 @@ async def save_scraper_stores(data: dict, user=Depends(require_roles(*ADMIN)), d
     row, config = await _store_settings(db)
     name = str(data.get("name") or "").strip()[:180]
     raw_url = str(data.get("url") or "").strip()
-    if len(name) < 2: raise HTTPException(422, "نام فروشگاه را وارد کنید.")
     url = ""
     if raw_url:
         parsed = urlparse(_safe_public_url(raw_url))
         url = f"https://{parsed.hostname}/"
+        if not name: name = (parsed.hostname or "").removeprefix("www.")[:180]
+    if len(name) < 2: raise HTTPException(422, "نام فروشگاه یا نشانی سایت را وارد کنید.")
     stores = config.get("stores", [])
     existing = next((x for x in stores if x.get("name","").casefold() == name.casefold() or (url and x.get("url") == url)), None)
     if existing: existing.update({"name": name, "url": url or existing.get("url", "")})
