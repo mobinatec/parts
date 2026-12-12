@@ -19,6 +19,7 @@ from .admin_content import router as admin_content, public_router as public_cont
 from .vehicle_services import router as vehicle_services
 from .support import router as support
 from .store_admin import router as store_admin
+from .plugin_manager import router as plugin_manager
 api_router=APIRouter(prefix='/api/v1')
 api_router.include_router(auth);api_router.include_router(parts);api_router.include_router(vehicles);api_router.include_router(fitments);api_router.include_router(suppliers);api_router.include_router(inventory);api_router.include_router(rfq);api_router.include_router(orders);api_router.include_router(favorites);api_router.include_router(users);api_router.include_router(admin);api_router.include_router(messages);api_router.include_router(notifications);api_router.include_router(supplier_memory);api_router.include_router(sms)
 @api_router.get('/health',tags=['System'])
@@ -31,3 +32,4 @@ api_router.include_router(vehicle_services)
 api_router.include_router(public_content)
 api_router.include_router(support)
 api_router.include_router(store_admin)
+api_router.include_router(plugin_manager)
