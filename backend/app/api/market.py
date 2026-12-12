@@ -24,7 +24,7 @@ STATUSES = {"NEW", "SEARCHING", "QUOTED", "AVAILABLE", "FULFILLED", "UNAVAILABLE
 def _safe_public_url(value: str) -> str:
     raw = (value or "").strip()
     parsed = urlparse(raw)
-    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.port not in (None, 443):
         raise HTTPException(422, "فقط نشانی HTTPS معتبر مجاز است.")
     host = parsed.hostname.lower().rstrip(".")
     if host in {"localhost", "localhost.localdomain"} or host.endswith((".local", ".internal")):
@@ -175,7 +175,7 @@ async def run_automatic_market_search(db: AsyncSession):
     added = refreshed = 0
     async with httpx.AsyncClient(timeout=httpx.Timeout(20.0), follow_redirects=False, headers={"User-Agent": "StatourMarketSearch/1.0"}) as client:
         for part in parts:
-            query = f"{part.oem} {part.name} قیمت خرید فروشگاه لوازم یدکی" if part.oem else f"{part.name} قیمت فروش قطعه خودرو"
+            query = f"{part.oem} {part.name} قیمت تومان فروشگاه لوازم یدکی ایران" if part.oem else f"{part.name} قیمت تومان فروش قطعه خودرو ایران"
             try:
                 results = await _tavily_search(client, config["api_key"], query)
             except (httpx.HTTPError, ValueError):
