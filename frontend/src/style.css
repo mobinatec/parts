@@ -2621,3 +2621,51 @@ body,.app{background:#F2F0EA;color:#28363B}
 @media (max-width: 480px) {
   .brand-logo { width: 136px; height: 44px; }
 }
+
+
+/* Header identity/layout correction: clear Persian wordmark, isolated from navigation. */
+.nav{gap:16px;min-width:0}
+.nav>.brand{flex:0 0 184px;width:184px;min-width:184px;display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:3px 0;white-space:nowrap}
+.brand-symbol{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border-radius:13px;background:#293E44}
+.brand-symbol img{display:block;width:39px;height:39px;object-fit:contain}
+.brand-wording{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-width:0;direction:rtl}
+.brand-wording strong{display:block;color:#293E44;font-family:Tahoma,Arial,sans-serif;font-size:24px;font-weight:900;line-height:1.35;letter-spacing:0;white-space:nowrap}
+.brand-wording small{display:block;color:#788184;font-family:Tahoma,Arial,sans-serif;font-size:9px;font-weight:600;line-height:1.6;letter-spacing:0;white-space:nowrap}
+.nav nav{flex:1 1 auto;min-width:0;justify-content:center;gap:2px}
+.nav nav button{padding:9px 8px;font-size:12px;white-space:nowrap}
+.nav-actions{flex:0 0 auto;gap:7px}
+.nav-search{width:190px;flex:0 1 190px}
+.footer-brand-col>.brand{width:max-content;max-width:100%;margin-bottom:8px}
+.footer-brand-col .brand-symbol{width:48px;height:48px;flex-basis:48px}
+.footer-brand-col .brand-symbol img{width:41px;height:41px}
+.footer-brand-col .brand-wording strong{color:#fff;font-size:27px}
+.footer-brand-col .brand-wording small{color:#c3ceca;font-size:10px}
+@media(max-width:1180px){
+ .nav{gap:12px}
+ .nav>.brand{flex-basis:166px;width:166px;min-width:166px}
+ .brand-symbol{width:42px;height:42px;flex-basis:42px}
+ .brand-symbol img{width:36px;height:36px}
+ .brand-wording strong{font-size:22px}
+ .brand-wording small{font-size:8px}
+ .nav nav button{padding:8px 6px;font-size:11px}
+ .nav-search{width:160px;flex-basis:160px}
+}
+@media(max-width:1050px){
+ .header{height:70px}
+ .nav>.brand{flex:0 0 auto;width:auto;min-width:0}
+ .nav nav{display:none;position:absolute;top:70px;right:12px;left:12px;z-index:60;background:#FAF9F6;border:1px solid #DDD9D0;padding:10px;border-radius:15px;box-shadow:0 14px 32px rgba(40,54,59,.12);flex-direction:column;align-items:stretch;gap:3px}
+ .nav nav.open{display:flex}
+ .nav nav button{text-align:right;font-size:13px;padding:11px 13px}
+ .hamb{display:grid;place-items:center;width:42px;height:42px;border:1px solid #DDD9D0;border-radius:12px;background:#FAF9F6;color:#293E44}
+ .nav-search{width:min(30vw,230px);flex:0 1 230px}
+}
+@media(max-width:600px){
+ .nav{gap:8px}
+ .brand-symbol{width:40px;height:40px;flex-basis:40px}
+ .brand-symbol img{width:34px;height:34px}
+ .brand-wording strong{font-size:21px}
+ .brand-wording small{font-size:8px}
+ .nav-search{display:none}
+ .nav-actions{margin-right:auto}
+ .footer-brand-col .brand-wording strong{font-size:25px}
+}
