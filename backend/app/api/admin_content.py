@@ -46,12 +46,12 @@ async def archive_category(item_id:int,user=admin,db:AsyncSession=Depends(get_db
 @router.get("/parts")
 async def parts(user=admin,db:AsyncSession=Depends(get_db)):
     rows=(await db.scalars(select(Part).order_by(Part.id.desc()))).all()
-    return [{"id":x.id,"name":x.name,"oem":x.oem,"category":x.category,"brand":x.brand,"price":float(x.price or 0),"stock":x.stock,"warranty":x.warranty,"description":x.description,"image_url":x.image_url,"active":x.active} for x in rows]
+    return [{"id":x.id,"name":x.name,"oem":x.oem,"category":x.category,"brand":x.brand,"price":float(x.price or 0),"stock":x.stock,"warranty":x.warranty,"description":x.description,"image_url":x.image_url,"active":x.active,"manufacturer_country":x.manufacturer_country,"authenticity_status":x.authenticity_status,"technical_specs":x.technical_specs,"category_id":x.category_id,"brand_id":x.brand_id} for x in rows]
 
 @router.post("/parts")
 async def create_part(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     if any(not str(payload.get(k,"")).strip() for k in ("name","oem","category")): raise HTTPException(422,"نام، کد OEM و دسته‌بندی الزامی است")
-    row=Part(name=payload["name"],oem=payload["oem"],category=payload["category"],brand=str(payload.get("brand") or ""),price=payload.get("price") or 0,stock=int(payload.get("stock") or 0),warranty=str(payload.get("warranty") or ""),description=str(payload.get("description") or ""),image_url=str(payload.get("image_url") or ""),active=bool(payload.get("active",True)))
+    row=Part(name=payload["name"],oem=payload["oem"],category=payload["category"],brand=str(payload.get("brand") or ""),price=payload.get("price") or 0,stock=int(payload.get("stock") or 0),warranty=str(payload.get("warranty") or ""),description=str(payload.get("description") or ""),image_url=str(payload.get("image_url") or ""),active=bool(payload.get("active",True)),manufacturer_country=str(payload.get("manufacturer_country") or ""),authenticity_status=str(payload.get("authenticity_status") or "UNKNOWN"),technical_specs=str(payload.get("technical_specs") or ""),category_id=payload.get("category_id") or None,brand_id=payload.get("brand_id") or None)
     db.add(row)
     try: await db.commit()
     except Exception: await db.rollback(); raise HTTPException(409,"کد OEM تکراری یا اطلاعات نامعتبر است")
@@ -61,7 +61,7 @@ async def create_part(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
 async def update_part(item_id:int,payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     row=await db.get(Part,item_id)
     if not row: raise HTTPException(404,"قطعه پیدا نشد")
-    for k in ("name","oem","category","brand","price","stock","warranty","description","image_url","active"):
+    for k in ("name","oem","category","brand","price","stock","warranty","description","image_url","active","manufacturer_country","authenticity_status","technical_specs","category_id","brand_id"):
         if k in payload: setattr(row,k,payload[k])
     try: await db.commit()
     except Exception: await db.rollback(); raise HTTPException(409,"کد OEM تکراری یا اطلاعات نامعتبر است")
