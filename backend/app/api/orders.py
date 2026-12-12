@@ -105,7 +105,7 @@ async def start_payment(order_id:int,user=Depends(current_user),db:AsyncSession=
     callback=base+'/api/v1/orders/payment/callback'
     amount_rial=int(dec(order.total)*10)
     if amount_rial<1000: raise HTTPException(422,'مبلغ سفارش برای پرداخت آنلاین معتبر نیست')
-    payload={'merchant_id':merchant,'amount':amount_rial,'currency':'IRT','description':f'پرداخت سفارش استاتور شماره {order.id}','callback_url':callback,'metadata':{'mobile':user.phone,'email':user.email or ''}}
+    payload={'merchant_id':merchant,'amount':amount_rial,'currency':'IRR','description':f'پرداخت سفارش استاتور شماره {order.id}','callback_url':callback,'metadata':{'mobile':user.phone,'email':user.email or ''}}
     try:
         async with httpx.AsyncClient(timeout=20) as client:
             response=await client.post('https://payment.zarinpal.com/pg/v4/payment/request.json',json=payload)
