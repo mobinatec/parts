@@ -22,7 +22,7 @@ symptoms:{title:'قطعه‌یابی با شرح مشکل خودرو | راهن�
 garage:{title:'خودروهای من | استاتور',description:'خودروهای خود را در حساب استاتور مدیریت کنید.'},
 vin:{title:'استعلام شناسه خودرو | استاتور',description:'از ابزارهای استاتور برای بررسی و پیگیری اطلاعات خودرو استفاده کنید.'}
 };
-const meta=pages[page]||{title:'حساب کاربری و خدمات استاتور | تأمین هوشمند قطعات خودرو',description:'مدیریت درخواست‌ها، پیام‌ها، سفارش‌ها و خدمات حساب کاربری در پلتفرم استاتور.'};
+const meta=page.startsWith('product/')?{title:(active?.name||'جزئیات قطعه')+' | استاتور',description:(active?.description||'مشاهده مشخصات فنی، اصالت و پیشنهادهای تأمین قطعه در استاتور.')}:(pages[page]||{title:'حساب کاربری و خدمات استاتور | تأمین هوشمند قطعات خودرو',description:'مدیریت درخواست‌ها، پیام‌ها، سفارش‌ها و خدمات حساب کاربری در پلتفرم استاتور.'});
 document.title=meta.title;
 const setMeta=(key,value,attr='name')=>{let el=document.head.querySelector('meta['+attr+'="'+key+'"]');if(!el){el=document.createElement('meta');el.setAttribute(attr,key);document.head.appendChild(el)}el.setAttribute('content',value)};
 setMeta('description',meta.description);
@@ -32,7 +32,7 @@ setMeta('twitter:card','summary','name');setMeta('twitter:title',meta.title);set
 let ld=document.getElementById('statour-structured-data');if(!ld){ld=document.createElement('script');ld.id='statour-structured-data';ld.type='application/ld+json';document.head.appendChild(ld)}
 ld.textContent=JSON.stringify({'@context':'https://schema.org','@graph':[{'@type':'Organization','@id':window.location.origin+'/#organization','name':'استاتور','alternateName':'Statour','description':'پلتفرم جستجو، شناخت و تأمین هوشمند قطعات خودرو','logo':window.location.origin+'/favicon.svg'},{'@type':'WebSite','@id':window.location.origin+'/#website','url':window.location.origin+'/','name':'استاتور','inLanguage':'fa-IR','publisher':{'@id':window.location.origin+'/#organization'}}]});
 const main=document.querySelector('#root main, #root .page, #root .hero');if(main){main.id='main-content';if(main.tagName.toLowerCase()!=='main')main.setAttribute('role','main')}
-},[page]);
+},[page,active?.id]);
 useEffect(()=>{if(!user)return;const tick=()=>{api('/messages/inbox').then(setMessages).catch(()=>{});api('/messages/unread-count').then(x=>setUnread(x.count)).catch(()=>{});api('/notifications').then(setNotifications).catch(()=>{});api('/notifications/unread-count').then(x=>setNUnread(x.count)).catch(()=>{})};tick();const id=setInterval(tick,5000);return()=>clearInterval(id)},[user]);
 useEffect(()=>{if(toast){const t=setTimeout(()=>setToast(''),3500);return()=>clearTimeout(t)}},[toast]);
 const cats=['همه',...categories.map(x=>x.name)];const brandNames=['همه',...brands.map(x=>x.name)];const filtered=useMemo(()=>parts.filter(p=>(!q||`${p.name} ${p.oem} ${p.brand}`.toLowerCase().includes(q.toLowerCase()))&&(cat==='همه'||p.category===cat)&&(brand==='همه'||p.brand===brand)),[parts,q,cat,brand]);
@@ -889,7 +889,7 @@ function CollectionModal({data,close,openPart}){if(!data)return null;return <Mod
   if(!part)return null;
   const demo = String(part.oem || '').startsWith('DEMO-');
   return <Modal close={close}><div className="part-modal">
-    <div className="product-image big"><I.Cog/></div>
+    <div className="product-image big" role="img" aria-label={part.name} style={{backgroundImage:`url(${part.image_url||partImage(part.category)})`,backgroundSize:"contain",backgroundPosition:"center",backgroundRepeat:"no-repeat"}}/>
     <div><span className="eyebrow">PART DETAIL</span>
       {demo&&<b className="demo-label">نمونه نمایشی</b>}
       <h2>{part.name}</h2><code>{part.oem}</code><p>{part.description}</p>
