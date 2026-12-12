@@ -2111,3 +2111,11 @@ footer,.footer{background:#071d3b;color:#eaf1fa}
  .home-reference-shortcuts button{font-size:7px}
  .home-photo-banner{gap:6px;padding:10px 7px}
 }
+
+
+/* Accessibility and discoverability improvements */
+.skip-link{position:fixed;top:10px;inset-inline-start:10px;z-index:10000;transform:translateY(-160%);padding:12px 18px;border-radius:12px;background:#071d3b;color:#fff;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.skip-link:focus{transform:translateY(0);outline:3px solid #f18419;outline-offset:3px}
+:focus-visible{outline:3px solid #f18419!important;outline-offset:3px}
+button:disabled{cursor:not-allowed;opacity:.55}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
