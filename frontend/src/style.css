@@ -2161,14 +2161,14 @@ button:disabled{cursor:not-allowed;opacity:.55}
 }
 
 
-/* Homepage carousels: keep the page layout full-width; constrain only the special-offers rail */
+/* Homepage carousels: full-width rails; special offers start at the right edge in RTL */
 .home-special-offers{display:block;width:100%;max-width:none;min-width:0;box-sizing:border-box;direction:rtl}
-.home-rail-heading{direction:rtl;width:min(100%,920px);max-width:100%;box-sizing:border-box}
-.home-special-offers>#home-special-rail{width:min(100%,920px);max-width:100%;margin-right:auto;margin-left:0;box-sizing:border-box}
+.home-rail-heading{direction:rtl;width:100%;max-width:100%;box-sizing:border-box}
+.home-special-offers>#home-special-rail{width:100%;max-width:100%;margin:0;box-sizing:border-box;direction:rtl!important}
 .home-product-rail{width:100%;max-width:100%;min-width:0;box-sizing:border-box;direction:ltr!important;display:flex!important;flex-wrap:nowrap!important;overflow-x:hidden!important;overflow-y:hidden!important;scrollbar-width:none!important;-ms-overflow-style:none;scroll-behavior:smooth;overscroll-behavior-x:contain;touch-action:pan-y}
 .home-product-rail::-webkit-scrollbar{display:none!important}
 .home-product-rail>*{direction:rtl;flex:0 0 clamp(190px,22%,250px);min-width:0;scroll-snap-align:none}
-.home-special-grid.home-product-rail{display:flex!important;grid-template-columns:none!important}
+.home-special-grid.home-product-rail{display:flex!important;grid-template-columns:none!important;direction:rtl!important}
 .home-featured-grid.home-product-rail{display:flex!important;grid-template-columns:none!important}
 .home-rail-controls button{cursor:pointer}
 @media(max-width:760px){
