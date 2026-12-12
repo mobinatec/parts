@@ -327,10 +327,10 @@ function AcademySection(){
 }
 
 function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat,texts={},user,onAuth=()=>{},openPhoto=()=>{},openFinder=()=>{}}) {
- const featured=parts.slice(0,3);
+ const featured=parts.slice(0,12);
  const categoryIcons=[I.Disc3,I.Filter,I.Zap,I.CarFront,I.Settings,I.Lightbulb];
  const categoryNames=cats.filter(x=>x!=='همه').slice(0,6);
- const offers=parts.filter(p=>Number(p.stock)>0).slice(0,3);
+ const offers=parts.filter(p=>Number(p.stock)>0).slice(0,12);
  return <>
   <section className="hero hero-new home-reference-hero">
    <div className="container home-reference-inner">
@@ -361,13 +361,9 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
     <I.ChevronLeft/>
    </button>
    <section className="home-special-offers" aria-labelledby="home-special-title">
-    <div className="home-special-heading"><span></span><h2 id="home-special-title">شکار بهترین پیشنهاد</h2><I.Trophy/><span></span></div>
-    {offers.length?<div className="home-special-grid">{offers.map(p=><button type="button" className="home-special-card" key={p.id} onClick={()=>open(p)}>
-      <span className="home-special-status">{Number(p.stock)>0?'موجود':'ناموجود'}</span>
-      <img src={p.image_url||partImage(p.category)} alt={p.name} loading="lazy"/>
-      <b className="home-special-name">{p.name}</b>
-      <strong className="home-special-price">{money(p.price)}</strong>
-      <span className="home-special-meta"><span><I.Package/> موجودی {Number(p.stock).toLocaleString('fa-IR')}</span><span>{p.brand||'قطعه خودرو'}</span></span>
+    <div className="home-rail-heading"><div className="home-special-heading"><span></span><h2 id="home-special-title">پیشنهادهای ویژه</h2><I.Trophy/><span></span></div><div className="home-rail-controls" aria-label="کنترل اسلایدر پیشنهادهای ویژه"><button type="button" aria-label="قبلی" onClick={()=>scrollHomeRail('home-special-rail',-1)}><I.ChevronRight/></button><button type="button" aria-label="بعدی" onClick={()=>scrollHomeRail('home-special-rail',1)}><I.ChevronLeft/></button></div></div>
+    {offers.length?<div id="home-special-rail" className="home-special-grid home-product-rail" role="region" aria-label="اسلایدر پیشنهادهای ویژه">{offers.map(p=><button type="button" className="home-special-card" key={p.id} onClick={()=>open(p)}>
+      <span className="home-special-status">موجود</span><img src={p.image_url||partImage(p.category)} alt={p.name} loading="lazy"/><b className="home-special-name">{p.name}</b><strong className="home-special-price">{money(p.price)}</strong><span className="home-special-meta"><span><I.Package/> موجودی {Number(p.stock).toLocaleString('fa-IR')}</span><span>{p.brand||'قطعه خودرو'}</span></span>
     </button>)}</div>:<Empty title="فعلاً پیشنهاد فعالی ثبت نشده است" text="با ثبت قطعات دارای موجودی، این بخش به‌روز می‌شود."/>}
     <button type="button" className="home-special-more" onClick={()=>go('hunter')}>مقایسه قیمت و زمان تحویل <I.ArrowLeft/></button>
    </section>
@@ -382,14 +378,16 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
   </section>
   <section className="section home-featured-section">
    <div className="container">
-    <div className="home-section-heading"><div><span className="eyebrow">FEATURED PARTS</span><h2>قطعات پیشنهادی</h2><p>گزیده‌ای از قطعات ثبت‌شده در کاتالوگ استاتور.</p></div><button type="button" onClick={()=>go('catalog')}>مشاهده کاتالوگ <I.ArrowLeft/></button></div>
-    {featured.length?<div className="product-grid home-featured-grid">{featured.map(p=><ProductCard key={p.id} p={p} open={open}/>)}</div>:<Empty title="هنوز قطعه‌ای ثبت نشده است" text="به‌زودی محصولات کاتالوگ اینجا نمایش داده می‌شوند."/>}
+    <div className="home-section-heading"><div><span className="eyebrow">FEATURED PARTS</span><h2>قطعات پیشنهادی</h2><p>گزیده‌ای از قطعات ثبت‌شده در کاتالوگ استاتور.</p></div><div className="home-featured-actions"><div className="home-rail-controls" aria-label="کنترل اسلایدر قطعات پیشنهادی"><button type="button" aria-label="قبلی" onClick={()=>scrollHomeRail('home-featured-rail',-1)}><I.ChevronRight/></button><button type="button" aria-label="بعدی" onClick={()=>scrollHomeRail('home-featured-rail',1)}><I.ChevronLeft/></button></div><button type="button" onClick={()=>go('catalog')}>مشاهده کاتالوگ <I.ArrowLeft/></button></div></div>
+    {featured.length?<div id="home-featured-rail" className="product-grid home-featured-grid home-product-rail" role="region" aria-label="اسلایدر قطعات پیشنهادی">{featured.map(p=><ProductCard key={p.id} p={p} open={open}/>)}</div>:<Empty title="هنوز قطعه‌ای ثبت نشده است" text="به‌زودی محصولات کاتالوگ اینجا نمایش داده می‌شوند."/>}
    </div>
   </section>
   <section className="home-trust-band"><div className="container"><div><I.ShieldCheck/><span><b>جستجوی دقیق</b><small>نام، کد OEM و خودرو</small></span></div><div><I.GitCompare/><span><b>مقایسه هوشمند</b><small>قیمت و زمان تحویل</small></span></div><div><I.Handshake/><span><b>شبکه تأمین</b><small>ارتباط با فروشندگان</small></span></div></div></section>
  </>;
 }
 function Stat({n,t}){return <div className="stat"><b>{n}</b><span>{t}</span></div>};function SectionHead({eyebrow,title,action,onClick}){return <div className="section-head"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div><button onClick={onClick}>{action}<I.ArrowLeft/></button></div>}
+
+function scrollHomeRail(id,direction){const rail=document.getElementById(id);if(rail)rail.scrollBy({left:direction*rail.clientWidth*.78,behavior:'smooth'});}
 
 function partImage(category='') {
  return '/images/vehicles/part-placeholder.svg';
