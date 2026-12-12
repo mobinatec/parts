@@ -397,7 +397,7 @@ async def save_scraper_stores(data: dict, user=Depends(require_roles(*ADMIN)), d
         max_pages = int(data.get("max_pages") or STORE_DEFAULT_MAX_PAGES)
     except (TypeError, ValueError):
         raise HTTPException(422, "بازه زمانی و تعداد صفحات باید عددی باشند.")
-    if interval < 15 or interval > 43200: raise HTTPException(422, "فاصله خزش باید بین ۱۵ دقیقه تا ۳۰ روز باشد.")
+    if interval < 1 or interval > 43200: raise HTTPException(422, "فاصله خزش باید بین ۱ دقیقه تا ۳۰ روز باشد.")
     if max_pages < 1 or max_pages > 2000: raise HTTPException(422, "حداکثر صفحات خزش باید بین ۱ تا ۲۰۰۰ باشد.")
     stores = config.get("stores", [])
     existing = next((x for x in stores if x.get("name","").casefold() == name.casefold() or (url and x.get("url") == url)), None)
@@ -446,7 +446,7 @@ async def market_store_scheduler():
                 for store in stores:
                     if not store.get("enabled", True):
                         continue
-                    interval = max(15, min(43200, int(store.get("interval_minutes") or STORE_DEFAULT_INTERVAL_MINUTES)))
+                    interval = max(1, min(43200, int(store.get("interval_minutes") or STORE_DEFAULT_INTERVAL_MINUTES)))
                     last = store.get("last_crawl_at")
                     due = True
                     if last:
