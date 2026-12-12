@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import uuid
 import os
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func
@@ -81,6 +82,25 @@ async def update_order(order_id:int,payload:dict,user=admin,db:AsyncSession=Depe
         db.add(OrderTrackingEvent(order_id=o.id,status=o.status,title=title,description=str(payload.get('note') or '')[:1000],carrier=o.shipping_carrier,tracking_code=o.tracking_code))
     await db.commit()
     return {'success':True,'id':o.id,'status':o.status,'payment_status':o.payment_status,'tracking_code':o.tracking_code}
+
+@router.post('/orders/{order_id}/manual-payment')
+async def confirm_manual_payment(order_id:int,payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
+    o=await db.get(Order,order_id)
+    if not o: raise HTTPException(404,'سفارش پیدا نشد')
+    if o.payment_status=='PAID': raise HTTPException(409,'این سفارش قبلاً تسویه شده است')
+    if o.status=='CANCELLED': raise HTTPException(409,'سفارش لغوشده قابل تسویه نیست')
+    method=str(payload.get('method') or '').upper()
+    if method not in {'CASH_ON_DELIVERY','BANK_TRANSFER'}: raise HTTPException(422,'روش دریافت وجه معتبر نیست')
+    reference=str(payload.get('reference') or '').strip()[:100]
+    if method=='BANK_TRANSFER' and not reference: raise HTTPException(422,'شماره پیگیری یا مرجع واریز الزامی است')
+    note=str(payload.get('note') or '')[:1000]
+    tx=PaymentTransaction(order_id=o.id,user_id=o.user_id,gateway=method,authority='MANUAL-'+uuid.uuid4().hex,ref_id=reference,amount=o.total,status='PAID',message=note or ('وصول وجه هنگام تحویل' if method=='CASH_ON_DELIVERY' else 'واریز بانکی توسط مدیر تطبیق شد'),verified_at=datetime.utcnow())
+    o.payment_status='PAID'
+    if o.status=='PENDING': o.status='CONFIRMED'
+    db.add(tx)
+    db.add(OrderTrackingEvent(order_id=o.id,status=o.status,title='وصول وجه تأیید شد',description=tx.message))
+    await db.commit()
+    return {'success':True,'order_id':o.id,'payment_status':o.payment_status,'transaction_id':tx.id}
 
 @router.get('/payments')
 async def payments(user=admin,db:AsyncSession=Depends(get_db)):
