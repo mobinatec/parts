@@ -1,3 +1,4 @@
+import asyncio
 import ipaddress
 import json
 import re
@@ -12,7 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.deps import require_roles
 from ..core.rate_limit import check_limit
 from ..db import get_db
-from ..models import MarketPrice, MarketPriceHistory, MissingPartRequest, Part
+from ..models import MarketPrice, MarketPriceHistory, MissingPartRequest, Part, PluginConfiguration
+from ..db import SessionLocal
+from ..integrations import encrypt_config, decrypt_config
 
 router = APIRouter(prefix="/market", tags=["Market intelligence"])
 ADMIN = ("ADMIN", "SUPER_ADMIN")
@@ -103,6 +106,141 @@ async def _fetch_price(url: str):
 
 def _price_out(row, part=None):
     return {"id": row.id, "part_id": row.part_id, "part_name": part.name if part else "", "part_oem": part.oem if part else "", "our_price": float(part.price or 0) if part else None, "store_name": row.store_name, "url": row.url, "title": row.title, "competitor_price": float(row.competitor_price) if row.competitor_price is not None else None, "currency": row.currency, "availability": row.availability, "verified": row.verified, "status": row.status, "checked_at": row.checked_at.isoformat() if row.checked_at else None}
+
+
+SEARCH_PLUGIN = "market_search"
+SEARCH_DEFAULT_INTERVAL_HOURS = 12
+
+async def _search_settings(db):
+    row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == SEARCH_PLUGIN))
+    config = decrypt_config(row.encrypted_config) if row else {}
+    return row, config
+
+def _search_status(row, config):
+    return {"enabled": bool(row.enabled) if row else False, "configured": bool(config.get("api_key")), "masked_key": ("••••••" + config["api_key"][-4:]) if config.get("api_key") else "", "interval_hours": int(config.get("interval_hours") or SEARCH_DEFAULT_INTERVAL_HOURS), "last_search_at": config.get("last_search_at")}
+
+@router.get("/admin/search/config")
+async def get_search_config(user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
+    row, config = await _search_settings(db)
+    return _search_status(row, config)
+
+@router.put("/admin/search/config")
+async def save_search_config(data: dict, user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
+    row, config = await _search_settings(db)
+    key = str(data.get("api_key") or "").strip()
+    if key:
+        if len(key) < 12 or len(key) > 300:
+            raise HTTPException(422, "کلید جست‌وجو معتبر نیست.")
+        config["api_key"] = key
+    interval = int(data.get("interval_hours") or config.get("interval_hours") or SEARCH_DEFAULT_INTERVAL_HOURS)
+    if interval not in {6, 12, 24}:
+        raise HTTPException(422, "بازه پایش باید ۶، ۱۲ یا ۲۴ ساعت باشد.")
+    config["interval_hours"] = interval
+    enabled = bool(data.get("enabled", row.enabled if row else False))
+    if enabled and not config.get("api_key"):
+        raise HTTPException(422, "برای فعال‌سازی جست‌وجوی خودکار، کلید API سرویس جست‌وجو را وارد کنید.")
+    if row:
+        row.encrypted_config = encrypt_config(config)
+        row.enabled = enabled
+        row.updated_by = user.id
+    else:
+        row = PluginConfiguration(name=SEARCH_PLUGIN, encrypted_config=encrypt_config(config), enabled=enabled, updated_by=user.id)
+        db.add(row)
+    await db.commit()
+    return _search_status(row, config)
+
+def _matches_part(part, title):
+    normalized = re.sub(r"[^\w\u0600-\u06FF]+", " ", (title or "").lower())
+    if part.oem and len(part.oem.strip()) >= 4:
+        return part.oem.strip().lower() in normalized
+    tokens = [x for x in re.sub(r"[^\w\u0600-\u06FF]+", " ", (part.name or "").lower()).split() if len(x) > 2 and x not in {"برای", "مناسب", "اصلی", "قطعه"}]
+    if not tokens:
+        return False
+    return sum(1 for token in set(tokens) if token in normalized) >= min(2, len(set(tokens)))
+
+async def _tavily_search(client, api_key, query):
+    response = await client.post("https://api.tavily.com/search", json={"api_key": api_key, "query": query, "search_depth": "basic", "topic": "general", "max_results": 6, "include_answer": False})
+    response.raise_for_status()
+    payload = response.json()
+    return payload.get("results") or []
+
+async def run_automatic_market_search(db: AsyncSession):
+    row, config = await _search_settings(db)
+    if not row or not row.enabled or not config.get("api_key"):
+        return {"searched_parts": 0, "added_sources": 0, "refreshed_sources": 0, "skipped": "جست‌وجوی خودکار فعال یا پیکربندی نشده است."}
+    parts = (await db.scalars(select(Part).where(Part.active == True).order_by(Part.id).limit(80))).all()
+    added = 0
+    async with httpx.AsyncClient(timeout=httpx.Timeout(20.0), follow_redirects=False, headers={"User-Agent": "StatourMarketSearch/1.0"}) as client:
+        for part in parts:
+            query = f"{part.oem} {part.name} قیمت خرید فروشگاه لوازم یدکی" if part.oem else f"{part.name} قیمت فروش قطعه خودرو"
+            try:
+                results = await _tavily_search(client, config["api_key"], query)
+            except (httpx.HTTPError, ValueError):
+                continue
+            for result in results[:6]:
+                url = str(result.get("url") or "").strip()
+                title = str(result.get("title") or "").strip()
+                if not url or not _matches_part(part, title):
+                    continue
+                try:
+                    safe_url = _safe_public_url(url)
+                except HTTPException:
+                    continue
+                existing = await db.scalar(select(MarketPrice).where(MarketPrice.url == safe_url, MarketPrice.part_id == part.id))
+                if existing:
+                    continue
+                host = (urlparse(safe_url).hostname or "فروشگاه").lower()
+                store = host.removeprefix("www.")[:180]
+                record = MarketPrice(part_id=part.id, store_name=store, url=safe_url, title=title[:300], status="PENDING")
+                db.add(record)
+                await db.flush()
+                try:
+                    extracted = await _fetch_price(safe_url)
+                    record.title = extracted["title"] or title[:300]
+                    record.competitor_price = extracted["price"]
+                    record.currency = extracted["currency"]
+                    record.availability = extracted["availability"]
+                    record.verified = bool(extracted["verified"] and extracted["price"] is not None)
+                    record.status = "VERIFIED" if record.verified else ("UNVERIFIED" if record.competitor_price is not None else "NO_PRICE")
+                    record.checked_at = datetime.utcnow()
+                    db.add(MarketPriceHistory(source_id=record.id, price=record.competitor_price, currency=record.currency, status=record.status))
+                    added += 1
+                except HTTPException:
+                    record.status = "SEARCH_RESULT"
+                    record.checked_at = datetime.utcnow()
+                    added += 1
+                await db.commit()
+    config["last_search_at"] = datetime.utcnow().isoformat()
+    row.encrypted_config = encrypt_config(config)
+    await db.commit()
+    return {"searched_parts": len(parts), "added_sources": added, "refreshed_sources": 0, "last_search_at": config["last_search_at"]}
+
+async def market_search_scheduler():
+    while True:
+        try:
+            async with SessionLocal() as db:
+                row, config = await _search_settings(db)
+                if row and row.enabled and config.get("api_key"):
+                    interval = max(6, min(24, int(config.get("interval_hours") or SEARCH_DEFAULT_INTERVAL_HOURS)))
+                    last = config.get("last_search_at")
+                    due = True
+                    if last:
+                        try:
+                            due = (datetime.utcnow() - datetime.fromisoformat(last)).total_seconds() >= interval * 3600
+                        except ValueError:
+                            due = True
+                    if due:
+                        await run_automatic_market_search(db)
+        except Exception:
+            pass
+        await asyncio.sleep(900)
+
+@router.post("/admin/search/run")
+async def run_market_search_now(user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
+    result = await run_automatic_market_search(db)
+    if result.get("skipped"):
+        raise HTTPException(409, result["skipped"])
+    return result
 
 @router.post("/missing")
 async def create_missing(data: dict, request: Request, db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
