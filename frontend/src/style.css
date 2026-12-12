@@ -2284,3 +2284,26 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .support-customer-page .ticket-thread{flex:1;max-height:440px}
 @media(max-width:850px){.contact-hero-inner{grid-template-columns:1fr}.contact-hero-art{display:none}.contact-form-layout{grid-template-columns:1fr}.contact-form-intro{padding:12px 4px}.support-desk-layout{grid-template-columns:1fr}.support-desk-list{border-left:0;border-bottom:1px solid #e7edf4;max-height:300px}.support-customer-layout{grid-template-columns:1fr}}
 @media(max-width:600px){.contact-hero{padding:42px 0 60px}.contact-hero h1{font-size:27px}.contact-hero p{font-size:13px}.contact-benefits{grid-template-columns:1fr;gap:9px}.contact-benefits article{display:grid;grid-template-columns:42px 1fr;gap:0 12px;padding:13px}.contact-benefits article>span{grid-row:span 2;margin:0}.contact-benefits p{margin:2px 0 0}.contact-form-card{padding:16px;border-radius:16px}.contact-fields{grid-template-columns:1fr}.contact-field-wide{grid-column:auto}.contact-form-heading{align-items:flex-start}.contact-form-heading>span{font-size:8px}.contact-info-line{flex-wrap:wrap}.contact-info-line b{width:100%;margin-right:26px;text-align:right}.footer-phone-card{width:100%;justify-content:space-between}.footer-phone-card b{font-size:20px}.support-desk-kpis{grid-template-columns:1fr 1fr}.support-desk-toolbar{align-items:flex-start;flex-direction:column}.ticket-controls{grid-template-columns:1fr}.support-desk-detail{padding:12px}.ticket-detail-head{flex-direction:column}.ticket-thread article{max-width:100%}.support-ticket-list>button{align-items:flex-start;flex-direction:column}}
+
+
+/* Keep phone digits in a stable left-to-right run inside RTL contact layouts. */
+.contact-call-primary b,
+.contact-call-primary bdi,
+.footer-phone-card b,
+.footer-phone-card bdi{
+ direction:ltr;
+ unicode-bidi:isolate;
+ display:inline-block;
+ white-space:nowrap;
+ text-align:left;
+ font-variant-numeric:tabular-nums;
+ letter-spacing:0;
+}
+.footer-phone-card>span:nth-child(2){min-width:0}
+@media(max-width:600px){
+ .contact-call-primary{min-width:0;max-width:100%;gap:10px;padding:12px 15px}
+ .contact-call-primary>span{min-width:0}
+ .contact-call-primary b,.footer-phone-card b{font-size:clamp(17px,5vw,20px)}
+ .footer-phone-card{direction:rtl;justify-content:flex-start;gap:10px}
+ .footer-phone-card>span:nth-child(2){flex:1}
+}
