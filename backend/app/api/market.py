@@ -5,7 +5,7 @@ import re
 import socket
 from datetime import datetime
 from html import unescape
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin, urldefrag
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
@@ -76,8 +76,8 @@ def _extract(html: str, final_url: str):
                     if isinstance(image, list): image = image[0] if image else ""
                     description = re.sub(r"\\s+", " ", str(product.get("description") or "")).strip()
                     sku = product.get("sku") or product.get("mpn") or product.get("gtin13") or ""
-                    if price is not None:
-                        return {"title": str(name)[:300], "description": description[:4000], "brand": str(brand)[:180], "sku": str(sku)[:120], "image_url": str(image)[:1200], "price": float(str(price).replace(",", "")), "currency": str(currency)[:12], "availability": availability[:40], "verified": True}
+                    if price is not None or availability:
+                        return {"title": str(name)[:300], "description": description[:4000], "brand": str(brand)[:180], "sku": str(sku)[:120], "image_url": str(image)[:1200], "price": float(str(price).replace(",", "")) if price is not None else None, "currency": str(currency)[:12], "availability": availability[:40], "verified": True}
         except (ValueError, TypeError, AttributeError):
             continue
     title = re.search(r'<title[^>]*>(.*?)</title>', html, re.I | re.S)
@@ -274,6 +274,103 @@ async def run_market_search_now(user=Depends(require_roles(*ADMIN)), db: AsyncSe
 
 STORE_PLUGIN = "market_stores"
 STORE_RUN_LOCK = asyncio.Lock()
+STORE_DEFAULT_INTERVAL_MINUTES = 360
+STORE_DEFAULT_MAX_PAGES = 120
+
+def _store_public_url(value: str) -> str:
+    raw = (value or "").strip()
+    if raw and "://" not in raw:
+        raw = "https://" + raw
+    return _safe_public_url(raw)
+
+async def _fetch_store_page(client, url):
+    safe = _safe_public_url(url)
+    response = await client.get(safe)
+    if response.status_code in (301, 302, 303, 307, 308):
+        return None, []
+    if response.status_code >= 400 or "text/html" not in response.headers.get("content-type", "").lower() or len(response.content) > 2_000_000:
+        return None, []
+    html = response.text[:2_000_000]
+    links = []
+    for raw in re.findall(r'''href\s*=\s*["']([^"'#]+)["']''', html, re.I):
+        candidate = urldefrag(urljoin(safe, unescape(raw)))[0]
+        try:
+            parsed = urlparse(candidate)
+            if parsed.scheme != "https" or parsed.hostname != urlparse(safe).hostname:
+                continue
+            links.append(_safe_public_url(candidate))
+        except (HTTPException, ValueError):
+            continue
+        if len(links) >= 300:
+            break
+    return (safe, html), links
+
+async def _crawl_store(db, store, search_config):
+    root = str(store.get("url") or "").strip()
+    if not root:
+        if not search_config.get("api_key"):
+            raise HTTPException(409, "برای یافتن سایت با نام فروشگاه، ابتدا کلید Tavily را تنظیم کنید؛ یا نشانی سایت را وارد کنید.")
+        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0), follow_redirects=False, headers={"User-Agent":"StatourStoreCrawler/1.0"}) as search_client:
+            results = await _tavily_search(search_client, search_config["api_key"], f"{store['name']} وب‌سایت رسمی فروشگاه قطعات خودرو")
+        root = next((str(x.get("url") or "") for x in results if str(x.get("url") or "").startswith("https://")), "")
+        if not root:
+            raise HTTPException(422, "نشانی سایت فروشگاه از روی نام پیدا نشد؛ URL را مستقیماً وارد کنید.")
+    root = _store_public_url(root)
+    host = (urlparse(root).hostname or "").lower().removeprefix("www.")
+    max_pages = max(1, min(2000, int(store.get("max_pages") or STORE_DEFAULT_MAX_PAGES)))
+    queue, seen = [root], set()
+    added = refreshed = matched = crawled = 0
+    parts = (await db.scalars(select(Part).where(Part.active == True).order_by(Part.id))).all()
+    async with httpx.AsyncClient(timeout=httpx.Timeout(18.0), follow_redirects=False, headers={"User-Agent":"StatourStoreCrawler/1.0 (+https://parts.mobinatec.ir)"}) as client:
+        while queue and crawled < max_pages:
+            url = queue.pop(0)
+            if url in seen:
+                continue
+            seen.add(url)
+            try:
+                page, links = await _fetch_store_page(client, url)
+            except (HTTPException, httpx.HTTPError, ValueError):
+                continue
+            if not page:
+                continue
+            final_url, html = page
+            crawled += 1
+            for link in links:
+                if (urlparse(link).hostname or "").lower().removeprefix("www.") == host and link not in seen and len(queue) < max_pages * 4:
+                    queue.append(link)
+            extracted = _extract(html, final_url)
+            title = str(extracted.get("title") or "").strip()
+            if not title or (extracted.get("price") is None and not extracted.get("availability")):
+                continue
+            part = next((p for p in parts if _matches_part(p, title) or (p.oem and p.oem.casefold() in title.casefold())), None)
+            if not part:
+                continue
+            record = await db.scalar(select(MarketPrice).where(MarketPrice.part_id == part.id, MarketPrice.url == final_url))
+            is_new = record is None
+            if is_new:
+                record = MarketPrice(part_id=part.id, store_name=store["name"], url=final_url, status="PENDING")
+                db.add(record)
+                await db.flush()
+            record.store_name = store["name"]
+            record.title = title[:300]
+            record.description = extracted.get("description", "")
+            record.brand = extracted.get("brand", "")
+            record.sku = extracted.get("sku", "")
+            record.image_url = extracted.get("image_url", "")
+            record.competitor_price = extracted.get("price")
+            record.currency = extracted.get("currency", "")
+            record.availability = extracted.get("availability", "")
+            record.verified = bool(extracted.get("verified") and extracted.get("price") is not None)
+            record.status = "VERIFIED" if record.verified else ("UNVERIFIED" if record.competitor_price is not None else "STOCK_ONLY")
+            record.checked_at = datetime.utcnow()
+            db.add(MarketPriceHistory(source_id=record.id, price=record.competitor_price, currency=record.currency, status=record.status))
+            await db.commit()
+            matched += 1
+            if is_new: added += 1
+            else: refreshed += 1
+    store["url"] = root
+    store["last_crawl_at"] = datetime.utcnow().isoformat()
+    return {"store":store["name"],"crawled_pages":crawled,"matched_products":matched,"added_sources":added,"refreshed_sources":refreshed}
 
 async def _store_settings(db):
     row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == STORE_PLUGIN))
@@ -291,15 +388,24 @@ async def save_scraper_stores(data: dict, user=Depends(require_roles(*ADMIN)), d
     raw_url = str(data.get("url") or "").strip()
     url = ""
     if raw_url:
-        parsed = urlparse(_safe_public_url(raw_url))
+        parsed = urlparse(_store_public_url(raw_url))
         url = f"https://{parsed.hostname}/"
         if not name: name = (parsed.hostname or "").removeprefix("www.")[:180]
     if len(name) < 2: raise HTTPException(422, "نام فروشگاه یا نشانی سایت را وارد کنید.")
+    try:
+        interval = int(data.get("interval_minutes") or STORE_DEFAULT_INTERVAL_MINUTES)
+        max_pages = int(data.get("max_pages") or STORE_DEFAULT_MAX_PAGES)
+    except (TypeError, ValueError):
+        raise HTTPException(422, "بازه زمانی و تعداد صفحات باید عددی باشند.")
+    if interval < 1 or interval > 43200: raise HTTPException(422, "فاصله خزش باید بین ۱ دقیقه تا ۳۰ روز باشد.")
+    if max_pages < 1 or max_pages > 2000: raise HTTPException(422, "حداکثر صفحات خزش باید بین ۱ تا ۲۰۰۰ باشد.")
     stores = config.get("stores", [])
     existing = next((x for x in stores if x.get("name","").casefold() == name.casefold() or (url and x.get("url") == url)), None)
-    if existing: existing.update({"name": name, "url": url or existing.get("url", "")})
-    else: stores.append({"id": max([int(x.get("id",0)) for x in stores] or [0]) + 1, "name": name, "url": url})
-    config["stores"] = stores[:50]
+    if existing:
+        existing.update({"name": name, "url": url or existing.get("url", ""), "interval_minutes": interval, "max_pages": max_pages, "enabled": bool(data.get("enabled", existing.get("enabled", True)))})
+    else:
+        stores.append({"id": max([int(x.get("id",0)) for x in stores] or [0]) + 1, "name": name, "url": url, "interval_minutes": interval, "max_pages": max_pages, "enabled": bool(data.get("enabled", True)), "last_crawl_at": None})
+    config["stores"] = stores
     if row:
         row.encrypted_config = encrypt_config(config); row.updated_by = user.id
     else:
@@ -320,42 +426,51 @@ async def delete_scraper_store(store_id: int, user=Depends(require_roles(*ADMIN)
 @router.post("/admin/stores/{store_id}/scrape")
 async def scrape_store(store_id: int, user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
     async with STORE_RUN_LOCK:
-        _, store_config = await _store_settings(db)
+        store_row, store_config = await _store_settings(db)
         store = next((x for x in store_config.get("stores", []) if int(x.get("id",0)) == store_id), None)
         if not store: raise HTTPException(404, "فروشگاه پیدا نشد.")
         _, search_config = await _search_settings(db)
-        if not search_config.get("api_key"): raise HTTPException(409, "ابتدا کلید Tavily را در بخش جست‌وجوی خودکار ثبت کنید.")
-        parts = (await db.scalars(select(Part).where(Part.active == True).order_by(Part.id).limit(30))).all()
-        added = refreshed = 0
-        domain = urlparse(store.get("url") or "").hostname or ""
-        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0), follow_redirects=False, headers={"User-Agent":"StatourStoreScraper/1.0"}) as client:
-            for part in parts:
-                query = f"{('site:'+domain+' ') if domain else ''}{store['name']} {part.oem or ''} {part.name} قیمت مشخصات محصول"
-                try: results = await _tavily_search(client, search_config["api_key"], query)
-                except (httpx.HTTPError, ValueError): continue
-                for item in results[:6]:
-                    url = str(item.get("url") or "").strip(); title = str(item.get("title") or "").strip()
-                    if not url or not _matches_part(part, title): continue
-                    try: safe_url = _safe_public_url(url)
-                    except HTTPException: continue
-                    if domain and (urlparse(safe_url).hostname or "").lower().removeprefix("www.") != domain.lower().removeprefix("www."): continue
-                    record = await db.scalar(select(MarketPrice).where(MarketPrice.part_id == part.id, MarketPrice.url == safe_url))
-                    is_new = record is None
-                    if is_new: record = MarketPrice(part_id=part.id, store_name=store["name"], url=safe_url, title=title[:300], status="PENDING"); db.add(record); await db.flush()
-                    try:
-                        data = await _fetch_price(safe_url)
-                        record.title = data["title"] or title[:300]; record.description = data.get("description","")
-                        record.brand = data.get("brand",""); record.sku = data.get("sku",""); record.image_url = data.get("image_url","")
-                        record.competitor_price = data["price"]; record.currency = data["currency"]; record.availability = data["availability"]
-                        record.verified = bool(data["verified"] and data["price"] is not None)
-                        record.status = "VERIFIED" if record.verified else ("UNVERIFIED" if record.competitor_price is not None else "NO_PRICE")
-                        record.checked_at = datetime.utcnow()
-                        db.add(MarketPriceHistory(source_id=record.id, price=record.competitor_price, currency=record.currency, status=record.status))
-                    except HTTPException: record.status = "SEARCH_RESULT"; record.checked_at = datetime.utcnow()
-                    if is_new: added += 1
-                    else: refreshed += 1
+        result = await _crawl_store(db, store, search_config)
+        store_row.encrypted_config = encrypt_config(store_config)
+        store_row.updated_by = user.id
+        await db.commit()
+        return result
+
+async def market_store_scheduler():
+    while True:
+        try:
+            async with SessionLocal() as db:
+                row, config = await _store_settings(db)
+                stores = config.get("stores", []) if row else []
+                changed = False
+                for store in stores:
+                    if not store.get("enabled", True):
+                        continue
+                    interval = max(1, min(43200, int(store.get("interval_minutes") or STORE_DEFAULT_INTERVAL_MINUTES)))
+                    last = store.get("last_crawl_at")
+                    due = True
+                    if last:
+                        try:
+                            due = (datetime.utcnow() - datetime.fromisoformat(last)).total_seconds() >= interval * 60
+                        except ValueError:
+                            due = True
+                    if not due:
+                        continue
+                    async with STORE_RUN_LOCK:
+                        try:
+                            _, search_config = await _search_settings(db)
+                            await _crawl_store(db, store, search_config)
+                            changed = True
+                        except Exception:
+                            store["last_error_at"] = datetime.utcnow().isoformat()
+                            changed = True
                     await db.commit()
-        return {"store":store["name"],"searched_parts":len(parts),"added_sources":added,"refreshed_sources":refreshed}
+                if changed and row:
+                    row.encrypted_config = encrypt_config(config)
+                    await db.commit()
+        except Exception:
+            pass
+        await asyncio.sleep(60)
 
 @router.post("/missing")
 async def create_missing(data: dict, request: Request, db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
