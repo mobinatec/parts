@@ -362,6 +362,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
     <div className="home-reference-copy">
      <h1>قطعه درست،<br/>برای خودروی شما<br/><em>هوشمندانه پیدا کن</em></h1>
      <p>{texts['home.hero.subtitle']||'جستجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
+     <button type="button" className="home-store-cta" onClick={()=>go('catalog')}><I.ShoppingBag/> ورود به فروشگاه استاتور <I.ArrowLeft/></button>
      <form className="home-reference-search" onSubmit={e=>{e.preventDefault();go('catalog')}}>
       <input value={q} onChange={e=>setQ(e.target.value)} placeholder="نام قطعه، کد OEM یا مدل خودرو..." aria-label="جستجوی قطعه، کد OEM یا مدل خودرو"/>
       <button type="submit" aria-label="جستجو"><I.Search/></button>
