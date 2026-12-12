@@ -2491,3 +2491,70 @@ body{background:#F3F1EC;color:#263640}
 .product-body code,.product-brand span{background:#EEECE6;color:#344B5A}
 .chips button.selected{background:#344B5A;border-color:#344B5A}
 .footer-phone-icon{background:#B97842}
+
+
+/* Final Statour design system pass: restrained industrial palette and calmer hierarchy. */
+:root{
+  --ink:#28363B;--muted:#697477;--line:#DDD9D0;--brand:#40575D;--brand2:#293E44;
+  --soft:#EAE7DF;--card:#FAF9F6;--green:#47745D;--shadow:0 12px 32px rgba(40,54,59,.075);
+  color:#28363B;background:#F2F0EA
+}
+body,.app{background:#F2F0EA;color:#28363B}
+.header{background:rgba(250,249,246,.96);border-bottom-color:#DDD9D0}
+.brand-mark{background:#40575D;box-shadow:0 5px 14px rgba(41,62,68,.16)}
+.nav nav button{color:#59676B}
+.nav nav button:hover,.nav nav button.active{background:#EAE7DF;color:#293E44}
+.nav-search input{background:#F0EEE8;border-color:transparent}
+.login,.primary{background:#40575D;box-shadow:0 5px 14px rgba(41,62,68,.13)}
+.login:hover,.primary:hover{background:#293E44}
+.icon-btn,.user-btn,.product-card,.supplier-card,.dash-card,.table-card,.role-layout aside,.role-content{border-color:#DDD9D0}
+.section.soft,.activity span,.chat-body{background:#EAE7DF}
+.product-image{background:linear-gradient(145deg,#EAE7DF,#F7F5F0);color:#7C898A}
+.product-body code,.product-brand span,.avatar.customer,.profile-avatar.customer,.role-icon.customer{background:#EAE7DF;color:#40575D}
+.chips button.selected{background:#40575D;border-color:#40575D}
+.section-head button,.notification-list button{color:#40575D}
+.home-reference-hero{background:#293E44;min-height:470px}
+.home-reference-hero:before{background:linear-gradient(90deg,rgba(31,48,53,.96) 0%,rgba(38,57,62,.88) 45%,rgba(38,57,62,.18) 100%),url('/images/vehicles/hero-car.jpg') center right/cover no-repeat}
+.home-reference-hero:after{background:linear-gradient(0deg,rgba(31,48,53,.25),transparent)}
+.home-reference-inner{min-height:470px;padding-top:38px;padding-bottom:38px}
+.home-reference-copy{width:min(590px,62%)}
+.home-reference-copy .eyebrow{color:#CBA17F;letter-spacing:1px}
+.home-reference-copy h1{font-size:clamp(32px,3.35vw,43px)!important;line-height:1.55;font-weight:760;letter-spacing:-.6px;margin:10px 0 12px}
+.home-reference-copy h1 em{color:#D2A27A}
+.home-reference-copy>p{font-size:15px;color:#E0E2DD;line-height:2;margin-bottom:18px}
+.home-reference-search{min-height:64px;max-width:640px;border:1px solid rgba(255,255,255,.32);border-radius:16px;padding:6px;box-shadow:0 8px 22px rgba(0,0,0,.13)}
+.home-reference-search input{height:50px;font-size:14px;color:#28363B}
+.home-reference-search button{width:50px;height:50px;flex-basis:50px;border-radius:12px;background:#A96F49}
+.home-reference-shortcuts{gap:8px;margin-top:15px}
+.home-reference-shortcuts button{min-height:40px;padding:7px 13px;border-color:rgba(222,218,207,.32);border-radius:10px;background:rgba(38,59,64,.55);font-size:11px;font-weight:650}
+.home-reference-shortcuts button svg{color:#D2A27A}
+.home-reference-shortcuts button:hover{background:rgba(169,111,73,.2);border-color:#C99B77}
+.home-photo-banner{border:1px solid #B9825D;background:linear-gradient(100deg,#A96F49 0%,#6E5A4B 25%,#344B50 55%,#293E44 100%);box-shadow:0 9px 24px rgba(40,54,59,.09)}
+.home-photo-banner-copy b{color:#E2B894}
+.home-photo-banner-icon{background:rgba(255,255,255,.12)}
+.home-photo-banner-cta{color:#293E44}
+.home-request-banner{border-color:#DDD9D0;background:#FAF9F6;box-shadow:0 6px 18px rgba(40,54,59,.05)}
+.home-request-icon{background:#EAE7DF;color:#A96F49}
+.home-request-banner>svg{color:#A96F49}
+.home-section-heading h2,.home-special-heading{color:#293E44}
+.home-section-heading>button{color:#A96F49}
+.home-category-tile{border-color:#DDD9D0;background:#FAF9F6;color:#293E44;box-shadow:0 4px 14px rgba(40,54,59,.04)}
+.home-category-tile>span{background:#F0E7DE;color:#A96F49}
+.home-special-card{border-color:#DDD9D0;box-shadow:0 5px 16px rgba(40,54,59,.05)}
+.home-special-heading>span{background:#D8D2C7}
+.home-special-heading svg{color:#A96F49;fill:#A96F49}
+.footer-phone-icon{background:#A96F49}
+@media(max-width:760px){
+ .home-reference-hero{min-height:0}
+ .home-reference-hero:before{background:linear-gradient(180deg,rgba(38,59,64,.05) 0%,rgba(38,59,64,.48) 28%,#293E44 100%),url('/images/vehicles/hero-car.jpg') 61% top/auto 330px no-repeat,#293E44}
+ .home-reference-inner{min-height:0;padding-top:250px;padding-bottom:22px}
+ .home-reference-copy{width:100%}
+ .home-reference-copy h1{font-size:clamp(27px,6.2vw,34px)!important;line-height:1.55;margin:0 0 8px;font-weight:760}
+ .home-reference-copy>p{font-size:12px;line-height:1.9;margin:0 0 10px}
+ .home-reference-search{min-height:58px;border-radius:14px;padding:5px;margin:13px 0 10px}
+ .home-reference-search input{height:46px;font-size:12px}
+ .home-reference-search button{width:46px;height:46px;min-width:46px;flex-basis:46px;border-radius:11px}
+ .home-reference-shortcuts{gap:7px;margin-top:12px}
+ .home-reference-shortcuts button{min-height:36px;padding:6px 10px;font-size:10px}
+}
+@media(max-width:380px){.home-reference-copy h1{font-size:26px!important}}
