@@ -2307,3 +2307,48 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .footer-phone-card{direction:rtl;justify-content:flex-start;gap:10px}
  .footer-phone-card>span:nth-child(2){flex:1}
 }
+
+
+/* Mobile contact number containment: keep the complete number inside its card. */
+@media (max-width: 600px) {
+  .contact-hero-inner,
+  .contact-hero-inner > div,
+  .contact-hero-actions,
+  .contact-call-primary,
+  .contact-call-primary > span,
+  .footer-brand-col,
+  .footer-phone-card,
+  .footer-phone-card > span {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .contact-call-primary {
+    width: fit-content;
+    padding-inline: 12px;
+    gap: 8px;
+  }
+
+  .contact-call-primary b,
+  .contact-call-primary bdi,
+  .footer-phone-card b,
+  .footer-phone-card bdi {
+    font-size: clamp(13px, 4vw, 17px);
+    letter-spacing: 0;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  .footer-phone-card {
+    box-sizing: border-box;
+    overflow: hidden;
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .footer-phone-card > span:nth-child(2) {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+}
