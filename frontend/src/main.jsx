@@ -429,27 +429,35 @@ const PartArtwork = ({ type }) => {
   return <svg viewBox="0 0 120 100" aria-hidden="true" {...common}><path d="M60 9 69 17l13-2 5 13 12 6-4 13 6 12-11 8-2 14-14 1-14 9-10-10-14 1-4-13-12-7 5-13-6-12 11-8 2-14 14-1z"/><circle cx="60" cy="52" r="17"/><circle cx="60" cy="52" r="6"/></svg>;
 };
 return <>
-<section className="hero hero-new">
- <div className="container hero-grid">
-  <div className="hero-copy">
+<section className="hero hero-new home-reference-hero">
+ <div className="container home-reference-inner">
+  <div className="home-reference-copy">
    <span className="eyebrow">SMART AUTOMOTIVE SOURCING</span>
-   <h1>{texts['home.hero.title']||<>قطعه مناسب خودرویتان را<br/><em>هوشمندانه</em> پیدا کنید.</>}</h1>
-   <p>{texts['home.hero.subtitle']||'جستجوی قطعات بر اساس نام، کد OEM و برند؛ ارتباط مستقیم با شبکه تأمین‌کنندگان قطعات خودرو.'}</p>
-   <div className="hero-search">
-    <I.Search/>
-    <input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go('catalog')} placeholder="نام قطعه یا کد OEM را وارد کنید..."/>
-    <button onClick={()=>go('catalog')}>جستجوی قطعه</button>
+   <h1>قطعه درست،<br/>برای خودروی شما<br/><em>هوشمندانه پیدا کن</em></h1>
+   <p>{texts['home.hero.subtitle']||'جست‌وجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
+   <form className="home-reference-search" onSubmit={e=>{e.preventDefault();go('catalog')}}>
+    <input value={q} onChange={e=>setQ(e.target.value)} placeholder="نام قطعه، کد OEM یا مدل خودرو..." aria-label="جستجوی قطعه، کد OEM یا مدل خودرو"/>
+    <button type="submit" aria-label="جستجو"><I.Search/></button>
+   </form>
+   <div className="home-reference-shortcuts">
+    <button type="button" onClick={()=>go('catalog')}><I.ShieldCheck/> جستجو با کد OEM</button>
+    <button type="button" onClick={()=>go('catalog')}><I.CarFront/> تطبیق با خودرو</button>
+    <button type="button" onClick={()=>go('suppliers')}><I.Handshake/> تأمین‌کنندگان معتبر</button>
    </div>
-   <div className="trust-row">
-    <span><I.ShieldCheck/> اطلاعات قابل بررسی</span>
-    <span><I.BadgeCheck/> جستجوی کد OEM</span>
-    <span><I.MessageCircle/> ارتباط با تأمین‌کننده</span>
-   </div>
-  </div>
-  <div className="hero-visual hero-photo">
-   <div className="hero-photo-caption"><span>استاتور</span><b>تأمین هوشمند قطعات خودرو</b><button type="button" className="photo-hero-cta" onClick={()=>document.getElementById('home-photo-finder')?.scrollIntoView({behavior:'smooth',block:'start'})}><I.Camera/><span><strong>یافتن قطعه با عکس</strong><small>عکس قطعه را بارگذاری کن و درخواست شناسایی ثبت کن</small></span><I.ArrowLeft/></button></div>
   </div>
  </div>
+</section>
+<section className="home-reference-actions container">
+ <button type="button" className="home-photo-banner" onClick={()=>document.querySelector('.home-photo-finder-anchor')?.scrollIntoView({behavior:'smooth',block:'start'})}>
+  <span className="home-photo-banner-icon"><I.Camera/></span>
+  <span className="home-photo-banner-copy"><b>قطعه رو نمی‌شناسی؟</b><strong>عکسش رو بفرست</strong><small>تصویر را ارسال کن و درخواست بررسی کارشناسی ثبت کن</small></span>
+  <span className="home-photo-banner-cta">شناسایی قطعه <I.ArrowLeft/></span>
+ </button>
+ <button type="button" className="home-request-banner" onClick={()=>go('catalog')}>
+  <span className="home-request-icon"><I.FilePlus2/></span>
+  <span><b>درخواست قطعه</b><small>پیداش نکردی؟ از کاتالوگ شروع کن و برای قطعه موردنظر استعلام بگیر.</small></span>
+  <I.ChevronLeft/>
+ </button>
 </section>
 <div className="home-photo-finder-anchor"><ImagePartFinder user={user} onAuth={onAuth} openPart={open}/></div>
 <section className="section hunter-promo"><div className="container hunter-promo-inner"><div><span className="eyebrow">SMART OFFER HUNTER</span><h2>به‌جای جستجو بین فروشنده‌ها، بهترین پیشنهاد را پیدا کن.</h2><p>استاتور قیمت‌ها، برند، اعتبار فروشنده و زمان ارسال را کنار هم می‌گذارد تا راحت‌تر تصمیم بگیری.</p></div><button className="primary" onClick={()=>go('hunter')}>شروع شکار بهترین پیشنهاد <I.ArrowLeft/></button></div></section>
