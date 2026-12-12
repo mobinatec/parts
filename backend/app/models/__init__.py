@@ -462,3 +462,13 @@ class WorkshopJob(Base):
     notes: Mapped[str]=mapped_column(Text,default='')
     created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
     updated_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now(),onupdate=func.now())
+
+
+class PluginConfiguration(Base):
+    __tablename__='plugin_configurations'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    name: Mapped[str]=mapped_column(String(80),unique=True,index=True)
+    encrypted_config: Mapped[str]=mapped_column(Text)
+    enabled: Mapped[bool]=mapped_column(Boolean,default=False)
+    updated_by: Mapped[int|None]=mapped_column(ForeignKey('users.id'),nullable=True)
+    updated_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now(),onupdate=func.now())
