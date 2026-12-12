@@ -2885,3 +2885,50 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
 .market-search-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .market-auto-search .panel-note{margin:0;font-size:12px}
 @media(max-width:700px){.market-auto-search{grid-template-columns:1fr}.market-auto-search .dash-card-head,.market-auto-search>p,.market-auto-search .market-search-enabled,.market-auto-search .market-search-actions,.market-auto-search>small{grid-column:auto}.market-search-actions>*{width:100%}}
+
+
+/* Admin sidebar actions stay pinned above the independently scrolling menu. */
+.role-panel-admin .role-layout>aside .admin-sidebar-actions{
+ position:sticky;
+ top:0;
+ z-index:8;
+ margin:0 4px 12px;
+ padding:10px 6px 12px;
+ background:#fff;
+ border-bottom:1px solid #e8edf2;
+ box-shadow:0 6px 12px rgba(17,36,65,.045);
+}
+.role-panel-admin .role-layout>aside .admin-sidebar-action{
+ margin-inline:2px;
+}
+@media(max-width:760px){
+ .role-panel-admin .role-layout>aside .admin-sidebar-actions{
+  position:relative;
+  top:auto;
+  margin:0 8px 0 0;
+  padding:0 0 0 8px;
+  box-shadow:none;
+ }
+}
+
+/* Keep automatic scraper settings within the same content width as other admin sections. */
+.role-panel-admin .role-content,
+.role-panel-admin .market-admin,
+.role-panel-admin .market-auto-search{
+ min-width:0;
+ max-width:100%;
+}
+.role-panel-admin .market-auto-search{
+ width:100%;
+ box-sizing:border-box;
+ overflow:hidden;
+}
+.role-panel-admin .market-auto-search>*{
+ min-width:0;
+ max-width:100%;
+}
+.role-panel-admin .market-auto-search .dash-card-head,
+.role-panel-admin .market-auto-search>p,
+.role-panel-admin .market-auto-search>small{
+ overflow-wrap:anywhere;
+}
