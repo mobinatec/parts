@@ -761,9 +761,8 @@ function RolePanel({role,go,page}){
   <div className="role-layout">
    <aside>
     {prefix==='admin'&&<div className="admin-sidebar-actions">
-     <a className="admin-sidebar-action" href={"#/"+prefix+":overview"}><I.LayoutDashboard/> داشبورد</a>
-     <a className="admin-sidebar-action" href="#/home"><I.Home/> بازگشت به سایت</a>
-     <div className="admin-sidebar-divider"/>
+     <a className="admin-sidebar-action admin-sidebar-dashboard" href={"#/"+prefix+":overview"}><I.LayoutDashboard/> پیشخوان</a>
+     <a className="admin-sidebar-action admin-sidebar-home" href="#/home"><I.Home/> بازگشت به سایت</a>
     </div>}
     {items.map(([t,Icon,target])=><a href={"#/"+routeFor(target)} className={active===target?'selected':''} key={t}><Icon/>{t}<I.ChevronLeft/></a>)}
    </aside>
