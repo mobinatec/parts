@@ -1,16 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" role="img" aria-labelledby="title desc">
-<title id="title">استاتور | Statour</title><desc id="desc">نشان اختصاصی استاتور با چرخ‌دنده و نوار مسی الهام‌گرفته از حرف S</desc>
-<defs><linearGradient id="slate" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#40575D"/><stop offset="1" stop-color="#243940"/></linearGradient><linearGradient id="copper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#D2A27A"/><stop offset="1" stop-color="#A96F49"/></linearGradient></defs>
-<g transform="translate(8 8)">
-<path d="M67 5h24l7 16 15 6 15-8 17 17-8 15 6 15 16 7v24l-16 7-6 15 8 15-17 17-15-8-15 6-7 16H67l-7-16-15-6-15 8-17-17 8-15-6-15L0 97V73l15-7 6-15-8-15 17-17 15 8 15-6z" transform="translate(8 0)" fill="url(#slate)"/>
-<circle cx="87" cy="85" r="52" fill="#F2F0EA"/><circle cx="87" cy="85" r="43" fill="none" stroke="#40575D" stroke-width="5"/>
-<path d="M35 103 78 68q11-9 24-9h31l-15 15h-17q-7 0-13 5L62 99h57l-14 14H35z" fill="url(#copper)"/>
-<path d="m66 113 20-20h40q7 0 12-5l14-13-7 24q-2 7-10 7h-31l-13 13H66z" fill="#293E44"/>
-<path d="M25 121 62 91" stroke="#D2A27A" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" role="img" aria-labelledby="t d">
+<title id="t">استاتور — شبکه تأمین قطعات</title><desc id="d">نشان شبکه‌ای از تأمین‌کنندگان و قطعات متصل به یک هاب مرکزی</desc>
+<defs><linearGradient id="n" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#40575D"/><stop offset="1" stop-color="#243940"/></linearGradient><linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#D2A27A"/><stop offset="1" stop-color="#A96F49"/></linearGradient></defs>
+<g transform="translate(22 15)" stroke-linecap="round" stroke-linejoin="round">
+<g fill="none" stroke="#A96F49" stroke-width="5"><path d="M66 31 119 56 119 101 66 126 13 101 13 56Z"/><path d="M66 31V78M119 56 83 78M119 101 83 78M66 126V78M13 101 49 78M13 56 49 78"/></g>
+<g fill="#F2F0EA" stroke="#40575D" stroke-width="4">
+<rect x="46" y="58" width="40" height="40" rx="11"/>
+<circle cx="66" cy="31" r="18"/><circle cx="119" cy="56" r="18"/><circle cx="119" cy="101" r="18"/><circle cx="66" cy="126" r="18"/><circle cx="13" cy="101" r="18"/><circle cx="13" cy="56" r="18"/>
+</g>
+<g fill="none" stroke="#293E44" stroke-width="3">
+<path d="M56 70h20v16H56zM61 65v5m10-5v5M61 86v5m10-5v5"/>
+<circle cx="66" cy="31" r="7"/><path d="M62 31h8m-4-4v8"/>
+<path d="M112 51h14v10h-14zM115 48v3m8-3v3"/>
+<path d="M112 96h14v10h-14zM116 99h6m-6 4h6"/>
+<path d="M59 123h14m-11-4 8 8m-8 0 8-8"/>
+<path d="M7 97h12v8H7zM10 94v3m6-3v3"/>
+<path d="M6 52h14m-7-6v12"/>
+</g>
+<g fill="#D2A27A"><circle cx="66" cy="78" r="4"/><circle cx="66" cy="31" r="2.5"/><circle cx="119" cy="56" r="2.5"/><circle cx="119" cy="101" r="2.5"/><circle cx="66" cy="126" r="2.5"/><circle cx="13" cy="101" r="2.5"/><circle cx="13" cy="56" r="2.5"/></g>
 </g>
 <g fill="#293E44">
-<text x="620" y="83" text-anchor="end" direction="rtl" font-family="Vazirmatn,Tahoma,sans-serif" font-size="54" font-weight="800">استاتور</text>
-<text x="619" y="119" text-anchor="end" font-family="Arial,sans-serif" font-size="16" font-weight="700" letter-spacing="8">S T A T O U R</text>
-</g>
-<path d="M325 132h294" stroke="#D2A27A" stroke-width="2"/>
+<text x="620" y="82" text-anchor="end" direction="rtl" font-family="Vazirmatn,Tahoma,sans-serif" font-size="54" font-weight="800">استاتور</text>
+<text x="620" y="117" text-anchor="end" direction="rtl" font-family="Vazirmatn,Tahoma,sans-serif" font-size="18" font-weight="600" fill="#40575D">شبکه تأمین قطعات صنعتی</text>
+</g><path d="M350 132H620" stroke="#D2A27A" stroke-width="2"/>
 </svg>
