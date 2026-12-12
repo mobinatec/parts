@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import os
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func
@@ -11,6 +11,12 @@ router=APIRouter(prefix='/admin/store',tags=['Store administration'])
 admin=Depends(require_roles('ADMIN','SUPER_ADMIN'))
 
 def money(v): return float(v or 0)
+
+def parse_expiry(value):
+    if not value: return None
+    try: parsed=datetime.fromisoformat(str(value).replace('Z','+00:00'))
+    except ValueError: raise HTTPException(422,'تاریخ انقضا معتبر نیست')
+    return parsed.astimezone(timezone.utc).replace(tzinfo=None) if parsed.tzinfo else parsed
 
 def order_summary(o,u,items=None):
     out={'id':o.id,'user_id':o.user_id,'user_name':u.full_name if u else '—','user_phone':u.phone if u else '', 'total':money(o.total),'subtotal':money(o.subtotal),'discount':money(o.discount),'shipping_cost':money(o.shipping_cost),'status':o.status,'payment_status':o.payment_status,'shipping_name':o.shipping_name,'shipping_phone':o.shipping_phone,'shipping_city':o.shipping_city,'shipping_address':o.shipping_address,'shipping_postal_code':o.shipping_postal_code,'shipping_method':o.shipping_method,'shipping_carrier':o.shipping_carrier,'tracking_code':o.tracking_code,'coupon_code':o.coupon_code,'customer_note':o.customer_note,'created_at':o.created_at.isoformat() if o.created_at else None}
@@ -94,10 +100,10 @@ async def create_coupon(payload:dict,user=admin,db:AsyncSession=Depends(get_db))
     if kind not in {'PERCENT','FIXED'}: raise HTTPException(422,'نوع تخفیف معتبر نیست')
     value=float(payload.get('discount_value') or 0)
     if value<=0 or (kind=='PERCENT' and value>100): raise HTTPException(422,'مقدار تخفیف معتبر نیست')
-    expiry=payload.get('expires_at')
-    try: expiry=datetime.fromisoformat(expiry) if expiry else None
-    except ValueError: raise HTTPException(422,'تاریخ انقضا معتبر نیست')
-    row=StoreCoupon(code=code,discount_type=kind,discount_value=value,min_order_total=float(payload.get('min_order_total') or 0),max_uses=max(0,int(payload.get('max_uses') or 0)),is_active=bool(payload.get('is_active',True)),expires_at=expiry)
+    expiry=parse_expiry(payload.get('expires_at'))
+    minimum=float(payload.get('min_order_total') or 0)
+    if minimum<0: raise HTTPException(422,'حداقل مبلغ سفارش نمی‌تواند منفی باشد')
+    row=StoreCoupon(code=code,discount_type=kind,discount_value=value,min_order_total=minimum,max_uses=max(0,int(payload.get('max_uses') or 0)),is_active=bool(payload.get('is_active',True)),expires_at=expiry)
     db.add(row)
     try: await db.commit()
     except Exception: await db.rollback(); raise HTTPException(409,'این کد تخفیف قبلاً ثبت شده است')
@@ -111,9 +117,8 @@ async def update_coupon(coupon_id:int,payload:dict,user=admin,db:AsyncSession=De
     for key in ('code','discount_type','discount_value','min_order_total','max_uses','is_active'):
         if key in payload: setattr(row,key,str(payload[key]).upper() if key in {'code','discount_type'} else payload[key])
     if 'expires_at' in payload:
-        try: row.expires_at=datetime.fromisoformat(payload['expires_at']) if payload['expires_at'] else None
-        except ValueError: raise HTTPException(422,'تاریخ انقضا معتبر نیست')
-    if row.discount_type not in {'PERCENT','FIXED'} or float(row.discount_value)<=0 or (row.discount_type=='PERCENT' and float(row.discount_value)>100): raise HTTPException(422,'تنظیم تخفیف معتبر نیست')
+        row.expires_at=parse_expiry(payload['expires_at'])
+    if row.discount_type not in {'PERCENT','FIXED'} or float(row.discount_value)<=0 or (row.discount_type=='PERCENT' and float(row.discount_value)>100) or float(row.min_order_total)<0 or int(row.max_uses)<0: raise HTTPException(422,'تنظیم تخفیف معتبر نیست')
     try: await db.commit()
     except Exception: await db.rollback(); raise HTTPException(409,'کد تخفیف تکراری است')
     return {'success':True}
