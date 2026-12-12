@@ -1966,3 +1966,29 @@ footer h4{color:#fff}
  .home-trust-band small{font-size:6px}
  .home-featured-grid{grid-template-columns:1fr 1fr}
 }
+
+
+/* Homepage Best Offer Hunter — prominent signature action */
+.home-hunter-banner{width:100%;min-height:132px;display:flex;align-items:center;gap:20px;padding:20px 25px;margin:0 0 16px;text-align:right;border:1px solid rgba(241,132,25,.45);border-radius:24px;background:linear-gradient(112deg,#0a2342 0%,#123b64 65%,#1b4a70 100%);color:#fff;box-shadow:0 12px 30px rgba(8,31,57,.13);position:relative;overflow:hidden}
+.home-hunter-banner:after{content:"";position:absolute;width:230px;height:230px;border:1px solid rgba(255,255,255,.07);border-radius:50%;inset-inline-start:-75px;top:-115px;box-shadow:0 0 0 22px rgba(255,255,255,.025),0 0 0 46px rgba(255,255,255,.02);pointer-events:none}
+.home-hunter-banner:hover{transform:translateY(-3px);box-shadow:0 18px 38px rgba(8,31,57,.2);border-color:#f5a34f}
+.home-hunter-icon{display:grid;place-items:center;flex:0 0 68px;width:68px;height:68px;border-radius:20px;background:linear-gradient(145deg,#ffa43d,#e87513);color:#fff;box-shadow:0 9px 23px rgba(236,126,22,.24)}
+.home-hunter-icon svg{width:34px;height:34px;stroke-width:1.9}
+.home-hunter-copy{display:grid;gap:5px;flex:1;min-width:0}
+.home-hunter-copy b{font-size:21px;font-weight:950;color:#ffad52}
+.home-hunter-copy strong{font-size:15px;color:#fff;font-weight:850}
+.home-hunter-copy small{font-size:10px;color:#d0dceb;line-height:1.8}
+.home-hunter-cta{display:flex;align-items:center;gap:8px;white-space:nowrap;background:#f18419;color:#fff;border-radius:24px;padding:13px 20px;font-size:11px;font-weight:900;box-shadow:0 7px 17px rgba(236,126,22,.2)}
+.home-hunter-cta svg{width:16px;height:16px}
+@media(max-width:760px){
+ .home-hunter-banner{min-height:104px;gap:10px;padding:13px 11px;border-radius:18px;margin-bottom:11px}
+ .home-hunter-icon{width:48px;height:48px;flex-basis:48px;border-radius:14px}
+ .home-hunter-icon svg{width:25px;height:25px}
+ .home-hunter-copy{gap:3px}
+ .home-hunter-copy b{font-size:15px}
+ .home-hunter-copy strong{font-size:11px}
+ .home-hunter-copy small{font-size:8px;line-height:1.65}
+ .home-hunter-cta{gap:3px;padding:9px 9px;font-size:9px}
+ .home-hunter-cta svg{width:12px;height:12px}
+}
+@media(max-width:390px){.home-hunter-banner{gap:7px;padding:11px 8px}.home-hunter-copy b{font-size:13px}.home-hunter-copy strong{font-size:10px}.home-hunter-cta{font-size:8px;padding:8px 7px}}
