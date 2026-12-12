@@ -3149,3 +3149,10 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
 
 /* Footer stays above the fixed admin rail; the rail height is bounded in JS. */
 footer{position:relative;z-index:1201}
+
+
+/* Store category dropdown */
+.store-category-select-label{display:flex;align-items:center;gap:10px;color:#53645f;font-size:12px;font-weight:700;min-width:min(360px,48%)}
+.store-category-select-label select{flex:1;min-width:0;border:1px solid #dedbd2;border-radius:11px;background:#fff;color:#293e44;padding:12px 14px;font:inherit;font-size:13px;outline:none}
+.store-category-select-label select:focus,.store-filters select:focus{border-color:#a96f49;box-shadow:0 0 0 3px #a96f4920}
+@media(max-width:760px){.store-category-heading{align-items:stretch;flex-direction:column;gap:12px}.store-category-select-label{width:100%;min-width:0;justify-content:space-between}.store-category-select-label select{max-width:70%}}
