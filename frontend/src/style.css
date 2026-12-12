@@ -2846,13 +2846,13 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
 @media(min-width:1051px){
  .header .nav{gap:12px}
  .header .nav nav{justify-content:flex-end;gap:0;flex:1 1 auto;min-width:0}
- .header .nav nav button{font-size:11px;padding:8px 6px;letter-spacing:-.15px}
+ .header .nav nav button{font-size:13px;padding:9px 9px;letter-spacing:0}
  .header .nav-actions{gap:6px}
  .header .nav-search{width:160px;flex:0 1 160px}
 }
 @media(min-width:1051px) and (max-width:1220px){
  .header .nav{gap:8px}
  .header .nav>.brand{flex-basis:160px;width:160px;min-width:160px}
- .header .nav nav button{font-size:10px;padding:8px 5px}
+ .header .nav nav button{font-size:12px;padding:8px 6px;letter-spacing:-.1px}
  .header .nav-search{width:135px;flex-basis:135px}
 }
