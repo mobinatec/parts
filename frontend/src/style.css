@@ -3146,18 +3146,6 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
  }
 }
 
- 
-/* Keep the fixed admin rail out of the footer's visible area. */
-@media(min-width:761px){
- .role-panel-admin .role-layout>aside.admin-sidebar-footer-visible{
-  visibility:hidden!important;
-  pointer-events:none!important;
- }
-}
 
-
-/* Footer must paint above the fixed admin sidebar. */
-footer{
- position:relative;
- z-index:1201;
-}
+/* Footer stays above the fixed admin rail; the rail height is bounded in JS. */
+footer{position:relative;z-index:1201}
