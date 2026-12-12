@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import * as I from 'lucide-react';
 import './style.css';
-import {StoreAdminPanel,StoreCartPage,PaymentResultPage} from './StoreManagement.jsx';
+import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager} from './StoreManagement.jsx';
 const API='/api/v1';
 const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان';
 const partsFallback=[];
