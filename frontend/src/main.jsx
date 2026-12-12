@@ -701,14 +701,20 @@ function RolePanel({role,go,page}){
     <div><span className="eyebrow">{isSup?'SUPPLIER CONTROL CENTER':isStaff?'OPERATIONS CONTROL CENTER':'ADMIN CONTROL CENTER'}</span><h1>{m.label}</h1><p>پنل اختصاصی این نقش؛ دسترسی‌ها در Backend نیز با RBAC کنترل می‌شوند.</p></div>
     <span className="role-chip">RBAC • {role}</span>
    </div>}
-   <div className="workspace-toolbar">
-   <a className="toolbar-btn" href="/" target="_blank" rel="noopener noreferrer"><I.ExternalLink/> مشاهده سایت در تب جدید</a>
+   {prefix!=='admin'&&<div className="workspace-toolbar">
    <a className="toolbar-btn" href={"#/"+prefix+":overview"}><I.LayoutDashboard/> داشبورد</a>
    <a className="toolbar-btn" href="#/home"><I.Home/> بازگشت به سایت</a>
-   </div>
+   </div>}
    </div>
   <div className="role-layout">
-   <aside>{items.map(([t,Icon,target])=><a href={"#/"+routeFor(target)} className={active===target?'selected':''} key={t}><Icon/>{t}<I.ChevronLeft/></a>)}</aside>
+   <aside>
+    {prefix==='admin'&&<div className="admin-sidebar-actions">
+     <a className="admin-sidebar-action" href={"#/"+prefix+":overview"}><I.LayoutDashboard/> داشبورد</a>
+     <a className="admin-sidebar-action" href="#/home"><I.Home/> بازگشت به سایت</a>
+     <div className="admin-sidebar-divider"/>
+    </div>}
+    {items.map(([t,Icon,target])=><a href={"#/"+routeFor(target)} className={active===target?'selected':''} key={t}><Icon/>{t}<I.ChevronLeft/></a>)}
+   </aside>
    <section className="role-content">
     <div className="role-top"><div><span className="eyebrow">{prefix.toUpperCase()} / WORKSPACE</span><h2>{title}</h2></div><span className="live-pill"><i/> LIVE</span></div>
     {error&&<div className="panel-warning"><I.Info/> داده زنده بارگذاری نشد؛ اطلاعات نمایشی فعال است.</div>}
