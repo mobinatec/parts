@@ -15,7 +15,7 @@ from .notifications import router as notifications
 from .supplier_memory import router as supplier_memory
 from .sms import router as sms
 from .taxonomy import router as taxonomy
-from .admin_content import router as admin_content
+from .admin_content import router as admin_content, public_router as public_content
 from .vehicle_services import router as vehicle_services
 api_router=APIRouter(prefix='/api/v1')
 api_router.include_router(auth);api_router.include_router(parts);api_router.include_router(vehicles);api_router.include_router(fitments);api_router.include_router(suppliers);api_router.include_router(inventory);api_router.include_router(rfq);api_router.include_router(orders);api_router.include_router(favorites);api_router.include_router(users);api_router.include_router(admin);api_router.include_router(messages);api_router.include_router(notifications);api_router.include_router(supplier_memory);api_router.include_router(sms)
@@ -25,3 +25,5 @@ async def health_check():return {'status':'ok','service':'auto-parts-platform','
 api_router.include_router(taxonomy)
 api_router.include_router(admin_content)
 api_router.include_router(vehicle_services)
+
+api_router.include_router(public_content)
