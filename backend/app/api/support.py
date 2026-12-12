@@ -84,6 +84,7 @@ async def customer_reply(ticket_id:int,data:dict,user=Depends(current_user),db:A
     if not t:raise HTTPException(404,'تیکت پیدا نشد')
     manager=user.role in MANAGERS
     if t.user_id!=user.id and not manager:raise HTTPException(403,'دسترسی ندارید')
+    if not manager and t.status in {'RESOLVED','CLOSED'}:raise HTTPException(409,'این تیکت بسته شده است؛ برای ادامه، درخواست جدید ثبت کنید')
     body=str(data.get('message') or '').strip()
     if len(body)<2:raise HTTPException(422,'متن پاسخ را وارد کنید')
     internal=bool(data.get('internal')) and manager
@@ -91,7 +92,7 @@ async def customer_reply(ticket_id:int,data:dict,user=Depends(current_user),db:A
     t.last_activity_at=datetime.utcnow()
     if manager and not internal:
         if not t.first_responded_at:t.first_responded_at=datetime.utcnow()
-        if t.status=='NEW':t.status='IN_PROGRESS'
+        t.status='WAITING_CUSTOMER'
         if t.user_id:db.add(Notification(user_id=t.user_id,title='پاسخ جدید پشتیبانی',body=f'برای تیکت {t.ticket_number} پاسخ جدید ثبت شد.',kind='SUPPORT'))
     elif not manager and t.status=='WAITING_CUSTOMER':t.status='IN_PROGRESS'
     await db.commit()
