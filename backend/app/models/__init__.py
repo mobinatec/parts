@@ -115,6 +115,19 @@ class Order(Base):
     status: Mapped[str]=mapped_column(String(30), default='PENDING', index=True)
     payment_status: Mapped[str]=mapped_column(String(30), default='UNPAID')
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    subtotal: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    discount: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    shipping_cost: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    shipping_name: Mapped[str]=mapped_column(String(120), default='')
+    shipping_phone: Mapped[str]=mapped_column(String(24), default='')
+    shipping_city: Mapped[str]=mapped_column(String(100), default='')
+    shipping_address: Mapped[str]=mapped_column(Text, default='')
+    shipping_postal_code: Mapped[str]=mapped_column(String(20), default='')
+    shipping_method: Mapped[str]=mapped_column(String(40), default='STANDARD')
+    shipping_carrier: Mapped[str]=mapped_column(String(100), default='')
+    tracking_code: Mapped[str]=mapped_column(String(120), default='')
+    customer_note: Mapped[str]=mapped_column(Text, default='')
+    coupon_code: Mapped[str]=mapped_column(String(40), default='')
 
 class OrderItem(Base):
     __tablename__='order_items'
@@ -123,6 +136,35 @@ class OrderItem(Base):
     part_id: Mapped[int]=mapped_column(ForeignKey('parts.id'))
     quantity: Mapped[int]=mapped_column(Integer, default=1)
     unit_price: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    product_name: Mapped[str]=mapped_column(String(180), default='')
+    product_oem: Mapped[str]=mapped_column(String(80), default='')
+
+class PaymentTransaction(Base):
+    __tablename__='payment_transactions'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    order_id: Mapped[int]=mapped_column(ForeignKey('orders.id'), index=True)
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id'), index=True)
+    gateway: Mapped[str]=mapped_column(String(30), default='ZARINPAL')
+    authority: Mapped[str]=mapped_column(String(100), unique=True, index=True)
+    ref_id: Mapped[str]=mapped_column(String(100), default='')
+    amount: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    status: Mapped[str]=mapped_column(String(30), default='PENDING', index=True)
+    message: Mapped[str]=mapped_column(Text, default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    verified_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+
+class StoreCoupon(Base):
+    __tablename__='store_coupons'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    code: Mapped[str]=mapped_column(String(40), unique=True, index=True)
+    discount_type: Mapped[str]=mapped_column(String(20), default='PERCENT')
+    discount_value: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    min_order_total: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    max_uses: Mapped[int]=mapped_column(Integer, default=0)
+    used_count: Mapped[int]=mapped_column(Integer, default=0)
+    is_active: Mapped[bool]=mapped_column(Boolean, default=True)
+    expires_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
 
 class Favorite(Base):
     __tablename__='favorites'
