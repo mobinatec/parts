@@ -339,8 +339,11 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
    const card=rail.firstElementChild;
    const gap=parseFloat(getComputedStyle(rail).columnGap||getComputedStyle(rail).gap)||0;
    const step=(card?.getBoundingClientRect().width||rail.clientWidth*.75)+gap;
-   const atEnd=rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-8;
-   rail.scrollTo({left:atEnd?0:Math.min(rail.scrollLeft+step,rail.scrollWidth-rail.clientWidth),behavior:'smooth'});
+   const isRtl=id==='home-special-rail';
+   const atEnd=isRtl?rail.scrollLeft<=rail.clientWidth-rail.scrollWidth+8:rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-8;
+   const next=isRtl?rail.scrollLeft-step:rail.scrollLeft+step;
+   const limit=isRtl?rail.clientWidth-rail.scrollWidth:rail.scrollWidth-rail.clientWidth;
+   rail.scrollTo({left:atEnd?0:(isRtl?Math.max(next,limit):Math.min(next,limit)),behavior:'smooth'});
   },3600));
   return()=>timers.forEach(clearInterval);
  },[offers.length,featured.length]);
@@ -400,7 +403,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
 }
 function Stat({n,t}){return <div className="stat"><b>{n}</b><span>{t}</span></div>};function SectionHead({eyebrow,title,action,onClick}){return <div className="section-head"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div><button onClick={onClick}>{action}<I.ArrowLeft/></button></div>}
 
-function scrollHomeRail(id,direction){const rail=document.getElementById(id);if(!rail)return;const card=rail.firstElementChild;const gap=parseFloat(getComputedStyle(rail).columnGap||getComputedStyle(rail).gap)||0;const step=(card?.getBoundingClientRect().width||rail.clientWidth*.78)+gap;const next=rail.scrollLeft+direction*step;const max=rail.scrollWidth-rail.clientWidth;rail.scrollTo({left:next<0?max:next>max?0:next,behavior:'smooth'});}
+function scrollHomeRail(id,direction){const rail=document.getElementById(id);if(!rail)return;const card=rail.firstElementChild;const gap=parseFloat(getComputedStyle(rail).columnGap||getComputedStyle(rail).gap)||0;const step=(card?.getBoundingClientRect().width||rail.clientWidth*.78)+gap;const rtl=id==='home-special-rail';const max=rtl?rail.clientWidth-rail.scrollWidth:rail.scrollWidth-rail.clientWidth;const next=rail.scrollLeft+direction*step;rail.scrollTo({left:rtl?(next>0?max:next<max?0:next):(next<0?max:next>max?0:next),behavior:'smooth'});}
 
 function partImage(category='') {
  return '/images/vehicles/part-placeholder.svg';
