@@ -63,7 +63,7 @@ async def get_or_create_user(db, phone, full_name, role, email):
         await db.flush()
     return user
 
-async def main():
+async def seed_showcase_data():
     async with SessionLocal() as db:
         # Taxonomy and vehicle catalog
         categories = {}
@@ -336,6 +336,9 @@ async def main():
         print(counts)
         print(f"Demo customer login: {DEMO_CUSTOMER_PHONE} / {DEMO_PASSWORD}")
         print(f"Demo supplier login: {DEMO_SUPPLIER_PHONE} / {DEMO_PASSWORD}")
+
+async def main():
+    await seed_showcase_data()
     await engine.dispose()
 
 if __name__ == "__main__":
