@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /#/dashboard
+Disallow: /#/messages
+Disallow: /#/notifications
+Disallow: /#/orders
+Disallow: /#/rfqs
+Disallow: /#/admin:
+Disallow: /#/supplier:
+Disallow: /#/staff:
