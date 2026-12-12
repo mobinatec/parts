@@ -2352,3 +2352,125 @@ button:disabled{cursor:not-allowed;opacity:.55}
     overflow: hidden;
   }
 }
+
+
+/* Final narrow-screen layout guard for contact page and footer contact card. */
+@media (max-width: 600px) {
+  .contact-page,
+  .contact-page .container,
+  .contact-hero-inner,
+  .contact-hero-inner > div,
+  .contact-hero-actions,
+  .contact-form-layout,
+  .contact-form-intro,
+  .contact-form-card,
+  .footer-grid,
+  .footer-brand-col {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .contact-page .container {
+    width: calc(100% - 28px);
+    margin-inline: auto;
+  }
+
+  .contact-call-primary {
+    box-sizing: border-box;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    justify-content: flex-start;
+    gap: 9px;
+    padding: 11px 12px;
+  }
+
+  .contact-call-primary > svg {
+    flex: 0 0 20px;
+  }
+
+  .contact-call-primary > span {
+    display: grid;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .contact-call-primary small,
+  .contact-response-note,
+  .contact-info-line span,
+  .contact-info-line b,
+  .contact-form-intro p,
+  .contact-hero p {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+
+  .contact-call-primary b,
+  .contact-call-primary bdi {
+    display: inline-block;
+    max-width: 100%;
+    font-size: clamp(12px, 3.8vw, 15px);
+    white-space: nowrap;
+    letter-spacing: 0;
+  }
+
+  .contact-info-line {
+    min-width: 0;
+    max-width: 100%;
+    align-items: flex-start;
+  }
+
+  .contact-info-line b {
+    box-sizing: border-box;
+    width: calc(100% - 26px);
+    margin-inline-start: 26px;
+    margin-inline-end: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .footer-phone-card {
+    box-sizing: border-box;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .footer-phone-icon {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .footer-phone-card > span:nth-child(2) {
+    display: grid;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .footer-phone-card small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .footer-phone-card b {
+    max-width: 100%;
+    font-size: clamp(12px, 3.7vw, 15px);
+    white-space: nowrap;
+    letter-spacing: 0;
+  }
+
+  .footer-phone-card > svg:last-child {
+    flex: 0 0 14px;
+    margin: 0;
+  }
+}
