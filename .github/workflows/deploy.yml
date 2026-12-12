@@ -235,6 +235,31 @@ jobs:
           engine.dispose()
           PY
 
+      - name: Verify automatic market search parsing and matching
+        working-directory: backend
+        run: |
+          python -m compileall -q app
+          python - <<'PY'
+          import asyncio
+          from app.api.market import _extract, _matches_part, market_search_scheduler
+          from app.models import Part
+
+          part = Part(name="چراغ جلو پژو ۲۰۷", oem="OEM207")
+          assert _matches_part(part, "Front headlamp OEM207 for Peugeot")
+          assert not _matches_part(part, "Brake pads for another vehicle")
+
+          html = '''
+          <html><head><title>چراغ جلو پژو ۲۰۷</title></head><body>
+          <script type="application/ld+json">
+          {"@context":"https://schema.org","@type":"Product","name":"چراغ جلو پژو ۲۰۷","offers":{"@type":"Offer","price":"1250000","priceCurrency":"IRR","availability":"https://schema.org/InStock"}}
+          </script></body></html>
+          '''
+          item = _extract(html, "https://shop.example/product/207")
+          assert item["price"] == 1250000 and item["currency"] == "IRR" and item["verified"]
+          assert asyncio.iscoroutinefunction(market_search_scheduler)
+          print("PASS: automatic search matching, structured price extraction, and scheduler import")
+          PY
+
       - name: Stop backend
         if: always()
         run: |
