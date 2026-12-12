@@ -77,7 +77,7 @@ def _extract(html: str, final_url: str):
                     description = re.sub(r"\\s+", " ", str(product.get("description") or "")).strip()
                     sku = product.get("sku") or product.get("mpn") or product.get("gtin13") or ""
                     if price is not None or availability:
-                        return {"title": str(name)[:300], "description": description[:4000], "brand": str(brand)[:180], "sku": str(sku)[:120], "image_url": str(image)[:1200], "price": float(str(price).replace(",", "")), "currency": str(currency)[:12], "availability": availability[:40], "verified": True}
+                        return {"title": str(name)[:300], "description": description[:4000], "brand": str(brand)[:180], "sku": str(sku)[:120], "image_url": str(image)[:1200], "price": float(str(price).replace(",", "")) if price is not None else None, "currency": str(currency)[:12], "availability": availability[:40], "verified": True}
         except (ValueError, TypeError, AttributeError):
             continue
     title = re.search(r'<title[^>]*>(.*?)</title>', html, re.I | re.S)
