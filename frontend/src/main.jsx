@@ -310,13 +310,13 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
  const featured=parts.slice(0,3);
  const categoryIcons=[I.Disc3,I.Filter,I.Zap,I.CarFront,I.Settings,I.Lightbulb];
  const categoryNames=cats.filter(x=>x!=='همه').slice(0,6);
+ const offers=parts.filter(p=>Number(p.stock)>0).slice(0,3);
  return <>
   <section className="hero hero-new home-reference-hero">
    <div className="container home-reference-inner">
     <div className="home-reference-copy">
-     <span className="eyebrow">SMART AUTOMOTIVE SOURCING</span>
      <h1>قطعه درست،<br/>برای خودروی شما<br/><em>هوشمندانه پیدا کن</em></h1>
-     <p>{texts['home.hero.subtitle']||'جست‌وجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
+     <p>{texts['home.hero.subtitle']||'جستجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
      <form className="home-reference-search" onSubmit={e=>{e.preventDefault();go('catalog')}}>
       <input value={q} onChange={e=>setQ(e.target.value)} placeholder="نام قطعه، کد OEM یا مدل خودرو..." aria-label="جستجوی قطعه، کد OEM یا مدل خودرو"/>
       <button type="submit" aria-label="جستجو"><I.Search/></button>
@@ -324,7 +324,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
      <div className="home-reference-shortcuts">
       <button type="button" onClick={()=>{setQ('');go('catalog')}}><I.ShieldCheck/> جستجو با کد OEM</button>
       <button type="button" onClick={openFinder}><I.CarFront/> تطبیق با خودرو</button>
-      <button type="button" onClick={()=>go('suppliers')}><I.Handshake/> شبکه تأمین‌کنندگان</button>
+      <button type="button" onClick={()=>go('suppliers')}><I.Handshake/> تأمین‌کنندگان معتبر</button>
      </div>
     </div>
    </div>
@@ -332,19 +332,25 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
   <section className="home-reference-actions container">
    <button type="button" className="home-photo-banner" onClick={openPhoto}>
     <span className="home-photo-banner-icon"><I.Camera/></span>
-    <span className="home-photo-banner-copy"><b>قطعه رو نمی‌شناسی؟</b><strong>عکسش رو بفرست</strong><small>عکس را ارسال کن و درخواست بررسی کارشناسی ثبت کن</small></span>
+    <span className="home-photo-banner-copy"><b>قطعه رو نمی‌شناسی؟</b><strong>عکسش رو بفرست</strong><small>عکس را ارسال کن تا درخواست بررسی کارشناسی ثبت شود.</small></span>
     <span className="home-photo-banner-cta">شناسایی قطعه <I.ArrowLeft/></span>
-   </button>
-   <button type="button" className="home-hunter-banner" onClick={()=>go('hunter')}>
-    <span className="home-hunter-icon"><I.Trophy/></span>
-    <span className="home-hunter-copy"><b>شکار بهترین پیشنهاد</b><strong>قیمت‌ها را مقایسه کن، هوشمندانه بخر</strong><small>از بین پیشنهاد تأمین‌کنندگان، بهترین ترکیب قیمت و زمان تحویل را پیدا کن.</small></span>
-    <span className="home-hunter-cta">شروع شکار <I.ArrowLeft/></span>
    </button>
    <button type="button" className="home-request-banner" onClick={()=>go('catalog')}>
     <span className="home-request-icon"><I.FilePlus2/></span>
-    <span><b>درخواست قطعه</b><small>پیداش نکردی؟ مشخصاتش را پیدا کن و برای تأمین استعلام بگیر.</small></span>
+    <span><b>درخواست قطعه</b><small>پیداش نکردی؟ مشخصاتش را بفرست تا تأمینش کنیم.</small></span>
     <I.ChevronLeft/>
    </button>
+   <section className="home-special-offers" aria-labelledby="home-special-title">
+    <div className="home-special-heading"><span></span><h2 id="home-special-title">شکار بهترین پیشنهاد</h2><I.Trophy/><span></span></div>
+    {offers.length?<div className="home-special-grid">{offers.map(p=><button type="button" className="home-special-card" key={p.id} onClick={()=>open(p)}>
+      <span className="home-special-status">{Number(p.stock)>0?'موجود':'ناموجود'}</span>
+      <img src={p.image_url||partImage(p.category)} alt={p.name} loading="lazy"/>
+      <b className="home-special-name">{p.name}</b>
+      <strong className="home-special-price">{money(p.price)}</strong>
+      <span className="home-special-meta"><span><I.Package/> موجودی {Number(p.stock).toLocaleString('fa-IR')}</span><span>{p.brand||'قطعه خودرو'}</span></span>
+    </button>)}</div>:<Empty title="فعلاً پیشنهاد فعالی ثبت نشده است" text="با ثبت قطعات دارای موجودی، این بخش به‌روز می‌شود."/>}
+    <button type="button" className="home-special-more" onClick={()=>go('hunter')}>مقایسه قیمت و زمان تحویل <I.ArrowLeft/></button>
+   </section>
   </section>
   <section className="section home-category-strip">
    <div className="container">
