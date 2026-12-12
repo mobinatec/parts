@@ -2932,3 +2932,127 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
 .role-panel-admin .market-auto-search>small{
  overflow-wrap:anywhere;
 }
+
+
+/* Final responsive sizing for the expanded automatic scraper panel. */
+.role-panel-admin .role-layout,
+.role-panel-admin .role-content,
+.role-panel-admin .market-admin,
+.role-panel-admin .market-auto-search{
+ width:100%;
+ min-width:0;
+ max-width:100%;
+ box-sizing:border-box;
+}
+.role-panel-admin .role-layout>*,
+.role-panel-admin .role-content>*,
+.role-panel-admin .market-admin>*{
+ min-width:0;
+ max-width:100%;
+ box-sizing:border-box;
+}
+.role-panel-admin .market-admin{
+ grid-template-columns:minmax(0,1fr);
+}
+.role-panel-admin form.market-auto-search{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ width:100%;
+ min-width:0;
+ max-width:100%;
+ padding:clamp(12px,2vw,18px);
+ overflow-wrap:anywhere;
+}
+.role-panel-admin .market-auto-search>*,
+.role-panel-admin .market-auto-search>label{
+ min-width:0;
+ max-width:100%;
+}
+.role-panel-admin .market-auto-search>label:not(.market-search-enabled){
+ width:100%;
+}
+.role-panel-admin .market-auto-search input,
+.role-panel-admin .market-auto-search select{
+ display:block;
+ width:100%;
+ min-width:0;
+ max-width:100%;
+ box-sizing:border-box;
+}
+.role-panel-admin .market-auto-search .dash-card-head{
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ justify-content:space-between;
+ gap:8px;
+ min-width:0;
+}
+.role-panel-admin .market-auto-search .dash-card-head>*{
+ min-width:0;
+ max-width:100%;
+ overflow-wrap:anywhere;
+}
+.role-panel-admin .market-search-actions{
+ min-width:0;
+ max-width:100%;
+}
+.role-panel-admin .market-search-actions>*{
+ min-width:0;
+ max-width:100%;
+ white-space:normal;
+ overflow-wrap:anywhere;
+}
+.role-panel-admin .market-auto-search p,
+.role-panel-admin .market-auto-search small{
+ min-width:0;
+ max-width:100%;
+ overflow-wrap:anywhere;
+ word-break:break-word;
+}
+@media(max-width:760px){
+ .role-panel-admin .role-content,
+ .role-panel-admin .market-admin{
+  width:100%;
+  min-width:0;
+  max-width:100%;
+ }
+ .role-panel-admin form.market-auto-search{
+  grid-template-columns:minmax(0,1fr);
+ }
+ .role-panel-admin .market-auto-search .dash-card-head,
+ .role-panel-admin .market-auto-search>p,
+ .role-panel-admin .market-auto-search .market-search-enabled,
+ .role-panel-admin .market-auto-search .market-search-actions,
+ .role-panel-admin .market-auto-search>small{
+  grid-column:1;
+ }
+ .role-panel-admin .market-search-actions{
+  flex-direction:column;
+  align-items:stretch;
+ }
+ .role-panel-admin .market-search-actions>*{
+  width:100%;
+ }
+}
+
+/* More breathing room around the fixed admin navigation shortcuts. */
+.role-panel-admin .role-layout>aside .admin-sidebar-actions{
+ margin:0 10px 18px;
+ padding:14px 10px 16px;
+ gap:9px;
+}
+.role-panel-admin .role-layout>aside .admin-sidebar-action{
+ margin:3px 4px;
+ padding:14px 13px;
+}
+@media(max-width:760px){
+ .role-panel-admin .role-layout>aside .admin-sidebar-actions{
+  margin:0 12px 0 0;
+  padding:0 0 0 12px;
+  gap:10px;
+ }
+ .role-panel-admin .role-layout>aside .admin-sidebar-action{
+  margin:4px;
+  padding:12px 13px;
+ }
+}
