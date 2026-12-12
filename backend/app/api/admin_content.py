@@ -170,3 +170,11 @@ async def upload_media(file:UploadFile=File(...),user=admin):
     folder=Path("/app/uploads"); folder.mkdir(parents=True,exist_ok=True)
     (folder/name).write_bytes(data)
     return {"url":"/uploads/"+name,"filename":name,"size":len(data)}
+
+
+# Public read-only content endpoint consumed by the website.
+public_router=APIRouter(tags=["Site content"])
+@public_router.get("/site-content")
+async def public_site_texts(db:AsyncSession=Depends(get_db)):
+    rows=(await db.scalars(select(SiteContent).order_by(SiteContent.content_key))).all()
+    return {x.content_key:x.value for x in rows}
