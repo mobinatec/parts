@@ -23,7 +23,7 @@ async def list_plugins(user=admin,db:AsyncSession=Depends(get_db)):
     result=[]
     for name in sorted(ALLOWED):
         row=saved.get(name);config=decrypt_config(row.encrypted_config) if row else {}
-        result.append({'name':name,'enabled':bool(row.enabled) if row else False,'configured':bool(config),'fields':{k:bool(v) for k,v in config.items() if k in FIELDS[name] and v},'masked':{k:('••••••'+str(v)[-4:] if len(str(v))>4 else '••••') for k,v in config.items() if k in FIELDS[name] and v}})
+        result.append({'name':name,'enabled':bool(row.enabled) if row else False,'configured':bool(config),'config':({'provider':config.get('provider')} if name=='sms_active' else {}),'fields':{k:bool(v) for k,v in config.items() if k in FIELDS[name] and v},'masked':{k:('••••••'+str(v)[-4:] if len(str(v))>4 else '••••') for k,v in config.items() if k in FIELDS[name] and v}})
     return result
 
 @router.put('/{name}')
