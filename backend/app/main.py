@@ -64,6 +64,10 @@ async def ensure_content_tables():
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS postal_code VARCHAR(20) NOT NULL DEFAULT ''"))
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT ''"))
 
+    # Idempotent showcase data makes every major section explorable on fresh installs.
+    from .seed_showcase import seed_showcase_data
+    await seed_showcase_data()
+
 
 @app.get("/")
 async def root():
