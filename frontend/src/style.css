@@ -2820,3 +2820,23 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
 .customer-order-lines small{display:block;color:#777;font-size:11px}
 .customer-order-lines b{white-space:nowrap;color:#40575d}
 .order-customer-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+
+
+/* Header navigation and homepage typography refinement */
+@media(min-width:761px){
+ .nav nav{gap:2px;min-width:0}
+ .nav nav button{font-size:12px;padding:9px 10px;white-space:nowrap}
+}
+.nav nav button{line-height:1.5}
+.home-store-cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;margin:12px 0 4px;padding:13px 21px;border:1px solid rgba(226,177,128,.75);border-radius:12px;background:linear-gradient(135deg,#d2a27a,#a96f49);color:#fff;font-size:14px;font-weight:800;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.home-store-cta:hover{transform:translateY(-2px);box-shadow:0 14px 28px rgba(0,0,0,.22)}
+.home-store-cta svg{width:18px;height:18px}
+.home-section-heading h2{font-size:19px;font-weight:750;line-height:1.65}
+.home-special-heading h2{font-size:20px;font-weight:800;line-height:1.6}
+.section-head h2{font-size:24px;line-height:1.6}
+@media(max-width:760px){
+ .home-store-cta{width:100%;margin:10px 0 2px;padding:12px 16px;font-size:13px}
+ .home-section-heading h2{font-size:17px}
+ .home-special-heading h2{font-size:18px}
+ .section-head h2{font-size:20px}
+}
