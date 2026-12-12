@@ -256,6 +256,8 @@ jobs:
           '''
           item = _extract(html, "https://shop.example/product/207")
           assert item["price"] == 1250000 and item["currency"] == "IRR" and item["verified"]
+          stock_only = _extract('<script type="application/ld+json">{"@type":"Product","name":"چراغ جلو پژو ۲۰۷","offers":{"availability":"https://schema.org/OutOfStock"}}</script>', "https://shop.example/product/out")
+          assert stock_only["availability"] == "OutOfStock" and stock_only["price"] is None
           assert asyncio.iscoroutinefunction(market_search_scheduler)
           assert asyncio.iscoroutinefunction(market_store_scheduler)
           assert asyncio.iscoroutinefunction(_crawl_store)

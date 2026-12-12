@@ -76,7 +76,7 @@ def _extract(html: str, final_url: str):
                     if isinstance(image, list): image = image[0] if image else ""
                     description = re.sub(r"\\s+", " ", str(product.get("description") or "")).strip()
                     sku = product.get("sku") or product.get("mpn") or product.get("gtin13") or ""
-                    if price is not None:
+                    if price is not None or availability:
                         return {"title": str(name)[:300], "description": description[:4000], "brand": str(brand)[:180], "sku": str(sku)[:120], "image_url": str(image)[:1200], "price": float(str(price).replace(",", "")), "currency": str(currency)[:12], "availability": availability[:40], "verified": True}
         except (ValueError, TypeError, AttributeError):
             continue
@@ -340,7 +340,7 @@ async def _crawl_store(db, store, search_config):
                     queue.append(link)
             extracted = _extract(html, final_url)
             title = str(extracted.get("title") or "").strip()
-            if not title or extracted.get("price") is None:
+            if not title or (extracted.get("price") is None and not extracted.get("availability")):
                 continue
             part = next((p for p in parts if _matches_part(p, title) or (p.oem and p.oem.casefold() in title.casefold())), None)
             if not part:
@@ -361,7 +361,7 @@ async def _crawl_store(db, store, search_config):
             record.currency = extracted.get("currency", "")
             record.availability = extracted.get("availability", "")
             record.verified = bool(extracted.get("verified") and extracted.get("price") is not None)
-            record.status = "VERIFIED" if record.verified else "UNVERIFIED"
+            record.status = "VERIFIED" if record.verified else ("UNVERIFIED" if record.competitor_price is not None else "STOCK_ONLY")
             record.checked_at = datetime.utcnow()
             db.add(MarketPriceHistory(source_id=record.id, price=record.competitor_price, currency=record.currency, status=record.status))
             await db.commit()
