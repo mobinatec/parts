@@ -168,8 +168,11 @@ async def run_automatic_market_search(db: AsyncSession):
     row, config = await _search_settings(db)
     if not row or not row.enabled or not config.get("api_key"):
         return {"searched_parts": 0, "added_sources": 0, "refreshed_sources": 0, "skipped": "جست‌وجوی خودکار فعال یا پیکربندی نشده است."}
-    parts = (await db.scalars(select(Part).where(Part.active == True).order_by(Part.id).limit(80))).all()
-    added = 0
+    cursor = int(config.get("search_cursor") or 0)
+    parts = (await db.scalars(select(Part).where(Part.active == True, Part.id > cursor).order_by(Part.id).limit(30))).all()
+    if not parts and cursor:
+        parts = (await db.scalars(select(Part).where(Part.active == True).order_by(Part.id).limit(30))).all()
+    added = refreshed = 0
     async with httpx.AsyncClient(timeout=httpx.Timeout(20.0), follow_redirects=False, headers={"User-Agent": "StatourMarketSearch/1.0"}) as client:
         for part in parts:
             query = f"{part.oem} {part.name} قیمت خرید فروشگاه لوازم یدکی" if part.oem else f"{part.name} قیمت فروش قطعه خودرو"
@@ -186,14 +189,14 @@ async def run_automatic_market_search(db: AsyncSession):
                     safe_url = _safe_public_url(url)
                 except HTTPException:
                     continue
-                existing = await db.scalar(select(MarketPrice).where(MarketPrice.url == safe_url, MarketPrice.part_id == part.id))
-                if existing:
-                    continue
-                host = (urlparse(safe_url).hostname or "فروشگاه").lower()
-                store = host.removeprefix("www.")[:180]
-                record = MarketPrice(part_id=part.id, store_name=store, url=safe_url, title=title[:300], status="PENDING")
-                db.add(record)
-                await db.flush()
+                record = await db.scalar(select(MarketPrice).where(MarketPrice.url == safe_url, MarketPrice.part_id == part.id))
+                is_new = record is None
+                if is_new:
+                    host = (urlparse(safe_url).hostname or "فروشگاه").lower()
+                    store = host.removeprefix("www.")[:180]
+                    record = MarketPrice(part_id=part.id, store_name=store, url=safe_url, title=title[:300], status="PENDING")
+                    db.add(record)
+                    await db.flush()
                 try:
                     extracted = await _fetch_price(safe_url)
                     record.title = extracted["title"] or title[:300]
@@ -204,16 +207,24 @@ async def run_automatic_market_search(db: AsyncSession):
                     record.status = "VERIFIED" if record.verified else ("UNVERIFIED" if record.competitor_price is not None else "NO_PRICE")
                     record.checked_at = datetime.utcnow()
                     db.add(MarketPriceHistory(source_id=record.id, price=record.competitor_price, currency=record.currency, status=record.status))
-                    added += 1
+                    if is_new:
+                        added += 1
+                    else:
+                        refreshed += 1
                 except HTTPException:
                     record.status = "SEARCH_RESULT"
                     record.checked_at = datetime.utcnow()
-                    added += 1
+                    if is_new:
+                        added += 1
+                    else:
+                        refreshed += 1
                 await db.commit()
     config["last_search_at"] = datetime.utcnow().isoformat()
+    if parts:
+        config["search_cursor"] = parts[-1].id
     row.encrypted_config = encrypt_config(config)
     await db.commit()
-    return {"searched_parts": len(parts), "added_sources": added, "refreshed_sources": 0, "last_search_at": config["last_search_at"]}
+    return {"searched_parts": len(parts), "added_sources": added, "refreshed_sources": refreshed, "last_search_at": config["last_search_at"]}
 
 async def market_search_scheduler():
     while True:
