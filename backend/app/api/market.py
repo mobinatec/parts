@@ -87,11 +87,15 @@ def _extract(html: str, final_url: str):
         digits = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
         value = unescape(price.group(1)).translate(digits).replace(",", "")
         try:
-            return {"title": unescape(title.group(1)).strip()[:300] if title else "", "price": float(value), "currency": currency.group(1)[:12] if currency else "", "availability": "", "verified": False}
+            description = re.search(r"<meta[^>]+(?:name|property)=['\\\"](?:description|og:description)['\\\"][^>]+content=['\\\"]([^'\\\"]*)", html, re.I)
+            brand = re.search(r"<meta[^>]+(?:name|property)=['\\\"]product:brand['\\\"][^>]+content=['\\\"]([^'\\\"]*)", html, re.I)
+            sku = re.search(r"<meta[^>]+(?:name|property)=['\\\"]product:retailer_item_id['\\\"][^>]+content=['\\\"]([^'\\\"]*)", html, re.I)
+            image = re.search(r"<meta[^>]+property=['\\\"]og:image['\\\"][^>]+content=['\\\"]([^'\\\"]*)", html, re.I)
+            return {"title": unescape(title.group(1)).strip()[:300] if title else "", "description": unescape(description.group(1)).strip()[:4000] if description else "", "brand": unescape(brand.group(1)).strip()[:180] if brand else "", "sku": unescape(sku.group(1)).strip()[:120] if sku else "", "image_url": unescape(image.group(1)).strip()[:1200] if image else "", "price": float(value), "currency": currency.group(1)[:12] if currency else "", "availability": "", "verified": False}
         except ValueError:
             pass
-    description = re.search(r'<meta[^>]+(?:name|property)=["\\'](?:description|og:description)["\\'][^>]+content=["\\']([^"\\']*)', html, re.I)
-    image = re.search(r'<meta[^>]+property=["\\']og:image["\\'][^>]+content=["\\']([^"\\']*)', html, re.I)
+    description = re.search(r"<meta[^>]+(?:name|property)=['\\\"](?:description|og:description)['\\\"][^>]+content=['\\\"]([^'\\\"]*)", html, re.I)
+    image = re.search(r"<meta[^>]+property=['\\\"]og:image['\\\"][^>]+content=['\\\"]([^'\\\"]*)", html, re.I)
     return {"title": unescape(title.group(1)).strip()[:300] if title else "", "description": unescape(description.group(1)).strip()[:4000] if description else "", "brand": "", "sku": "", "image_url": unescape(image.group(1)).strip()[:1200] if image else "", "price": None, "currency": "", "availability": "", "verified": False}
 
 async def _fetch_price(url: str):
