@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+import asyncio
 import os
 from sqlalchemy import text
 from .db import engine
@@ -8,7 +9,10 @@ from .models import Base
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .api import api_router
+from .api.market import market_search_scheduler
 from .config import settings
+
+market_search_task = None
 
 app = FastAPI(
     title="Auto Parts Platform API",
@@ -83,6 +87,17 @@ async def ensure_content_tables():
     # Idempotent showcase data makes every major section explorable on fresh installs.
     from .seed_showcase import seed_showcase_data
     await seed_showcase_data()
+    global market_search_task
+    market_search_task = asyncio.create_task(market_search_scheduler())
+
+@app.on_event('shutdown')
+async def stop_market_search_scheduler():
+    if market_search_task:
+        market_search_task.cancel()
+        try:
+            await market_search_task
+        except asyncio.CancelledError:
+            pass
 
 
 @app.get("/")
