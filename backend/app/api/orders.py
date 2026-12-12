@@ -37,11 +37,15 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
     postal=str(data.get('shipping_postal_code') or user.postal_code or '').strip()[:20]
     if not name or not phone or not city or not address:
         raise HTTPException(422,'نام، تلفن، شهر و نشانی کامل برای ارسال الزامی است')
-    subtotal=Decimal('0.00'); lines=[]
+    quantities={}
     for entry in raw_items:
         try: part_id=int(entry.get('part_id')); qty=int(entry.get('quantity'))
         except (TypeError,ValueError,AttributeError): raise HTTPException(422,'اقلام سبد خرید معتبر نیستند')
-        if qty<1 or qty>1000: raise HTTPException(422,'تعداد کالا باید بین ۱ تا ۱۰۰۰ باشد')
+        if qty<1: raise HTTPException(422,'تعداد کالا باید حداقل یک باشد')
+        quantities[part_id]=quantities.get(part_id,0)+qty
+        if quantities[part_id]>1000: raise HTTPException(422,'تعداد هر کالا نمی‌تواند بیشتر از ۱۰۰۰ باشد')
+    subtotal=Decimal('0.00'); lines=[]
+    for part_id,qty in quantities.items():
         part=await db.scalar(select(Part).where(Part.id==part_id,Part.active.is_(True)).with_for_update())
         if not part: raise HTTPException(404,'یکی از کالاهای سبد دیگر موجود نیست')
         if int(part.stock or 0)<qty: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
@@ -62,7 +66,9 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
         discount=min(discount,subtotal)
     shipping=Decimal('0.00')
     total=max(Decimal('0.00'),subtotal-discount+shipping)
-    o=Order(user_id=user.id,total=total,subtotal=subtotal,discount=discount,shipping_cost=shipping,status='PENDING',payment_status='UNPAID',shipping_name=name,shipping_phone=phone,shipping_city=city,shipping_address=address,shipping_postal_code=postal,shipping_method=str(data.get('shipping_method') or 'STANDARD')[:40],customer_note=str(data.get('customer_note') or '')[:2000],coupon_code=coupon_code)
+    shipping_method=str(data.get('shipping_method') or 'STANDARD').upper()
+    if shipping_method not in {'STANDARD','EXPRESS','PICKUP'}: raise HTTPException(422,'روش ارسال معتبر نیست')
+    o=Order(user_id=user.id,total=total,subtotal=subtotal,discount=discount,shipping_cost=shipping,status='PENDING',payment_status='UNPAID',shipping_name=name,shipping_phone=phone,shipping_city=city,shipping_address=address,shipping_postal_code=postal,shipping_method=shipping_method,customer_note=str(data.get('customer_note') or '')[:2000],coupon_code=coupon_code)
     db.add(o);await db.flush()
     for part,qty,price in lines:
         part.stock=int(part.stock or 0)-qty
