@@ -2858,3 +2858,15 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
 }
 
 .store-plugin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}.store-plugin-grid>.table-card,.store-plugin-sms-test{padding:22px}.store-plugin-grid .dash-card-head h3{display:flex;align-items:center;gap:9px}.store-plugin-toggle{display:flex;align-items:center;gap:9px;margin:14px 0;font-size:13px;font-weight:600}.store-plugin-toggle input{width:17px;height:17px;accent-color:var(--brand)}.store-plugin-grid .primary,.store-plugin-sms-test .primary,.store-plugin-sms-test .secondary{margin-top:12px}.store-plugin-sms-test{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end}.store-plugin-sms-test h3,.store-plugin-sms-test p{grid-column:1/-1}.store-plugin-sms-test .store-admin-field{margin:0}.card-tools button:disabled{opacity:.4;cursor:not-allowed}@media(max-width:760px){.store-plugin-grid{grid-template-columns:1fr}.store-plugin-sms-test{grid-template-columns:1fr}.store-plugin-sms-test h3,.store-plugin-sms-test p{grid-column:auto}}
+
+
+/* Admin navigation actions live inside the fixed sidebar without changing workspace geometry. */
+.role-panel-admin .admin-sidebar-actions{display:grid;gap:7px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #e8edf2;flex:0 0 auto}
+.role-panel-admin .admin-sidebar-action{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #e3e9ef;border-radius:11px;background:#f8fafc;color:#52616a;font-size:10px;font-weight:750;white-space:nowrap}
+.role-panel-admin .admin-sidebar-action:hover{border-color:#b9cdf0;background:#eae8e1;color:#344b5a}
+.role-panel-admin .admin-sidebar-action svg{width:16px;height:16px;flex:0 0 16px}
+.role-panel-admin .admin-sidebar-divider{display:none}
+@media(max-width:760px){
+ .role-panel-admin .admin-sidebar-actions{display:flex;align-items:center;gap:7px;margin:0 8px 0 0;padding:0 0 0 8px;border:0;border-left:1px solid #e8edf2}
+ .role-panel-admin .admin-sidebar-action{flex:0 0 auto;padding:10px}
+}
