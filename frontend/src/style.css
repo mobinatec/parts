@@ -1635,3 +1635,80 @@ footer{font-size:16px}
   overflow-y:hidden !important;
  }
 }
+
+
+/* Statour homepage visual refresh inspired by the supplied mobile reference */
+.home-reference-hero{position:relative;isolation:isolate;overflow:hidden;min-height:500px;background:#071e3c;color:#fff}
+.home-reference-hero:before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(5,24,49,.98) 0%,rgba(5,24,49,.92) 43%,rgba(5,24,49,.32) 100%),url('/images/vehicles/hero-car.jpg') center right/cover no-repeat}
+.home-reference-hero:after{content:"";position:absolute;inset:auto 0 0;height:100px;z-index:-1;background:linear-gradient(0deg,rgba(5,24,49,.38),transparent)}
+.home-reference-inner{min-height:500px;display:flex;align-items:center;padding-top:48px;padding-bottom:48px}
+.home-reference-copy{width:min(650px,64%);position:relative;z-index:1}
+.home-reference-copy .eyebrow{color:#ffad65;letter-spacing:1.6px}
+.home-reference-copy h1{font-size:clamp(34px,4.6vw,58px);line-height:1.55;font-weight:950;color:#fff;margin:12px 0 10px;letter-spacing:-1.5px}
+.home-reference-copy h1 em{font-style:normal;color:#ff922f}
+.home-reference-copy>p{font-size:clamp(14px,1.5vw,18px);line-height:2;color:#dce7f5;margin:0 0 24px}
+.home-reference-search{display:flex;align-items:center;gap:8px;width:min(680px,100%);min-height:74px;padding:8px;border:1px solid rgba(255,255,255,.55);border-radius:24px;background:#fff;box-shadow:0 12px 35px rgba(0,0,0,.2)}
+.home-reference-search input{flex:1;min-width:0;height:54px;padding:0 18px;border:0!important;outline:0!important;background:transparent!important;color:#182b42!important;font-size:16px}
+.home-reference-search input::placeholder{color:#7b8795}
+.home-reference-search button{width:58px;height:58px;flex:0 0 58px;display:grid;place-items:center;border:0;border-radius:17px;background:#f18419;color:#fff;cursor:pointer}
+.home-reference-search button svg{width:27px;height:27px}
+.home-reference-shortcuts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.home-reference-shortcuts button{display:inline-flex;align-items:center;gap:8px;min-height:43px;padding:8px 15px;border:1px solid rgba(184,210,239,.48);border-radius:30px;background:rgba(7,29,57,.58);color:#fff;font-size:12px;font-weight:800}
+.home-reference-shortcuts button svg{width:19px;height:19px;color:#ff9a3e}
+.home-reference-actions{display:grid;gap:16px;margin-top:24px;margin-bottom:8px}
+.home-photo-banner{position:relative;isolation:isolate;display:flex;align-items:center;gap:20px;min-height:190px;overflow:hidden;padding:24px 30px;border:1px solid #e78c3d;border-radius:28px;background:linear-gradient(100deg,#ef8a2c 0%,#a75b2b 24%,#102b4c 50%,#09213f 100%);color:#fff;text-align:right;box-shadow:0 12px 30px rgba(13,40,70,.12)}
+.home-photo-banner:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,transparent 0%,rgba(7,29,55,.2) 32%,#0b2749 58%);pointer-events:none}
+.home-photo-banner-icon{display:grid;place-items:center;width:108px;height:108px;flex:0 0 108px;border:2px solid rgba(255,255,255,.75);border-radius:25px;background:rgba(255,255,255,.1);color:#fff}
+.home-photo-banner-icon svg{width:54px;height:54px}
+.home-photo-banner-copy{display:grid;gap:3px;flex:1}
+.home-photo-banner-copy b{font-size:clamp(20px,2.4vw,30px);color:#ff9b37}
+.home-photo-banner-copy strong{font-size:clamp(18px,2vw,25px)}
+.home-photo-banner-copy small{font-size:12px;color:#d5e0ed;line-height:1.8}
+.home-photo-banner-cta{display:inline-flex;align-items:center;gap:8px;padding:13px 20px;border-radius:30px;background:#fff;color:#102743;font-size:13px;font-weight:900;white-space:nowrap}
+.home-photo-banner-cta svg{width:17px;height:17px}
+.home-request-banner{display:flex;align-items:center;gap:18px;min-height:126px;padding:18px 24px;border:1px solid #e1e8f1;border-radius:22px;background:#fff;color:#142a45;text-align:right;box-shadow:0 8px 24px rgba(16,43,75,.07)}
+.home-request-icon{display:grid;place-items:center;width:78px;height:78px;flex:0 0 78px;border-radius:20px;background:#eef4fc;color:#e98222}
+.home-request-icon svg{width:42px;height:42px}
+.home-request-banner>span:nth-child(2){display:grid;gap:5px;flex:1}
+.home-request-banner b{font-size:20px}
+.home-request-banner small{font-size:12px;line-height:1.9;color:#64748b}
+.home-request-banner>svg{width:25px;height:25px;color:#ed8125}
+.home-photo-finder-anchor{scroll-margin-top:20px}
+@media(max-width:760px){
+ .home-reference-hero{min-height:0}
+ .home-reference-hero:before{background:linear-gradient(180deg,rgba(5,24,49,.18) 0%,rgba(5,24,49,.68) 34%,#071e3c 100%),url('/images/vehicles/hero-car.jpg') 62% top/auto 330px no-repeat,#071e3c}
+ .home-reference-inner{min-height:0;align-items:flex-end;padding-top:235px;padding-bottom:26px}
+ .home-reference-copy{width:100%}
+ .home-reference-copy h1{font-size:clamp(30px,8vw,42px);line-height:1.5;margin:4px 0 8px}
+ .home-reference-copy>p{font-size:13px;margin-bottom:17px}
+ .home-reference-search{min-height:64px;border-radius:22px;padding:6px}
+ .home-reference-search input{height:48px;padding:0 12px;font-size:13px}
+ .home-reference-search button{width:48px;height:48px;flex-basis:48px;border-radius:15px}
+ .home-reference-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:14px}
+ .home-reference-shortcuts button{justify-content:center;gap:5px;min-height:48px;padding:7px 5px;font-size:9px;white-space:nowrap}
+ .home-reference-shortcuts button svg{width:16px;height:16px;flex:0 0 auto}
+ .home-reference-actions{gap:12px;margin-top:16px}
+ .home-photo-banner{min-height:150px;gap:12px;padding:17px 14px;border-radius:22px}
+ .home-photo-banner-icon{width:60px;height:60px;flex-basis:60px;border-radius:17px}
+ .home-photo-banner-icon svg{width:32px;height:32px}
+ .home-photo-banner-copy b{font-size:19px}
+ .home-photo-banner-copy strong{font-size:16px}
+ .home-photo-banner-copy small{font-size:9px}
+ .home-photo-banner-cta{padding:9px 11px;font-size:10px;gap:4px}
+ .home-photo-banner-cta svg{width:13px;height:13px}
+ .home-request-banner{min-height:102px;gap:12px;padding:13px 14px;border-radius:18px}
+ .home-request-icon{width:58px;height:58px;flex-basis:58px;border-radius:15px}
+ .home-request-icon svg{width:31px;height:31px}
+ .home-request-banner b{font-size:16px}
+ .home-request-banner small{font-size:10px}
+ .home-request-banner>svg{width:20px;height:20px}
+}
+@media(max-width:390px){
+ .home-reference-shortcuts button{font-size:8px}
+ .home-photo-banner{gap:9px;padding:14px 10px}
+ .home-photo-banner-icon{width:48px;height:48px;flex-basis:48px}
+ .home-photo-banner-icon svg{width:26px;height:26px}
+ .home-photo-banner-cta{padding:8px 9px;font-size:9px}
+ .home-photo-banner-copy b{font-size:17px}
+ .home-photo-banner-copy strong{font-size:14px}
+}
