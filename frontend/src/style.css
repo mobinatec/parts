@@ -3146,48 +3146,11 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
  }
 }
 
-
-/* Keep the admin sidebar sticky only within the admin page, so it stops
-   before the site footer instead of overlaying the footer at page end. */
+ 
+/* Keep the fixed admin rail out of the footer's visible area. */
 @media(min-width:761px){
- .role-panel-admin.container.page{
-  width:calc(100% - 24px);
-  max-width:none;
-  margin-left:12px;
-  margin-right:12px;
- }
- .role-panel-admin .role-sticky-sections{
-  margin-inline-start:268px;
- }
- .role-panel-admin .role-layout{
-  display:grid;
-  grid-template-columns:250px minmax(0,1fr);
-  gap:18px;
-  width:100%;
-  min-width:0;
-  max-width:100%;
-  margin:0!important;
-  box-sizing:border-box;
- }
- .role-panel-admin .role-layout>aside{
-  position:sticky!important;
-  inset:auto!important;
-  top:12px!important;
-  align-self:start;
-  width:250px!important;
-  height:calc(100vh - 24px)!important;
-  height:calc(100dvh - 24px)!important;
-  min-height:420px!important;
-  max-height:calc(100vh - 24px)!important;
-  margin:0!important;
-  border-radius:20px!important;
-  overflow-x:hidden!important;
-  overflow-y:auto!important;
-  z-index:2!important;
- }
- .role-panel-admin .role-content{
-  width:100%;
-  min-width:0;
-  max-width:100%;
+ .role-panel-admin .role-layout>aside.admin-sidebar-footer-visible{
+  visibility:hidden!important;
+  pointer-events:none!important;
  }
 }
