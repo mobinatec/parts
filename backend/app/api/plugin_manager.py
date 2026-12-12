@@ -39,7 +39,8 @@ async def save_plugin(name:str,payload:dict,user=admin,db:AsyncSession=Depends(g
     if name=='sms_active' and current.get('provider') not in {'melipayamak','kavenegar'}:
         raise HTTPException(422,'یک سامانه پیامکی معتبر انتخاب کنید')
     if enabled:
-        missing=[x for x in FIELDS[name] if not current.get(x)]
+        required={'kavenegar':{'api_key'}}.get(name,FIELDS[name])
+        missing=[x for x in required if not current.get(x)]
         if missing: raise HTTPException(422,'برای فعال‌سازی، همه اطلاعات ضروری را وارد کنید')
     if row:
         row.encrypted_config=encrypt_config(current);row.enabled=enabled;row.updated_by=user.id
