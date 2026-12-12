@@ -139,6 +139,11 @@ async def hide_vehicle(item_id:int,user=admin,db:AsyncSession=Depends(get_db)):
 
 @router.get("/texts")
 async def texts(user=admin,db:AsyncSession=Depends(get_db)):
+    # Keep the public contact number editable from the site-content manager.
+    phone=await db.scalar(select(SiteContent).where(SiteContent.content_key=="footer.contact_phone"))
+    if phone is None:
+        db.add(SiteContent(content_key="footer.contact_phone",value="09330121231"))
+        await db.commit()
     rows=(await db.scalars(select(SiteContent).order_by(SiteContent.content_key))).all()
     return [{"id":x.id,"key":x.content_key,"value":x.value} for x in rows]
 
@@ -170,3 +175,11 @@ async def upload_media(file:UploadFile=File(...),user=admin):
     folder=Path("/app/uploads"); folder.mkdir(parents=True,exist_ok=True)
     (folder/name).write_bytes(data)
     return {"url":"/uploads/"+name,"filename":name,"size":len(data)}
+
+
+# Public read-only content endpoint consumed by the website.
+public_router=APIRouter(tags=["Site content"])
+@public_router.get("/site-content")
+async def public_site_texts(db:AsyncSession=Depends(get_db)):
+    rows=(await db.scalars(select(SiteContent).order_by(SiteContent.content_key))).all()
+    return {x.content_key:x.value for x in rows}
