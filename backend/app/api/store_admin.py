@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..models import Order, OrderItem, User, Part, PaymentTransaction, StoreCoupon, OrderTrackingEvent
 from ..core.deps import require_roles
+from ..integrations import zarinpal_merchant
 
 router=APIRouter(prefix='/admin/store',tags=['Store administration'])
 admin=Depends(require_roles('ADMIN','SUPER_ADMIN'))
@@ -34,7 +35,7 @@ async def overview(user=admin,db:AsyncSession=Depends(get_db)):
     products=await db.scalar(select(func.count(Part.id)).where(Part.active.is_(True))) or 0
     stock_value=await db.scalar(select(func.coalesce(func.sum(Part.price*Part.stock),0)).where(Part.active.is_(True))) or 0
     payments_pending=await db.scalar(select(func.count(PaymentTransaction.id)).where(PaymentTransaction.status=='PENDING')) or 0
-    return {'orders':total_orders,'paid_orders':paid_orders,'pending_orders':pending_orders,'paid_revenue':money(paid_revenue),'pending_value':money(pending_value),'products':products,'stock_value':money(stock_value),'payments_pending':payments_pending,'zarinpal_configured':bool(os.getenv('ZARINPAL_MERCHANT_ID','').strip()),'gateway':'ZARINPAL'}
+    return {'orders':total_orders,'paid_orders':paid_orders,'pending_orders':pending_orders,'paid_revenue':money(paid_revenue),'pending_value':money(pending_value),'products':products,'stock_value':money(stock_value),'payments_pending':payments_pending,'zarinpal_configured':bool(await zarinpal_merchant(db)),'gateway':'ZARINPAL'}
 
 @router.get('/orders')
 async def orders(user=admin,db:AsyncSession=Depends(get_db)):
