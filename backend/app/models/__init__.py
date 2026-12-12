@@ -472,3 +472,41 @@ class PluginConfiguration(Base):
     enabled: Mapped[bool]=mapped_column(Boolean,default=False)
     updated_by: Mapped[int|None]=mapped_column(ForeignKey('users.id'),nullable=True)
     updated_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now(),onupdate=func.now())
+
+
+class MarketPrice(Base):
+    __tablename__='market_prices'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    part_id: Mapped[int]=mapped_column(ForeignKey('parts.id',ondelete='CASCADE'),index=True)
+    store_name: Mapped[str]=mapped_column(String(180))
+    url: Mapped[str]=mapped_column(String(1200))
+    title: Mapped[str]=mapped_column(String(300),default='')
+    competitor_price: Mapped[float|None]=mapped_column(Numeric(14,2),nullable=True)
+    currency: Mapped[str]=mapped_column(String(12),default='')
+    availability: Mapped[str]=mapped_column(String(40),default='')
+    verified: Mapped[bool]=mapped_column(Boolean,default=False)
+    status: Mapped[str]=mapped_column(String(24),default='PENDING')
+    checked_at: Mapped[datetime|None]=mapped_column(DateTime,nullable=True)
+
+class MarketPriceHistory(Base):
+    __tablename__='market_price_history'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    source_id: Mapped[int]=mapped_column(ForeignKey('market_prices.id',ondelete='CASCADE'),index=True)
+    price: Mapped[float|None]=mapped_column(Numeric(14,2),nullable=True)
+    currency: Mapped[str]=mapped_column(String(12),default='')
+    status: Mapped[str]=mapped_column(String(24))
+    checked_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
+
+class MissingPartRequest(Base):
+    __tablename__='missing_part_requests'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    part_name: Mapped[str]=mapped_column(String(180))
+    oem: Mapped[str]=mapped_column(String(80),default='')
+    vehicle: Mapped[str]=mapped_column(String(160),default='')
+    contact: Mapped[str]=mapped_column(String(120))
+    phone: Mapped[str]=mapped_column(String(24))
+    note: Mapped[str]=mapped_column(Text,default='')
+    status: Mapped[str]=mapped_column(String(24),default='NEW',index=True)
+    admin_note: Mapped[str]=mapped_column(Text,default='')
+    ip: Mapped[str]=mapped_column(String(64),default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
