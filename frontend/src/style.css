@@ -2861,7 +2861,7 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
 
 
 /* Admin navigation actions live inside the fixed sidebar without changing workspace geometry. */
-.role-panel-admin .admin-sidebar-actions{display:grid;gap:7px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #e8edf2;flex:0 0 auto}
+.role-panel-admin .admin-sidebar-actions{display:grid;gap:7px;margin-top:18px;margin-bottom:12px;padding-top:4px;padding-bottom:12px;border-bottom:1px solid #e8edf2;flex:0 0 auto}
 .role-panel-admin .admin-sidebar-action{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #e3e9ef;border-radius:11px;background:#f8fafc;color:#52616a;font-size:10px;font-weight:750;white-space:nowrap}
 .role-panel-admin .admin-sidebar-action:hover{border-color:#b9cdf0;background:#eae8e1;color:#344b5a}
 .role-panel-admin .admin-sidebar-action svg{width:16px;height:16px;flex:0 0 16px}
