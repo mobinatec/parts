@@ -3145,3 +3145,7 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
   overflow-x:auto;
  }
 }
+
+
+/* Footer stays above the fixed admin rail; the rail height is bounded in JS. */
+footer{position:relative;z-index:1201}
