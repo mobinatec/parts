@@ -110,6 +110,7 @@ def _price_out(row, part=None):
 
 SEARCH_PLUGIN = "market_search"
 SEARCH_DEFAULT_INTERVAL_HOURS = 12
+SEARCH_RUN_LOCK = asyncio.Lock()
 
 async def _search_settings(db):
     row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == SEARCH_PLUGIN))
@@ -241,14 +242,16 @@ async def market_search_scheduler():
                         except ValueError:
                             due = True
                     if due:
-                        await run_automatic_market_search(db)
+                        async with SEARCH_RUN_LOCK:
+                            await run_automatic_market_search(db)
         except Exception:
             pass
         await asyncio.sleep(900)
 
 @router.post("/admin/search/run")
 async def run_market_search_now(user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
-    result = await run_automatic_market_search(db)
+    async with SEARCH_RUN_LOCK:
+        result = await run_automatic_market_search(db)
     if result.get("skipped"):
         raise HTTPException(409, result["skipped"])
     return result
