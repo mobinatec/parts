@@ -70,8 +70,14 @@ def _extract(html: str, final_url: str):
                     currency = offer.get("priceCurrency") or ""
                     availability = str(offer.get("availability") or "").rsplit("/", 1)[-1]
                     name = product.get("name") or ""
+                    brand = product.get("brand") or ""
+                    if isinstance(brand, dict): brand = brand.get("name") or ""
+                    image = product.get("image") or ""
+                    if isinstance(image, list): image = image[0] if image else ""
+                    description = re.sub(r"\\s+", " ", str(product.get("description") or "")).strip()
+                    sku = product.get("sku") or product.get("mpn") or product.get("gtin13") or ""
                     if price is not None:
-                        return {"title": str(name)[:300], "price": float(str(price).replace(",", "")), "currency": str(currency)[:12], "availability": availability[:40], "verified": True}
+                        return {"title": str(name)[:300], "description": description[:4000], "brand": str(brand)[:180], "sku": str(sku)[:120], "image_url": str(image)[:1200], "price": float(str(price).replace(",", "")), "currency": str(currency)[:12], "availability": availability[:40], "verified": True}
         except (ValueError, TypeError, AttributeError):
             continue
     title = re.search(r'<title[^>]*>(.*?)</title>', html, re.I | re.S)
@@ -81,10 +87,16 @@ def _extract(html: str, final_url: str):
         digits = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
         value = unescape(price.group(1)).translate(digits).replace(",", "")
         try:
-            return {"title": unescape(title.group(1)).strip()[:300] if title else "", "price": float(value), "currency": currency.group(1)[:12] if currency else "", "availability": "", "verified": False}
+            description = re.search(r"<meta[^>]+(?:name|property)=['\\\"](?:description|og:description)['\\\"][^>]+content=['\\\"]([^'\\\"]*)", html, re.I)
+            brand = re.search(r"<meta[^>]+(?:name|property)=['\\\"]product:brand['\\\"][^>]+content=['\\\"]([^'\\\"]*)", html, re.I)
+            sku = re.search(r"<meta[^>]+(?:name|property)=['\\\"]product:retailer_item_id['\\\"][^>]+content=['\\\"]([^'\\\"]*)", html, re.I)
+            image = re.search(r"<meta[^>]+property=['\\\"]og:image['\\\"][^>]+content=['\\\"]([^'\\\"]*)", html, re.I)
+            return {"title": unescape(title.group(1)).strip()[:300] if title else "", "description": unescape(description.group(1)).strip()[:4000] if description else "", "brand": unescape(brand.group(1)).strip()[:180] if brand else "", "sku": unescape(sku.group(1)).strip()[:120] if sku else "", "image_url": unescape(image.group(1)).strip()[:1200] if image else "", "price": float(value), "currency": currency.group(1)[:12] if currency else "", "availability": "", "verified": False}
         except ValueError:
             pass
-    return {"title": unescape(title.group(1)).strip()[:300] if title else "", "price": None, "currency": "", "availability": "", "verified": False}
+    description = re.search(r"<meta[^>]+(?:name|property)=['\\\"](?:description|og:description)['\\\"][^>]+content=['\\\"]([^'\\\"]*)", html, re.I)
+    image = re.search(r"<meta[^>]+property=['\\\"]og:image['\\\"][^>]+content=['\\\"]([^'\\\"]*)", html, re.I)
+    return {"title": unescape(title.group(1)).strip()[:300] if title else "", "description": unescape(description.group(1)).strip()[:4000] if description else "", "brand": "", "sku": "", "image_url": unescape(image.group(1)).strip()[:1200] if image else "", "price": None, "currency": "", "availability": "", "verified": False}
 
 async def _fetch_price(url: str):
     safe = _safe_public_url(url)
@@ -105,7 +117,7 @@ async def _fetch_price(url: str):
         raise HTTPException(422, "دریافت اطلاعات از فروشگاه انجام نشد.")
 
 def _price_out(row, part=None):
-    return {"id": row.id, "part_id": row.part_id, "part_name": part.name if part else "", "part_oem": part.oem if part else "", "our_price": float(part.price or 0) if part else None, "store_name": row.store_name, "url": row.url, "title": row.title, "competitor_price": float(row.competitor_price) if row.competitor_price is not None else None, "currency": row.currency, "availability": row.availability, "verified": row.verified, "status": row.status, "checked_at": row.checked_at.isoformat() if row.checked_at else None}
+    return {"id": row.id, "part_id": row.part_id, "part_name": part.name if part else "", "part_oem": part.oem if part else "", "our_price": float(part.price or 0) if part else None, "store_name": row.store_name, "url": row.url, "title": row.title, "description": row.description, "brand": row.brand, "sku": row.sku, "image_url": row.image_url, "competitor_price": float(row.competitor_price) if row.competitor_price is not None else None, "currency": row.currency, "availability": row.availability, "verified": row.verified, "status": row.status, "checked_at": row.checked_at.isoformat() if row.checked_at else None}
 
 
 SEARCH_PLUGIN = "market_search"
@@ -201,6 +213,10 @@ async def run_automatic_market_search(db: AsyncSession):
                 try:
                     extracted = await _fetch_price(safe_url)
                     record.title = extracted["title"] or title[:300]
+                    record.description = extracted.get("description", "")
+                    record.brand = extracted.get("brand", "")
+                    record.sku = extracted.get("sku", "")
+                    record.image_url = extracted.get("image_url", "")
                     record.competitor_price = extracted["price"]
                     record.currency = extracted["currency"]
                     record.availability = extracted["availability"]
@@ -256,6 +272,91 @@ async def run_market_search_now(user=Depends(require_roles(*ADMIN)), db: AsyncSe
         raise HTTPException(409, result["skipped"])
     return result
 
+STORE_PLUGIN = "market_stores"
+STORE_RUN_LOCK = asyncio.Lock()
+
+async def _store_settings(db):
+    row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == STORE_PLUGIN))
+    return row, (decrypt_config(row.encrypted_config) if row else {})
+
+@router.get("/admin/stores")
+async def get_scraper_stores(user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
+    _, config = await _store_settings(db)
+    return config.get("stores", [])
+
+@router.put("/admin/stores")
+async def save_scraper_stores(data: dict, user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
+    row, config = await _store_settings(db)
+    name = str(data.get("name") or "").strip()[:180]
+    raw_url = str(data.get("url") or "").strip()
+    url = ""
+    if raw_url:
+        parsed = urlparse(_safe_public_url(raw_url))
+        url = f"https://{parsed.hostname}/"
+        if not name: name = (parsed.hostname or "").removeprefix("www.")[:180]
+    if len(name) < 2: raise HTTPException(422, "نام فروشگاه یا نشانی سایت را وارد کنید.")
+    stores = config.get("stores", [])
+    existing = next((x for x in stores if x.get("name","").casefold() == name.casefold() or (url and x.get("url") == url)), None)
+    if existing: existing.update({"name": name, "url": url or existing.get("url", "")})
+    else: stores.append({"id": max([int(x.get("id",0)) for x in stores] or [0]) + 1, "name": name, "url": url})
+    config["stores"] = stores[:50]
+    if row:
+        row.encrypted_config = encrypt_config(config); row.updated_by = user.id
+    else:
+        row = PluginConfiguration(name=STORE_PLUGIN, encrypted_config=encrypt_config(config), enabled=True, updated_by=user.id); db.add(row)
+    await db.commit()
+    return config["stores"]
+
+@router.delete("/admin/stores/{store_id}")
+async def delete_scraper_store(store_id: int, user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
+    row, config = await _store_settings(db)
+    stores = config.get("stores", [])
+    filtered = [x for x in stores if int(x.get("id",0)) != store_id]
+    if len(filtered) == len(stores): raise HTTPException(404, "فروشگاه پیدا نشد.")
+    config["stores"] = filtered; row.encrypted_config = encrypt_config(config); row.updated_by = user.id
+    await db.commit()
+    return filtered
+
+@router.post("/admin/stores/{store_id}/scrape")
+async def scrape_store(store_id: int, user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
+    async with STORE_RUN_LOCK:
+        _, store_config = await _store_settings(db)
+        store = next((x for x in store_config.get("stores", []) if int(x.get("id",0)) == store_id), None)
+        if not store: raise HTTPException(404, "فروشگاه پیدا نشد.")
+        _, search_config = await _search_settings(db)
+        if not search_config.get("api_key"): raise HTTPException(409, "ابتدا کلید Tavily را در بخش جست‌وجوی خودکار ثبت کنید.")
+        parts = (await db.scalars(select(Part).where(Part.active == True).order_by(Part.id).limit(30))).all()
+        added = refreshed = 0
+        domain = urlparse(store.get("url") or "").hostname or ""
+        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0), follow_redirects=False, headers={"User-Agent":"StatourStoreScraper/1.0"}) as client:
+            for part in parts:
+                query = f"{('site:'+domain+' ') if domain else ''}{store['name']} {part.oem or ''} {part.name} قیمت مشخصات محصول"
+                try: results = await _tavily_search(client, search_config["api_key"], query)
+                except (httpx.HTTPError, ValueError): continue
+                for item in results[:6]:
+                    url = str(item.get("url") or "").strip(); title = str(item.get("title") or "").strip()
+                    if not url or not _matches_part(part, title): continue
+                    try: safe_url = _safe_public_url(url)
+                    except HTTPException: continue
+                    if domain and (urlparse(safe_url).hostname or "").lower().removeprefix("www.") != domain.lower().removeprefix("www."): continue
+                    record = await db.scalar(select(MarketPrice).where(MarketPrice.part_id == part.id, MarketPrice.url == safe_url))
+                    is_new = record is None
+                    if is_new: record = MarketPrice(part_id=part.id, store_name=store["name"], url=safe_url, title=title[:300], status="PENDING"); db.add(record); await db.flush()
+                    try:
+                        data = await _fetch_price(safe_url)
+                        record.title = data["title"] or title[:300]; record.description = data.get("description","")
+                        record.brand = data.get("brand",""); record.sku = data.get("sku",""); record.image_url = data.get("image_url","")
+                        record.competitor_price = data["price"]; record.currency = data["currency"]; record.availability = data["availability"]
+                        record.verified = bool(data["verified"] and data["price"] is not None)
+                        record.status = "VERIFIED" if record.verified else ("UNVERIFIED" if record.competitor_price is not None else "NO_PRICE")
+                        record.checked_at = datetime.utcnow()
+                        db.add(MarketPriceHistory(source_id=record.id, price=record.competitor_price, currency=record.currency, status=record.status))
+                    except HTTPException: record.status = "SEARCH_RESULT"; record.checked_at = datetime.utcnow()
+                    if is_new: added += 1
+                    else: refreshed += 1
+                    await db.commit()
+        return {"store":store["name"],"searched_parts":len(parts),"added_sources":added,"refreshed_sources":refreshed}
+
 @router.post("/missing")
 async def create_missing(data: dict, request: Request, db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
     name = str(data.get("part_name") or "").strip()
@@ -310,6 +411,10 @@ async def refresh_source(source_id: int, user=Depends(require_roles(*ADMIN)), db
     if not row: raise HTTPException(404,"منبع قیمت پیدا نشد.")
     result=await _fetch_price(row.url)
     row.title=result["title"]
+    row.description=result.get("description", "")
+    row.brand=result.get("brand", "")
+    row.sku=result.get("sku", "")
+    row.image_url=result.get("image_url", "")
     row.competitor_price=result["price"]
     row.currency=result["currency"]
     row.availability=result["availability"]
