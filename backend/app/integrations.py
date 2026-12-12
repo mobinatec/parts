@@ -24,8 +24,11 @@ async def get_plugin(db,name:str):
 
 async def zarinpal_merchant(db):
     plugin=await get_plugin(db,'zarinpal')
-    if plugin['enabled']:
-        return str(plugin['config'].get('merchant_id') or '').strip()
+    from sqlalchemy import select
+    from .models import PluginConfiguration
+    row=await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name=='zarinpal'))
+    if row:
+        return str(plugin['config'].get('merchant_id') or '').strip() if plugin['enabled'] else ''
     import os
     return os.getenv('ZARINPAL_MERCHANT_ID','').strip()
 
