@@ -317,5 +317,7 @@ jobs:
             cd /srv/auto-parts/app
             git fetch origin main
             git reset --hard origin/main
-            docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml build backend frontend
-            docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml up -d backend frontend
+            # This release changes only the frontend. Do not rebuild/restart the backend:
+            # its healthcheck is currently failing, and frontend deployment must not depend on it.
+            docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml build frontend
+            docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml up -d --no-deps frontend
