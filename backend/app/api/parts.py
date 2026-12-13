@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Request, UploadFile, File, Form, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, func
+from ..models import SupplierInventory
 from ..db import get_db
 from ..models import Part, PartImageRequest, PartImageShare, Supplier
 from ..schemas import PartOut
@@ -16,12 +17,18 @@ async def list_parts(request:Request,q:str='',category:str='',db:AsyncSession=De
     if q: stmt=stmt.where(or_(Part.name.ilike(f'%{q}%'),Part.oem.ilike(f'%{q}%'),Part.brand.ilike(f'%{q}%')))
     if category: stmt=stmt.where(Part.category==category)
     rows=(await db.scalars(stmt.order_by(Part.id.desc()).limit(100))).all()
-    return [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price),stock=x.stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs) for x in rows]
+    ids=[x.id for x in rows]
+    inventory_rows=(await db.execute(select(SupplierInventory.part_id,func.max(SupplierInventory.stock),func.min(SupplierInventory.unit_price)).where(SupplierInventory.part_id.in_(ids),SupplierInventory.stock>0,SupplierInventory.unit_price>0).group_by(SupplierInventory.part_id))).all() if ids else []
+    inventory={int(pid):(int(stock or 0),float(price or 0)) for pid,stock,price in inventory_rows}
+    return [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=inventory[x.id][1] if x.id in inventory else float(x.price or 0),stock=inventory[x.id][0] if x.id in inventory else int(x.stock or 0),warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs) for x in rows]
 @router.get('/{part_id}',response_model=PartOut)
 async def get_part(part_id:int,db:AsyncSession=Depends(get_db)):
     x=await db.get(Part,part_id)
     if not x or not x.active: from fastapi import HTTPException; raise HTTPException(404,'قطعه پیدا نشد')
-    return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price),stock=x.stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs)
+    inventory=(await db.execute(select(func.sum(SupplierInventory.stock),func.min(SupplierInventory.unit_price)).where(SupplierInventory.part_id==x.id,SupplierInventory.stock>0,SupplierInventory.unit_price>0))).one()
+    stock=int(inventory[0] or 0) if inventory[0] else int(x.stock or 0)
+    price=float(inventory[1] or 0) if inventory[1] else float(x.price or 0)
+    return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,stock=stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs)
 
 
 @router.post('/image-identify')

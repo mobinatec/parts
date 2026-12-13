@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import Order, OrderItem, Part, User, PaymentTransaction, StoreCoupon, OrderTrackingEvent
+from ..models import Order, OrderItem, Part, SupplierInventory, User, PaymentTransaction, StoreCoupon, OrderTrackingEvent
 from ..core.deps import current_user
 from ..integrations import zarinpal_merchant, send_sms
 
@@ -49,11 +49,20 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
     for part_id,qty in quantities.items():
         part=await db.scalar(select(Part).where(Part.id==part_id,Part.active.is_(True)).with_for_update())
         if not part: raise HTTPException(404,'یکی از کالاهای سبد دیگر موجود نیست')
-        if int(part.stock or 0)<qty: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
-        price=dec(part.price)
-        if price<=0: raise HTTPException(409,f'قیمت {part.name} برای خرید آنلاین معتبر نیست')
+        # Prefer a real supplier offer; choose the lowest-priced single offer that can fulfil the requested quantity.
+        offer=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
+        if offer:
+            price=dec(offer.unit_price)
+            offer.stock=int(offer.stock)-qty
+            lines.append((part,qty,price))
+        else:
+            # Backward compatibility for legacy products maintained directly on the part record.
+            if int(part.stock or 0)<qty: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
+            price=dec(part.price)
+            if price<=0: raise HTTPException(409,f'قیمت {part.name} برای خرید آنلاین معتبر نیست')
+            part.stock=int(part.stock or 0)-qty
+            lines.append((part,qty,price))
         subtotal+=price*qty
-        lines.append((part,qty,price))
     discount=Decimal('0.00'); coupon_code=str(data.get('coupon_code') or '').strip().upper()[:40]
     coupon=None
     if coupon_code:
@@ -72,7 +81,6 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
     o=Order(user_id=user.id,total=total,subtotal=subtotal,discount=discount,shipping_cost=shipping,status='PENDING',payment_status='UNPAID',shipping_name=name,shipping_phone=phone,shipping_city=city,shipping_address=address,shipping_postal_code=postal,shipping_method=shipping_method,customer_note=str(data.get('customer_note') or '')[:2000],coupon_code=coupon_code)
     db.add(o);await db.flush()
     for part,qty,price in lines:
-        part.stock=int(part.stock or 0)-qty
         db.add(OrderItem(order_id=o.id,part_id=part.id,quantity=qty,unit_price=price,product_name=part.name,product_oem=part.oem))
     if coupon: coupon.used_count+=1
     db.add(OrderTrackingEvent(order_id=o.id,status='PENDING',title='سفارش ثبت شد',description='سفارش با موفقیت در استاتور ثبت شد.'))
