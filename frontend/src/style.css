@@ -3147,8 +3147,8 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
 }
 
 
-/* Footer stays above the fixed admin rail; the rail height is bounded in JS. */
-footer{position:relative;z-index:1201}
+/* Keep the footer in normal stacking order so dialogs and admin content stay above it. */
+footer{position:relative;z-index:auto}
 
 
 /* Store category dropdown */
