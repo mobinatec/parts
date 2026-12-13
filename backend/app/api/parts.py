@@ -18,7 +18,7 @@ async def list_parts(request:Request,q:str='',category:str='',db:AsyncSession=De
     if category: stmt=stmt.where(Part.category==category)
     rows=(await db.scalars(stmt.order_by(Part.id.desc()).limit(100))).all()
     ids=[x.id for x in rows]
-    inventory_rows=(await db.execute(select(SupplierInventory.part_id,func.sum(SupplierInventory.stock),func.min(SupplierInventory.unit_price)).where(SupplierInventory.part_id.in_(ids),SupplierInventory.stock>0,SupplierInventory.unit_price>0).group_by(SupplierInventory.part_id))).all() if ids else []
+    inventory_rows=(await db.execute(select(SupplierInventory.part_id,func.max(SupplierInventory.stock),func.min(SupplierInventory.unit_price)).where(SupplierInventory.part_id.in_(ids),SupplierInventory.stock>0,SupplierInventory.unit_price>0).group_by(SupplierInventory.part_id))).all() if ids else []
     inventory={int(pid):(int(stock or 0),float(price or 0)) for pid,stock,price in inventory_rows}
     return [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=inventory[x.id][1] if x.id in inventory else float(x.price or 0),stock=inventory[x.id][0] if x.id in inventory else int(x.stock or 0),warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs) for x in rows]
 @router.get('/{part_id}',response_model=PartOut)
