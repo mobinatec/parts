@@ -8,3 +8,5 @@ Disallow: /#/rfqs
 Disallow: /#/admin:
 Disallow: /#/supplier:
 Disallow: /#/staff:
+
+Sitemap: https://partstator.ir/sitemap.xml
