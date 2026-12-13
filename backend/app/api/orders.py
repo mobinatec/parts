@@ -81,7 +81,6 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
     o=Order(user_id=user.id,total=total,subtotal=subtotal,discount=discount,shipping_cost=shipping,status='PENDING',payment_status='UNPAID',shipping_name=name,shipping_phone=phone,shipping_city=city,shipping_address=address,shipping_postal_code=postal,shipping_method=shipping_method,customer_note=str(data.get('customer_note') or '')[:2000],coupon_code=coupon_code)
     db.add(o);await db.flush()
     for part,qty,price in lines:
-        part.stock=int(part.stock or 0)-qty
         db.add(OrderItem(order_id=o.id,part_id=part.id,quantity=qty,unit_price=price,product_name=part.name,product_oem=part.oem))
     if coupon: coupon.used_count+=1
     db.add(OrderTrackingEvent(order_id=o.id,status='PENDING',title='سفارش ثبت شد',description='سفارش با موفقیت در استاتور ثبت شد.'))
