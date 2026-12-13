@@ -3156,3 +3156,11 @@ footer{position:relative;z-index:1201}
 .store-category-select-label select{flex:1;min-width:0;border:1px solid #dedbd2;border-radius:11px;background:#fff;color:#293e44;padding:12px 14px;font:inherit;font-size:13px;outline:none}
 .store-category-select-label select:focus,.store-filters select:focus{border-color:#a96f49;box-shadow:0 0 0 3px #a96f4920}
 @media(max-width:760px){.store-category-heading{align-items:stretch;flex-direction:column;gap:12px}.store-category-select-label{width:100%;min-width:0;justify-content:space-between}.store-category-select-label select{max-width:70%}}
+
+
+/* Keep the missing-part request page within the viewport on narrow screens. */
+.missing-part-page{width:100%;max-width:100%;min-width:0;overflow-x:clip}
+.missing-part-page .missing-part-form{width:100%;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.missing-part-page .missing-part-form>label{min-width:0;overflow-wrap:anywhere}
+.missing-part-page .missing-part-form input,.missing-part-page .missing-part-form textarea{min-width:0;max-width:100%}
+@media(max-width:700px){.missing-part-page .missing-part-form{grid-template-columns:minmax(0,1fr);padding:16px}.missing-part-page .missing-part-form .missing-part-note,.missing-part-page .missing-part-form>button,.missing-part-page .missing-part-form>.error-box,.missing-part-page .missing-part-form>.feature-result{grid-column:1}}
