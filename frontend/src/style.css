@@ -3164,3 +3164,34 @@ footer{position:relative;z-index:auto}
 .missing-part-page .missing-part-form>label{min-width:0;overflow-wrap:anywhere}
 .missing-part-page .missing-part-form input,.missing-part-page .missing-part-form textarea{min-width:0;max-width:100%}
 @media(max-width:700px){.missing-part-page .missing-part-form{grid-template-columns:minmax(0,1fr);padding:16px}.missing-part-page .missing-part-form .missing-part-note,.missing-part-page .missing-part-form>button,.missing-part-page .missing-part-form>.error-box,.missing-part-page .missing-part-form>.feature-result{grid-column:1}}
+
+
+/* Refined product detail purchase experience */
+.part-modal{align-items:start;gap:clamp(22px,3vw,42px)}
+.part-modal>div:last-child{min-width:0}
+.part-modal>.product-image.big{position:sticky;top:18px;border:1px solid #e8e4dc;background-color:#f6f5f0!important;box-shadow:inset 0 0 0 10px #ffffff80}
+.part-modal>div:last-child>.eyebrow{display:inline-flex;align-items:center;padding:6px 10px;border-radius:20px;background:#f4eee7;color:#9a6544;font-weight:800}
+.part-modal h2{margin:12px 0 8px;color:#263d43}
+.part-modal>div:last-child>code{display:inline-flex;padding:6px 10px;border-radius:8px;background:#f1f0eb;color:#66736e;font-size:12px;direction:ltr}
+.part-modal>div:last-child>p{color:#697570;line-height:2}
+.part-purchase-panel{margin-top:22px;padding:18px;border:1px solid #e7e1d7;border-radius:17px;background:linear-gradient(145deg,#fff 0%,#faf8f3 100%);box-shadow:0 12px 28px #263d430c}
+.part-purchase-top,.part-purchase-bottom{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.part-purchase-top{padding-bottom:14px;border-bottom:1px solid #ece8df}
+.part-purchase-top>div,.part-purchase-total{display:flex;flex-direction:column;gap:5px}
+.part-purchase-top small,.part-purchase-total small{font-size:11px;color:#7a8580}
+.part-purchase-top>div strong{font-size:23px;color:#293e44}
+.part-stock-ok,.part-stock-empty{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:30px;font-size:11px;font-weight:800;white-space:nowrap}
+.part-stock-ok{background:#e8f4ec;color:#28714a}.part-stock-empty{background:#fff0ed;color:#a04436}
+.part-stock-ok i,.part-stock-empty i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.part-purchase-bottom{padding:14px 0}
+.part-quantity-picker{display:flex;align-items:center;gap:12px}
+.part-quantity-picker button{width:34px;height:34px;border:1px solid #ded9cf;border-radius:10px;background:#fff;color:#344b50;font-size:19px;cursor:pointer}
+.part-quantity-picker button:disabled{opacity:.35;cursor:not-allowed}
+.part-quantity-picker output{min-width:24px;text-align:center;font-weight:900;color:#293e44}
+.part-quantity-picker>small{color:#77817c;font-size:11px}
+.part-purchase-total{text-align:left}.part-purchase-total strong{font-size:18px;color:#a96f49}
+.part-purchase-actions{margin-top:0;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+.part-purchase-actions .primary,.part-purchase-actions .secondary{min-height:48px;border-radius:11px;font-weight:800}
+.part-purchase-assurances{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:14px;padding-top:12px;border-top:1px solid #ece8df}
+.part-purchase-assurances span{display:inline-flex;align-items:center;gap:6px;color:#728079;font-size:11px}.part-purchase-assurances svg{width:15px;height:15px;color:#a96f49}
+@media(max-width:760px){.part-modal>.product-image.big{position:relative;top:auto;min-height:230px}.part-purchase-panel{padding:14px}.part-purchase-top>div strong{font-size:20px}.part-purchase-actions{grid-template-columns:1fr}.part-purchase-assurances{gap:8px 12px}.part-quantity-picker{gap:8px}}
