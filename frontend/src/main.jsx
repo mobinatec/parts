@@ -16,7 +16,7 @@ useEffect(()=>{const sidebar=document.querySelector('.role-panel-admin .role-lay
 useEffect(()=>{localStorage.setItem('favorites',JSON.stringify(favorites))},[favorites]);
 useEffect(()=>{localStorage.setItem('store_cart',JSON.stringify(cart))},[cart]);
 useEffect(()=>{const pages={
-home:{title:'استاتور | جستجو و تأمین هوشمند قطعات خودرو',description:'قطعه درست برای خودروی شما؛ جستجوی قطعات خودرو با نام و کد OEM، تطبیق با مدل خودرو، مقایسه پیشنهاد تأمین‌کنندگان و درخواست تأمین.'},
+home:{title:'استاتور | مرجع جستجو و تأمین قطعات خودرو',description:'استاتور؛ مرجع جستجو و تأمین قطعات خودرو. جستجوی قطعات با نام، کد OEM و مدل خودرو، بررسی مشخصات و ارتباط با تأمین‌کنندگان.'},
 catalog:{title:'کاتالوگ قطعات خودرو و جستجوی کد OEM | استاتور',description:'در کاتالوگ استاتور قطعات خودرو را بر اساس نام، کد OEM، برند و دسته‌بندی پیدا و مشخصات آن‌ها را بررسی کنید.'},
 hunter:{title:'شکار بهترین پیشنهاد قطعات خودرو | استاتور',description:'برای قطعه موردنیاز استعلام ثبت کنید و پیشنهادهای تأمین‌کنندگان را از نظر قیمت و زمان تحویل مقایسه کنید.'},
 suppliers:{title:'شبکه تأمین‌کنندگان قطعات خودرو | استاتور',description:'با شبکه تأمین‌کنندگان قطعات خودرو در استاتور آشنا شوید و برای تأمین قطعه موردنیاز ارتباط بگیرید.'},
@@ -419,7 +419,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
   <section className="hero hero-new home-reference-hero">
    <div className="container home-reference-inner">
     <div className="home-reference-copy">
-     <h1>قطعه درست،<br/>برای خودروی شما<br/><em>هوشمندانه پیدا کن</em></h1>
+     <h1>استاتور؛<br/>قطعه درست،<br/><em>برای خودروی شما</em></h1>
      <p>{texts['home.hero.subtitle']||'جستجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
      <button type="button" className="home-store-cta" onClick={()=>go('catalog')}><I.ShoppingBag/> ورود به فروشگاه استاتور <I.ArrowLeft/></button>
      <form className="home-reference-search" onSubmit={e=>{e.preventDefault();go('catalog')}}>
