@@ -3216,3 +3216,15 @@ footer{position:relative;z-index:auto}
 
 .nav nav a{cursor:pointer}
 .footer-grid>div:nth-child(2)>a,.footer-grid>div:nth-child(3)>a{cursor:pointer}
+
+/* Store catalog advanced filters */
+.store-filters section{display:flex;flex-direction:column;gap:9px}
+.store-filters section select{width:100%;min-width:0}
+.store-filter-hint{display:block;color:#6b806f;font-size:11px;line-height:1.8}
+.store-filter-error{display:block;color:#b45345;font-size:11px;line-height:1.8}
+.store-filter-check{display:flex;align-items:center;gap:9px;color:#42534b;font-size:13px;cursor:pointer}
+.store-filter-check input{width:17px;height:17px;accent-color:#8b674b}
+.store-price-range{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.store-price-range label{display:flex;flex-direction:column;gap:6px;color:#758078;font-size:11px}
+.store-price-range input{width:100%;min-width:0;padding:10px;border:1px solid #e4e6e2;border-radius:9px;background:#fff;color:#28352e;font:inherit;font-size:12px}
+@media(max-width:760px){.store-price-range{grid-template-columns:1fr 1fr}}
