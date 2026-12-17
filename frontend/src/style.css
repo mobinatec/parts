@@ -3201,3 +3201,9 @@ footer{position:relative;z-index:auto}
 .store-load-more{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:190px;padding:13px 28px;border:1px solid #d9c8b8;border-radius:999px;background:linear-gradient(135deg,#fff 0%,#f7f1ea 100%);color:#805538;font:inherit;font-size:14px;font-weight:800;box-shadow:0 7px 20px rgba(90,65,44,.09);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
 .store-load-more:hover{transform:translateY(-2px);background:#f2e8dd;box-shadow:0 10px 24px rgba(90,65,44,.14)}
 .store-load-more svg{width:17px;height:17px}
+
+er-pop a{display:flex;align-items:center;gap:10px;width:100%;padding:11px;border-radius:10px;color:inherit;text-decoration:none;font-size:12px}
+.user-pop a:hover{background:#f5f7fa}
+.header .user-pop a{font-size:13.5px;line-height:1.7;padding:12px}
+@media(max-width:760px){.header .user-pop a{font-size:14px}}
+.header .nav>.brand{color:inherit;text-decoration:none}
