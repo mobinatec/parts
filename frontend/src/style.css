@@ -3195,3 +3195,9 @@ footer{position:relative;z-index:auto}
 .part-purchase-assurances{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:14px;padding-top:12px;border-top:1px solid #ece8df}
 .part-purchase-assurances span{display:inline-flex;align-items:center;gap:6px;color:#728079;font-size:11px}.part-purchase-assurances svg{width:15px;height:15px;color:#a96f49}
 @media(max-width:760px){.part-modal>.product-image.big{position:relative;top:auto;min-height:230px}.part-purchase-panel{padding:14px}.part-purchase-top>div strong{font-size:20px}.part-purchase-actions{grid-template-columns:1fr}.part-purchase-assurances{gap:8px 12px}.part-quantity-picker{gap:8px}}
+
+.store-load-more-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;margin:28px auto 10px;padding:20px 12px}
+.store-load-more-wrap p{margin:0;color:#718079;font-size:12px;font-weight:650}
+.store-load-more{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:190px;padding:13px 28px;border:1px solid #d9c8b8;border-radius:999px;background:linear-gradient(135deg,#fff 0%,#f7f1ea 100%);color:#805538;font:inherit;font-size:14px;font-weight:800;box-shadow:0 7px 20px rgba(90,65,44,.09);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+.store-load-more:hover{transform:translateY(-2px);background:#f2e8dd;box-shadow:0 10px 24px rgba(90,65,44,.14)}
+.store-load-more svg{width:17px;height:17px}
