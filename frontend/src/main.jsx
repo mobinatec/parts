@@ -10,7 +10,120 @@ const suppliersFallback=[];
 async function api(path,opts={}){const token=localStorage.getItem('access_token');const isForm=typeof FormData!=='undefined'&&opts.body instanceof FormData;const headers={...(isForm?{}:{'Content-Type':'application/json'}),...(opts.headers||{})};if(token)headers.Authorization=`Bearer ${token}`;let r=await fetch(API+path,{...opts,headers});if(!r.ok){let e='خطای سرور';try{const j=await r.json();e=j.detail||e}catch{}throw new Error(e)}return r.status===204?null:r.json()}
 const roleMeta={CUSTOMER:{label:'مشتری',icon:I.UserRound,color:'customer'},SUPPLIER:{label:'تأمین‌کننده',icon:I.Store,color:'supplier'},SUPPLIER_ADMIN:{label:'مدیر تأمین‌کننده',icon:I.BriefcaseBusiness,color:'supplier'},STAFF:{label:'کارشناس عملیات',icon:I.Headset,color:'staff'},ADMIN:{label:'مدیر سیستم',icon:I.ShieldCheck,color:'admin'},SUPER_ADMIN:{label:'مدیر ارشد',icon:I.Crown,color:'admin'}};
 function routeFromHash(){if(typeof window==='undefined')return 'home';let h=window.location.hash.slice(1);if(h.startsWith('/'))h=h.slice(1);h=h.split('?')[0];return h==='admin'?'admin:overview':(h||'home')}
-function App(){const [page,setPage]=useState(routeFromHash()),[cart,setCart]=useState(()=>JSON.parse(localStorage.getItem('store_cart')||'[]')),[parts,setParts]=useState(partsFallback),[vehicles,setVehicles]=useState([]),[suppliers,setSuppliers]=useState(suppliersFallback),[q,setQ]=useState(''),[cat,setCat]=useState('همه'),[brand,setBrand]=useState('همه'),[categories,setCategories]=useState([]),[brands,setBrands]=useState([]),[siteTexts,setSiteTexts]=useState({}),[user,setUser]=useState(null),[modal,setModal]=useState(null),[active,setActive]=useState(null),[collection,setCollection]=useState(null),[toast,setToast]=useState(''),[compare,setCompare]=useState([]),[favorites,setFavorites]=useState(JSON.parse(localStorage.getItem('favorites')||'[]')),[messages,setMessages]=useState([]),[unread,setUnread]=useState(0),[notifications,setNotifications]=useState([]),[nUnread,setNUnread]=useState(0),[dashboard,setDashboard]=useState(null),[mobile,setMobile]=useState(false);
+function useGlobalSearchableSelects(){
+ useEffect(()=>{
+  const popup=document.createElement('div');
+  popup.className='global-select-search';
+  popup.hidden=true;
+  popup.setAttribute('role','dialog');
+  popup.setAttribute('aria-label','جستجو در گزینه‌ها');
+  const search=document.createElement('input');
+  search.type='search';
+  search.className='global-select-search-input';
+  search.placeholder='برای یافتن گزینه تایپ کنید...';
+  search.setAttribute('aria-label','جستجو در گزینه‌ها');
+  const list=document.createElement('div');
+  list.className='global-select-search-list';
+  list.id='global-select-search-options';
+  list.setAttribute('role','listbox');
+  popup.append(search,list);
+  document.body.appendChild(popup);
+  let activeSelect=null;
+  let visibleOptions=[];
+  const normalize=value=>String(value??'').normalize('NFD').replace(/[\u064B-\u065F\u0670]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک').toLocaleLowerCase('fa');
+  const close=restoreFocus=>{
+   const previous=activeSelect;
+   activeSelect=null;
+   popup.hidden=true;
+   list.replaceChildren();
+   search.value='';
+   if(previous){previous.setAttribute('aria-expanded','false');if(restoreFocus&&previous.isConnected)previous.focus({preventScroll:true})}
+  };
+  const choose=option=>{
+   if(!activeSelect||!option||option.disabled)return;
+   const target=activeSelect;
+   target.value=option.value;
+   target.dispatchEvent(new Event('input',{bubbles:true}));
+   target.dispatchEvent(new Event('change',{bubbles:true}));
+   close(true);
+  };
+  const render=()=>{
+   if(!activeSelect)return;
+   const query=normalize(search.value);
+   visibleOptions=Array.from(activeSelect.options).filter(option=>!option.hidden&&normalize(option.textContent).includes(query));
+   list.replaceChildren();
+   if(!visibleOptions.length){
+    const empty=document.createElement('div');empty.className='global-select-search-empty';empty.textContent='موردی پیدا نشد';list.append(empty);return;
+   }
+   visibleOptions.forEach(option=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='global-select-search-option'+(option.value===activeSelect.value?' selected':'');
+    button.setAttribute('role','option');
+    button.setAttribute('aria-selected',String(option.value===activeSelect.value));
+    button.disabled=option.disabled;
+    button.textContent=option.textContent.trim();
+    button.addEventListener('click',()=>choose(option));
+    list.append(button);
+   });
+  };
+  const open=select=>{
+   if(!select||select.disabled||select.multiple||!select.isConnected)return;
+   activeSelect=select;
+   select.classList.add('global-searchable-native');
+   select.setAttribute('aria-haspopup','listbox');
+   select.setAttribute('aria-expanded','true');
+   select.setAttribute('aria-controls',list.id);
+   popup.hidden=false;
+   render();
+   const rect=select.getBoundingClientRect();
+   const width=Math.min(Math.max(rect.width,260),window.innerWidth-24);
+   popup.style.width=width+'px';
+   popup.style.left=Math.max(12,Math.min(rect.left,window.innerWidth-width-12))+'px';
+   const below=window.innerHeight-rect.bottom-12;
+   const above=rect.top-12;
+   const placeBelow=below>=Math.min(220,above)||below>=260;
+   popup.style.maxHeight=Math.max(120,Math.min(360,placeBelow?below:above))+'px';
+   popup.style.top=(placeBelow?rect.bottom+6:Math.max(12,rect.top-popup.offsetHeight-6))+'px';
+   search.value='';
+   render();
+   search.focus({preventScroll:true});
+  };
+  const onPointerDown=event=>{
+   const target=event.target;
+   if(popup.contains(target))return;
+   const select=target instanceof Element?target.closest('select'):null;
+   if(select&&!select.multiple){
+    event.preventDefault();
+    open(select);
+   }else if(activeSelect)close(false);
+  };
+  const onKeyDown=event=>{
+   if(event.key==='Escape'&&activeSelect){event.preventDefault();event.stopPropagation();close(true);return}
+   if(activeSelect&&event.target===search){
+    if(event.key==='Enter'){event.preventDefault();const first=list.querySelector('button:not(:disabled)');if(first)first.click()}
+    return;
+   }
+   const select=event.target instanceof Element?event.target.closest('select'):null;
+   if(select&&!select.multiple&&['Enter',' ','ArrowDown'].includes(event.key)){event.preventDefault();open(select)}
+  };
+  const onViewportChange=()=>{if(activeSelect)close(false)};
+  search.addEventListener('input',render);
+  document.addEventListener('pointerdown',onPointerDown,true);
+  document.addEventListener('keydown',onKeyDown,true);
+  window.addEventListener('resize',onViewportChange);
+  window.addEventListener('scroll',onViewportChange,true);
+  return()=>{
+   document.removeEventListener('pointerdown',onPointerDown,true);
+   document.removeEventListener('keydown',onKeyDown,true);
+   window.removeEventListener('resize',onViewportChange);
+   window.removeEventListener('scroll',onViewportChange,true);
+   popup.remove();
+  };
+ },[]);
+}
+function App(){
+ useGlobalSearchableSelects();const [page,setPage]=useState(routeFromHash()),[cart,setCart]=useState(()=>JSON.parse(localStorage.getItem('store_cart')||'[]')),[parts,setParts]=useState(partsFallback),[vehicles,setVehicles]=useState([]),[suppliers,setSuppliers]=useState(suppliersFallback),[q,setQ]=useState(''),[cat,setCat]=useState('همه'),[brand,setBrand]=useState('همه'),[categories,setCategories]=useState([]),[brands,setBrands]=useState([]),[siteTexts,setSiteTexts]=useState({}),[user,setUser]=useState(null),[modal,setModal]=useState(null),[active,setActive]=useState(null),[collection,setCollection]=useState(null),[toast,setToast]=useState(''),[compare,setCompare]=useState([]),[favorites,setFavorites]=useState(JSON.parse(localStorage.getItem('favorites')||'[]')),[messages,setMessages]=useState([]),[unread,setUnread]=useState(0),[notifications,setNotifications]=useState([]),[nUnread,setNUnread]=useState(0),[dashboard,setDashboard]=useState(null),[mobile,setMobile]=useState(false);
 useEffect(()=>{if(!page.startsWith('product/'))return;let alive=true;const id=page.slice(8);api('/parts/'+id).then(part=>{if(alive)setActive(part)}).catch(()=>{if(alive)setActive(null)});return()=>{alive=false}},[page]);
 useEffect(()=>{api('/parts').then(x=>x?.length&&setParts(x)).catch(()=>{});api('/suppliers').then(x=>x?.length&&setSuppliers(x)).catch(()=>{});api('/vehicles').then(x=>Array.isArray(x)&&setVehicles(x)).catch(()=>{});api('/categories').then(x=>Array.isArray(x)&&setCategories(x)).catch(()=>{});api('/brands').then(x=>Array.isArray(x)&&setBrands(x)).catch(()=>{});api('/site-content').then(x=>x&&setSiteTexts(x)).catch(()=>{});api('/auth/me').then(setUser).catch(()=>{});const onHash=()=>setPage(routeFromHash());window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash)},[]);
 useEffect(()=>{const sidebar=document.querySelector('.role-panel-admin .role-layout>aside');const header=document.querySelector('.header');const footer=document.querySelector('footer');if(!sidebar||!header||!footer)return;const fitSidebarBetweenHeaderAndFooter=()=>{if(window.innerWidth<=760){sidebar.style.removeProperty('top');sidebar.style.removeProperty('height');sidebar.style.removeProperty('bottom');return}const headerBottom=Math.max(0,Math.min(window.innerHeight,header.getBoundingClientRect().bottom));const footerTop=footer.getBoundingClientRect().top;const availableBottom=Math.max(0,Math.min(window.innerHeight-headerBottom,window.innerHeight-footerTop));sidebar.style.setProperty('top',headerBottom+'px','important');sidebar.style.setProperty('height','auto','important');sidebar.style.setProperty('bottom',availableBottom+'px','important')};fitSidebarBetweenHeaderAndFooter();window.addEventListener('scroll',fitSidebarBetweenHeaderAndFooter,{passive:true});window.addEventListener('resize',fitSidebarBetweenHeaderAndFooter);const resizeObserver=typeof ResizeObserver!=='undefined'?new ResizeObserver(fitSidebarBetweenHeaderAndFooter):null;if(resizeObserver){resizeObserver.observe(header);resizeObserver.observe(footer)}return()=>{window.removeEventListener('scroll',fitSidebarBetweenHeaderAndFooter);window.removeEventListener('resize',fitSidebarBetweenHeaderAndFooter);if(resizeObserver)resizeObserver.disconnect();sidebar.style.removeProperty('top');sidebar.style.removeProperty('height');sidebar.style.removeProperty('bottom')}},[page,user]);

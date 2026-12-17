@@ -3228,3 +3228,17 @@ footer{position:relative;z-index:auto}
 .store-price-range label{display:flex;flex-direction:column;gap:6px;color:#758078;font-size:11px}
 .store-price-range input{width:100%;min-width:0;padding:10px;border:1px solid #e4e6e2;border-radius:9px;background:#fff;color:#28352e;font:inherit;font-size:12px}
 @media(max-width:760px){.store-price-range{grid-template-columns:1fr 1fr}}
+
+/* Searchable dropdown shared by every native select across the application. */
+select.global-searchable-native{cursor:pointer}
+.global-select-search{position:fixed;z-index:1000000;display:flex;flex-direction:column;gap:8px;max-height:360px;padding:10px;border:1px solid #dedbd2;border-radius:13px;background:#fff;box-shadow:0 16px 42px rgba(24,38,34,.2);box-sizing:border-box;direction:rtl}
+.global-select-search[hidden]{display:none}
+.global-select-search-input{display:block;width:100%;min-width:0;box-sizing:border-box;padding:11px 13px;border:1px solid #d9d6cd;border-radius:9px;background:#fafaf8;color:#283b40;font:inherit;font-size:13px;outline:none}
+.global-select-search-input:focus{border-color:#a96f49;box-shadow:0 0 0 3px #a96f4920}
+.global-select-search-list{display:flex;flex-direction:column;gap:3px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.global-select-search-option{width:100%;padding:10px 11px;border:0;border-radius:8px;background:transparent;color:#34443e;text-align:right;font:inherit;font-size:13px;line-height:1.7;cursor:pointer}
+.global-select-search-option:hover,.global-select-search-option:focus-visible{background:#f4eee7;color:#805538;outline:none}
+.global-select-search-option.selected{background:#f7f2ec;color:#805538;font-weight:800}
+.global-select-search-option:disabled{opacity:.45;cursor:not-allowed}
+.global-select-search-empty{padding:14px 10px;color:#7a8580;text-align:center;font-size:12px}
+@media(max-width:600px){.global-select-search{max-height:55vh;padding:8px}.global-select-search-option{padding:12px 10px}}
