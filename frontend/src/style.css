@@ -3214,3 +3214,9 @@ footer{position:relative;z-index:auto}
 
 .footer-grid>div:nth-child(2)>a,.footer-grid>div:nth-child(3)>a{display:block;width:max-content;max-width:100%;margin:7px 0;padding:0;border:0;background:transparent;color:inherit;text-decoration:none;text-align:right;font:inherit;font-size:14px;cursor:pointer}
 .footer-grid>div:nth-child(2)>a:hover,.footer-grid>div:nth-child(3)>a:hover{color:#d2a27a}
+
+.user-pop a{display:flex;align-items:center;gap:10px;width:100%;padding:11px;border-radius:10px;color:inherit;text-decoration:none;font-size:12px}
+.user-pop a:hover{background:#f5f7fa}
+.header .user-pop a{font-size:13.5px;line-height:1.7;padding:12px}
+@media(max-width:760px){.header .user-pop a{font-size:14px}}
+.header .nav>.brand{color:inherit;text-decoration:none}
