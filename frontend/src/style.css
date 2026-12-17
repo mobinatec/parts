@@ -3242,3 +3242,24 @@ select.global-searchable-native{cursor:pointer}
 .global-select-search-option:disabled{opacity:.45;cursor:not-allowed}
 .global-select-search-empty{padding:14px 10px;color:#7a8580;text-align:center;font-size:12px}
 @media(max-width:600px){.global-select-search{max-height:55vh;padding:8px}.global-select-search-option{padding:12px 10px}}
+
+/* Compact, accessible photo finder disclosure on the storefront only. */
+.premium-catalog .image-part-finder-collapsible{display:block;position:relative;margin:18px 0 24px;padding:0;overflow:hidden;border:1px solid #dfe8f5;border-radius:18px;background:linear-gradient(110deg,#f3f7ff,#fff 58%,#f2fbf8);box-shadow:0 8px 24px rgba(17,36,65,.045)}
+.premium-catalog .image-finder-disclosure-trigger{display:flex;width:100%;min-height:76px;align-items:center;gap:14px;padding:14px 18px;border:0;background:transparent;color:#173653;text-align:right;cursor:pointer}
+.premium-catalog .image-finder-disclosure-trigger:hover{background:rgba(255,255,255,.62)}
+.premium-catalog .image-finder-disclosure-trigger:focus-visible{outline:3px solid #d98a3b;outline-offset:-3px}
+.premium-catalog .image-finder-disclosure-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:14px;background:#e6effb;color:#315d86}
+.premium-catalog .image-finder-disclosure-icon svg{width:23px;height:23px}
+.premium-catalog .image-finder-disclosure-copy{display:grid;gap:4px;flex:1;min-width:0}
+.premium-catalog .image-finder-disclosure-copy b{font-size:15px;font-weight:900}
+.premium-catalog .image-finder-disclosure-copy small{font-size:11px;color:#718096}
+.premium-catalog .image-finder-disclosure-chevron{width:20px;height:20px;color:#60758c;transition:transform .2s ease}
+.premium-catalog .image-part-finder-collapsible.is-expanded .image-finder-disclosure-chevron{transform:rotate(180deg)}
+.premium-catalog .image-part-finder-content{display:none;padding:0 20px 20px}
+.premium-catalog .image-part-finder-collapsible:hover .image-part-finder-content,.premium-catalog .image-part-finder-collapsible:focus-within .image-part-finder-content,.premium-catalog .image-part-finder-collapsible.is-expanded .image-part-finder-content{display:grid;grid-template-columns:1fr minmax(280px,.8fr);gap:20px;align-items:center}
+.premium-catalog .image-part-finder-collapsible.is-dismissed .image-part-finder-content{display:none!important}
+.premium-catalog .image-part-finder-collapsible .image-finder-copy h2{font-size:19px}
+.premium-catalog .image-part-finder-collapsible .image-finder-copy p{font-size:11px}
+.premium-catalog .image-part-finder-collapsible .image-dropzone-empty,.premium-catalog .image-part-finder-collapsible .image-dropzone-preview{min-height:135px;height:135px}
+@media(hover:none){.premium-catalog .image-part-finder-collapsible:hover .image-part-finder-content{display:none}.premium-catalog .image-part-finder-collapsible.is-expanded .image-part-finder-content,.premium-catalog .image-part-finder-collapsible:focus-within .image-part-finder-content{display:grid}}
+@media(max-width:760px){.premium-catalog .image-finder-disclosure-trigger{min-height:68px;padding:11px 13px}.premium-catalog .image-finder-disclosure-icon{flex-basis:40px;width:40px;height:40px}.premium-catalog .image-finder-disclosure-copy b{font-size:13px}.premium-catalog .image-finder-disclosure-copy small{font-size:10px}.premium-catalog .image-part-finder-content{padding:0 12px 14px}.premium-catalog .image-part-finder-collapsible:hover .image-part-finder-content,.premium-catalog .image-part-finder-collapsible:focus-within .image-part-finder-content,.premium-catalog .image-part-finder-collapsible.is-expanded .image-part-finder-content{grid-template-columns:1fr;gap:12px}}
