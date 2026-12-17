@@ -3211,3 +3211,6 @@ footer{position:relative;z-index:auto}
 .nav nav a:hover,.nav nav a.active{background:#f2eee7;color:#9a6544}
 @media(min-width:761px){.nav nav a{font-size:12px;padding:9px 10px}}
 @media(max-width:760px){.store-pagination{align-items:stretch;flex-direction:column}.store-pagination>label{justify-content:space-between}.store-pagination>label select{flex:0 0 90px}.store-pagination-controls{justify-content:space-between}.store-pagination-controls button{flex:1}}
+
+.footer-grid>div:nth-child(2)>a,.footer-grid>div:nth-child(3)>a{display:block;width:max-content;max-width:100%;margin:7px 0;padding:0;border:0;background:transparent;color:inherit;text-decoration:none;text-align:right;font:inherit;font-size:14px;cursor:pointer}
+.footer-grid>div:nth-child(2)>a:hover,.footer-grid>div:nth-child(3)>a:hover{color:#d2a27a}
