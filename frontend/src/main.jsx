@@ -607,7 +607,7 @@ function ProductCard({p,open,fav,toggleFav,compare,toggleCompare}){
       </div>
       <div className="product-foot">
         <strong>{demo?'قیمت نمایشی':money(p.price)}</strong>
-        <a href={"#/product/"+p.id} className="primary small">جزئیات</a>
+        <a href={"#/product/"+p.id} onClick={e=>{e.preventDefault();open?.(p)}} className="primary small">جزئیات</a>
       </div>
     </div>
   </article>;
