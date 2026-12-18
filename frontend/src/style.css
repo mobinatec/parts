@@ -2828,6 +2828,15 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
  .nav nav button{font-size:12px;padding:9px 10px;white-space:nowrap}
 }
 .nav nav button{line-height:1.5}
+.home-shopping-ctas{display:flex;align-items:stretch;gap:12px;flex-wrap:wrap;margin:12px 0 4px}
+.home-shopping-ctas .home-store-cta{margin:0;min-height:58px}
+.home-marketplace-browse-cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:250px;max-width:100%;padding:11px 17px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:linear-gradient(135deg,#237c68,#145746);color:#fff;text-align:right;box-shadow:0 10px 24px rgba(0,0,0,.18);cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.home-marketplace-browse-cta:hover{transform:translateY(-2px);box-shadow:0 14px 28px rgba(0,0,0,.23)}
+.home-marketplace-browse-cta>svg:first-child{width:21px;height:21px;flex:none}
+.home-marketplace-browse-cta>svg:last-child{width:17px;height:17px;flex:none}
+.home-marketplace-browse-cta span{display:grid;gap:3px}
+.home-marketplace-browse-cta b{font-size:13px;line-height:1.55}
+.home-marketplace-browse-cta small{font-size:10px;line-height:1.6;opacity:.9}
 .home-store-cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;margin:12px 0 4px;padding:13px 21px;border:1px solid rgba(226,177,128,.75);border-radius:12px;background:linear-gradient(135deg,#d2a27a,#a96f49);color:#fff;font-size:14px;font-weight:800;box-shadow:0 10px 24px rgba(0,0,0,.18)}
 .home-store-cta:hover{transform:translateY(-2px);box-shadow:0 14px 28px rgba(0,0,0,.22)}
 .home-store-cta svg{width:18px;height:18px}
@@ -2835,6 +2844,8 @@ small,.panel-note,.muted{font-size:max(12px,.88em)}
 .home-special-heading h2{font-size:20px;font-weight:800;line-height:1.6}
 .section-head h2{font-size:24px;line-height:1.6}
 @media(max-width:760px){
+ .home-shopping-ctas{display:grid;grid-template-columns:1fr;gap:9px}
+ .home-shopping-ctas .home-store-cta,.home-marketplace-browse-cta{width:100%;min-width:0;min-height:54px}
  .home-store-cta{width:100%;margin:10px 0 2px;padding:12px 16px;font-size:13px}
  .home-section-heading h2{font-size:17px}
  .home-special-heading h2{font-size:18px}
