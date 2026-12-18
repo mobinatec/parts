@@ -3356,31 +3356,31 @@ select.global-searchable-native{cursor:pointer}
 .cart-disabled-tooltip{display:inline-flex;max-width:100%;cursor:not-allowed}.cart-disabled-tooltip>button.cart-disabled-button,.cart-disabled-button{background:#e5e7eb!important;border-color:#d1d5db!important;color:#6b7280!important;opacity:1!important;cursor:not-allowed!important;box-shadow:none!important;filter:grayscale(1)}.cart-disabled-detail{display:flex;width:100%}.cart-disabled-detail>button{width:100%}.cart-control-admin{display:flex;align-items:center;gap:12px}.cart-control-admin select{max-width:220px}
 
 
-/* Storefront refinement: a tighter hero with a clearer search focus. */
+/* Storefront refinement: compact hero height while preserving readable spacing. */
 .premium-catalog .storefront-hero{
-  gap:30px;
-  padding:28px 34px;
+  gap:24px;
+  padding:20px 30px;
   border-radius:22px;
 }
-.premium-catalog .storefront-copy h1{font-size:clamp(25px,2.6vw,34px);margin:7px 0}
-.premium-catalog .storefront-copy p{font-size:13px;line-height:1.85}
-.premium-catalog .storefront-benefits{gap:8px 15px;margin-top:14px}
+.premium-catalog .storefront-copy h1{font-size:clamp(25px,2.6vw,34px);line-height:1.3;margin:5px 0}
+.premium-catalog .storefront-copy p{font-size:13px;line-height:1.7}
+.premium-catalog .storefront-benefits{gap:7px 14px;margin-top:10px}
 .premium-catalog .storefront-benefits span{font-size:11px}
-.premium-catalog .storefront-search{padding:16px;border-radius:15px}
-.premium-catalog .storefront-search label{font-size:13px;margin-bottom:8px}
-.premium-catalog .storefront-search>div{height:48px}
-.premium-catalog .storefront-search>div button{height:38px;padding:0 16px}
-.premium-catalog .storefront-search small{margin-top:7px;font-size:10px}
+.premium-catalog .storefront-search{padding:14px;border-radius:15px}
+.premium-catalog .storefront-search label{font-size:13px;margin-bottom:7px}
+.premium-catalog .storefront-search>div{height:46px}
+.premium-catalog .storefront-search>div button{height:36px;padding:0 15px}
+.premium-catalog .storefront-search small{margin-top:6px;font-size:10px}
 @media(max-width:1050px){
-  .premium-catalog .storefront-hero{gap:22px;padding:24px 26px}
+  .premium-catalog .storefront-hero{gap:20px;padding:18px 24px}
 }
 @media(max-width:760px){
-  .premium-catalog .storefront-hero{padding:20px 17px;gap:15px;border-radius:17px}
-  .premium-catalog .storefront-copy h1{font-size:24px;margin:5px 0}
-  .premium-catalog .storefront-copy p{font-size:12px}
-  .premium-catalog .storefront-benefits{margin-top:10px}
-  .premium-catalog .storefront-search{padding:13px}
-  .premium-catalog .storefront-search>div{height:44px}
+  .premium-catalog .storefront-hero{padding:15px 15px;gap:12px;border-radius:17px}
+  .premium-catalog .storefront-copy h1{font-size:23px;line-height:1.35;margin:4px 0}
+  .premium-catalog .storefront-copy p{font-size:12px;line-height:1.65}
+  .premium-catalog .storefront-benefits{margin-top:8px}
+  .premium-catalog .storefront-search{padding:12px}
+  .premium-catalog .storefront-search>div{height:42px}
 }
 
 /* Remove the browser-style underline from the product details action. */
