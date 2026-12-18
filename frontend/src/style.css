@@ -3610,3 +3610,7 @@ select.global-searchable-native{cursor:pointer}
 .shopkeeper-management-workspace .role-content{min-width:0;min-height:520px}
 .shopkeeper-management-workspace .admin-sidebar-actions{margin-top:0}
 @media(max-width:760px){.shopkeeper-management-workspace .role-layout{grid-template-columns:minmax(0,1fr)}.shopkeeper-management-workspace .role-layout>aside{position:relative;top:auto;max-height:none;overflow-x:auto;overflow-y:hidden}.shopkeeper-management-workspace .role-layout>aside a{flex:0 0 auto;min-width:170px}}
+
+
+/* The shopkeeper-management workspace has its own identity; hide the generic system-admin hero there. */
+.shopkeeper-management-workspace .role-hero{display:none!important}
