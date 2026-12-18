@@ -1,5 +1,5 @@
 from decimal import Decimal, ROUND_HALF_UP
-from datetime import datetime
+from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +11,17 @@ router=APIRouter(prefix="/admin/pricing",tags=["Admin pricing"])
 admin=Depends(require_roles("ADMIN","SUPER_ADMIN"))
 VALID_SCOPES={"ALL","CATEGORY","GROUP","PART"}
 VALID_MODES={"FIXED","CALL","UNANNOUNCED","DISCOUNT"}
+
+async def _next_policy_timestamp(db):
+    # MySQL DATETIME columns use second precision by default. Advance at least
+    # one second when necessary so a just-saved policy always outranks older
+    # policies even when two edits happen within the same second.
+    rows=(await db.scalars(select(PricingPolicy))).all()
+    latest=max((item.updated_at or item.created_at for item in rows if item.updated_at or item.created_at),default=None)
+    now=datetime.utcnow().replace(microsecond=0)
+    if latest is not None and now<=latest:
+        now=latest.replace(microsecond=0)+timedelta(seconds=1)
+    return now
 
 def _money(value):
     return Decimal(str(value or 0)).quantize(Decimal("0.01"),rounding=ROUND_HALF_UP)
@@ -91,13 +102,13 @@ async def save_policy(payload:dict,db:AsyncSession=Depends(get_db),user=admin):
         row=PricingPolicy(scope_type=scope,scope_value=value)
         db.add(row)
     row.price_mode=mode
-    row.updated_at=datetime.utcnow()
+    row.updated_at=await _next_policy_timestamp(db)
     row.price=payload.get("price") if mode=="FIXED" else None
     row.discount_type=str(payload.get("discount_type","PERCENT")).upper()
     row.discount_value=payload.get("discount_value") if mode=="DISCOUNT" else None
     row.is_active=bool(payload.get("is_active",True))
     await db.commit()
-    return {"success":True,"id":row.id}
+    return {"success":True,"id":row.id,"price_mode":mode,"updated_at":row.updated_at.isoformat()}
 
 @router.delete("/policies/{policy_id}")
 async def delete_policy(policy_id:int,db:AsyncSession=Depends(get_db),user=admin):
@@ -147,4 +158,4 @@ async def update_part_pricing(part_id:int,payload:dict,db:AsyncSession=Depends(g
     row.is_active=True
     row.updated_at=datetime.utcnow()
     await db.commit()
-    return {"success":True,"policy_id":row.id}
+    return {"success":True,"policy_id":row.id,"price_mode":mode,"price":float(part.price or 0),"updated_at":row.updated_at.isoformat()}
