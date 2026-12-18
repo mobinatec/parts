@@ -35,6 +35,7 @@ async def list_fitments(
         'category': part.category,
         'brand': part.brand,
         'price': float(part.price or 0),
+        'price_on_request': bool(part.price_on_request),
         'stock': part.stock,
         'image_url': part.image_url,
         'note': fitment.note
