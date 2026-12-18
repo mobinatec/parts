@@ -69,6 +69,8 @@ class Part(Base):
     wholesale_price: Mapped[float | None]=mapped_column(Numeric(14,2), nullable=True)
     wholesale_min_qty: Mapped[int]=mapped_column(Integer, default=1)
     sales_mode: Mapped[str]=mapped_column(String(24), default='BOTH')
+    cart_enabled: Mapped[bool]=mapped_column(Boolean, nullable=False, default=True, server_default='true')
+    cart_disabled_reason: Mapped[str]=mapped_column(Text, nullable=False, default='')
     custom_attributes: Mapped[str]=mapped_column(Text, default='{}')
 
 
