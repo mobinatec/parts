@@ -121,6 +121,8 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
                 lines.append((part,qty,price,None,None,Decimal('0.00'),Decimal('0.00')))
         subtotal+=price*qty
     discount=Decimal('0.00'); coupon_code=str(data.get('coupon_code') or '').strip().upper()[:40]
+    if coupon_code and any(line[3] is not None for line in lines):
+        raise HTTPException(409,'کد تخفیف عمومی فعلاً برای سفارش‌های بازار فروشندگان قابل استفاده نیست؛ برای حفظ سهم قطعی فروشنده، تخفیف فروشنده باید جداگانه تعریف شود.')
     coupon=None
     if coupon_code:
         coupon=await db.scalar(select(StoreCoupon).where(StoreCoupon.code==coupon_code,StoreCoupon.is_active.is_(True)).with_for_update())
