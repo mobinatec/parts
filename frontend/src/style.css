@@ -3913,3 +3913,37 @@ select.global-searchable-native{cursor:pointer}
   .home-shopping-ctas>.home-store-cta>svg,
   .home-shopping-ctas>.home-marketplace-browse-cta>svg{width:12px;height:12px}
 }
+
+
+/* Soft ground shadow beneath both car-shaped homepage CTAs. */
+.home-shopping-ctas>.home-store-cta::after,
+.home-shopping-ctas>.home-marketplace-browse-cta::after{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  pointer-events:none;
+  left:7%;
+  right:7%;
+  bottom:-5px;
+  height:19px;
+  background:
+    radial-gradient(ellipse 18% 52% at 25% 35%,rgba(18,24,22,.30) 0%,rgba(18,24,22,.13) 48%,transparent 100%),
+    radial-gradient(ellipse 18% 52% at 75% 35%,rgba(18,24,22,.30) 0%,rgba(18,24,22,.13) 48%,transparent 100%),
+    radial-gradient(ellipse 48% 42% at 50% 35%,rgba(18,24,22,.15) 0%,rgba(18,24,22,.07) 58%,transparent 100%);
+  filter:blur(4px);
+  opacity:.9;
+  transition:opacity .2s ease,transform .2s ease;
+}
+.home-shopping-ctas>.home-store-cta:hover::after,
+.home-shopping-ctas>.home-marketplace-browse-cta:hover::after{
+  opacity:1;
+  transform:translateY(2px) scaleX(.97);
+}
+@media(max-width:760px){
+  .home-shopping-ctas>.home-store-cta::after,
+  .home-shopping-ctas>.home-marketplace-browse-cta::after{
+    bottom:-4px;
+    height:15px;
+    filter:blur(3px);
+  }
+}
