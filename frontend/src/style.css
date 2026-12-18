@@ -3614,3 +3614,5 @@ select.global-searchable-native{cursor:pointer}
 
 /* The shopkeeper-management workspace has its own identity; hide the generic system-admin hero there. */
 .shopkeeper-management-workspace .role-hero{display:none!important}
+
+.user-admin-tools{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;margin-bottom:12px;background:#fff;border:1px solid #e6ebf0;border-radius:14px}.user-admin-tools small{display:block;color:#6b7780;margin-top:5px}.user-row-actions{display:flex;gap:6px;flex-wrap:wrap}.user-row-actions .table-action{white-space:nowrap}@media(max-width:700px){.user-admin-tools{align-items:stretch;flex-direction:column}.user-row-actions{min-width:190px}}
