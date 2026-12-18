@@ -3619,3 +3619,7 @@ select.global-searchable-native{cursor:pointer}
 
 /* The Statour store is a separate admin workspace, parallel to shopkeeper management. */
 .store-management-workspace .role-hero{display:none!important}
+
+
+/* Add breathing room below the site header for the store-admin return link. */
+.store-management-workspace .role-layout>aside .admin-sidebar-actions{top:18px}
