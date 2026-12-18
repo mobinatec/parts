@@ -1,6 +1,6 @@
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,7 +18,9 @@ def _json(value, fallback):
 
 def _date(value):
     if value in (None,''): return None
-    try: return datetime.fromisoformat(str(value).replace('Z','+00:00')).replace(tzinfo=None)
+    try:
+        parsed=datetime.fromisoformat(str(value).replace('Z','+00:00'))
+        return parsed.astimezone(timezone.utc).replace(tzinfo=None) if parsed.tzinfo else parsed
     except ValueError: raise HTTPException(422,'تاریخ زمان‌بندی معتبر نیست')
 
 def _safe_target(value):
