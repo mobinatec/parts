@@ -134,6 +134,9 @@ async def admin_update_store(store_id:int,data:dict,user=admin,db:AsyncSession=D
  if status not in {"PENDING","APPROVED","REJECTED","SUSPENDED"}: raise HTTPException(422,"وضعیت فروشگاه معتبر نیست")
  row.status=status
  if status=="APPROVED" and not row.approved_at: row.approved_at=datetime.utcnow()
+ if status=="APPROVED":
+  owner=await db.get(User,row.owner_user_id)
+  if owner and owner.role=="CUSTOMER": owner.role="SUPPLIER"
  if "commission_rate" in data:
   rate=Decimal(str(data["commission_rate"]))
   if rate<0 or rate>100: raise HTTPException(422,"نرخ کارمزد باید بین صفر تا صد باشد")
@@ -173,3 +176,21 @@ async def process_payout(payout_id:int,data:dict,user=admin,db:AsyncSession=Depe
    else:
     entry.net_amount=net-remaining;remaining=Decimal("0")
  await db.commit();return {"success":True,"status":row.status}
+
+@router.put("/admin/plans")
+async def save_plans(data:dict,user=admin,db:AsyncSession=Depends(get_db)):
+ plans=data.get("plans")
+ if not isinstance(plans,list) or not plans or len(plans)>10: raise HTTPException(422,"حداقل یک و حداکثر ۱۰ طرح تعریف کنید")
+ clean=[];seen=set()
+ for p in plans:
+  code=str(p.get("code") or "").upper()[:32]
+  name=str(p.get("name") or "").strip()[:100]
+  if not code or not name or code in seen: raise HTTPException(422,"کد و نام هر طرح باید یکتا و معتبر باشد")
+  seen.add(code)
+  fee=Decimal(str(p.get("monthly_fee") or 0));rate=Decimal(str(p.get("commission_rate") or 0))
+  if fee<0 or rate<0 or rate>100: raise HTTPException(422,"مبلغ اشتراک یا نرخ کارمزد معتبر نیست")
+  clean.append({"code":code,"name":name,"monthly_fee":float(fee),"commission_rate":float(rate),"description":str(p.get("description") or "")[:500]})
+ row=await db.scalar(select(MarketplaceSetting).where(MarketplaceSetting.key=="plans"))
+ if not row: row=MarketplaceSetting(key="plans",value="");db.add(row)
+ row.value=json.dumps(clean,ensure_ascii=False)
+ await db.commit();return clean
