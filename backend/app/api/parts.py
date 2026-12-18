@@ -89,7 +89,7 @@ async def image_identify(
     if terms:
         conditions = [Part.name.ilike(f'%{term}%') | Part.oem.ilike(f'%{term}%') | Part.brand.ilike(f'%{term}%') for term in terms[:8]]
         rows = (await db.scalars(select(Part).where(Part.active.is_(True), or_(*conditions)).order_by(Part.id.desc()).limit(8))).all()
-        matches = [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price or 0),price_on_request=bool(x.price_on_request),stock=x.stock,warranty=x.warranty,description=x.description,image_url=x.image_url).model_dump() for x in rows]
+        matches = [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price or 0),price_on_request=bool(x.price_on_request),wholesale_price=float(x.wholesale_price) if x.wholesale_price is not None else None,wholesale_min_qty=x.wholesale_min_qty,sales_mode=x.sales_mode,custom_attributes=x.custom_attributes,stock=x.stock,warranty=x.warranty,description=x.description,image_url=x.image_url).model_dump() for x in rows]
     return {
         'request_id': request_row.id, 'image_url': image_url,
         'status': request_row.status,
