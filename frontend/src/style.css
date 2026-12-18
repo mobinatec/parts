@@ -3334,3 +3334,19 @@ select.global-searchable-native{cursor:pointer}
 @media(max-width:640px){.home-managed-ad{min-height:125px;padding:18px}.home-managed-ad b{font-size:19px}}
 
 .part-custom-attributes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}.part-custom-attributes span{padding:9px 10px;border:1px solid var(--line,#ddd);border-radius:10px;color:var(--muted,#667085);font-size:12px}.part-custom-attributes b{display:block;color:var(--text,#1d2939);margin-top:4px}
+
+
+/* Compact storefront product cards without changing their internal structure. */
+@media(min-width:761px){
+ .store-product-grid .product-image{height:154px;min-height:154px}
+ .store-product-grid .product-body{padding:12px 13px 11px}
+ .store-product-grid .product-body h3{min-height:44px;margin:7px 0 5px}
+ .store-product-grid .product-body p{min-height:32px;margin:6px 0 8px}
+ .store-product-grid .product-meta{padding-top:8px;gap:5px}
+ .store-product-grid .product-meta span{padding:4px 7px}
+ .store-product-grid .product-foot{margin-top:9px;padding-top:8px}
+}
+.admin-edit-form .modal-actions{position:sticky;bottom:0;z-index:25;margin:14px -2px -2px;padding:12px 2px max(12px,env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid var(--line,#e5e7eb);box-shadow:0 -8px 20px rgba(16,24,40,.08);backdrop-filter:blur(10px)}
+.admin-edit-form .modal-actions button{min-width:112px}
+.admin-row-actions .pricing-status-action{border-color:#b9d6c6;background:#eff8f2;color:#246246;font-weight:800}
+.store-admin-dialog-actions{position:sticky;bottom:0;z-index:30;padding:12px 0 max(12px,env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid var(--line,#e5e7eb);box-shadow:0 -8px 20px rgba(16,24,40,.08);backdrop-filter:blur(10px)}
