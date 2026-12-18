@@ -74,9 +74,11 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
             continue
         if part.sales_mode=='RETAIL_ONLY' and part.wholesale_price is not None:
             pass
-        if pricing['price_mode'] in {'CALL','UNANNOUNCED'}:
-            message='برای خرید '+part.name+' ابتدا باید قیمت دریافت شود' if pricing['price_mode']=='CALL' else 'قیمت '+part.name+' هنوز اعلام نشده است'
-            raise HTTPException(409,message)
+        if pricing['price_mode'] in {'CALL','UNANNOUNCED'} and dec(pricing['price'])<=0 and dec(part.wholesale_price)<=0:
+            available_offer=await db.scalar(select(SupplierInventory.id).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).limit(1))
+            if not available_offer:
+                message='برای خرید '+part.name+' ابتدا باید قیمت دریافت شود' if pricing['price_mode']=='CALL' else 'قیمت '+part.name+' هنوز اعلام نشده است'
+                raise HTTPException(409,message)
         # An explicit site policy takes precedence over supplier inventory quotes.
         if pricing['policy_applied']:
             price=dec(pricing['price'])
