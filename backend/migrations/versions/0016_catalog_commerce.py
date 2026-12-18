@@ -57,28 +57,9 @@ def upgrade():
     targets = {
         "parts": ("name", "brand", "category", "warranty", "description", "technical_specs"),
         "suppliers": ("name", "description"),
-        "users": ("full_name", "company_name", "notes"),
         "categories": ("name", "description"),
         "part_brands": ("name", "description"),
         "site_contents": ("value",),
-        "part_diagrams": ("title", "instructions"),
-        "rfqs": ("note",),
-        "quotes": ("note",),
-        "orders": ("customer_note",),
-        "order_tracking_events": ("title", "description", "carrier"),
-        "part_warranties": ("note",),
-        "vehicle_part_service_records": ("part_name", "supplier_name", "notes"),
-        "customer_vehicles": ("nickname", "notes"),
-        "support_tickets": ("subject",),
-        "support_ticket_messages": ("body",),
-        "supplier_memory": ("preferred_brands", "preferred_categories", "notes"),
-        "missing_part_requests": ("part_name", "note", "admin_note"),
-        "part_image_requests": ("description", "admin_note"),
-        "part_image_shares": ("suggested_part_name", "note"),
-        "market_prices": ("store_name", "title", "description", "brand"),
-        "messages": ("body",),
-        "notifications": ("title", "body"),
-        "conversations": ("subject",),
     }
     bind = op.get_bind()
     inspector = sa.inspect(bind)
@@ -91,10 +72,11 @@ def upgrade():
             if column not in present:
                 continue
             quoted = f'"{column}"'
+            scope = " AND oem LIKE 'DEMO-%'" if table == "parts" else (" AND owner_user_id IS NULL" if table == "suppliers" else "")
             op.execute(sa.text(
                 f"UPDATE {table} SET {quoted} = "
                 f"REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE({quoted}, ''), 'برای نمونه', 'برای مثال'), 'اطلاعات نمونه', 'اطلاعات ثبت‌نشده'), 'نمونه ', ''), ' نمونه', ''), 'نمایشی', ''), 'آزمایشی', 'بررسی') "
-                f"WHERE {quoted} LIKE '%اطلاعات نمونه%' OR {quoted} LIKE '%نمایشی%' OR {quoted} LIKE '%آزمایشی%' OR {quoted} LIKE '%نمونه%'"
+                f"WHERE ({quoted} LIKE '%اطلاعات نمونه%' OR {quoted} LIKE '%نمایشی%' OR {quoted} LIKE '%آزمایشی%' OR {quoted} LIKE '%نمونه%'){scope}"
             ))
 
 
