@@ -633,3 +633,11 @@ class MarketplacePayout(Base):
     note: Mapped[str]=mapped_column(Text, default='')
     requested_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
     processed_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+
+
+class MarketplaceSetting(Base):
+    __tablename__='marketplace_settings'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    key: Mapped[str]=mapped_column(String(80), unique=True, index=True)
+    value: Mapped[str]=mapped_column(Text, default='')
+    updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
