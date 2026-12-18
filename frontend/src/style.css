@@ -3346,7 +3346,7 @@ select.global-searchable-native{cursor:pointer}
  .store-product-grid .product-meta span{padding:4px 7px}
  .store-product-grid .product-foot{margin-top:9px;padding-top:8px}
 }
-.admin-edit-form .modal-actions{position:sticky;bottom:0;z-index:25;margin:14px -2px -2px;padding:12px 2px max(12px,env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid var(--line,#e5e7eb);box-shadow:0 -8px 20px rgba(16,24,40,.08);backdrop-filter:blur(10px)}
+.admin-edit-form .admin-form-actions{position:sticky;top:88px;bottom:auto;z-index:35;grid-column:1/-1;margin:-16px -16px 4px;padding:12px 16px;background:rgba(255,255,255,.98);border-bottom:1px solid var(--line,#e5e7eb);box-shadow:0 8px 20px rgba(16,24,40,.08);backdrop-filter:blur(10px)}
 .admin-edit-form .modal-actions button{min-width:112px}
 .admin-row-actions .pricing-status-action{border-color:#b9d6c6;background:#eff8f2;color:#246246;font-weight:800}
 .store-admin-dialog-actions{position:sticky;bottom:0;z-index:30;padding:12px 0 max(12px,env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid var(--line,#e5e7eb);box-shadow:0 -8px 20px rgba(16,24,40,.08);backdrop-filter:blur(10px)}
