@@ -60,6 +60,11 @@ async def public_stores(db:AsyncSession=Depends(get_db)):
  rows=(await db.scalars(select(MarketplaceStore).where(MarketplaceStore.status=="APPROVED").order_by(MarketplaceStore.name))).all()
  return [{"id":x.id,"name":x.name,"slug":x.slug,"city":x.city,"description":x.description} for x in rows]
 
+@router.get("/offers")
+async def public_offers(db:AsyncSession=Depends(get_db)):
+ rows=(await db.execute(select(MarketplaceOffer,MarketplaceStore,Part).join(MarketplaceStore,MarketplaceStore.id==MarketplaceOffer.store_id).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceStore.status=="APPROVED",MarketplaceOffer.is_active.is_(True),MarketplaceOffer.stock>0,Part.active.is_(True)).order_by(MarketplaceOffer.id.desc()).limit(500))).all()
+ return [{"offer_id":o.id,"store_id":s.id,"store_name":s.name,"store_slug":s.slug,"city":s.city,"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"image_url":p.image_url,"price":float(o.price or 0),"stock":o.stock,"warranty":o.warranty,"delivery_days":o.delivery_days} for o,s,p in rows]
+
 @router.get("/stores/{slug}/offers")
 async def public_store_offers(slug:str,db:AsyncSession=Depends(get_db)):
  store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.slug==slug,MarketplaceStore.status=="APPROVED"))
