@@ -4237,3 +4237,81 @@ select.global-searchable-native{cursor:pointer}
   .home-shopping-ctas>.home-store-cta,
   .home-shopping-ctas>.home-marketplace-browse-cta{animation:none!important}
 }
+
+
+/* Premium cabin detailing: panoramic glazing, structural pillars, seats,
+   dashboard, steering wheel and realistic glass reflections. */
+.home-shopping-ctas .home-car-window{
+  overflow:hidden!important;
+  isolation:isolate;
+  border:1.5px solid rgba(238,250,255,.98)!important;
+  box-shadow:
+    inset 0 2px 3px rgba(255,255,255,.95),
+    inset 0 -5px 8px rgba(5,24,39,.52),
+    0 1px 3px rgba(0,0,0,.38),
+    0 0 5px rgba(191,232,255,.55)!important;
+}
+.home-shopping-ctas .home-car-window-side{
+  top:19%!important;
+  left:32%!important;
+  width:36%!important;
+  height:29%!important;
+  border-radius:8px 11px 3px 4px!important;
+  clip-path:polygon(8% 0,88% 0,100% 100%,0 100%)!important;
+  background:
+    linear-gradient(112deg,transparent 0 12%,rgba(255,255,255,.48) 13%,transparent 18% 72%,rgba(255,255,255,.16) 74%,transparent 79%),
+    linear-gradient(180deg,rgba(170,220,241,.96) 0%,rgba(69,126,157,.94) 44%,rgba(19,43,61,.98) 100%)!important;
+}
+.home-shopping-ctas .home-car-window-side::before{
+  content:"";
+  position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 7% 15% at 24% 49%,#263d4c 0 68%,transparent 74%),
+    radial-gradient(ellipse 8% 13% at 24% 48%,#b7c8ce 0 64%,transparent 70%),
+    radial-gradient(ellipse 8% 17% at 67% 46%,#263d4c 0 68%,transparent 74%),
+    radial-gradient(ellipse 9% 14% at 67% 45%,#c2d0d5 0 64%,transparent 70%),
+    linear-gradient(0deg,#172b3b 0 15%,#344b5a 16% 22%,transparent 23%),
+    linear-gradient(90deg,transparent 0 44%,rgba(12,29,43,.9) 45% 48%,rgba(224,241,247,.7) 49% 50%,transparent 52%),
+    linear-gradient(180deg,transparent 0 52%,rgba(8,24,38,.22) 53% 100%);
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.5));
+}
+.home-shopping-ctas .home-car-window-side::after{
+  content:"";
+  position:absolute;inset:0;
+  background:
+    linear-gradient(90deg,transparent 0 46%,rgba(235,249,255,.82) 47%,rgba(29,55,72,.72) 49%,transparent 51%),
+    linear-gradient(180deg,rgba(255,255,255,.7),transparent 13% 82%,rgba(255,255,255,.12));
+  opacity:.88;
+  pointer-events:none;
+}
+.home-shopping-ctas .home-car-window-front{
+  top:20%!important;
+  left:67%!important;
+  width:12%!important;
+  height:27%!important;
+  border-radius:3px 10px 3px 2px!important;
+  clip-path:polygon(0 0,42% 0,100% 100%,15% 100%)!important;
+  background:
+    linear-gradient(118deg,rgba(255,255,255,.94) 0 8%,transparent 11% 66%,rgba(196,235,250,.5) 69%,transparent 74%),
+    linear-gradient(150deg,#d9f3ff 0%,#6eabc9 42%,#183b55 100%)!important;
+}
+.home-shopping-ctas .home-car-window-front::before{
+  content:"";
+  position:absolute;inset:0;
+  background:
+    radial-gradient(circle at 34% 64%,transparent 0 16%,rgba(15,28,39,.98) 18% 22%,transparent 24%),
+    linear-gradient(0deg,#152838 0 19%,#425969 20% 27%,transparent 29%);
+}
+.home-shopping-ctas .home-car-window-front::after{
+  content:"";
+  position:absolute;inset:0;
+  background:linear-gradient(118deg,rgba(255,255,255,.78),transparent 24% 68%,rgba(255,255,255,.22));
+}
+@media(max-width:760px){
+  .home-shopping-ctas .home-car-window-side{
+    left:32%!important;width:36%!important;top:19%!important;height:27%!important;
+  }
+  .home-shopping-ctas .home-car-window-front{
+    left:67%!important;width:12%!important;top:20%!important;height:26%!important;
+  }
+}
