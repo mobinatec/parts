@@ -156,6 +156,6 @@ async def update_part_pricing(part_id:int,payload:dict,db:AsyncSession=Depends(g
     row.discount_type=str(payload.get("discount_type","PERCENT")).upper()
     row.discount_value=payload.get("discount_value") if mode=="DISCOUNT" else None
     row.is_active=True
-    row.updated_at=datetime.utcnow()
+    row.updated_at=await _next_policy_timestamp(db)
     await db.commit()
     return {"success":True,"policy_id":row.id,"price_mode":mode,"price":float(part.price or 0),"updated_at":row.updated_at.isoformat()}
