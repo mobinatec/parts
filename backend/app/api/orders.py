@@ -50,6 +50,8 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
     for part_id,qty in quantities.items():
         part=await db.scalar(select(Part).where(Part.id==part_id,Part.active.is_(True)).with_for_update())
         if not part: raise HTTPException(404,'یکی از کالاهای سبد دیگر موجود نیست')
+        if not part.cart_enabled:
+            raise HTTPException(409,part.cart_disabled_reason or f'خرید آنلاین {part.name} فعلاً غیرفعال است')
         pricing=await resolve_part_pricing(db,part)
         wholesale_min=max(1,int(part.wholesale_min_qty or 1))
         if part.sales_mode=='WHOLESALE_ONLY' and qty<wholesale_min:
