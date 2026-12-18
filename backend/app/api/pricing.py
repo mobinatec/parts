@@ -1,4 +1,5 @@
 from decimal import Decimal, ROUND_HALF_UP
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,14 +18,14 @@ def _money(value):
 async def resolve_part_pricing(db,part,policies=None):
     if policies is None:
         policies=(await db.scalars(select(PricingPolicy).where(PricingPolicy.is_active.is_(True)))).all()
-    # Precedence: explicit product policy, group, category, then store-wide policy.
-    # Legacy product fields are the fallback only when no applicable policy exists.
-    policy=next((x for x in policies if x.scope_type=="PART" and x.scope_value==str(part.id)),None)
-    if policy is None:
-        scopes=[("GROUP",str(part.pricing_group or "")),("CATEGORY",str(part.category or "")),("ALL","")]
-        for scope in scopes:
-            policy=next((x for x in policies if (x.scope_type,x.scope_value)==scope),None)
-            if policy: break
+    # Pricing is last-write-wins across every applicable scope; scope specificity is irrelevant.
+    applicable=[]
+    scopes={("PART",str(part.id)),("GROUP",str(part.pricing_group or "")),("CATEGORY",str(part.category or "")),("ALL","")}
+    for item in policies:
+        if item.is_active and (item.scope_type,item.scope_value) in scopes:
+            stamp=item.updated_at or item.created_at
+            applicable.append((stamp or datetime.min,item.id,item))
+    policy=max(applicable,key=lambda entry:(entry[0],entry[1]))[2] if applicable else None
     if policy:
         mode=policy.price_mode
         base=_money(policy.price if policy.price is not None else (part.compare_at_price if part.compare_at_price is not None and part.compare_at_price>part.price else part.price))
@@ -88,6 +89,7 @@ async def save_policy(payload:dict,db:AsyncSession=Depends(get_db),user=admin):
         row=PricingPolicy(scope_type=scope,scope_value=value)
         db.add(row)
     row.price_mode=mode
+    row.updated_at=datetime.utcnow()
     row.price=payload.get("price") if mode=="FIXED" else None
     row.discount_type=str(payload.get("discount_type","PERCENT")).upper()
     row.discount_value=payload.get("discount_value") if mode=="DISCOUNT" else None
@@ -106,11 +108,8 @@ async def delete_policy(policy_id:int,db:AsyncSession=Depends(get_db),user=admin
 async def update_part_pricing(part_id:int,payload:dict,db:AsyncSession=Depends(get_db),user=admin):
     part=await db.get(Part,part_id)
     if not part: raise HTTPException(404,"محصول پیدا نشد")
-    if "price_mode" in payload:
-        mode=str(payload["price_mode"]).upper()
-        if mode not in {"FIXED","CALL","UNANNOUNCED"}: raise HTTPException(422,"روش قیمت‌گذاری معتبر نیست")
-        part.price_mode=mode
-        part.price_on_request=(mode=="CALL")
+    mode=str(payload.get("price_mode",part.price_mode or "FIXED")).upper()
+    if mode not in {"FIXED","CALL","UNANNOUNCED"}: raise HTTPException(422,"روش قیمت‌گذاری معتبر نیست")
     if "price" in payload:
         price=_money(payload["price"])
         if price<0: raise HTTPException(422,"قیمت معتبر نیست")
@@ -121,5 +120,21 @@ async def update_part_pricing(part_id:int,payload:dict,db:AsyncSession=Depends(g
         if part.compare_at_price is not None and part.compare_at_price<part.price: raise HTTPException(422,"قیمت قبل از تخفیف باید بیشتر از قیمت فعلی باشد")
     if "pricing_group" in payload:
         part.pricing_group=str(payload["pricing_group"] or "").strip()[:120]
+    part.price_mode=mode
+    part.price_on_request=(mode=="CALL")
+    # A direct product edit is itself a pricing policy update. Its timestamp
+    # competes with category/group/store policies, so the latest saved change wins.
+    row=await db.scalar(select(PricingPolicy).where(
+        PricingPolicy.scope_type=="PART",PricingPolicy.scope_value==str(part.id)
+    ))
+    if row is None:
+        row=PricingPolicy(scope_type="PART",scope_value=str(part.id))
+        db.add(row)
+    row.price_mode=mode
+    row.price=part.price if mode=="FIXED" else None
+    row.discount_type="PERCENT"
+    row.discount_value=None
+    row.is_active=True
+    row.updated_at=datetime.utcnow()
     await db.commit()
-    return {"success":True}
+    return {"success":True,"policy_id":row.id}
