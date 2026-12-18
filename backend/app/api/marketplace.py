@@ -78,9 +78,10 @@ async def seller_me(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
  if not store: return {"store":None}
  offers=await db.scalar(select(func.count(MarketplaceOffer.id)).where(MarketplaceOffer.store_id==store.id)) or 0
  held=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.store_id==store.id,MarketplaceLedger.status=="ON_HOLD")) or 0
+ review=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.store_id==store.id,MarketplaceLedger.status=="REVIEW")) or 0
  available=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.store_id==store.id,MarketplaceLedger.status=="AVAILABLE")) or 0
  payouts=await db.scalar(select(func.coalesce(func.sum(MarketplacePayout.amount),0)).where(MarketplacePayout.store_id==store.id,MarketplacePayout.status.in_(["REQUESTED","APPROVED"]))) or 0
- return {"store":store_out(store),"offers":offers,"held_balance":float(held),"available_balance":float(available),"payouts_in_process":float(payouts),"withdrawable":max(0,float(available)-float(payouts))}
+ return {"store":store_out(store),"offers":offers,"held_balance":float(held),"review_balance":float(review),"available_balance":float(available),"payouts_in_process":float(payouts),"withdrawable":max(0,float(available)-float(payouts))}
 
 @router.get("/seller/offers")
 async def seller_offers(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
@@ -122,9 +123,10 @@ async def admin_overview(user=admin,db:AsyncSession=Depends(get_db)):
  active=await db.scalar(select(func.count(MarketplaceStore.id)).where(MarketplaceStore.status=="APPROVED")) or 0
  offers=await db.scalar(select(func.count(MarketplaceOffer.id))) or 0
  held=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.status=="ON_HOLD")) or 0
+ review=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.status=="REVIEW")) or 0
  available=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.status=="AVAILABLE")) or 0
  payout=await db.scalar(select(func.coalesce(func.sum(MarketplacePayout.amount),0)).where(MarketplacePayout.status=="REQUESTED")) or 0
- return {"stores":stores,"pending_stores":pending,"active_stores":active,"offers":offers,"held_balance":float(held),"available_balance":float(available),"pending_payouts":float(payout)}
+ return {"stores":stores,"pending_stores":pending,"active_stores":active,"offers":offers,"held_balance":float(held),"review_balance":float(review),"available_balance":float(available),"pending_payouts":float(payout)}
 
 @router.get("/admin/stores")
 async def admin_stores(user=admin,db:AsyncSession=Depends(get_db)):
@@ -199,3 +201,14 @@ async def save_plans(data:dict,user=admin,db:AsyncSession=Depends(get_db)):
  if not row: row=MarketplaceSetting(key="plans",value="");db.add(row)
  row.value=json.dumps(clean,ensure_ascii=False)
  await db.commit();return clean
+
+@router.put("/admin/ledger/{entry_id}/release")
+async def release_ledger_entry(entry_id:int,user=admin,db:AsyncSession=Depends(get_db)):
+ entry=await db.get(MarketplaceLedger,entry_id)
+ if not entry: raise HTTPException(404,"رکورد دفترکل پیدا نشد")
+ if entry.status!="REVIEW": raise HTTPException(409,"این رکورد در وضعیت بررسی پس از تحویل نیست")
+ order=await db.get(__import__("app.models",fromlist=["Order"]).Order,entry.order_id) if entry.order_id else None
+ if not order or order.payment_status!="PAID" or order.status not in {"DELIVERED","COMPLETED"}:
+  raise HTTPException(409,"آزادسازی فقط برای سفارش پرداخت‌شده و تحویل‌شده مجاز است")
+ entry.status="AVAILABLE";entry.note=(entry.note+"\nآزادسازی توسط مدیر پس از بررسی دوره اعتراض.")[:2000]
+ await db.commit();return {"success":True,"status":entry.status}
