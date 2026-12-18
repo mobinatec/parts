@@ -613,6 +613,27 @@ class MarketplaceOffer(Base):
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
     __table_args__=(UniqueConstraint('store_id','part_id',name='uq_market_offer_store_part'),)
 
+
+class MarketplaceProduct(Base):
+    __tablename__='marketplace_products'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    store_id: Mapped[int]=mapped_column(ForeignKey('marketplace_stores.id', ondelete='CASCADE'), index=True)
+    title: Mapped[str]=mapped_column(String(180), index=True)
+    slug: Mapped[str]=mapped_column(String(220), unique=True, index=True)
+    description: Mapped[str]=mapped_column(Text, default='')
+    category: Mapped[str]=mapped_column(String(100), default='', index=True)
+    brand: Mapped[str]=mapped_column(String(100), default='', index=True)
+    oem: Mapped[str]=mapped_column(String(80), default='', index=True)
+    sku: Mapped[str]=mapped_column(String(80), default='')
+    price: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    compare_at_price: Mapped[float|None]=mapped_column(Numeric(14,2), nullable=True)
+    stock: Mapped[int]=mapped_column(Integer, default=0)
+    image_url: Mapped[str]=mapped_column(String(700), default='')
+    warranty: Mapped[str]=mapped_column(String(100), default='')
+    status: Mapped[str]=mapped_column(String(24), default='PENDING', index=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
 class MarketplaceLedger(Base):
     __tablename__='marketplace_ledger'
     id: Mapped[int]=mapped_column(primary_key=True)
