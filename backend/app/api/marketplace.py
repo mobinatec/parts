@@ -51,7 +51,7 @@ async def register_store(data:dict,request,db:AsyncSession=Depends(get_db)):
  password=str(data.get("password") or "")
  name=str(data.get("name") or "").strip()[:180]
  city=str(data.get("city") or "").strip()[:100]
- if not re.fullmatch(r"09\\d{9}",phone): raise HTTPException(422,"شماره موبایل باید به شکل 09xxxxxxxxx وارد شود")
+ if not re.fullmatch(r"09\d{9}",phone): raise HTTPException(422,"شماره موبایل باید به شکل 09xxxxxxxxx وارد شود")
  if len(password)<8: raise HTTPException(422,"رمز عبور باید حداقل ۸ نویسه باشد")
  if len(name)<2: raise HTTPException(422,"نام فروشگاه حداقل ۲ نویسه باشد")
  if len(city)<2: raise HTTPException(422,"شهر را وارد کنید")
