@@ -3622,13 +3622,13 @@ select.global-searchable-native{cursor:pointer}
 
 
 /* Add breathing room below the site header for the store-admin return link. */
-.store-management-workspace .role-layout>aside .admin-sidebar-actions{top:36px}
+.store-management-workspace .role-layout>aside .admin-sidebar-actions{top:60px}
 
 
 /* Match the shopkeeper return button, but keep both backgrounds transparent. */
 .store-management-workspace .role-layout>aside .admin-sidebar-actions{
  position:sticky;
- top:36px;
+ top: 60px;
  z-index:8;
  display:grid;
  gap:7px;
