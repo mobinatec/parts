@@ -179,8 +179,13 @@ async def update_seller_product(product_id:int,data:dict,user=Depends(current_us
  try: price=Decimal(str(data.get("price",row.price)));stock=int(data.get("stock",row.stock))
  except Exception: raise HTTPException(422,"قیمت و موجودی معتبر نیست")
  if len(title)<2 or price<=0 or stock<0 or stock>100000: raise HTTPException(422,"اطلاعات محصول معتبر نیست")
- row.title=title;row.description=str(data.get("description",row.description) or "")[:5000];row.category=str(data.get("category",row.category) or "")[:100];row.brand=str(data.get("brand",row.brand) or "")[:100];row.oem=str(data.get("oem",row.oem) or "")[:80];row.sku=str(data.get("sku",row.sku) or "")[:80];row.price=price;row.stock=stock;row.image_url=str(data.get("image_url",row.image_url) or "")[:700];row.warranty=str(data.get("warranty",row.warranty) or "")[:100]
- if row.status=="ACTIVE": row.status="PENDING"
+ compare=None
+ if data.get("compare_at_price") not in (None,""):
+  try: compare=Decimal(str(data.get("compare_at_price")))
+  except Exception: raise HTTPException(422,"قیمت قبلی معتبر نیست")
+  if compare<price: raise HTTPException(422,"قیمت قبلی نباید کمتر از قیمت فروش باشد")
+ row.title=title;row.description=str(data.get("description",row.description) or "")[:5000];row.category=str(data.get("category",row.category) or "")[:100];row.brand=str(data.get("brand",row.brand) or "")[:100];row.oem=str(data.get("oem",row.oem) or "")[:80];row.sku=str(data.get("sku",row.sku) or "")[:80];row.price=price;row.compare_at_price=compare;row.stock=stock;row.image_url=str(data.get("image_url",row.image_url) or "")[:700];row.warranty=str(data.get("warranty",row.warranty) or "")[:100]
+ if row.status in {"ACTIVE","ARCHIVED","REJECTED"}: row.status="PENDING"
  await db.commit();return {"success":True,"product":product_out(row,store),"message":"تغییرات ذخیره شد؛ محصول برای بازبینی دوباره به صف بررسی رفت."}
 
 @router.delete("/seller/products/{product_id}")
