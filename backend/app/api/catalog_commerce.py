@@ -43,7 +43,7 @@ async def _matching_ids(db,group):
     if 'vehicle_id' in criteria or 'vehicle_ids' in criteria:
         wanted=criteria.get('vehicle_ids') or ([criteria['vehicle_id']] if criteria.get('vehicle_id') else [])
         wanted={int(x) for x in wanted}
-        vehicle_keys=set((await db.scalars(select(VehiclePartFitment.part_id).where(VehiclePartFitment.vehicle_id.in_(wanted)))).all()) if wanted else set()
+        vehicle_keys=set((await db.scalars(select(VehiclePartFitment.part_id).where(VehiclePartFitment.vehicle_id.in_(wanted),VehiclePartFitment.verified.is_(True)))).all()) if wanted else set()
     reserved={'category_id','brand_id','category','brand','pricing_group','sales_mode','vehicle_id','vehicle_ids','custom_attributes'}
     matches=set()
     for part in parts:
