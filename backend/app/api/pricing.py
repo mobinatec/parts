@@ -1,0 +1,117 @@
+from decimal import Decimal, ROUND_HALF_UP
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select, or_
+from sqlalchemy.ext.asyncio import AsyncSession
+from ..db import get_db
+from ..models import Part, PricingPolicy
+from ..core.deps import require_roles
+
+router=APIRouter(prefix="/admin/pricing",tags=["Admin pricing"])
+admin=Depends(require_roles("ADMIN","SUPER_ADMIN"))
+VALID_SCOPES={"ALL","CATEGORY","GROUP","PART"}
+VALID_MODES={"FIXED","CALL","UNANNOUNCED","DISCOUNT"}
+
+def _money(value):
+    return Decimal(str(value or 0)).quantize(Decimal("0.01"),rounding=ROUND_HALF_UP)
+
+async def resolve_part_pricing(db,part,policies=None):
+    if policies is None:
+        policies=(await db.scalars(select(PricingPolicy).where(PricingPolicy.is_active.is_(True)))).all()
+    scopes=[("PART",str(part.id)),("GROUP",str(part.pricing_group or "")),("CATEGORY",str(part.category or "")),("ALL","")]
+    policy=None
+    for scope in scopes:
+        policy=next((x for x in policies if (x.scope_type,x.scope_value)==scope),None)
+        if policy: break
+    if policy:
+        mode=policy.price_mode
+        base=_money(policy.price if policy.price is not None else (part.compare_at_price if part.compare_at_price is not None and part.compare_at_price>part.price else part.price))
+        if mode=="DISCOUNT":
+            original=base
+            if policy.discount_type=="PERCENT":
+                current=(base*(Decimal("100")-_money(policy.discount_value))/Decimal("100")).quantize(Decimal("0.01"),rounding=ROUND_HALF_UP)
+            else:
+                current=base-_money(policy.discount_value)
+            current=max(Decimal("0"),current)
+            return {"price_mode":"FIXED","price":float(current),"compare_at_price":float(original),"pricing_group":part.pricing_group or "","policy_applied":True,"policy_id":policy.id}
+        return {"price_mode":mode,"price":float(base),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":True,"policy_id":policy.id}
+    mode=part.price_mode or ("CALL" if part.price_on_request else "FIXED")
+    if part.price_on_request and mode=="FIXED": mode="CALL"
+    return {"price_mode":mode,"price":float(_money(part.price)),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":False,"policy_id":None}
+
+def _validate(payload):
+    scope=str(payload.get("scope_type","")).upper()
+    value=str(payload.get("scope_value") or "").strip()
+    mode=str(payload.get("price_mode","")).upper()
+    if scope not in VALID_SCOPES: raise HTTPException(422,"دامنه سیاست قیمت معتبر نیست")
+    if scope=="ALL": value=""
+    elif not value: raise HTTPException(422,"مقدار هدف سیاست الزامی است")
+    if mode not in VALID_MODES: raise HTTPException(422,"روش قیمت‌گذاری معتبر نیست")
+    price=payload.get("price")
+    discount=payload.get("discount_value")
+    if mode=="FIXED" and (price is None or _money(price)<0): raise HTTPException(422,"قیمت معتبر وارد کنید")
+    if mode=="DISCOUNT":
+        if discount is None or _money(discount)<=0: raise HTTPException(422,"مقدار تخفیف باید بیشتر از صفر باشد")
+        kind=str(payload.get("discount_type","PERCENT")).upper()
+        if kind not in {"PERCENT","FIXED"}: raise HTTPException(422,"نوع تخفیف معتبر نیست")
+        if kind=="PERCENT" and _money(discount)>100: raise HTTPException(422,"درصد تخفیف نمی‌تواند بیشتر از ۱۰۰ باشد")
+    return scope,value,mode
+
+@router.get("/dashboard")
+async def pricing_dashboard(q:str="",mode:str="",db:AsyncSession=Depends(get_db),user=admin):
+    stmt=select(Part).where(Part.active.is_(True))
+    if q.strip():
+        needle="%"+q.strip()+"%"
+        stmt=stmt.where(or_(Part.name.ilike(needle),Part.oem.ilike(needle),Part.brand.ilike(needle),Part.category.ilike(needle),Part.pricing_group.ilike(needle)))
+    rows=(await db.scalars(stmt.order_by(Part.name))).all()
+    active_policies=(await db.scalars(select(PricingPolicy).where(PricingPolicy.is_active.is_(True)))).all()
+    result=[]
+    for part in rows:
+        pricing=await resolve_part_pricing(db,part,active_policies)
+        if mode and pricing["price_mode"]!=mode.upper(): continue
+        result.append({"id":part.id,"name":part.name,"oem":part.oem,"brand":part.brand,"category":part.category,"stock":part.stock,"price":pricing["price"],"price_mode":pricing["price_mode"],"compare_at_price":pricing["compare_at_price"],"pricing_group":pricing["pricing_group"],"policy_applied":pricing["policy_applied"],"policy_id":pricing["policy_id"]})
+    policies=(await db.scalars(select(PricingPolicy).order_by(PricingPolicy.id.desc()))).all()
+    return {"products":result,"policies":[{"id":x.id,"scope_type":x.scope_type,"scope_value":x.scope_value,"price_mode":x.price_mode,"price":float(x.price) if x.price is not None else None,"discount_type":x.discount_type,"discount_value":float(x.discount_value) if x.discount_value is not None else None,"is_active":x.is_active} for x in policies]}
+
+@router.post("/policies")
+async def save_policy(payload:dict,db:AsyncSession=Depends(get_db),user=admin):
+    scope,value,mode=_validate(payload)
+    row=await db.scalar(select(PricingPolicy).where(PricingPolicy.scope_type==scope,PricingPolicy.scope_value==value))
+    if row is None:
+        row=PricingPolicy(scope_type=scope,scope_value=value)
+        db.add(row)
+    row.price_mode=mode
+    row.price=payload.get("price") if mode=="FIXED" else None
+    row.discount_type=str(payload.get("discount_type","PERCENT")).upper()
+    row.discount_value=payload.get("discount_value") if mode=="DISCOUNT" else None
+    row.is_active=bool(payload.get("is_active",True))
+    await db.commit()
+    return {"success":True,"id":row.id}
+
+@router.delete("/policies/{policy_id}")
+async def delete_policy(policy_id:int,db:AsyncSession=Depends(get_db),user=admin):
+    row=await db.get(PricingPolicy,policy_id)
+    if not row: raise HTTPException(404,"سیاست قیمت پیدا نشد")
+    await db.delete(row);await db.commit()
+    return {"success":True}
+
+@router.put("/parts/{part_id}")
+async def update_part_pricing(part_id:int,payload:dict,db:AsyncSession=Depends(get_db),user=admin):
+    part=await db.get(Part,part_id)
+    if not part: raise HTTPException(404,"محصول پیدا نشد")
+    if "price_mode" in payload:
+        mode=str(payload["price_mode"]).upper()
+        if mode not in {"FIXED","CALL","UNANNOUNCED"}: raise HTTPException(422,"روش قیمت‌گذاری معتبر نیست")
+        part.price_mode=mode
+        part.price_on_request=(mode=="CALL")
+    if "price" in payload:
+        price=_money(payload["price"])
+        if price<0: raise HTTPException(422,"قیمت معتبر نیست")
+        part.price=price
+    if "compare_at_price" in payload:
+        original=payload["compare_at_price"]
+        part.compare_at_price=_money(original) if original not in (None,"") else None
+        if part.compare_at_price is not None and part.compare_at_price<part.price: raise HTTPException(422,"قیمت قبل از تخفیف باید بیشتر از قیمت فعلی باشد")
+    if "pricing_group" in payload:
+        part.pricing_group=str(payload["pricing_group"] or "").strip()[:120]
+    await db.commit()
+    return {"success":True}

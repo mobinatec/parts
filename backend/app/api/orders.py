@@ -46,23 +46,37 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
         quantities[part_id]=quantities.get(part_id,0)+qty
         if quantities[part_id]>1000: raise HTTPException(422,'تعداد هر کالا نمی‌تواند بیشتر از ۱۰۰۰ باشد')
     subtotal=Decimal('0.00'); lines=[]
+    from .pricing import resolve_part_pricing
     for part_id,qty in quantities.items():
         part=await db.scalar(select(Part).where(Part.id==part_id,Part.active.is_(True)).with_for_update())
         if not part: raise HTTPException(404,'یکی از کالاهای سبد دیگر موجود نیست')
-        if part.price_on_request: raise HTTPException(409,f'برای خرید {part.name} ابتدا باید قیمت استعلام شود')
-        # Prefer a real supplier offer; choose the lowest-priced single offer that can fulfil the requested quantity.
-        offer=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
-        if offer:
-            price=dec(offer.unit_price)
-            offer.stock=int(offer.stock)-qty
+        pricing=await resolve_part_pricing(db,part)
+        if pricing['price_mode'] in {'CALL','UNANNOUNCED'}:
+            message='برای خرید '+part.name+' ابتدا باید قیمت دریافت شود' if pricing['price_mode']=='CALL' else 'قیمت '+part.name+' هنوز اعلام نشده است'
+            raise HTTPException(409,message)
+        # An explicit site policy takes precedence over supplier inventory quotes.
+        if pricing['policy_applied']:
+            price=dec(pricing['price'])
+            if price<=0: raise HTTPException(409,f'قیمت {part.name} برای خرید آنلاین معتبر نیست')
+            if int(part.stock or 0)>=qty:
+                part.stock=int(part.stock or 0)-qty
+            else:
+                offer=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
+                if not offer: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
+                offer.stock=int(offer.stock)-qty
             lines.append((part,qty,price))
         else:
-            # Backward compatibility for legacy products maintained directly on the part record.
-            if int(part.stock or 0)<qty: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
-            price=dec(part.price)
-            if price<=0: raise HTTPException(409,f'قیمت {part.name} برای خرید آنلاین معتبر نیست')
-            part.stock=int(part.stock or 0)-qty
-            lines.append((part,qty,price))
+            offer=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
+            if offer:
+                price=dec(offer.unit_price)
+                offer.stock=int(offer.stock)-qty
+                lines.append((part,qty,price))
+            else:
+                if int(part.stock or 0)<qty: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
+                price=dec(pricing['price'])
+                if price<=0: raise HTTPException(409,f'قیمت {part.name} برای خرید آنلاین معتبر نیست')
+                part.stock=int(part.stock or 0)-qty
+                lines.append((part,qty,price))
         subtotal+=price*qty
     discount=Decimal('0.00'); coupon_code=str(data.get('coupon_code') or '').strip().upper()[:40]
     coupon=None
