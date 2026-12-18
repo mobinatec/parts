@@ -11,7 +11,7 @@ router=APIRouter(prefix='/auth',tags=['Authentication'])
 ROLES={'CUSTOMER':'مشتری','SHOPKEEPER':'مغازه‌دار','SUPPLIER':'تأمین‌کننده','SUPPLIER_ADMIN':'مدیر تأمین‌کننده','STAFF':'کارشناس','ADMIN':'مدیر سیستم','SUPER_ADMIN':'مدیر ارشد'}
 @router.get('/roles',response_model=list[RoleRegisterOut])
 async def roles():
-    return [{'role':k,'label':v,'description':('حساب خرید و استعلام قطعات' if k=='CUSTOMER' else 'حساب حرفه‌ای تامین و فروش قطعات' if k=='SUPPLIER' else 'مدیریت شرکت و کارکنان تامین‌کننده' if k=='SUPPLIER_ADMIN' else 'عملیات و پشتیبانی داخلی' if k=='STAFF' else 'مدیریت پلتفرم' if k=='ADMIN' else 'کنترل کامل سیستم')} for k,v in ROLES.items() if k in ('CUSTOMER','SUPPLIER','SHOPKEEPER')]
+    return [{'role':k,'label':v,'description':('حساب خرید و استعلام قطعات' if k=='CUSTOMER' else 'مدیریت فروشگاه مستقل و عرضه مستقیم قطعات' if k=='SHOPKEEPER' else 'حساب حرفه‌ای تامین و فروش قطعات' if k=='SUPPLIER' else 'مدیریت شرکت و کارکنان تامین‌کننده' if k=='SUPPLIER_ADMIN' else 'عملیات و پشتیبانی داخلی' if k=='STAFF' else 'مدیریت پلتفرم' if k=='ADMIN' else 'کنترل کامل سیستم')} for k,v in ROLES.items() if k in ('CUSTOMER','SUPPLIER','SHOPKEEPER')]
 @router.post('/register',response_model=TokenOut)
 async def register(data:RegisterIn,request:Request,db:AsyncSession=Depends(get_db)):
     await check_limit(request,'register',10,60)
