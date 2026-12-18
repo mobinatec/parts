@@ -13,6 +13,14 @@ depends_on = None
 
 def upgrade():
     op.create_table(
+        "marketplace_settings",
+        sa.Column("id",sa.Integer(),primary_key=True),
+        sa.Column("key",sa.String(80),nullable=False,unique=True),
+        sa.Column("value",sa.Text(),nullable=False,server_default=""),
+        sa.Column("updated_at",sa.DateTime(),server_default=sa.func.now()),
+    )
+    op.create_index("ix_marketplace_settings_key","marketplace_settings",["key"])
+    op.create_table(
         "marketplace_stores",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("owner_user_id", sa.Integer(), sa.ForeignKey("users.id"), nullable=False, unique=True),
@@ -86,6 +94,7 @@ def upgrade():
 
 def downgrade():
     op.drop_table("marketplace_payouts")
+    op.drop_table("marketplace_settings")
     op.drop_table("marketplace_ledger")
     op.drop_table("marketplace_offers")
     op.drop_table("marketplace_stores")
