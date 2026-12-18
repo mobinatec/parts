@@ -852,15 +852,18 @@ function RolePanel({role,go,page}){
  const isSup=role==='SUPPLIER'||role==='SUPPLIER_ADMIN';
  const isStaff=role==='STAFF';
  const prefix=isShopkeeper?'shopkeeper':isSup?'supplier':isStaff?'staff':'admin';
- const active=page.split(':')[1]||'overview';
- const items=isShopkeeper?[
+ const isShopkeeperAdminArea=prefix==='admin'&&page.startsWith('admin:shopkeepers:');
+ const active=isShopkeeperAdminArea?(page.split(':')[2]||'overview'):(page.split(':')[1]||'overview');
+ const items=isShopkeeperAdminArea?[
+  ['فهرست مغازه‌دارها',I.Users,'users'],['فروشگاه‌های مغازه‌داران',I.Store,'stores'],['محصولات فروشگاه‌ها',I.Package,'products'],['طرح‌ها و کارمزد',I.Percent,'plans'],['تسویه‌های مغازه‌داران',I.Banknote,'payouts']
+ ]:isShopkeeper?[
   ['داشبورد مغازه‌دار',I.LayoutDashboard,'overview'],['مدیریت فروشگاه و محصولات',I.Store,'marketplace']
  ]:isSup?[
   ['داشبورد تأمین‌کننده',I.LayoutDashboard,'overview'],['بازار چندفروشندگی',I.Store,'marketplace'],['محصولات من',I.Package,'catalog'],['درخواست‌های تصویری قطعه',I.Image,'image_inbox'],['ثبت ضمانت قطعات',I.BadgeCheck,'warranties'],['RFQهای دریافتی',I.FileSearch,'rfqs'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications'],['پروفایل شرکت',I.Building2,'profile']
  ]:isStaff?[
   ['داشبورد عملیات',I.LayoutDashboard,'overview'],['CRM و تیکتینگ',I.Headset,'tickets'],['RFQ و استعلام‌ها',I.FileSearch,'rfqs'],['سفارش‌ها',I.ShoppingBag,'orders'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications']
  ]:[
-  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['هوشمندی بازار و پایش قیمت',I.BarChart3,'market'],['CRM و تیکتینگ',I.Headset,'tickets'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['محصولات فروشگاه',I.Package,'catalog'],['مدیریت فروشگاه',I.Store,'store_overview'],['بازار چندفروشندگی · داشبورد',I.Store,'marketplace_overview'],['بازار چندفروشندگی · فروشگاه‌ها',I.Store,'marketplace_stores'],['بازار چندفروشندگی · محصولات فروشندگان',I.PackageCheck,'marketplace_products'],['بازار چندفروشندگی · طرح‌ها و کارمزد',I.Percent,'marketplace_plans'],['بازار چندفروشندگی · دفترکل مالی',I.BookOpen,'marketplace_ledger'],['بازار چندفروشندگی · تسویه فروشندگان',I.Banknote,'marketplace_payouts'],['مرکز کنترل قیمت',I.DollarSign,'store_pricing'],['سفارش‌ها و ارسال فروشگاه',I.ClipboardList,'store_orders'],['تراکنش‌ها و امور مالی',I.Wallet,'store_payments'],['کدهای تخفیف',I.TicketPercent,'store_coupons'],['گروه‌بندی محصولات',I.Folders,'store_groups'],['فروش عمده و خرده',I.Package,'store_wholesale'],['مرکز تبلیغات و آفرها',I.Megaphone,'store_ads'],['درگاه‌ها و پیامک (پلاگین‌ها)',I.Plug,'plugins'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['سازگاری قطعات',I.Wrench,'fitments'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['درخواست شناسایی با عکس',I.ScanSearch,'image_requests'],['درخواست VIN',I.CarFront,'vin_requests'],['تعمیرگاه‌ها',I.Wrench,'workshops'],['RFQ و Quote',I.FileSearch,'rfqs'],['مرجوعی‌ها',I.RefreshCcw,'returns'],['نقشه انفجاری قطعات',I.Layers,'diagrams'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
+  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['مدیریت مغازه‌دارها',I.Store,'shopkeepers'],['هوشمندی بازار و پایش قیمت',I.BarChart3,'market'],['CRM و تیکتینگ',I.Headset,'tickets'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['محصولات فروشگاه',I.Package,'catalog'],['مدیریت فروشگاه',I.Store,'store_overview'],['بازار چندفروشندگی · داشبورد',I.Store,'marketplace_overview'],['بازار چندفروشندگی · فروشگاه‌ها',I.Store,'marketplace_stores'],['بازار چندفروشندگی · محصولات فروشندگان',I.PackageCheck,'marketplace_products'],['بازار چندفروشندگی · طرح‌ها و کارمزد',I.Percent,'marketplace_plans'],['بازار چندفروشندگی · دفترکل مالی',I.BookOpen,'marketplace_ledger'],['بازار چندفروشندگی · تسویه فروشندگان',I.Banknote,'marketplace_payouts'],['مرکز کنترل قیمت',I.DollarSign,'store_pricing'],['سفارش‌ها و ارسال فروشگاه',I.ClipboardList,'store_orders'],['تراکنش‌ها و امور مالی',I.Wallet,'store_payments'],['کدهای تخفیف',I.TicketPercent,'store_coupons'],['گروه‌بندی محصولات',I.Folders,'store_groups'],['فروش عمده و خرده',I.Package,'store_wholesale'],['مرکز تبلیغات و آفرها',I.Megaphone,'store_ads'],['درگاه‌ها و پیامک (پلاگین‌ها)',I.Plug,'plugins'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['سازگاری قطعات',I.Wrench,'fitments'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['درخواست شناسایی با عکس',I.ScanSearch,'image_requests'],['درخواست VIN',I.CarFront,'vin_requests'],['تعمیرگاه‌ها',I.Wrench,'workshops'],['RFQ و Quote',I.FileSearch,'rfqs'],['مرجوعی‌ها',I.RefreshCcw,'returns'],['نقشه انفجاری قطعات',I.Layers,'diagrams'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
  ];
  const [stats,setStats]=useState(null),[data,setData]=useState([]),[supplierUsers,setSupplierUsers]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(null),[saving,setSaving]=useState(false),[editError,setEditError]=useState(''),[passwordReset,setPasswordReset]=useState(''),[fitmentVehicles,setFitmentVehicles]=useState([]),[fitmentParts,setFitmentParts]=useState([]),[fitmentForm,setFitmentForm]=useState({vehicle_id:'',part_id:'',note:'',verified:true}),[fitmentSaving,setFitmentSaving]=useState(false),[fitmentError,setFitmentError]=useState('');
  useEffect(()=>{
@@ -870,7 +873,7 @@ function RolePanel({role,go,page}){
      if(active==='overview'&&isShopkeeper) { /* فروشگاه‌دار داده‌های داشبورد را از پنل فروشگاه دریافت می‌کند. */ }
      else if(active==='overview') { const r=await api('/admin/overview'); if(alive)setStats(r); }
      else if(active==='market'&&prefix==='admin') { const r=await api('/market/admin/prices'); if(alive)setData(r); }
-     else if(active==='users'&&prefix==='admin') { const r=await api('/admin/users'); if(alive)setData(r); }
+     else if(active==='users'&&prefix==='admin') { const r=await api('/admin/users'); if(alive)setData(isShopkeeperAdminArea?r.filter(x=>x.role==='SHOPKEEPER'):r); }
      else if(active==='suppliers') { if(prefix==='admin'){const [r,accounts]=await Promise.all([api('/admin/suppliers'),api('/admin/supplier-users')]);if(alive){setData(r);setSupplierUsers(accounts)}}else{const r=await api('/suppliers');if(alive)setData(r)} }
      else if(active==='catalog') { const r=await api(prefix==='admin'?'/admin/content/parts':isSup?'/inventory/mine':'/parts'); if(alive)setData(r); }
      else if(active==='inventory'&&isSup) { const r=await api('/inventory/mine'); if(alive)setData(r); }
@@ -901,7 +904,7 @@ function RolePanel({role,go,page}){
  },[active,prefix]);
  const counts=stats||{};
  const cards=isSup?[['RFQ فعال',counts.rfqs??'—',I.FileSearch],['سفارش فعال',counts.orders??'—',I.ShoppingBag],['پیام','صندوق',I.MessageCircle],['اعلان','مرکز',I.Bell]]:isStaff?[['RFQ فعال',counts.rfqs??'—',I.FileSearch],['سفارش فعال',counts.orders??'—',I.ShoppingBag],['پیام','صندوق',I.MessageCircle],['اعلان','مرکز',I.Bell]]:[['کاربران',counts.users??'—',I.Users],['تأمین‌کنندگان',counts.suppliers??'—',I.Store],['RFQ',counts.rfqs??'—',I.FileSearch],['سفارش',counts.orders??'—',I.ShoppingBag]];
- const routeFor=target=>target==='messages'?'messages':target==='notifications'?'notifications':prefix+':'+target;
+ const routeFor=target=>target==='messages'?'messages':target==='notifications'?'notifications':(prefix==='admin'&&target==='shopkeepers')?'admin:shopkeepers:overview':isShopkeeperAdminArea?'admin:shopkeepers:'+target:prefix+':'+target;
  const title=items.find(x=>x[2]===active)?.[0]||({store_overview:'مدیریت فروشگاه',store_pricing:'قیمت‌گذاری محصولات',store_orders:'سفارش‌ها و ارسال فروشگاه',store_payments:'تراکنش‌ها و امور مالی',store_coupons:'کدهای تخفیف',store_groups:'گروه‌بندی محصولات',store_wholesale:'فروش عمده و خرده',store_ads:'مرکز تبلیغات و آفرها',marketplace_overview:'بازار چندفروشندگی · داشبورد',marketplace_stores:'بازار چندفروشندگی · مدیریت فروشگاه‌ها',marketplace_products:'بازار چندفروشندگی · بررسی محصولات',marketplace_plans:'بازار چندفروشندگی · طرح‌ها و کارمزد',marketplace_ledger:'بازار چندفروشندگی · دفترکل مالی',marketplace_payouts:'بازار چندفروشندگی · تسویه فروشندگان',plugins:'مدیریت پلاگین‌ها و کلیدهای API',market:'هوشمندی بازار و پایش قیمت'}[active])||items[0][0];
  const openEditor=(kind,row)=>{
    const values=kind==='user'?{full_name:row.full_name,phone:row.phone,email:row.email||'',company_name:row.company_name||'',city:row.city||'',address:row.address||'',postal_code:row.postal_code||'',notes:row.notes||'',role:row.role,is_active:row.is_active}
@@ -947,7 +950,8 @@ function RolePanel({role,go,page}){
   <div className="role-layout">
    <aside>
     {prefix==='admin'&&<div className="admin-sidebar-actions">
-     <a className="admin-sidebar-action" href="#/home"><I.Home/> بازگشت به سایت</a>
+     {isShopkeeperAdminArea&&<a className="admin-sidebar-action" href="#/admin:overview"><I.ArrowRight/> بازگشت به داشبورد مدیر</a>}
+     {!isShopkeeperAdminArea&&<a className="admin-sidebar-action" href="#/home"><I.Home/> بازگشت به سایت</a>}
     </div>}
     {items.map(([t,Icon,target])=><a href={"#/"+routeFor(target)} onClick={target==="overview"?()=>window.scrollTo({top:0,behavior:"smooth"}):undefined} className={active===target?'selected':''} key={t}><Icon/>{t}<I.ChevronLeft/></a>)}
    </aside>
@@ -958,12 +962,16 @@ function RolePanel({role,go,page}){
     {!loading&&isShopkeeper&&active==='overview'&&<MarketplaceSellerPanel/>}
     {!loading&&!isShopkeeper&&active==='overview'&&<><div className="admin-kpis">{cards.map(([t,v,Icon])=><Kpi key={t} icon={Icon} title={t} value={v}/>)}</div><div className="table-card"><div className="dash-card-head"><h3>دسترسی سریع</h3><I.Activity/></div><div className="quick-grid"><Quick icon={I.FileSearch} t="استعلام‌ها" href={"#/"+routeFor('rfqs')}/><Quick icon={I.ShoppingBag} t="سفارش‌ها" href={"#/"+routeFor('orders')}/><Quick icon={I.MessageCircle} t="صندوق پیام" href="#/messages"/><Quick icon={I.Bell} t="اعلان‌ها" href="#/notifications"/></div></div></>}
     {!loading&&active==='tickets'&&['admin','staff'].includes(prefix)&&<SupportDesk rows={data} onChanged={async()=>setData(await api('/admin/tickets'))}/>}
-     {!loading&&active==='users'&&prefix==='admin'&&<AdminTable title="کاربران سیستم" columns={['شناسه','نام','موبایل','ایمیل','شرکت','شهر','نقش','وضعیت','عملیات']} rows={data.map(x=>[x.id,x.full_name,x.phone,x.email||'—',x.company_name||'—',x.city||'—',x.role,x.is_active?'فعال':'غیرفعال',<button type="button" className="table-action" onClick={()=>openEditor('user',x)}>ویرایش</button>])}/>}
+     {!loading&&active==='users'&&prefix==='admin'&&<AdminTable title={isShopkeeperAdminArea?'مغازه‌دارهای ثبت‌نام‌شده':'کاربران سیستم'} columns={['شناسه','نام','موبایل','ایمیل','شرکت','شهر','نقش','وضعیت','عملیات']} rows={data.map(x=>[x.id,x.full_name,x.phone,x.email||'—',x.company_name||'—',x.city||'—',x.role,x.is_active?'فعال':'غیرفعال',<button type="button" className="table-action" onClick={()=>openEditor('user',x)}>ویرایش</button>])}/>}
     {!loading&&active==='suppliers'&&<AdminTable title="شبکه تأمین‌کنندگان" columns={['شناسه','نام','شهر','حساب متصل','احراز','امتیاز','تحویل','عملیات']} rows={data.map(x=>[x.id,x.name,x.city,x.owner_user_id||'بدون اتصال',x.verified?'احراز شده':'در انتظار',x.rating,x.delivery_days+' روز',<button type="button" className="table-action" onClick={()=>openEditor('supplier',x)}>مدیریت</button>])}/>}
     {!loading&&active==='market'&&prefix==='admin'&&<MarketIntelligenceAdmin rows={data} onChanged={async()=>setData(await api('/market/admin/prices'))}/>}
     {!loading&&active==='catalog'&&prefix==='admin'&&<AdminContentManager section="catalog"/>}
     {!loading&&prefix==='admin'&&['store_overview','store_pricing','store_orders','store_payments','store_coupons'].includes(active)&&<StoreAdminPanel section={active}/ >}
-    {!loading&&prefix==='admin'&&['store_groups','store_wholesale','store_ads'].includes(active)&&<CatalogCommerceAdmin section={active}/>}{!loading&&prefix==='admin'&&active.startsWith('marketplace_')&&<MarketplaceAdmin section={active}/ >}{!loading&&isSup&&active==='marketplace'&&<MarketplaceSellerPanel/>}{!loading&&isShopkeeper&&active==='marketplace'&&<MarketplaceSellerPanel/>}
+    {!loading&&prefix==='admin'&&['store_groups','store_wholesale','store_ads'].includes(active)&&<CatalogCommerceAdmin section={active}/>}{!loading&&prefix==='admin'&&active.startsWith('marketplace_')&&<MarketplaceAdmin section={active}/ >}
+    {!loading&&isShopkeeperAdminArea&&active==='stores'&&<MarketplaceAdmin section="marketplace_stores"/>}
+    {!loading&&isShopkeeperAdminArea&&active==='products'&&<MarketplaceAdmin section="marketplace_products"/>}
+    {!loading&&isShopkeeperAdminArea&&active==='plans'&&<MarketplaceAdmin section="marketplace_plans"/>}
+    {!loading&&isShopkeeperAdminArea&&active==='payouts'&&<MarketplaceAdmin section="marketplace_payouts"/>}{!loading&&isSup&&active==='marketplace'&&<MarketplaceSellerPanel/>}{!loading&&isShopkeeper&&active==='marketplace'&&<MarketplaceSellerPanel/>}
     {!loading&&prefix==='admin'&&active==='plugins'&&<PluginManager/>}
     {!loading&&active==='returns'&&prefix==='admin'&&<AdminReturns rows={data} onChanged={async()=>setData(await api('/admin/returns'))}/>}
     {!loading&&active==='vin_requests'&&prefix==='admin'&&<AdminVinRequests rows={data} vehicles={fitmentVehicles}/ >}
