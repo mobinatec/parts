@@ -545,8 +545,8 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
      <h1>استاتور؛<br/>قطعه درست،<br/><em>برای خودروی شما</em></h1>
      <p>{texts['home.hero.subtitle']||'جستجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
      <div className="home-shopping-ctas">
-      <button type="button" className="home-store-cta" onClick={()=>go('catalog')}> <span>ورود به فروشگاه استاتور</span> <I.ArrowLeft/><i className="home-car-wheel home-car-wheel-rear" aria-hidden="true"/><i className="home-car-wheel home-car-wheel-front" aria-hidden="true"/></button>
-      <button type="button" className="home-marketplace-browse-cta" onClick={()=>go('marketplace-stores')}> <span><b>بریم به بازار استاتور</b><small>مغازه‌های استاتور رو ببین و خرید کن</small></span><I.ArrowLeft/><i className="home-car-wheel home-car-wheel-rear" aria-hidden="true"/><i className="home-car-wheel home-car-wheel-front" aria-hidden="true"/></button>
+      <button type="button" className="home-store-cta" onClick={()=>go('catalog')}> <span>ورود به فروشگاه استاتور</span> <I.ArrowLeft/><i className="home-car-wheel home-car-wheel-rear" aria-hidden="true"/><i className="home-car-wheel home-car-wheel-front" aria-hidden="true"/><i className="home-car-headlight" aria-hidden="true"/></button>
+      <button type="button" className="home-marketplace-browse-cta" onClick={()=>go('marketplace-stores')}> <span><b>بریم به بازار استاتور</b><small>مغازه‌های استاتور رو ببین و خرید کن</small></span><I.ArrowLeft/><i className="home-car-wheel home-car-wheel-rear" aria-hidden="true"/><i className="home-car-wheel home-car-wheel-front" aria-hidden="true"/><i className="home-car-headlight" aria-hidden="true"/></button>
      </div>
      <button type="button" className="home-marketplace-cta" onClick={()=>go('marketplace-apply')}><I.Store/><span><b>مغازه‌ات را در بازار بزرگ استاتور افتتاح کن</b><small>همین الان مغازه‌ات را تأسیس کن و فروش محصولاتت را شروع کن</small></span><I.ArrowLeft/></button>
      <form className="home-reference-search" onSubmit={e=>{e.preventDefault();go('catalog')}}>
