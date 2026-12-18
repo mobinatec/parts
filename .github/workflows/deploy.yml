@@ -315,8 +315,9 @@ jobs:
           script: |
             set -eu
             cd /srv/auto-parts/app
-            git fetch origin main
-            git reset --hard origin/main
+            # The production host cannot reach GitHub over SSH (port 22); use HTTPS for this public repository.
+            git fetch https://github.com/mobinatec/parts.git main
+            git reset --hard FETCH_HEAD
             COMPOSE="docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml"
 
             # Keep the currently running backend image for rollback before touching production.
