@@ -77,7 +77,7 @@ async def apply_store(data:dict,user=Depends(current_user),db:AsyncSession=Depen
   db.add(row)
  row.name=name;row.description=str(data.get("description") or "")[:3000];row.phone=str(data.get("phone") or user.phone or "")[:24];row.city=str(data.get("city") or user.city or "")[:100];row.address=str(data.get("address") or "")[:2000]
  row.plan_code="TRIAL";row.commission_rate=10;row.status="APPROVED";row.approved_at=datetime.utcnow()
- if user.role=="CUSTOMER": user.role="SUPPLIER"
+ if user.role=="CUSTOMER": user.role="SHOPKEEPER"
  await db.commit();await db.refresh(row)
  return {"success":True,"store":store_out(row),"message":"فروشگاه شما ساخته شد؛ دوره آزمایشی ۳۰ روزه فعال است."}
 
