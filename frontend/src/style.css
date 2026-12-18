@@ -3350,3 +3350,7 @@ select.global-searchable-native{cursor:pointer}
 .admin-edit-form .modal-actions button{min-width:112px}
 .admin-row-actions .pricing-status-action{border-color:#b9d6c6;background:#eff8f2;color:#246246;font-weight:800}
 .store-admin-dialog-actions{position:sticky;bottom:0;z-index:30;padding:12px 0 max(12px,env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid var(--line,#e5e7eb);box-shadow:0 -8px 20px rgba(16,24,40,.08);backdrop-filter:blur(10px)}
+
+
+/* Disabled cart action keeps its explanation available on hover/focus. */
+.cart-disabled-tooltip{display:inline-flex;max-width:100%;cursor:not-allowed}.cart-disabled-tooltip>button.cart-disabled-button,.cart-disabled-button{background:#e5e7eb!important;border-color:#d1d5db!important;color:#6b7280!important;opacity:1!important;cursor:not-allowed!important;box-shadow:none!important;filter:grayscale(1)}.cart-disabled-detail{display:flex;width:100%}.cart-disabled-detail>button{width:100%}.cart-control-admin{display:flex;align-items:center;gap:12px}.cart-control-admin select{max-width:220px}
