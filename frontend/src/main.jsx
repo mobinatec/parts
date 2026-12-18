@@ -565,7 +565,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
    <section className="home-special-offers" aria-labelledby="home-special-title">
     <div className="home-rail-heading"><div className="home-special-heading"><span></span><h2 id="home-special-title">پیشنهادهای ویژه</h2><I.Trophy/><span></span></div><div className="home-rail-controls" aria-label="کنترل اسلایدر پیشنهادهای ویژه"><button type="button" aria-label="قبلی" onClick={()=>scrollHomeRail('home-special-rail',-1)}><I.ChevronRight/></button><button type="button" aria-label="بعدی" onClick={()=>scrollHomeRail('home-special-rail',1)}><I.ChevronLeft/></button></div></div>
     {offers.length?<div id="home-special-rail" className="home-special-grid home-product-rail" role="region" aria-label="اسلایدر پیشنهادهای ویژه">{offers.map(p=><button type="button" className="home-special-card" key={p.id} onClick={()=>open(p)}>
-      <span className="home-special-status">موجود</span><img src={p.image_url||partImage(p.category)} alt={p.name} loading="lazy"/><b className="home-special-name">{p.name}</b><strong className="home-special-price">{p.price_mode==='UNANNOUNCED'?'قیمت اعلام نشده':p.price_mode==='CALL'||p.price_on_request?'تماس بگیرید':money(p.price)}</strong><span className="home-special-meta"><span><I.Package/> موجودی {Number(p.stock).toLocaleString('fa-IR')}</span><span>{p.brand||'قطعه خودرو'}</span></span>
+      <span className="home-special-status">موجود</span><img src={p.image_url||partImage(p.category)} alt={p.name} loading="lazy"/><b className="home-special-name">{p.name}</b><strong className="home-special-price">{p.price_mode==='UNANNOUNCED'?'قیمت اعلام نشده':p.price_mode==='CALL'||p.price_on_request?'تماس بگیرید':money(p.price)}</strong>{p.price_mode==='FIXED'&&Number(p.compare_at_price)>Number(p.price)&&<del className="product-old-price">{money(p.compare_at_price)}</del>}<span className="home-special-meta"><span><I.Package/> موجودی {Number(p.stock).toLocaleString('fa-IR')}</span><span>{p.brand||'قطعه خودرو'}</span></span>
     </button>)}</div>:<Empty title="فعلاً پیشنهاد فعالی ثبت نشده است" text="با ثبت قطعات دارای موجودی، این بخش به‌روز می‌شود."/>}
     <button type="button" className="home-special-more" onClick={()=>go('hunter')}>مقایسه قیمت و زمان تحویل <I.ArrowLeft/></button>
    </section>
@@ -1133,7 +1133,7 @@ function CollectionModal({data,close,openPart}){if(!data)return null;return <Mod
   return <Modal close={close}><div className="part-modal">
     <div className="product-image big" role="img" aria-label={part.name} style={{backgroundImage:`url(${part.image_url||partImage(part.category)})`,backgroundSize:"contain",backgroundPosition:"center",backgroundRepeat:"no-repeat"}}/>
     <div><span className="eyebrow">PART DETAIL</span>
-      {demo&&}
+      
       <h2>{part.name}</h2><code>{part.oem}</code><p>{part.description}</p>
       <button type="button" className="identity-jump" onClick={()=>document.getElementById('part-identity-card')?.scrollIntoView({behavior:'smooth',block:'start'})}><I.Fingerprint/> مشاهده شناسنامه و اصالت این قطعه <I.ArrowDown/></button>
       <section id="part-identity-card" className="part-identity-card">

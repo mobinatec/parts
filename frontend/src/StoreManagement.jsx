@@ -39,7 +39,7 @@ function StorePricingManager(){
    </section>
    <section className="table-card pricing-policy-list"><div className="dash-card-head"><div><h3>سیاست‌های ثبت‌شده</h3><p className="panel-note">قوانین فعال با اولویت محصول و سپس گروه و دسته اعمال می‌شوند.</p></div><I.ListChecks/></div>
     {!policies.length&&<p className="store-admin-empty">هنوز سیاستی ثبت نشده است.</p>}
-    {policies.map(x=><div className="pricing-policy-row" key={x.id}><div><b>{scopeLabel(x.scope_type)}: {x.scope_value||'همه'}</b><small>{modeLabel(x.price_mode)}{x.price_mode==='FIXED'?' · '+money(x.price):x.price_mode==='DISCOUNT'?' · '+(x.discount_type==='PERCENT'?x.discount_value+'٪':money(x.discount_value)):''}</small></div><button className="table-action danger" disabled={busy} onClick={()=>removePolicy(x)}>حذف قانون</button></div>)}
+    {policies.map(x=><div className="pricing-policy-row" key={x.id}><div><b>{scopeLabel(x.scope_type)}: {x.scope_type==='PART'?(products.find(p=>String(p.id)===x.scope_value)?.name||x.scope_value):(x.scope_value||'همه')}</b><small>{modeLabel(x.price_mode)}{x.price_mode==='FIXED'?' · '+money(x.price):x.price_mode==='DISCOUNT'?' · '+(x.discount_type==='PERCENT'?x.discount_value+'٪':money(x.discount_value)):''}</small></div><button className="table-action danger" disabled={busy} onClick={()=>removePolicy(x)}>حذف قانون</button></div>)}
    </section>
   </div>
   <section className="table-card pricing-product-monitor"><div className="dash-card-head"><div><h3>پایش قیمت محصولات</h3><p className="panel-note">وضعیت نهایی هر محصول پس از محاسبه سیاست‌های فعال.</p></div><I.SearchCheck/></div>

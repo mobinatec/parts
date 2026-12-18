@@ -36,7 +36,7 @@ async def resolve_part_pricing(db,part,policies=None):
         return {"price_mode":mode,"price":float(base),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":True,"policy_id":policy.id}
     mode=part.price_mode or ("CALL" if part.price_on_request else "FIXED")
     if part.price_on_request and mode=="FIXED": mode="CALL"
-    return {"price_mode":mode,"price":float(_money(part.price)),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":False,"policy_id":None}
+    return {"price_mode":mode,"price":float(_money(part.price)),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":bool(part.compare_at_price is not None and part.compare_at_price>part.price),"policy_id":None}
 
 def _validate(payload):
     scope=str(payload.get("scope_type","")).upper()
