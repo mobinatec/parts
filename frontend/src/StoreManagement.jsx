@@ -147,7 +147,7 @@ export function MarketplaceApplyPage({user,onAuth=()=>{},go=()=>{},onRegistered=
  const [password,setPassword]=useState(''),[confirmPassword,setConfirmPassword]=useState('');
  const [stage,setStage]=useState(1),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[existing,setExisting]=useState(null);
  useEffect(()=>{if(user)storeApi('/marketplace/seller/me').then(x=>setExisting(x.store)).catch(()=>{})},[user?.id]);
- const continueToPassword=e=>{e.preventDefault();setNotice('');if(!/^09\\d{9}$/.test(form.phone.trim())){setNotice('شماره موبایل را به شکل 09xxxxxxxxx وارد کنید.');return}setStage(2)};
+ const continueToPassword=e=>{e.preventDefault();setNotice('');if(!/^09\d{9}$/.test(form.phone.trim())){setNotice('شماره موبایل را به شکل 09xxxxxxxxx وارد کنید.');return}setStage(2)};
  const submit=async e=>{e.preventDefault();setNotice('');if(password.length<8){setNotice('رمز عبور باید حداقل ۸ نویسه باشد.');return}if(password!==confirmPassword){setNotice('رمز عبور و تکرار آن یکسان نیستند.');return}
   setBusy(true);try{const x=await storeApi('/marketplace/register-store',{method:'POST',body:JSON.stringify({...form,phone:form.phone.trim(),password})});localStorage.setItem('access_token',x.access_token);localStorage.setItem('refresh_token',x.refresh_token);onRegistered(x.user);setExisting(x.store);setNotice(x.message||'حساب مغازه‌دار ساخته شد.');go('supplier:marketplace')}catch(e){setNotice(e.message)}finally{setBusy(false)}
  };
