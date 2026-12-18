@@ -49,6 +49,7 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
     for part_id,qty in quantities.items():
         part=await db.scalar(select(Part).where(Part.id==part_id,Part.active.is_(True)).with_for_update())
         if not part: raise HTTPException(404,'یکی از کالاهای سبد دیگر موجود نیست')
+        if part.price_on_request: raise HTTPException(409,f'برای خرید {part.name} ابتدا باید قیمت استعلام شود')
         # Prefer a real supplier offer; choose the lowest-priced single offer that can fulfil the requested quantity.
         offer=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
         if offer:

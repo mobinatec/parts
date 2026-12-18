@@ -20,7 +20,7 @@ async def list_parts(request:Request,q:str='',category:str='',db:AsyncSession=De
     ids=[x.id for x in rows]
     inventory_rows=(await db.execute(select(SupplierInventory.part_id,func.max(SupplierInventory.stock),func.min(SupplierInventory.unit_price)).where(SupplierInventory.part_id.in_(ids),SupplierInventory.stock>0,SupplierInventory.unit_price>0).group_by(SupplierInventory.part_id))).all() if ids else []
     inventory={int(pid):(int(stock or 0),float(price or 0)) for pid,stock,price in inventory_rows}
-    return [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=inventory[x.id][1] if x.id in inventory else float(x.price or 0),stock=inventory[x.id][0] if x.id in inventory else int(x.stock or 0),warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs) for x in rows]
+    return [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=inventory[x.id][1] if x.id in inventory else float(x.price or 0),price_on_request=bool(x.price_on_request),stock=inventory[x.id][0] if x.id in inventory else int(x.stock or 0),warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs) for x in rows]
 @router.get('/{part_id}',response_model=PartOut)
 async def get_part(part_id:int,db:AsyncSession=Depends(get_db)):
     x=await db.get(Part,part_id)
@@ -28,7 +28,7 @@ async def get_part(part_id:int,db:AsyncSession=Depends(get_db)):
     inventory=(await db.execute(select(func.sum(SupplierInventory.stock),func.min(SupplierInventory.unit_price)).where(SupplierInventory.part_id==x.id,SupplierInventory.stock>0,SupplierInventory.unit_price>0))).one()
     stock=int(inventory[0] or 0) if inventory[0] else int(x.stock or 0)
     price=float(inventory[1] or 0) if inventory[1] else float(x.price or 0)
-    return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,stock=stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs)
+    return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,price_on_request=bool(x.price_on_request),stock=stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs)
 
 
 @router.post('/image-identify')
@@ -76,7 +76,7 @@ async def image_identify(
     if terms:
         conditions = [Part.name.ilike(f'%{term}%') | Part.oem.ilike(f'%{term}%') | Part.brand.ilike(f'%{term}%') for term in terms[:8]]
         rows = (await db.scalars(select(Part).where(Part.active.is_(True), or_(*conditions)).order_by(Part.id.desc()).limit(8))).all()
-        matches = [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price or 0),stock=x.stock,warranty=x.warranty,description=x.description,image_url=x.image_url).model_dump() for x in rows]
+        matches = [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=float(x.price or 0),price_on_request=bool(x.price_on_request),stock=x.stock,warranty=x.warranty,description=x.description,image_url=x.image_url).model_dump() for x in rows]
     return {
         'request_id': request_row.id, 'image_url': image_url,
         'status': request_row.status,

@@ -67,16 +67,9 @@ function useGlobalSearchableSelects(){
     list.append(button);
    });
   };
-  const open=select=>{
-   if(!select||select.disabled||select.multiple||!select.isConnected)return;
-   activeSelect=select;
-   select.classList.add('global-searchable-native');
-   select.setAttribute('aria-haspopup','listbox');
-   select.setAttribute('aria-expanded','true');
-   select.setAttribute('aria-controls',list.id);
-   popup.hidden=false;
-   render();
-   const rect=select.getBoundingClientRect();
+  const positionPopup=()=>{
+   if(!activeSelect||!activeSelect.isConnected)return;
+   const rect=activeSelect.getBoundingClientRect();
    const width=Math.min(Math.max(rect.width,260),window.innerWidth-24);
    popup.style.width=width+'px';
    popup.style.left=Math.max(12,Math.min(rect.left,window.innerWidth-width-12))+'px';
@@ -85,8 +78,18 @@ function useGlobalSearchableSelects(){
    const placeBelow=below>=Math.min(220,above)||below>=260;
    popup.style.maxHeight=Math.max(120,Math.min(360,placeBelow?below:above))+'px';
    popup.style.top=(placeBelow?rect.bottom+6:Math.max(12,rect.top-popup.offsetHeight-6))+'px';
+  };
+  const open=select=>{
+   if(!select||select.disabled||select.multiple||!select.isConnected)return;
+   activeSelect=select;
+   select.classList.add('global-searchable-native');
+   select.setAttribute('aria-haspopup','listbox');
+   select.setAttribute('aria-expanded','true');
+   select.setAttribute('aria-controls',list.id);
+   popup.hidden=false;
    search.value='';
    render();
+   positionPopup();
    search.focus({preventScroll:true});
   };
   const onPointerDown=event=>{
@@ -107,7 +110,7 @@ function useGlobalSearchableSelects(){
    const select=event.target instanceof Element?event.target.closest('select'):null;
    if(select&&!select.multiple&&['Enter',' ','ArrowDown'].includes(event.key)){event.preventDefault();open(select)}
   };
-  const onViewportChange=()=>{if(activeSelect)close(false)};
+  const onViewportChange=event=>{if(!activeSelect)return;if(event?.target&&popup.contains(event.target))return;if(!activeSelect.isConnected){close(false);return}positionPopup();};
   search.addEventListener('input',render);
   document.addEventListener('pointerdown',onPointerDown,true);
   document.addEventListener('keydown',onKeyDown,true);
@@ -160,7 +163,7 @@ const cats=['همه',...categories.map(x=>x.name)];const brandNames=['همه',..
 const go=p=>{if(typeof window!=='undefined'){const hash='#/'+p; if(window.location.hash!==hash)window.location.hash=hash; else setPage(p)}else setPage(p);setMobile(false);window.scrollTo({top:0,behavior:'smooth'});if(p==='dashboard'&&user)api('/users/dashboard').then(setDashboard).catch(()=>{})};
 const logout=async()=>{try{await api('/auth/logout',{method:'POST'})}catch{}localStorage.removeItem('access_token');localStorage.removeItem('refresh_token');setUser(null);setDashboard(null);setPage('home');setToast('با موفقیت خارج شدید')};
 const authSuccess=u=>{setUser(u);setModal(null);setToast('ورود با موفقیت انجام شد');const target=u.role==='CUSTOMER'?'dashboard':u.role.includes('SUPPLIER')?'supplier:overview':u.role==='STAFF'?'staff:overview':'admin:overview';go(target)};
-const addToCart=(part,requestedQuantity=1)=>{if(!part?.id||String(part.oem||'').startsWith('DEMO-'))return;const stock=Math.max(0,Number(part.stock)||0);if(stock<1){setToast('این کالا در حال حاضر موجود نیست');return}const amount=Math.max(1,Math.floor(Number(requestedQuantity)||1));const current=cart.find(x=>x.id===part.id)?.quantity||0;const next=Math.min(stock,current+amount);if(next===current){setToast('حداکثر موجودی این کالا در سبد خرید است');return}setCart(rows=>{const found=rows.find(x=>x.id===part.id);if(found)return rows.map(x=>x.id===part.id?{...x,quantity:next}:x);return [...rows,{id:part.id,name:part.name,oem:part.oem,price:Number(part.price)||0,stock,image_url:part.image_url||'',quantity:next}]});setToast(next-current===amount?`${(next-current).toLocaleString('fa-IR')} عدد به سبد خرید اضافه شد`:`موجودی قابل سفارش: ${stock.toLocaleString('fa-IR')} عدد`)}
+const addToCart=(part,requestedQuantity=1)=>{if(!part?.id||String(part.oem||'').startsWith('DEMO-'))return;if(part.price_on_request){setToast('برای دریافت قیمت این قطعه، درخواست استعلام ثبت کنید');return}const stock=Math.max(0,Number(part.stock)||0);if(stock<1){setToast('این کالا در حال حاضر موجود نیست');return}const amount=Math.max(1,Math.floor(Number(requestedQuantity)||1));const current=cart.find(x=>x.id===part.id)?.quantity||0;const next=Math.min(stock,current+amount);if(next===current){setToast('حداکثر موجودی این کالا در سبد خرید است');return}setCart(rows=>{const found=rows.find(x=>x.id===part.id);if(found)return rows.map(x=>x.id===part.id?{...x,quantity:next}:x);return [...rows,{id:part.id,name:part.name,oem:part.oem,price:Number(part.price)||0,stock,image_url:part.image_url||'',quantity:next}]});setToast(next-current===amount?`${(next-current).toLocaleString('fa-IR')} عدد به سبد خرید اضافه شد`:`موجودی قابل سفارش: ${stock.toLocaleString('fa-IR')} عدد`)}
 const toggleFav=id=>setFavorites(x=>x.includes(id)?x.filter(v=>v!==id):[...x,id]);
 const toggleCompare=id=>setCompare(x=>x.includes(id)?x.filter(v=>v!==id):x.length>=3?(setToast('حداکثر ۳ قطعه قابل مقایسه است'),x):[...x,id]);
 const sendNewMessage=(recipient,subject='گفتگوی جدید')=>{if(!user){setToast('برای ارسال پیام وارد حساب شوید');setModal('auth');return}setActive({recipient_user_id:recipient,subject});setModal('message')};
@@ -470,7 +473,7 @@ function VehiclePartsFinder({vehicles=[],user,onAuth=()=>{},openPart=()=>{}}) {
    </form>
   </div>
   {message&&<p className="finder-message" role="status">{message}</p>}
-  {results.length>0&&<div className="finder-results"><div className="finder-results-heading"><b>نتایج جستجو</b><span>{new Intl.NumberFormat('fa-IR').format(results.length)} قطعه</span></div>{results.map(part=><article className="finder-result" key={part.part_id}><div><small>{part.category} · {part.brand||'بدون برند'}</small><b>{part.name}</b><span>کد OEM: {part.oem||'ثبت نشده'}</span>{part.vehicle&&<span>خودرو: {part.vehicle}</span>}{part.note&&<span>{part.note}</span>}</div><div className="finder-result-action"><strong>{new Intl.NumberFormat('fa-IR').format(part.price)} تومان</strong><small>{part.stock>0?'موجود در انبار':'نیازمند استعلام موجودی'}</small><div className="finder-result-buttons"><button type="button" className="finder-detail-button" onClick={()=>openPart(part)}>جزئیات قطعه</button><button type="button" onClick={()=>requestQuote(part)} disabled={requesting===part.part_id}>{requesting===part.part_id?'در حال ثبت...':'استعلام قیمت'} <I.ArrowLeft/></button></div></div></article>)}</div>}
+  {results.length>0&&<div className="finder-results"><div className="finder-results-heading"><b>نتایج جستجو</b><span>{new Intl.NumberFormat('fa-IR').format(results.length)} قطعه</span></div>{results.map(part=><article className="finder-result" key={part.part_id}><div><small>{part.category} · {part.brand||'بدون برند'}</small><b>{part.name}</b><span>کد OEM: {part.oem||'ثبت نشده'}</span>{part.vehicle&&<span>خودرو: {part.vehicle}</span>}{part.note&&<span>{part.note}</span>}</div><div className="finder-result-action"><strong>{part.price_on_request?'تماس بگیرید':new Intl.NumberFormat('fa-IR').format(part.price)+' تومان'}</strong><small>{part.stock>0?'موجود در انبار':'نیازمند استعلام موجودی'}</small><div className="finder-result-buttons"><button type="button" className="finder-detail-button" onClick={()=>openPart(part)}>جزئیات قطعه</button><button type="button" onClick={()=>requestQuote(part)} disabled={requesting===part.part_id}>{requesting===part.part_id?'در حال ثبت...':'استعلام قیمت'} <I.ArrowLeft/></button></div></div></article>)}</div>}
   <p className="finder-footnote">{mode==='vehicle'?'فقط سازگاری‌هایی نمایش داده می‌شوند که در سامانه توسط مدیر تأیید شده باشند.':'نتایج بر اساس اطلاعات ثبت‌شده در کاتالوگ نمایش داده می‌شوند؛ برای اطمینان از سازگاری، خودرو را نیز انتخاب کنید.'}</p>
  </div></section>
 }
@@ -562,7 +565,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
    <section className="home-special-offers" aria-labelledby="home-special-title">
     <div className="home-rail-heading"><div className="home-special-heading"><span></span><h2 id="home-special-title">پیشنهادهای ویژه</h2><I.Trophy/><span></span></div><div className="home-rail-controls" aria-label="کنترل اسلایدر پیشنهادهای ویژه"><button type="button" aria-label="قبلی" onClick={()=>scrollHomeRail('home-special-rail',-1)}><I.ChevronRight/></button><button type="button" aria-label="بعدی" onClick={()=>scrollHomeRail('home-special-rail',1)}><I.ChevronLeft/></button></div></div>
     {offers.length?<div id="home-special-rail" className="home-special-grid home-product-rail" role="region" aria-label="اسلایدر پیشنهادهای ویژه">{offers.map(p=><button type="button" className="home-special-card" key={p.id} onClick={()=>open(p)}>
-      <span className="home-special-status">موجود</span><img src={p.image_url||partImage(p.category)} alt={p.name} loading="lazy"/><b className="home-special-name">{p.name}</b><strong className="home-special-price">{money(p.price)}</strong><span className="home-special-meta"><span><I.Package/> موجودی {Number(p.stock).toLocaleString('fa-IR')}</span><span>{p.brand||'قطعه خودرو'}</span></span>
+      <span className="home-special-status">موجود</span><img src={p.image_url||partImage(p.category)} alt={p.name} loading="lazy"/><b className="home-special-name">{p.name}</b><strong className="home-special-price">{p.price_on_request?'تماس بگیرید':money(p.price)}</strong><span className="home-special-meta"><span><I.Package/> موجودی {Number(p.stock).toLocaleString('fa-IR')}</span><span>{p.brand||'قطعه خودرو'}</span></span>
     </button>)}</div>:<Empty title="فعلاً پیشنهاد فعالی ثبت نشده است" text="با ثبت قطعات دارای موجودی، این بخش به‌روز می‌شود."/>}
     <button type="button" className="home-special-more" onClick={()=>go('hunter')}>مقایسه قیمت و زمان تحویل <I.ArrowLeft/></button>
    </section>
@@ -596,17 +599,17 @@ function ProductCard({p,open,fav,toggleFav,compare,toggleCompare}){
   const demo = String(p.oem || '').startsWith('DEMO-');
   return <article className="product-card">
     <div className="product-image" style={{backgroundImage:`linear-gradient(0deg,rgba(8,20,36,.42),rgba(8,20,36,.02)),url(${p.image_url||partImage(p.category)})`}}>
-      <span>{p.category}</span>{demo&&<b className="demo-label">نمونه نمایشی</b>}
+      <span>{p.category}</span>{demo&&<b className="demo-label">نمونه آزمایشی</b>}
     </div>
     <div className="product-body">
       <div className="product-brand">{p.brand} <span>OEM</span></div>
       <h3>{p.name}</h3><code>{p.oem}</code><p>{p.description}</p>
       <div className="product-meta">
-        {demo?<span>موجودی: اطلاعات نمایشی</span>:<span><I.Package/> موجودی {p.stock}</span>}
+        {demo?<span>موجودی: ثبت نشده</span>:<span><I.Package/> موجودی {p.stock}</span>}
         {!demo&&<span><I.ShieldCheck/> {p.warranty}</span>}
       </div>
       <div className="product-foot">
-        <strong>{demo?'قیمت نمایشی':money(p.price)}</strong>
+        <strong>{demo?'قیمت اعلام نشده':p.price_on_request?'تماس بگیرید':money(p.price)}</strong>
         <a href={"#/product/"+p.id} onClick={e=>{e.preventDefault();open?.(p)}} className="primary small">جزئیات</a>
       </div>
     </div>
@@ -699,7 +702,7 @@ function Catalog({texts={},parts,cats,cat,setCat,brands,brand,setBrand,q,setQ,fa
     <div className="store-filter-note"><I.Info/><span>سازگاری خودرو فقط بر اساس ارتباط‌های ثبت‌شده و تأییدشده نمایش داده می‌شود؛ اگر برای خودرویی نتیجه‌ای نیست، به معنی ناسازگاری قطعی همه قطعات نیست.</span></div>
    </aside>
    <section className="store-results"><div className="store-results-head"><div><span className="eyebrow">PARTS COLLECTION</span><h2>{cat==='همه'?'همه قطعات خودرو':cat}</h2><p>{new Intl.NumberFormat('fa-IR').format(sorted.length)} کالا مطابق فیلترهای انتخابی</p></div><div className="store-result-actions"><button type="button" className="store-mobile-filter" onClick={()=>setFiltersOpen(v=>!v)}><I.SlidersHorizontal/> فیلترها</button><label>مرتب‌سازی<select value={sort} onChange={e=>setSort(e.target.value)}><option value="recommended">پیشنهادی</option><option value="price-low">ارزان‌ترین</option><option value="price-high">گران‌ترین</option><option value="name">نام کالا</option></select></label><div className="store-view-toggle"><button type="button" aria-label="نمایش شبکه‌ای" className={view==='grid'?'active':''} onClick={()=>setView('grid')}><I.LayoutGrid/></button><button type="button" aria-label="نمایش فهرستی" className={view==='list'?'active':''} onClick={()=>setView('list')}><I.List/></button></div></div></div>
-    {visibleProducts.length?<div className={'product-grid store-product-grid '+(view==='list'?'list-view':'')}>{visibleProducts.map(p=><div key={p.id} className="product-wrap"><ProductCard p={p} open={open}/><div className="card-tools"><button type="button" disabled={Number(p.stock)<=0||Number(p.price)<=0||String(p.oem||'').startsWith('DEMO-')} onClick={()=>addToCart(p)}><I.ShoppingCart/> افزودن به سبد</button><button type="button" onClick={()=>toggleFav(p.id)}><I.Heart fill={favorites.includes(p.id)?'currentColor':'none'}/> {favorites.includes(p.id)?'علاقه‌مند':'ذخیره'}</button><button type="button" onClick={()=>toggleCompare(p.id)}><I.GitCompare/> {compare.includes(p.id)?'در مقایسه':'مقایسه'}</button></div></div>)}</div>:!fitmentLoading&&<Empty title="محصولی پیدا نشد" text="فیلترها یا عبارت جستجو را تغییر دهید."/>}
+    {visibleProducts.length?<div className={'product-grid store-product-grid '+(view==='list'?'list-view':'')}>{visibleProducts.map(p=><div key={p.id} className="product-wrap"><ProductCard p={p} open={open}/><div className="card-tools"><button type="button" disabled={p.price_on_request||Number(p.stock)<=0||Number(p.price)<=0||String(p.oem||'').startsWith('DEMO-')} onClick={()=>addToCart(p)}><I.ShoppingCart/> افزودن به سبد</button><button type="button" onClick={()=>toggleFav(p.id)}><I.Heart fill={favorites.includes(p.id)?'currentColor':'none'}/> {favorites.includes(p.id)?'علاقه‌مند':'ذخیره'}</button><button type="button" onClick={()=>toggleCompare(p.id)}><I.GitCompare/> {compare.includes(p.id)?'در مقایسه':'مقایسه'}</button></div></div>)}</div>:!fitmentLoading&&<Empty title="محصولی پیدا نشد" text="فیلترها یا عبارت جستجو را تغییر دهید."/>}
     {visibleCount<sorted.length&&<div className="store-load-more-wrap"><p>نمایش {visibleProducts.length.toLocaleString('fa-IR')} از {sorted.length.toLocaleString('fa-IR')} محصول</p><button type="button" className="store-load-more" onClick={()=>setVisibleCount(n=>Math.min(n+12,sorted.length))}>مشاهده بیشتر <I.ChevronDown/></button></div>}
    </section>
   </div>
@@ -707,14 +710,14 @@ function Catalog({texts={},parts,cats,cat,setCat,brands,brand,setBrand,q,setQ,fa
 }
 function Suppliers({texts={},suppliers,send}){return <main className="container page"><div className="page-hero"><div><span className="eyebrow">{texts['suppliers.header.eyebrow']||'SUPPLIER NETWORK'}</span><h1>{texts['suppliers.header.title']||'تأمین‌کنندگان'}</h1><p>{texts['suppliers.header.description']||'تأمین‌کننده را بر اساس احراز هویت، شهر، امتیاز و زمان تحویل بررسی کنید.'}</p></div><div className="network-card"><I.ShieldCheck/><b>شبکه احراز‌شده</b><span>کنترل هویت و عملکرد</span></div></div><div className="supplier-grid">{suppliers.map(s=><SupplierCard key={s.id} s={s} send={()=>send(s.owner_user_id,'گفتگو درباره تامین قطعات')}/>)}</div></main>}
 function SupplierCard({s,send}){
-  const demo = String(s.description || '').includes('نمونه نمایشی');
+  const demo = !s.owner_user_id && String(s.description || '').includes('نمونه');
   const canMessage = !demo && !!s.owner_user_id && !!s.account_is_active;
   return <article className="supplier-card">
     <div className="supplier-avatar"><I.Store/></div>
     <div className="supplier-main">
       <div className="supplier-title"><h3>{s.name}</h3>
         {!demo&&s.verified&&<span><I.BadgeCheck/> احراز شده</span>}
-        {demo&&<b className="demo-label">نمونه نمایشی</b>}
+        {demo&&<b className="demo-label">نمونه آزمایشی</b>}
       </div>
       <p>{s.description}</p>
       <div className="supplier-meta">
@@ -935,7 +938,7 @@ function RolePanel({role,go,page}){
    </aside>
    <section className="role-content">
     <div className="role-top"><div><span className="eyebrow">{prefix.toUpperCase()} / WORKSPACE</span><h2>{title}</h2></div><span className="live-pill"><i/> LIVE</span></div>
-    {error&&<div className="panel-warning"><I.Info/> داده زنده بارگذاری نشد؛ اطلاعات نمایشی فعال است.</div>}
+    {error&&<div className="panel-warning"><I.Info/> داده زنده بارگذاری نشد؛ اطلاعات نمونه در دسترس است.</div>}
     {loading&&<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال بارگذاری...</div>}
     {!loading&&active==='overview'&&<><div className="admin-kpis">{cards.map(([t,v,Icon])=><Kpi key={t} icon={Icon} title={t} value={v}/>)}</div><div className="table-card"><div className="dash-card-head"><h3>دسترسی سریع</h3><I.Activity/></div><div className="quick-grid"><Quick icon={I.FileSearch} t="استعلام‌ها" href={"#/"+routeFor('rfqs')}/><Quick icon={I.ShoppingBag} t="سفارش‌ها" href={"#/"+routeFor('orders')}/><Quick icon={I.MessageCircle} t="صندوق پیام" href="#/messages"/><Quick icon={I.Bell} t="اعلان‌ها" href="#/notifications"/></div></div></>}
     {!loading&&active==='tickets'&&['admin','staff'].includes(prefix)&&<SupportDesk rows={data} onChanged={async()=>setData(await api('/admin/tickets'))}/>}
@@ -997,24 +1000,26 @@ function RolePanel({role,go,page}){
 function AdminContentManager({section}){
  const [rows,setRows]=useState([]),[selected,setSelected]=useState(null),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [form,setForm]=useState({});
- const load=()=>{const path={catalog:'/admin/content/parts',categories:'/admin/content/categories',brands:'/admin/content/brands',vehicles:'/admin/content/vehicles',texts:'/admin/content/texts'}[section];if(path)api(path).then(setRows).catch(e=>setNotice(e.message));};
+ const editorRef=useRef(null);
+ const load=async({keepNotice=false}={})=>{if(!keepNotice)setNotice('');const path={catalog:'/admin/content/parts',categories:'/admin/content/categories',brands:'/admin/content/brands',vehicles:'/admin/content/vehicles',texts:'/admin/content/texts'}[section];if(path){try{setRows(await api(path))}catch(e){setNotice(e.message)}}};
  useEffect(()=>{setRows([]);setSelected(null);setForm({});setNotice('');load()},[section]);
  const fields={
-  catalog:[['name','نام قطعه'],['image_url','نشانی تصویر'],['oem','کد OEM'],['category','دسته‌بندی'],['brand','برند'],['price','قیمت (تومان)'],['stock','موجودی'],['warranty','گارانتی'],['manufacturer_country','کشور سازنده'],['authenticity_status','وضعیت اصالت'],['technical_specs','مشخصات فنی'],['description','توضیحات']],
+  catalog:[['name','نام قطعه'],['image_url','نشانی تصویر'],['oem','کد OEM'],['category','دسته‌بندی'],['brand','برند'],['price','قیمت (تومان)'],['price_on_request','نحوه نمایش قیمت'],['stock','موجودی'],['warranty','گارانتی'],['manufacturer_country','کشور سازنده'],['authenticity_status','وضعیت اصالت'],['technical_specs','مشخصات فنی'],['description','توضیحات']],
   categories:[['name','نام دسته'],['image_url','نشانی تصویر'],['slug','شناسه لاتین'],['description','توضیحات'],['sort_order','ترتیب نمایش']],
   brands:[['name','نام برند'],['slug','شناسه لاتین'],['country','کشور سازنده'],['description','توضیحات']],
   vehicles:[['brand','برند خودرو'],['model','مدل'],['image_url','نشانی تصویر'],['year_from','از سال'],['year_to','تا سال'],['engine','موتور'],['trim','تیپ'],['generation','نسل']]
  };
- const start=row=>{setSelected(row||null);setForm(row?{...row}:{});setNotice('')};
+ const start=row=>{setSelected(row||null);setForm(row?{...row}:{price_on_request:false});setNotice('');if(row)requestAnimationFrame(()=>editorRef.current?.scrollIntoView({behavior:'smooth',block:'start'}))};
  const change=(k,v)=>setForm(x=>({...x,[k]:v}));
  const save=async e=>{e.preventDefault();setBusy(true);setNotice('');try{
   const path=section==='catalog'?'/admin/content/parts':section==='categories'?'/admin/content/categories':section==='vehicles'?'/admin/content/vehicles':section==='brands'?'/admin/content/brands':'';
   const method=selected?'PUT':'POST',url=selected?path+'/'+selected.id:path;
-  await api(url,{method,body:JSON.stringify(form)});setNotice('تغییرات ذخیره شد');start(null);load();
+  await api(url,{method,body:JSON.stringify(form)});start(null);await load({keepNotice:true});setNotice('تغییرات ذخیره شد');
  }catch(e){setNotice(e.message)}finally{setBusy(false)}};
  const visibilityKey=section==='catalog'?'active':'is_active';
- const setVisibility=async row=>{const visible=row[visibilityKey]!==false;const path={catalog:'/admin/content/parts',categories:'/admin/content/categories',brands:'/admin/content/brands',vehicles:'/admin/content/vehicles'}[section];if(!path)return;try{await api(path+'/'+row.id,{method:'PUT',body:JSON.stringify({[visibilityKey]:!visible})});setNotice(visible?'از نمایش سایت خارج شد':'دوباره در سایت نمایش داده می‌شود');load()}catch(e){setNotice(e.message)}};
- const removeRow=async row=>{const path={catalog:'/admin/content/parts',categories:'/admin/content/categories',brands:'/admin/content/brands',vehicles:'/admin/content/vehicles'}[section];if(!path)return;if(!confirm('این مورد از نمایش سایت خارج شود؟ اطلاعات آن برای امکان بازیابی حفظ می‌شود.'))return;try{await api(path+'/'+row.id,{method:'DELETE'});setNotice('مورد از سایت پنهان شد');load()}catch(e){setNotice(e.message)}};
+ const setPriceMode=async row=>{const next=!row.price_on_request;try{await api('/admin/content/parts/'+row.id,{method:'PUT',body:JSON.stringify({price_on_request:next})});await load({keepNotice:true});setNotice(next?'نمایش قیمت روی تماس تنظیم شد':'نمایش قیمت واقعی فعال شد')}catch(e){setNotice(e.message)}};
+ const setVisibility=async row=>{const visible=row[visibilityKey]!==false;const path={catalog:'/admin/content/parts',categories:'/admin/content/categories',brands:'/admin/content/brands',vehicles:'/admin/content/vehicles'}[section];if(!path)return;try{await api(path+'/'+row.id,{method:'PUT',body:JSON.stringify({[visibilityKey]:!visible})});await load({keepNotice:true});setNotice(visible?'از نمایش سایت خارج شد':'دوباره در سایت نمایش داده می‌شود')}catch(e){setNotice(e.message)}};
+ const removeRow=async row=>{const path={catalog:'/admin/content/parts',categories:'/admin/content/categories',brands:'/admin/content/brands',vehicles:'/admin/content/vehicles'}[section];if(!path)return;if(!confirm('این مورد از نمایش سایت خارج شود؟ اطلاعات آن برای امکان بازیابی حفظ می‌شود.'))return;try{await api(path+'/'+row.id,{method:'DELETE'});await load({keepNotice:true});setNotice('مورد از سایت پنهان شد')}catch(e){setNotice(e.message)}};
  const saveText=async row=>{try{await api('/admin/content/texts',{method:'PUT',body:JSON.stringify(row)});setNotice('محتوا ذخیره شد');load()}catch(e){setNotice(e.message)}};
  const deleteText=async id=>{try{await api('/admin/content/texts/'+id,{method:'DELETE'});setNotice('محتوا حذف شد');load()}catch(e){setNotice(e.message)}};
  const upload=async e=>{const file=e.target.files?.[0];if(!file)return;const data=new FormData();data.append('file',file);try{const token=localStorage.getItem('access_token');const res=await fetch('/api/v1/admin/content/media',{method:'POST',headers:token?{Authorization:'Bearer '+token}:{},body:data});const result=await res.json();if(!res.ok)throw new Error(result.detail||'خطا در بارگذاری');setNotice('تصویر بارگذاری شد: '+result.url);await navigator.clipboard?.writeText(location.origin+result.url);return result.url}catch(err){setNotice(err.message)}};
@@ -1024,8 +1029,8 @@ function AdminContentManager({section}){
   {notice&&<p className="panel-note">{notice}</p>}
   {section==='media'&&<div className="admin-edit-form"><p>تصویر را بارگذاری کنید؛ نشانی تصویر پس از بارگذاری برای استفاده در محتوای سایت نمایش داده می‌شود.</p><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={upload}/><small>حداکثر ۸ مگابایت؛ JPG، PNG، WEBP یا GIF</small></div>}
   {section==='texts'&&<SitePageContentEditor rows={rows} form={form} change={change} saveText={saveText} deleteText={deleteText} upload={upload} notice={notice}/ >}
-  {fields[section]&&<><button className="primary" onClick={()=>start(null)}>افزودن مورد جدید</button><form className="admin-edit-form" onSubmit={save}>{fields[section].map(([key,label])=><label key={key}>{label}{['description','technical_specs'].includes(key)?<textarea rows={key==='technical_specs'?4:3} value={form[key]??''} onChange={e=>change(key,e.target.value)}/>:key==='authenticity_status'?<select value={form[key]||'UNKNOWN'} onChange={e=>change(key,e.target.value)}>{[['UNKNOWN','نیازمند بررسی'],['VERIFIED_GENUINE','اصل و تأییدشده'],['BRAND_NEW','نو'],['AFTERMARKET','افترمارکت'],['REFURBISHED','بازسازی‌شده'],['COUNTERFEIT_SUSPECTED','مشکوک به تقلب']].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select>:key==='image_url'?<><input type="text" value={form[key]??''} onChange={e=>change(key,e.target.value)} placeholder="نشانی تصویر یا مسیر بارگذاری"/><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={async e=>{const url=await upload(e);if(url)change('image_url',url)}}/></>:<input type={['price','stock','sort_order','year_from','year_to'].includes(key)?'number':'text'} value={form[key]??''} onChange={e=>change(key,e.target.value)}/>}</label>)}{['catalog','categories','brands','vehicles'].includes(section)&&<label>وضعیت نمایش در سایت<select value={String((section==='catalog'?form.active:form.is_active)!==false)} onChange={e=>change(section==='catalog'?'active':'is_active',e.target.value==='true')}><option value="true">نمایش داده شود</option><option value="false">عدم نمایش در سایت</option></select></label>}<div className="modal-actions"><button type="button" onClick={()=>start(null)}>انصراف</button><button className="primary" disabled={busy}>{busy?'در حال ذخیره...':'ذخیره'}</button></div></form></>}
-  {section!=='texts'&&section!=='media'&&<div className="admin-content-list">{rows.map(x=><div className="admin-content-row" key={x.id}><div><b>{x.name||x.brand+' '+x.model||x.key}</b><small>{x.oem||x.slug||x.country||x.description||('شناسه '+x.id)}</small></div><div className="admin-row-actions">{fields[section]&&<button className="table-action" onClick={()=>start(x)}>ویرایش</button>}{['catalog','categories','brands','vehicles'].includes(section)&&<><button className="table-action" onClick={()=>setVisibility(x)}>{(section==='catalog'?x.active:x.is_active)===false?'نمایش در سایت':'عدم نمایش'}</button><button className="table-action danger" onClick={()=>removeRow(x)}>حذف / پنهان‌سازی</button></>}</div></div>)}</div>}
+  {fields[section]&&<><button className="primary" onClick={()=>start(null)}>افزودن مورد جدید</button><form className="admin-edit-form" ref={editorRef} onSubmit={save}>{fields[section].map(([key,label])=><label key={key}>{label}{['description','technical_specs'].includes(key)?<textarea rows={key==='technical_specs'?4:3} value={form[key]??''} onChange={e=>change(key,e.target.value)}/>:key==='authenticity_status'?<select value={form[key]||'UNKNOWN'} onChange={e=>change(key,e.target.value)}>{[['UNKNOWN','نیازمند بررسی'],['VERIFIED_GENUINE','اصل و تأییدشده'],['BRAND_NEW','نو'],['AFTERMARKET','افترمارکت'],['REFURBISHED','بازسازی‌شده'],['COUNTERFEIT_SUSPECTED','مشکوک به تقلب']].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select>:key==='price_on_request'?<select value={String(!!form.price_on_request)} onChange={e=>change('price_on_request',e.target.value==='true')}><option value="false">قیمت واقعی به تومان</option><option value="true">تماس بگیرید</option></select>:key==='image_url'?<><input type="text" value={form[key]??''} onChange={e=>change(key,e.target.value)} placeholder="نشانی تصویر یا مسیر بارگذاری"/><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={async e=>{const url=await upload(e);if(url)change('image_url',url)}}/></>:<input type={['price','stock','sort_order','year_from','year_to'].includes(key)?'number':'text'} disabled={key==='price'&&!!form.price_on_request} value={form[key]??''} onChange={e=>change(key,e.target.value)}/></label>)}{['catalog','categories','brands','vehicles'].includes(section)&&<label>وضعیت نمایش در سایت<select value={String((section==='catalog'?form.active:form.is_active)!==false)} onChange={e=>change(section==='catalog'?'active':'is_active',e.target.value==='true')}><option value="true">نمایش داده شود</option><option value="false">عدم نمایش در سایت</option></select></label>}<div className="modal-actions"><button type="button" onClick={()=>start(null)}>انصراف</button><button className="primary" disabled={busy}>{busy?'در حال ذخیره...':'ذخیره'}</button></div></form></>}
+  {section!=='texts'&&section!=='media'&&<div className="admin-content-list">{rows.map(x=><div className="admin-content-row" key={x.id}><div><b>{x.name||x.brand+' '+x.model||x.key}</b><small>{x.oem||x.slug||x.country||x.description||('شناسه '+x.id)}{section==='catalog'?' · '+(x.price_on_request?'قیمت: تماس بگیرید':'قیمت: '+money(x.price)):''}</small></div><div className="admin-row-actions">{section==='catalog'&&<button className="table-action" onClick={()=>setPriceMode(x)}>{x.price_on_request?'قیمت: تماس بگیرید':'قیمت: واقعی'}</button>}{fields[section]&&<button className="table-action" onClick={()=>start(x)}>ویرایش</button>}{['catalog','categories','brands','vehicles'].includes(section)&&<><button className="table-action" onClick={()=>setVisibility(x)}>{(section==='catalog'?x.active:x.is_active)===false?'نمایش در سایت':'عدم نمایش'}</button><button className="table-action danger" onClick={()=>removeRow(x)}>حذف / پنهان‌سازی</button></>}</div></div>)}</div>}
  </div>
 }
 
@@ -1126,7 +1131,7 @@ function CollectionModal({data,close,openPart}){if(!data)return null;return <Mod
   return <Modal close={close}><div className="part-modal">
     <div className="product-image big" role="img" aria-label={part.name} style={{backgroundImage:`url(${part.image_url||partImage(part.category)})`,backgroundSize:"contain",backgroundPosition:"center",backgroundRepeat:"no-repeat"}}/>
     <div><span className="eyebrow">PART DETAIL</span>
-      {demo&&<b className="demo-label">نمونه نمایشی</b>}
+      {demo&&<b className="demo-label">نمونه آزمایشی</b>}
       <h2>{part.name}</h2><code>{part.oem}</code><p>{part.description}</p>
       <button type="button" className="identity-jump" onClick={()=>document.getElementById('part-identity-card')?.scrollIntoView({behavior:'smooth',block:'start'})}><I.Fingerprint/> مشاهده شناسنامه و اصالت این قطعه <I.ArrowDown/></button>
       <section id="part-identity-card" className="part-identity-card">
@@ -1143,19 +1148,20 @@ function CollectionModal({data,close,openPart}){if(!data)return null;return <Mod
       </section>
       <div className="detail-grid">
         <span>برند <b>{part.brand}</b></span>
-        <span>موجودی <b>{demo?'نمایشی':part.stock}</b></span>
-        <span>گارانتی <b>{demo?'اطلاعات نمایشی':part.warranty}</b></span>
-        <span>قیمت <b>{demo?'نمایشی':money(part.price)}</b></span>
+        <span>موجودی <b>{demo?'ثبت نشده':part.stock}</b></span>
+        <span>گارانتی <b>{demo?'ثبت نشده':part.warranty}</b></span>
+        <span>قیمت <b>{demo?'اعلام نشده':part.price_on_request?'تماس بگیرید':money(part.price)}</b></span>
       </div>
 
-      {diagram&&<div className="part-exploded-diagram"><h3>{diagram.title}</h3><div className="diagram-stage"><img src={diagram.image_url} alt={diagram.title}/>{diagram.markers?.filter(x=>Number.isFinite(Number(x.x))&&Number.isFinite(Number(x.y))).map((x,i)=><span className="diagram-pin" key={i} style={{left:Number(x.x)+'%',top:Number(x.y)+'%'}} title={x.label||x.name||('جزء '+(i+1))}>{i+1}</span>)}</div>{diagram.instructions&&<p>{diagram.instructions}</p>}{diagram.markers?.length>0&&<ol>{diagram.markers.map((x,i)=><li key={i}>{x.label||x.name||('جزء '+(i+1))}{x.description?' — '+x.description:''}</li>)}</ol>}</div>}{!demo&&<div className="part-supplier-offers"><div className="dash-card-head"><h3>موجودی تأمین‌کنندگان</h3><span className="live-pill">{offers.length} پیشنهاد</span></div>{offersLoading?<p>در حال بررسی موجودی فروشندگان...</p>:offers.length?offers.map((offer,index)=><div className="part-offer-row" key={offer.id}><div><b>{offer.supplier_name}</b><small>{offer.city} · {offer.verified?'تأمین‌کننده احراز‌شده':'احرازنشده'} · {offer.condition==='NEW'?'نو':offer.condition==='USED'?'کارکرده':'بازسازی‌شده'}</small><small>موجودی: {offer.stock} · تحویل معمول: {offer.delivery_days} روز</small></div><strong>{money(offer.unit_price)}</strong></div>):<p className="panel-note">هنوز موجودی مستقلی از تأمین‌کنندگان برای این قطعه ثبت نشده است؛ می‌توانید استعلام قیمت بفرستید.</p>}</div>}
-      {demo?<p className="demo-warning">این محصول صرفاً برای نمایش و آزمایش سامانه ثبت شده است؛ قیمت و موجودی آن واقعی نیست.</p>:
-      <section className="part-purchase-panel"><div className="part-purchase-top"><div><small>قیمت هر واحد</small><strong>{money(part.price)}</strong></div><span className={Number(part.stock)>0?'part-stock-ok':'part-stock-empty'}><i/> {Number(part.stock)>0?`موجود · ${Number(part.stock).toLocaleString('fa-IR')} عدد`:'ناموجود'}</span></div><div className="part-purchase-bottom"><div className="part-quantity-picker" aria-label="تعداد موردنظر"><button type="button" aria-label="کاهش تعداد" disabled={purchaseQty<=1} onClick={()=>setPurchaseQty(q=>Math.max(1,q-1))}>−</button><output>{purchaseQty.toLocaleString('fa-IR')}</output><button type="button" aria-label="افزایش تعداد" disabled={purchaseQty>=Number(part.stock)} onClick={()=>setPurchaseQty(q=>Math.min(Math.max(1,Number(part.stock)||1),q+1))}>+</button><small>تعداد</small></div><div className="part-purchase-total"><small>جمع مبلغ</small><strong>{money(Number(part.price)*purchaseQty)}</strong></div></div><div className="part-purchase-actions"><button className="primary full" disabled={Number(part.stock)<=0||Number(part.price)<=0} onClick={()=>addToCart(part,purchaseQty)}><I.ShoppingCart/> افزودن {purchaseQty.toLocaleString('fa-IR')} عدد به سبد خرید</button><button className="secondary full" onClick={onRfq}><I.FilePlus2/> درخواست استعلام قیمت</button></div><div className="part-purchase-assurances"><span><I.ShieldCheck/> خرید امن</span><span><I.PackageCheck/> بررسی موجودی</span><span><I.Headset/> پشتیبانی خرید</span></div></section>}
+      {diagram&&<div className="part-exploded-diagram"><h3>{diagram.title}</h3><div className="diagram-stage"><img src={diagram.image_url} alt={diagram.title}/>{diagram.markers?.filter(x=>Number.isFinite(Number(x.x))&&Number.isFinite(Number(x.y))).map((x,i)=><span className="diagram-pin" key={i} style={{left:Number(x.x)+'%',top:Number(x.y)+'%'}} title={x.label||x.name||('جزء '+(i+1))}>{i+1}</span>)}</div>{diagram.instructions&&<p>{diagram.instructions}</p>}{diagram.markers?.length>0&&<ol>{diagram.markers.map((x,i)=><li key={i}>{x.label||x.name||('جزء '+(i+1))}{x.description?' — '+x.description:''}</li>)}</ol>}</div>}{!demo&&!part.price_on_request&&<div className="part-supplier-offers"><div className="dash-card-head"><h3>موجودی تأمین‌کنندگان</h3><span className="live-pill">{offers.length} پیشنهاد</span></div>{offersLoading?<p>در حال بررسی موجودی فروشندگان...</p>:offers.length?offers.map((offer,index)=><div className="part-offer-row" key={offer.id}><div><b>{offer.supplier_name}</b><small>{offer.city} · {offer.verified?'تأمین‌کننده احراز‌شده':'احرازنشده'} · {offer.condition==='NEW'?'نو':offer.condition==='USED'?'کارکرده':'بازسازی‌شده'}</small><small>موجودی: {offer.stock} · تحویل معمول: {offer.delivery_days} روز</small></div><strong>{money(offer.unit_price)}</strong></div>):<p className="panel-note">هنوز موجودی مستقلی از تأمین‌کنندگان برای این قطعه ثبت نشده است؛ می‌توانید استعلام قیمت بفرستید.</p>}</div>}
+      {demo?<p className="demo-warning">این محصول صرفاً برای آزمایش سامانه ثبت شده است؛ قیمت و موجودی آن واقعی نیست.</p>:part.price_on_request?
+      <section className="part-purchase-panel"><div className="part-purchase-top"><div><small>قیمت</small><strong>تماس بگیرید</strong></div><span className="part-stock-ok">برای دریافت قیمت استعلام بگیرید</span></div><div className="part-purchase-actions"><button className="primary full" onClick={onRfq}><I.FilePlus2/> درخواست استعلام قیمت</button></div></section>:
+      <section className="part-purchase-panel"><div className="part-purchase-top"><div><small>قیمت هر واحد</small><strong>{money(part.price)}</strong></div><span className={Number(part.stock)>0?'part-stock-ok':'part-stock-empty'}><i/> {Number(part.stock)>0?'موجود · '+Number(part.stock).toLocaleString('fa-IR')+' عدد':'ناموجود'}</span></div><div className="part-purchase-bottom"><div className="part-quantity-picker" aria-label="تعداد موردنظر"><button type="button" aria-label="کاهش تعداد" disabled={purchaseQty<=1} onClick={()=>setPurchaseQty(q=>Math.max(1,q-1))}>−</button><output>{purchaseQty.toLocaleString('fa-IR')}</output><button type="button" aria-label="افزایش تعداد" disabled={purchaseQty>=Number(part.stock)} onClick={()=>setPurchaseQty(q=>Math.min(Math.max(1,Number(part.stock)||1),q+1))}>+</button><small>تعداد</small></div><div className="part-purchase-total"><small>جمع مبلغ</small><strong>{money(Number(part.price)*purchaseQty)}</strong></div></div><div className="part-purchase-actions"><button className="primary full" disabled={Number(part.stock)<=0||Number(part.price)<=0} onClick={()=>addToCart(part,purchaseQty)}><I.ShoppingCart/> افزودن {purchaseQty.toLocaleString('fa-IR')} عدد به سبد خرید</button><button className="secondary full" onClick={onRfq}><I.FilePlus2/> درخواست استعلام قیمت</button></div><div className="part-purchase-assurances"><span><I.ShieldCheck/> خرید امن</span><span><I.PackageCheck/> بررسی موجودی</span><span><I.Headset/> پشتیبانی خرید</span></div></section>}
     </div>
   </div></Modal>;
 }
 function RFQModal({part,close,setToast}){const [qty,setQty]=useState(1),[note,setNote]=useState('');const send=async()=>{try{await api('/rfqs',{method:'POST',body:JSON.stringify({part_id:part.id,quantity:Number(qty),note})});setToast('استعلام با موفقیت ثبت شد');close()}catch(e){setToast(e.message)}};return <Modal close={close}><div className="simple-modal"><span className="modal-icon"><I.FileSearch/></span><h2>درخواست استعلام</h2><p>{part?.name}</p><label>تعداد<input type="number" min="1" value={qty} onChange={e=>setQty(e.target.value)}/></label><label>توضیحات<textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="برند، زمان تحویل یا توضیح تکمیلی..."/></label><button className="primary full" onClick={send}>ثبت درخواست</button></div></Modal>}
-function CompareBar({count,clear,onOpen}){return <div className="compare-bar"><span><I.GitCompare/> {count} قطعه برای مقایسه</span><button onClick={onOpen}>مشاهده مقایسه</button><button onClick={clear}><I.X/></button></div>};function CompareModal({parts,ids,close}){const ps=parts.filter(p=>ids.includes(p.id));return <Modal close={close}><div className="compare-modal"><h2>مقایسه قطعات</h2><div className="compare-grid">{ps.map(p=><div key={p.id}><h3>{p.name}</h3><code>{p.oem}</code><span>برند <b>{p.brand}</b></span><span>موجودی <b>{p.stock}</b></span><span>گارانتی <b>{p.warranty}</b></span><strong>{money(p.price)}</strong></div>)}</div></div></Modal>}
+function CompareBar({count,clear,onOpen}){return <div className="compare-bar"><span><I.GitCompare/> {count} قطعه برای مقایسه</span><button onClick={onOpen}>مشاهده مقایسه</button><button onClick={clear}><I.X/></button></div>};function CompareModal({parts,ids,close}){const ps=parts.filter(p=>ids.includes(p.id));return <Modal close={close}><div className="compare-modal"><h2>مقایسه قطعات</h2><div className="compare-grid">{ps.map(p=><div key={p.id}><h3>{p.name}</h3><code>{p.oem}</code><span>برند <b>{p.brand}</b></span><span>موجودی <b>{p.stock}</b></span><span>گارانتی <b>{p.warranty}</b></span><strong>{p.price_on_request?'تماس بگیرید':money(p.price)}</strong></div>)}</div></div></Modal>}
 function Modal({children,close}){return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&close()}><div className="modal">{children}</div></div>};function SupplierImageRequestCard({row}){
  const [name,setName]=useState(row.suggested_part_name||''),[price,setPrice]=useState(row.unit_price?String(row.unit_price):''),[days,setDays]=useState(row.delivery_days??3),[note,setNote]=useState(row.note||''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[ok,setOk]=useState('');
  const submit=async e=>{e.preventDefault();setBusy(true);setError('');setOk('');try{await api('/parts/image-identify/'+row.request_id+'/supplier-offer',{method:'POST',body:JSON.stringify({suggested_part_name:name,unit_price:Number(price),delivery_days:Number(days),note})});setOk('پیشنهاد شما ثبت شد.')}catch(e){setError(e.message)}finally{setBusy(false)}};

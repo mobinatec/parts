@@ -3313,3 +3313,8 @@ select.global-searchable-native{cursor:pointer}
  .store-product-grid .product-card,.store-product-grid .product-foot .primary,.store-product-grid .card-tools button{transition:none}
  .store-product-grid .product-wrap:hover .product-card{transform:none}
 }
+
+
+/* Keep admin edit forms visible below the sticky site header after selecting a product. */
+.admin-content-manager .admin-edit-form{scroll-margin-top:104px}
+.admin-content-manager .admin-row-actions .table-action{white-space:nowrap}
