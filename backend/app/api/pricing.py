@@ -38,7 +38,7 @@ async def resolve_part_pricing(db,part,policies=None):
                 current=base-_money(policy.discount_value)
             current=max(Decimal("0"),current)
             return {"price_mode":"FIXED","price":float(current),"compare_at_price":float(original),"pricing_group":part.pricing_group or "","policy_applied":True,"policy_id":policy.id,**policy_details}
-        return {"price_mode":mode,"price":float(base),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":True,"policy_id":policy.id}
+        return {"price_mode":mode,"price":float(base),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":True,"policy_id":policy.id,**policy_details}
     direct_mode=part.price_mode or ("CALL" if part.price_on_request else "FIXED")
     if part.price_on_request and direct_mode=="FIXED":
         direct_mode="CALL"
@@ -46,7 +46,7 @@ async def resolve_part_pricing(db,part,policies=None):
     if direct_mode in {"CALL","UNANNOUNCED"}:
         return {"price_mode":direct_mode,"price":float(_money(part.price)),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":False,"policy_id":None,**policy_details}
     if part.compare_at_price is not None and part.compare_at_price>part.price:
-        return {"price_mode":"FIXED","price":float(_money(part.price)),"compare_at_price":float(_money(part.compare_at_price)),"pricing_group":part.pricing_group or "","policy_applied":False,"policy_id":None}
+        return {"price_mode":"FIXED","price":float(_money(part.price)),"compare_at_price":float(_money(part.compare_at_price)),"pricing_group":part.pricing_group or "","policy_applied":False,"policy_id":None,**policy_details}
     return {"price_mode":"FIXED","price":float(_money(part.price)),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":False,"policy_id":None}
 
 def _validate(payload):
@@ -79,7 +79,7 @@ async def pricing_dashboard(q:str="",mode:str="",db:AsyncSession=Depends(get_db)
     for part in rows:
         pricing=await resolve_part_pricing(db,part,active_policies)
         if mode and pricing["price_mode"]!=mode.upper(): continue
-        result.append({"id":part.id,"name":part.name,"oem":part.oem,"brand":part.brand,"category":part.category,"stock":part.stock,"price":pricing["price"],"price_mode":pricing["price_mode"],"compare_at_price":pricing["compare_at_price"],"pricing_group":pricing["pricing_group"],"policy_applied":pricing["policy_applied"],"policy_id":pricing["policy_id"]})
+        result.append({"id":part.id,"name":part.name,"oem":part.oem,"brand":part.brand,"category":part.category,"stock":part.stock,"price":pricing["price"],"price_mode":pricing["price_mode"],"compare_at_price":pricing["compare_at_price"],"base_price":float(part.price or 0),"base_compare_at_price":float(part.compare_at_price) if part.compare_at_price is not None else None,"pricing_group":pricing["pricing_group"],"policy_applied":pricing["policy_applied"],"policy_id":pricing["policy_id"],"policy_mode":pricing.get("policy_mode"),"policy_scope_type":pricing.get("policy_scope_type"),"policy_scope_value":pricing.get("policy_scope_value"),"policy_price":pricing.get("policy_price"),"policy_discount_type":pricing.get("policy_discount_type"),"policy_discount_value":pricing.get("policy_discount_value"),"policy_updated_at":pricing.get("policy_updated_at")})
     policies=(await db.scalars(select(PricingPolicy).order_by(PricingPolicy.id.desc()))).all()
     return {"products":result,"policies":[{"id":x.id,"scope_type":x.scope_type,"scope_value":x.scope_value,"price_mode":x.price_mode,"price":float(x.price) if x.price is not None else None,"discount_type":x.discount_type,"discount_value":float(x.discount_value) if x.discount_value is not None else None,"is_active":x.is_active} for x in policies]}
 
