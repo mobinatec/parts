@@ -28,6 +28,7 @@ async def resolve_part_pricing(db,part,policies=None):
     policy=max(applicable,key=lambda entry:(entry[0],entry[1]))[2] if applicable else None
     if policy:
         mode=policy.price_mode
+        policy_details={"policy_mode":mode,"policy_scope_type":policy.scope_type,"policy_scope_value":policy.scope_value,"policy_price":float(policy.price) if policy.price is not None else None,"policy_discount_type":policy.discount_type,"policy_discount_value":float(policy.discount_value) if policy.discount_value is not None else None,"policy_updated_at":(policy.updated_at or policy.created_at).isoformat() if (policy.updated_at or policy.created_at) else None}
         base=_money(policy.price if policy.price is not None else (part.compare_at_price if part.compare_at_price is not None and part.compare_at_price>part.price else part.price))
         if mode=="DISCOUNT":
             original=base
@@ -36,13 +37,14 @@ async def resolve_part_pricing(db,part,policies=None):
             else:
                 current=base-_money(policy.discount_value)
             current=max(Decimal("0"),current)
-            return {"price_mode":"FIXED","price":float(current),"compare_at_price":float(original),"pricing_group":part.pricing_group or "","policy_applied":True,"policy_id":policy.id}
+            return {"price_mode":"FIXED","price":float(current),"compare_at_price":float(original),"pricing_group":part.pricing_group or "","policy_applied":True,"policy_id":policy.id,**policy_details}
         return {"price_mode":mode,"price":float(base),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":True,"policy_id":policy.id}
     direct_mode=part.price_mode or ("CALL" if part.price_on_request else "FIXED")
     if part.price_on_request and direct_mode=="FIXED":
         direct_mode="CALL"
+    policy_details={"policy_mode":direct_mode,"policy_scope_type":"DIRECT","policy_scope_value":str(part.id),"policy_price":float(_money(part.price)),"policy_discount_type":None,"policy_discount_value":None,"policy_updated_at":None}
     if direct_mode in {"CALL","UNANNOUNCED"}:
-        return {"price_mode":direct_mode,"price":float(_money(part.price)),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":False,"policy_id":None}
+        return {"price_mode":direct_mode,"price":float(_money(part.price)),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":False,"policy_id":None,**policy_details}
     if part.compare_at_price is not None and part.compare_at_price>part.price:
         return {"price_mode":"FIXED","price":float(_money(part.price)),"compare_at_price":float(_money(part.compare_at_price)),"pricing_group":part.pricing_group or "","policy_applied":False,"policy_id":None}
     return {"price_mode":"FIXED","price":float(_money(part.price)),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":False,"policy_id":None}
@@ -104,12 +106,20 @@ async def delete_policy(policy_id:int,db:AsyncSession=Depends(get_db),user=admin
     await db.delete(row);await db.commit()
     return {"success":True}
 
+@router.get("/parts/{part_id}")
+async def get_part_pricing(part_id:int,db:AsyncSession=Depends(get_db),user=admin):
+    part=await db.get(Part,part_id)
+    if not part: raise HTTPException(404,"محصول پیدا نشد")
+    return {"id":part.id,**(await resolve_part_pricing(db,part))}
+
 @router.put("/parts/{part_id}")
 async def update_part_pricing(part_id:int,payload:dict,db:AsyncSession=Depends(get_db),user=admin):
     part=await db.get(Part,part_id)
     if not part: raise HTTPException(404,"محصول پیدا نشد")
     mode=str(payload.get("price_mode",part.price_mode or "FIXED")).upper()
-    if mode not in {"FIXED","CALL","UNANNOUNCED"}: raise HTTPException(422,"روش قیمت‌گذاری معتبر نیست")
+    if mode not in VALID_MODES: raise HTTPException(422,"روش قیمت‌گذاری معتبر نیست")
+    if mode=="DISCOUNT":
+        _validate({"scope_type":"PART","scope_value":str(part.id),"price_mode":mode,"discount_type":payload.get("discount_type","PERCENT"),"discount_value":payload.get("discount_value")})
     if "price" in payload:
         price=_money(payload["price"])
         if price<0: raise HTTPException(422,"قیمت معتبر نیست")
@@ -120,7 +130,7 @@ async def update_part_pricing(part_id:int,payload:dict,db:AsyncSession=Depends(g
         if part.compare_at_price is not None and part.compare_at_price<part.price: raise HTTPException(422,"قیمت قبل از تخفیف باید بیشتر از قیمت فعلی باشد")
     if "pricing_group" in payload:
         part.pricing_group=str(payload["pricing_group"] or "").strip()[:120]
-    part.price_mode=mode
+    part.price_mode="FIXED" if mode=="DISCOUNT" else mode
     part.price_on_request=(mode=="CALL")
     # A direct product edit is itself a pricing policy update. Its timestamp
     # competes with category/group/store policies, so the latest saved change wins.
@@ -132,8 +142,8 @@ async def update_part_pricing(part_id:int,payload:dict,db:AsyncSession=Depends(g
         db.add(row)
     row.price_mode=mode
     row.price=part.price if mode=="FIXED" else None
-    row.discount_type="PERCENT"
-    row.discount_value=None
+    row.discount_type=str(payload.get("discount_type","PERCENT")).upper()
+    row.discount_value=payload.get("discount_value") if mode=="DISCOUNT" else None
     row.is_active=True
     row.updated_at=datetime.utcnow()
     await db.commit()
