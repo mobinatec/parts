@@ -144,7 +144,8 @@ async def update_ad(ad_id:int,payload:dict,user=admin,db:AsyncSession=Depends(ge
     row=await db.get(Advertisement,ad_id)
     if not row: raise HTTPException(404,'بنر پیدا نشد')
     for key in ('title','subtitle','image_url','target_url','placement','offer_code','priority','is_active'):
-        if key in payload: setattr(row,key,payload[key])
+        if key in payload: setattr(row,key,_safe_target(payload[key]) if key=='target_url' else payload[key])
+    if row.placement not in {'HOME_HERO','HOME_SECONDARY','CATALOG','PRODUCT'}: raise HTTPException(422,'جایگاه تبلیغ معتبر نیست')
     if 'starts_at' in payload: row.starts_at=_date(payload['starts_at'])
     if 'ends_at' in payload: row.ends_at=_date(payload['ends_at'])
     if row.starts_at and row.ends_at and row.ends_at<=row.starts_at: raise HTTPException(422,'پایان کمپین باید بعد از شروع باشد')
