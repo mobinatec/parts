@@ -27,6 +27,35 @@ def _group_out(x):
 def _ad_out(x):
     return {'id':x.id,'title':x.title,'subtitle':x.subtitle,'image_url':x.image_url,'target_url':x.target_url,'placement':x.placement,'offer_code':x.offer_code,'starts_at':x.starts_at.isoformat() if x.starts_at else None,'ends_at':x.ends_at.isoformat() if x.ends_at else None,'priority':x.priority,'is_active':x.is_active}
 
+
+async def _matching_ids(db,group):
+    criteria=_json(group.criteria_json,{})
+    links=set((await db.scalars(select(PartGroupLink.part_id).where(PartGroupLink.group_id==group.id))).all())
+    if not criteria: return sorted(links)
+    parts=(await db.scalars(select(Part).where(Part.active.is_(True)))).all()
+    vehicle_keys=set()
+    if 'vehicle_id' in criteria or 'vehicle_ids' in criteria:
+        wanted=criteria.get('vehicle_ids') or ([criteria['vehicle_id']] if criteria.get('vehicle_id') else [])
+        wanted={int(x) for x in wanted}
+        vehicle_keys=set((await db.scalars(select(VehiclePartFitment.part_id).where(VehiclePartFitment.vehicle_id.in_(wanted)))).all()) if wanted else set()
+    reserved={'category_id','brand_id','category','brand','pricing_group','sales_mode','vehicle_id','vehicle_ids','custom_attributes'}
+    matches=set()
+    for part in parts:
+        ok=True
+        for key,value in criteria.items():
+            if key=='vehicle_id' or key=='vehicle_ids':
+                ok=ok and part.id in vehicle_keys
+            elif key=='custom_attributes':
+                attrs=_json(part.custom_attributes,{})
+                ok=ok and isinstance(value,dict) and all(attrs.get(k)==v for k,v in value.items())
+            elif key in reserved:
+                ok=ok and str(getattr(part,key,None))==str(value)
+            else:
+                attrs=_json(part.custom_attributes,{})
+                ok=ok and attrs.get(key)==value
+            if not ok: break
+        if ok: matches.add(part.id)
+    return sorted(links|matches)
 @router.get('/admin/catalog/groups')
 async def list_groups(user=admin,db:AsyncSession=Depends(get_db)):
     rows=(await db.scalars(select(ProductGroup).order_by(ProductGroup.name))).all()
@@ -129,3 +158,23 @@ async def public_ads(placement:str='HOME_HERO',db:AsyncSession=Depends(get_db)):
 async def wholesale_products(user=admin,db:AsyncSession=Depends(get_db)):
     rows=(await db.scalars(select(Part).where(Part.active.is_(True)).order_by(Part.name))).all()
     return [{'id':x.id,'name':x.name,'oem':x.oem,'retail_price':float(x.price or 0),'wholesale_price':float(x.wholesale_price) if x.wholesale_price is not None else None,'wholesale_min_qty':x.wholesale_min_qty,'sales_mode':x.sales_mode} for x in rows]
+
+
+@router.get('/catalog/groups')
+async def public_groups(db:AsyncSession=Depends(get_db)):
+    rows=(await db.scalars(select(ProductGroup).where(ProductGroup.is_active.is_(True)).order_by(ProductGroup.name))).all()
+    return [{'id':x.id,'name':x.name,'slug':x.slug,'group_type':x.group_type} for x in rows]
+
+@router.get('/catalog/groups/{group_id}/part-ids')
+async def public_group_part_ids(group_id:int,db:AsyncSession=Depends(get_db)):
+    group=await db.get(ProductGroup,group_id)
+    if not group or not group.is_active: raise HTTPException(404,'گروه پیدا نشد')
+    return {'group_id':group.id,'part_ids':await _matching_ids(db,group)}
+
+@router.get('/admin/catalog/groups/{group_id}/matches')
+async def admin_group_matches(group_id:int,user=admin,db:AsyncSession=Depends(get_db)):
+    group=await db.get(ProductGroup,group_id)
+    if not group: raise HTTPException(404,'گروه پیدا نشد')
+    ids=await _matching_ids(db,group)
+    rows=(await db.scalars(select(Part).where(Part.id.in_(ids)).order_by(Part.name))).all() if ids else []
+    return [{'id':x.id,'name':x.name,'oem':x.oem,'category':x.category,'brand':x.brand} for x in rows]
