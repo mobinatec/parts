@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, Part, User
+from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, Part, User, Order
 from ..core.deps import current_user, require_roles
 
 router=APIRouter(prefix="/marketplace",tags=["Marketplace"])
@@ -207,7 +207,7 @@ async def release_ledger_entry(entry_id:int,user=admin,db:AsyncSession=Depends(g
  entry=await db.get(MarketplaceLedger,entry_id)
  if not entry: raise HTTPException(404,"رکورد دفترکل پیدا نشد")
  if entry.status!="REVIEW": raise HTTPException(409,"این رکورد در وضعیت بررسی پس از تحویل نیست")
- order=await db.get(__import__("app.models",fromlist=["Order"]).Order,entry.order_id) if entry.order_id else None
+ order=await db.get(Order,entry.order_id) if entry.order_id else None
  if not order or order.payment_status!="PAID" or order.status not in {"DELIVERED","COMPLETED"}:
   raise HTTPException(409,"آزادسازی فقط برای سفارش پرداخت‌شده و تحویل‌شده مجاز است")
  entry.status="AVAILABLE";entry.note=(entry.note+"\nآزادسازی توسط مدیر پس از بررسی دوره اعتراض.")[:2000]
