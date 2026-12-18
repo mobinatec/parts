@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import Order, OrderItem, User, Part, PaymentTransaction, StoreCoupon, OrderTrackingEvent
+from ..models import Order, OrderItem, User, Part, PaymentTransaction, StoreCoupon, OrderTrackingEvent, MarketplaceLedger, MarketplaceOffer
 from ..core.deps import require_roles
 from ..integrations import zarinpal_merchant
 
@@ -63,12 +63,19 @@ async def update_order(order_id:int,payload:dict,user=admin,db:AsyncSession=Depe
             if o.payment_status=='PAID': raise HTTPException(409,'سفارش پرداخت‌شده را نمی‌توان بدون ثبت فرایند استرداد لغو کرد.')
             items=(await db.scalars(select(OrderItem).where(OrderItem.order_id==o.id))).all()
             for item in items:
-                part=await db.get(Part,item.part_id)
-                if part: part.stock=int(part.stock or 0)+int(item.quantity or 0)
+                if item.marketplace_offer_id:
+                    vendor_offer=await db.get(MarketplaceOffer,item.marketplace_offer_id)
+                    if vendor_offer: vendor_offer.stock=int(vendor_offer.stock or 0)+int(item.quantity or 0)
+                else:
+                    part=await db.get(Part,item.part_id)
+                    if part: part.stock=int(part.stock or 0)+int(item.quantity or 0)
             if o.coupon_code:
                 coupon=await db.scalar(select(StoreCoupon).where(StoreCoupon.code==o.coupon_code))
                 if coupon: coupon.used_count=max(0,coupon.used_count-1)
         o.status=status
+    if status in {'DELIVERED','COMPLETED'} and o.payment_status=='PAID':
+        ledger_rows=(await db.scalars(select(MarketplaceLedger).where(MarketplaceLedger.order_id==o.id,MarketplaceLedger.status=='ON_HOLD').with_for_update())).all()
+        for entry in ledger_rows: entry.status='REVIEW'
     if 'shipping_carrier' in payload: o.shipping_carrier=str(payload['shipping_carrier'] or '')[:100]
     if 'tracking_code' in payload: o.tracking_code=str(payload['tracking_code'] or '')[:120]
     if 'shipping_method' in payload: o.shipping_method=str(payload['shipping_method'] or '')[:40]
@@ -101,6 +108,9 @@ async def confirm_manual_payment(order_id:int,payload:dict,user=admin,db:AsyncSe
     note=str(payload.get('note') or '')[:1000]
     tx=PaymentTransaction(order_id=o.id,user_id=o.user_id,gateway=method,authority='MANUAL-'+uuid.uuid4().hex,ref_id=reference,amount=o.total,status='PAID',message=note or ('وصول وجه هنگام تحویل' if method=='CASH_ON_DELIVERY' else 'واریز بانکی توسط مدیر تطبیق شد'),verified_at=datetime.utcnow())
     o.payment_status='PAID'
+    if o.status in {'DELIVERED','COMPLETED'}:
+        ledger_rows=(await db.scalars(select(MarketplaceLedger).where(MarketplaceLedger.order_id==o.id,MarketplaceLedger.status=='ON_HOLD').with_for_update())).all()
+        for entry in ledger_rows: entry.status='REVIEW'
     if o.status=='PENDING': o.status='CONFIRMED'
     db.add(tx)
     db.add(OrderTrackingEvent(order_id=o.id,status=o.status,title='وصول وجه تأیید شد',description=tx.message))

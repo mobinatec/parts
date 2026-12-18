@@ -164,6 +164,10 @@ class OrderItem(Base):
     unit_price: Mapped[float]=mapped_column(Numeric(14,2), default=0)
     product_name: Mapped[str]=mapped_column(String(180), default='')
     product_oem: Mapped[str]=mapped_column(String(80), default='')
+    seller_store_id: Mapped[int|None]=mapped_column(ForeignKey('marketplace_stores.id'), nullable=True, index=True)
+    marketplace_offer_id: Mapped[int|None]=mapped_column(ForeignKey('marketplace_offers.id'), nullable=True, index=True)
+    platform_commission: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    seller_net: Mapped[float]=mapped_column(Numeric(14,2), default=0)
 
 class PaymentTransaction(Base):
     __tablename__='payment_transactions'
@@ -574,3 +578,70 @@ class Advertisement(Base):
     priority: Mapped[int]=mapped_column(Integer, default=0)
     is_active: Mapped[bool]=mapped_column(Boolean, default=True, index=True)
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+
+class MarketplaceStore(Base):
+    __tablename__='marketplace_stores'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    owner_user_id: Mapped[int]=mapped_column(ForeignKey('users.id'), unique=True, index=True)
+    name: Mapped[str]=mapped_column(String(180), index=True)
+    slug: Mapped[str]=mapped_column(String(180), unique=True, index=True)
+    description: Mapped[str]=mapped_column(Text, default='')
+    phone: Mapped[str]=mapped_column(String(24), default='')
+    city: Mapped[str]=mapped_column(String(100), default='')
+    address: Mapped[str]=mapped_column(Text, default='')
+    national_id: Mapped[str]=mapped_column(String(32), default='')
+    registration_no: Mapped[str]=mapped_column(String(80), default='')
+    payout_iban: Mapped[str]=mapped_column(String(34), default='')
+    payout_name: Mapped[str]=mapped_column(String(180), default='')
+    plan_code: Mapped[str]=mapped_column(String(32), default='COMMISSION')
+    status: Mapped[str]=mapped_column(String(24), default='PENDING', index=True)
+    commission_rate: Mapped[float]=mapped_column(Numeric(5,2), default=10)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    approved_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+
+class MarketplaceOffer(Base):
+    __tablename__='marketplace_offers'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    store_id: Mapped[int]=mapped_column(ForeignKey('marketplace_stores.id', ondelete='CASCADE'), index=True)
+    part_id: Mapped[int]=mapped_column(ForeignKey('parts.id', ondelete='CASCADE'), index=True)
+    price: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    stock: Mapped[int]=mapped_column(Integer, default=0)
+    warranty: Mapped[str]=mapped_column(String(100), default='')
+    delivery_days: Mapped[int]=mapped_column(Integer, default=3)
+    is_active: Mapped[bool]=mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    __table_args__=(UniqueConstraint('store_id','part_id',name='uq_market_offer_store_part'),)
+
+class MarketplaceLedger(Base):
+    __tablename__='marketplace_ledger'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    store_id: Mapped[int]=mapped_column(ForeignKey('marketplace_stores.id'), index=True)
+    order_id: Mapped[int|None]=mapped_column(ForeignKey('orders.id'), nullable=True, index=True)
+    order_item_id: Mapped[int|None]=mapped_column(ForeignKey('order_items.id'), nullable=True, index=True)
+    entry_type: Mapped[str]=mapped_column(String(24), default='SALE')
+    gross_amount: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    commission_amount: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    net_amount: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    status: Mapped[str]=mapped_column(String(24), default='ON_HOLD', index=True)
+    note: Mapped[str]=mapped_column(Text, default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+class MarketplacePayout(Base):
+    __tablename__='marketplace_payouts'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    store_id: Mapped[int]=mapped_column(ForeignKey('marketplace_stores.id'), index=True)
+    amount: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    status: Mapped[str]=mapped_column(String(24), default='REQUESTED', index=True)
+    reference: Mapped[str]=mapped_column(String(120), default='')
+    note: Mapped[str]=mapped_column(Text, default='')
+    requested_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    processed_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+
+
+class MarketplaceSetting(Base):
+    __tablename__='marketplace_settings'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    key: Mapped[str]=mapped_column(String(80), unique=True, index=True)
+    value: Mapped[str]=mapped_column(Text, default='')
+    updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())

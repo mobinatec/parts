@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import Order, OrderItem, Part, SupplierInventory, User, PaymentTransaction, StoreCoupon, OrderTrackingEvent
+from ..models import Order, OrderItem, Part, SupplierInventory, User, PaymentTransaction, StoreCoupon, OrderTrackingEvent, MarketplaceOffer, MarketplaceStore, MarketplaceLedger
 from ..core.deps import current_user
 from ..integrations import zarinpal_merchant, send_sms
 from ..cart import cart_available
@@ -41,16 +41,37 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
         raise HTTPException(422,'نام، تلفن، شهر و نشانی کامل برای ارسال الزامی است')
     quantities={}
     for entry in raw_items:
-        try: part_id=int(entry.get('part_id')); qty=int(entry.get('quantity'))
+        try:
+            part_id=int(entry.get('part_id'));qty=int(entry.get('quantity'));offer_id=int(entry.get('offer_id')) if entry.get('offer_id') else None
         except (TypeError,ValueError,AttributeError): raise HTTPException(422,'اقلام سبد خرید معتبر نیستند')
         if qty<1: raise HTTPException(422,'تعداد کالا باید حداقل یک باشد')
-        quantities[part_id]=quantities.get(part_id,0)+qty
-        if quantities[part_id]>1000: raise HTTPException(422,'تعداد هر کالا نمی‌تواند بیشتر از ۱۰۰۰ باشد')
-    subtotal=Decimal('0.00'); lines=[]
+        key=('offer',offer_id) if offer_id else ('part',part_id)
+        quantities[key]=quantities.get(key,0)+qty
+        if quantities[key]>1000: raise HTTPException(422,'تعداد هر کالا نمی‌تواند بیشتر از ۱۰۰۰ باشد')
+    subtotal=Decimal('0.00');lines=[]
     from .pricing import resolve_part_pricing
-    for part_id,qty in quantities.items():
+    for (kind,key),qty in quantities.items():
+        part_id=key if kind=='part' else None
+        offer=None;store=None
+        if kind=='offer':
+            offer=await db.scalar(select(MarketplaceOffer).where(MarketplaceOffer.id==key,MarketplaceOffer.is_active.is_(True),MarketplaceOffer.stock>=qty,MarketplaceOffer.price>0).with_for_update())
+            if not offer: raise HTTPException(409,'پیشنهاد فروش انتخاب‌شده دیگر موجود نیست')
+            store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.id==offer.store_id,MarketplaceStore.status=='APPROVED'))
+            if not store: raise HTTPException(409,'فروشگاه این پیشنهاد در حال حاضر فعال نیست')
+            part_id=offer.part_id
         part=await db.scalar(select(Part).where(Part.id==part_id,Part.active.is_(True)).with_for_update())
         if not part: raise HTTPException(404,'یکی از کالاهای سبد دیگر موجود نیست')
+        if offer:
+            if not cart_available(part): raise HTTPException(409,part.cart_disabled_reason or f'خرید آنلاین {part.name} فعلاً غیرفعال است')
+            price=dec(offer.price)
+            if price<=0: raise HTTPException(409,'قیمت پیشنهاد فروش معتبر نیست')
+            offer.stock=int(offer.stock)-qty
+            gross=price*qty
+            commission=(gross*dec(store.commission_rate)/Decimal('100')).quantize(CENT,rounding=ROUND_HALF_UP)
+            seller_net=gross-commission
+            lines.append((part,qty,price,offer,store,commission,seller_net))
+            subtotal+=gross
+            continue
         if not cart_available(part):
             raise HTTPException(409,part.cart_disabled_reason or f'خرید آنلاین {part.name} فعلاً غیرفعال است')
         pricing=await resolve_part_pricing(db,part)
@@ -66,10 +87,10 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
             if int(part.stock or 0)>=qty:
                 part.stock=int(part.stock or 0)-qty
             else:
-                offer=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
-                if not offer: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
-                offer.stock=int(offer.stock)-qty
-            lines.append((part,qty,wholesale_amount))
+                offer_inventory=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
+                if not offer_inventory: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
+                offer_inventory.stock=int(offer_inventory.stock)-qty
+            lines.append((part,qty,wholesale_amount,None,None,Decimal('0.00'),Decimal('0.00')))
             subtotal+=wholesale_amount*qty
             continue
         if part.sales_mode=='RETAIL_ONLY' and part.wholesale_price is not None:
@@ -77,31 +98,32 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
         if pricing['price_mode'] in {'CALL','UNANNOUNCED'}:
             message='برای خرید '+part.name+' ابتدا باید قیمت دریافت شود' if pricing['price_mode']=='CALL' else 'قیمت '+part.name+' هنوز اعلام نشده است'
             raise HTTPException(409,message)
-        # An explicit site policy takes precedence over supplier inventory quotes.
         if pricing['policy_applied']:
             price=dec(pricing['price'])
             if price<=0: raise HTTPException(409,f'قیمت {part.name} برای خرید آنلاین معتبر نیست')
             if int(part.stock or 0)>=qty:
                 part.stock=int(part.stock or 0)-qty
             else:
-                offer=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
-                if not offer: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
-                offer.stock=int(offer.stock)-qty
-            lines.append((part,qty,price))
+                offer_inventory=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
+                if not offer_inventory: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
+                offer_inventory.stock=int(offer_inventory.stock)-qty
+            lines.append((part,qty,price,None,None,Decimal('0.00'),Decimal('0.00')))
         else:
-            offer=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
-            if offer:
-                price=dec(offer.unit_price)
-                offer.stock=int(offer.stock)-qty
-                lines.append((part,qty,price))
+            offer_inventory=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
+            if offer_inventory:
+                price=dec(offer_inventory.unit_price)
+                offer_inventory.stock=int(offer_inventory.stock)-qty
+                lines.append((part,qty,price,None,None,Decimal('0.00'),Decimal('0.00')))
             else:
                 if int(part.stock or 0)<qty: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
                 price=dec(pricing['price'])
                 if price<=0: raise HTTPException(409,f'قیمت {part.name} برای خرید آنلاین معتبر نیست')
                 part.stock=int(part.stock or 0)-qty
-                lines.append((part,qty,price))
+                lines.append((part,qty,price,None,None,Decimal('0.00'),Decimal('0.00')))
         subtotal+=price*qty
     discount=Decimal('0.00'); coupon_code=str(data.get('coupon_code') or '').strip().upper()[:40]
+    if coupon_code and any(line[3] is not None for line in lines):
+        raise HTTPException(409,'کد تخفیف عمومی فعلاً برای سفارش‌های بازار فروشندگان قابل استفاده نیست؛ برای حفظ سهم قطعی فروشنده، تخفیف فروشنده باید جداگانه تعریف شود.')
     coupon=None
     if coupon_code:
         coupon=await db.scalar(select(StoreCoupon).where(StoreCoupon.code==coupon_code,StoreCoupon.is_active.is_(True)).with_for_update())
@@ -118,14 +140,17 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
     if shipping_method not in {'STANDARD','EXPRESS','PICKUP'}: raise HTTPException(422,'روش ارسال معتبر نیست')
     o=Order(user_id=user.id,total=total,subtotal=subtotal,discount=discount,shipping_cost=shipping,status='PENDING',payment_status='UNPAID',shipping_name=name,shipping_phone=phone,shipping_city=city,shipping_address=address,shipping_postal_code=postal,shipping_method=shipping_method,customer_note=str(data.get('customer_note') or '')[:2000],coupon_code=coupon_code)
     db.add(o);await db.flush()
-    for part,qty,price in lines:
-        db.add(OrderItem(order_id=o.id,part_id=part.id,quantity=qty,unit_price=price,product_name=part.name,product_oem=part.oem))
+    for part,qty,price,market_offer,market_store,commission,seller_net in lines:
+        item=OrderItem(order_id=o.id,part_id=part.id,quantity=qty,unit_price=price,product_name=part.name,product_oem=part.oem,seller_store_id=market_store.id if market_store else None,marketplace_offer_id=market_offer.id if market_offer else None,platform_commission=commission,seller_net=seller_net)
+        db.add(item);await db.flush()
+        if market_store:
+            db.add(MarketplaceLedger(store_id=market_store.id,order_id=o.id,order_item_id=item.id,entry_type='SALE',gross_amount=price*qty,commission_amount=commission,net_amount=seller_net,status='ON_HOLD',note='سهم فروشنده تا پرداخت و تحویل سفارش در انتظار می‌ماند.'))
     if coupon: coupon.used_count+=1
     db.add(OrderTrackingEvent(order_id=o.id,status='PENDING',title='سفارش ثبت شد',description='سفارش با موفقیت در استاتور ثبت شد.'))
     await db.commit();await db.refresh(o)
     try: await send_sms(db,phone,f'سفارش شما در استاتور ثبت شد. شماره سفارش: {o.id}')
     except Exception: pass
-    return order_out(o,[{'part_id':p.id,'name':p.name,'oem':p.oem,'quantity':q,'unit_price':float(price),'line_total':float(price*q)} for p,q,price in lines])
+    return order_out(o,[{'part_id':p.id,'name':p.name,'oem':p.oem,'quantity':q,'unit_price':float(price),'line_total':float(price*q)} for p,q,price,market_offer,market_store,commission,seller_net in lines])
 
 @router.get('/mine')
 async def mine(user=Depends(current_user),db:AsyncSession=Depends(get_db)):

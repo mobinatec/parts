@@ -1,0 +1,221 @@
+import json
+import re
+from datetime import datetime
+from decimal import Decimal
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select, func
+from sqlalchemy.ext.asyncio import AsyncSession
+from ..db import get_db
+from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, Part, User, Order, OrderItem
+from ..core.deps import current_user, require_roles
+
+router=APIRouter(prefix="/marketplace",tags=["Marketplace"])
+admin=Depends(require_roles("ADMIN","SUPER_ADMIN"))
+DEFAULT_PLANS=[
+ {"code":"COMMISSION","name":"شروع آسان","monthly_fee":0,"commission_rate":10,"description":"بدون اجاره ماهانه؛ پرداخت کارمزد از فروش موفق"},
+ {"code":"GROWTH","name":"رشد حرفه‌ای","monthly_fee":490000,"commission_rate":6,"description":"اشتراک ماهانه با کارمزد کمتر و امکانات فروشگاهی بیشتر"},
+ {"code":"BUSINESS","name":"کسب‌وکار ویژه","monthly_fee":1490000,"commission_rate":3,"description":"برای فروشگاه‌های پرتراکنش با کارمزد کمتر"},
+]
+
+def store_out(s):
+ return {"id":s.id,"owner_user_id":s.owner_user_id,"name":s.name,"slug":s.slug,"description":s.description,"phone":s.phone,"city":s.city,"address":s.address,"national_id":s.national_id,"registration_no":s.registration_no,"payout_iban":s.payout_iban,"payout_name":s.payout_name,"plan_code":s.plan_code,"status":s.status,"commission_rate":float(s.commission_rate or 0),"created_at":s.created_at.isoformat() if s.created_at else None,"approved_at":s.approved_at.isoformat() if s.approved_at else None}
+
+def slugify(value):
+ value=re.sub(r"[^\w\u0600-\u06FF-]+","-",str(value or "").strip().lower()).strip("-")
+ return (value[:150] or "store")
+
+async def settings(db):
+ row=await db.scalar(select(MarketplaceSetting).where(MarketplaceSetting.key=="plans"))
+ if not row:
+  row=MarketplaceSetting(key="plans",value=json.dumps(DEFAULT_PLANS,ensure_ascii=False))
+  db.add(row);await db.flush()
+ try: plans=json.loads(row.value)
+ except Exception: plans=DEFAULT_PLANS
+ return plans
+
+@router.get("/plans")
+async def get_plans(db:AsyncSession=Depends(get_db)):
+ return await settings(db)
+
+@router.post("/apply")
+async def apply_store(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+ name=str(data.get("name") or "").strip()[:180]
+ if len(name)<2: raise HTTPException(422,"نام فروشگاه حداقل ۲ نویسه باشد")
+ plans=await settings(db);code=str(data.get("plan_code") or "COMMISSION").upper()
+ plan=next((x for x in plans if x.get("code")==code),None)
+ if not plan: raise HTTPException(422,"طرح انتخابی معتبر نیست")
+ existing=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id))
+ if existing:
+  if existing.status=="APPROVED": raise HTTPException(409,"برای این حساب فروشگاه فعال وجود دارد")
+  row=existing
+ else:
+  row=MarketplaceStore(owner_user_id=user.id,name=name,slug=slugify(name)+"-"+str(user.id))
+  db.add(row)
+ row.name=name;row.description=str(data.get("description") or "")[:3000];row.phone=str(data.get("phone") or user.phone or "")[:24];row.city=str(data.get("city") or "")[:100];row.address=str(data.get("address") or "")[:2000];row.national_id=str(data.get("national_id") or "")[:32];row.registration_no=str(data.get("registration_no") or "")[:80];row.payout_iban=str(data.get("payout_iban") or "").replace(" ","").upper()[:34];row.payout_name=str(data.get("payout_name") or user.full_name)[:180];row.plan_code=code;row.commission_rate=float(plan.get("commission_rate") or 0);row.status="PENDING"
+ await db.commit();await db.refresh(row)
+ return {"success":True,"store":store_out(row),"message":"درخواست فروشگاه برای بررسی مدیر ارسال شد."}
+
+@router.get("/stores")
+async def public_stores(db:AsyncSession=Depends(get_db)):
+ rows=(await db.scalars(select(MarketplaceStore).where(MarketplaceStore.status=="APPROVED").order_by(MarketplaceStore.name))).all()
+ return [{"id":x.id,"name":x.name,"slug":x.slug,"city":x.city,"description":x.description} for x in rows]
+
+@router.get("/offers")
+async def public_offers(db:AsyncSession=Depends(get_db)):
+ rows=(await db.execute(select(MarketplaceOffer,MarketplaceStore,Part).join(MarketplaceStore,MarketplaceStore.id==MarketplaceOffer.store_id).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceStore.status=="APPROVED",MarketplaceOffer.is_active.is_(True),MarketplaceOffer.stock>0,Part.active.is_(True)).order_by(MarketplaceOffer.id.desc()).limit(500))).all()
+ return [{"offer_id":o.id,"store_id":s.id,"store_name":s.name,"store_slug":s.slug,"city":s.city,"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"image_url":p.image_url,"price":float(o.price or 0),"stock":o.stock,"warranty":o.warranty,"delivery_days":o.delivery_days} for o,s,p in rows]
+
+@router.get("/stores/{slug}/offers")
+async def public_store_offers(slug:str,db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.slug==slug,MarketplaceStore.status=="APPROVED"))
+ if not store: raise HTTPException(404,"فروشگاه پیدا نشد")
+ rows=(await db.execute(select(MarketplaceOffer,Part).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceOffer.store_id==store.id,MarketplaceOffer.is_active.is_(True),Part.active.is_(True)).order_by(MarketplaceOffer.id.desc()))).all()
+ return {"store":{"name":store.name,"slug":store.slug,"city":store.city,"description":store.description},"offers":[{"id":o.id,"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"image_url":p.image_url,"price":float(o.price or 0),"stock":o.stock,"warranty":o.warranty,"delivery_days":o.delivery_days} for o,p in rows]}
+
+@router.get("/seller/me")
+async def seller_me(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id))
+ if not store: return {"store":None}
+ offers=await db.scalar(select(func.count(MarketplaceOffer.id)).where(MarketplaceOffer.store_id==store.id)) or 0
+ held=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.store_id==store.id,MarketplaceLedger.status=="ON_HOLD")) or 0
+ review=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.store_id==store.id,MarketplaceLedger.status=="REVIEW")) or 0
+ available=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.store_id==store.id,MarketplaceLedger.status=="AVAILABLE")) or 0
+ payouts=await db.scalar(select(func.coalesce(func.sum(MarketplacePayout.amount),0)).where(MarketplacePayout.store_id==store.id,MarketplacePayout.status.in_(["REQUESTED","APPROVED"]))) or 0
+ return {"store":store_out(store),"offers":offers,"held_balance":float(held),"review_balance":float(review),"available_balance":float(available),"payouts_in_process":float(payouts),"withdrawable":max(0,float(available)-float(payouts))}
+
+@router.get("/seller/offers")
+async def seller_offers(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id))
+ if not store: raise HTTPException(404,"فروشگاه شما ثبت نشده است")
+ rows=(await db.execute(select(MarketplaceOffer,Part).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceOffer.store_id==store.id).order_by(MarketplaceOffer.id.desc()))).all()
+ return [{"id":o.id,"part_id":p.id,"name":p.name,"oem":p.oem,"price":float(o.price or 0),"stock":o.stock,"warranty":o.warranty,"delivery_days":o.delivery_days,"is_active":o.is_active} for o,p in rows]
+
+@router.get("/seller/orders")
+async def seller_orders(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id))
+ if not store: raise HTTPException(404,"فروشگاه شما ثبت نشده است")
+ rows=(await db.execute(select(OrderItem,Order).join(Order,Order.id==OrderItem.order_id).where(OrderItem.seller_store_id==store.id).order_by(Order.id.desc()).limit(300))).all()
+ return [{"order_id":o.id,"created_at":o.created_at.isoformat() if o.created_at else None,"order_status":o.status,"payment_status":o.payment_status,"product_name":i.product_name,"product_oem":i.product_oem,"quantity":i.quantity,"unit_price":float(i.unit_price or 0),"gross":float((i.unit_price or 0)*i.quantity),"commission":float(i.platform_commission or 0),"seller_net":float(i.seller_net or 0),"shipping_city":o.shipping_city,"tracking_code":o.tracking_code} for i,o in rows]
+
+@router.post("/seller/offers")
+async def upsert_offer(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id))
+ if not store or store.status!="APPROVED": raise HTTPException(403,"پس از تأیید فروشگاه امکان ثبت پیشنهاد وجود دارد")
+ try: part_id=int(data.get("part_id"));price=Decimal(str(data.get("price")));stock=int(data.get("stock") or 0)
+ except Exception: raise HTTPException(422,"شناسه قطعه، قیمت و موجودی معتبر نیست")
+ part=await db.get(Part,part_id)
+ if not part or not part.active: raise HTTPException(404,"قطعه فعال در کاتالوگ استاتور پیدا نشد")
+ if price<=0 or stock<0 or stock>100000: raise HTTPException(422,"قیمت باید مثبت و موجودی معتبر باشد")
+ row=await db.scalar(select(MarketplaceOffer).where(MarketplaceOffer.store_id==store.id,MarketplaceOffer.part_id==part_id))
+ if row is None: row=MarketplaceOffer(store_id=store.id,part_id=part_id);db.add(row)
+ row.price=price;row.stock=stock;row.warranty=str(data.get("warranty") or "")[:100];row.delivery_days=max(0,min(90,int(data.get("delivery_days") or 3)));row.is_active=bool(data.get("is_active",True))
+ await db.commit();return {"success":True,"id":row.id}
+
+@router.post("/seller/payouts")
+async def request_payout(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id,MarketplaceStore.status=="APPROVED"))
+ if not store: raise HTTPException(403,"فروشگاه فعال نیست")
+ available=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.store_id==store.id,MarketplaceLedger.status=="AVAILABLE")) or 0
+ pending=await db.scalar(select(func.coalesce(func.sum(MarketplacePayout.amount),0)).where(MarketplacePayout.store_id==store.id,MarketplacePayout.status.in_(["REQUESTED","APPROVED"]))) or 0
+ try: amount=Decimal(str(data.get("amount")))
+ except Exception: raise HTTPException(422,"مبلغ درخواست معتبر نیست")
+ if amount<=0 or amount>Decimal(str(available))-Decimal(str(pending)): raise HTTPException(409,"مبلغ بیشتر از مانده قابل برداشت است")
+ row=MarketplacePayout(store_id=store.id,amount=amount,status="REQUESTED",note=str(data.get("note") or "")[:1000]);db.add(row);await db.commit()
+ return {"success":True,"payout_id":row.id,"status":row.status}
+
+@router.get("/admin/overview")
+async def admin_overview(user=admin,db:AsyncSession=Depends(get_db)):
+ stores=await db.scalar(select(func.count(MarketplaceStore.id))) or 0
+ pending=await db.scalar(select(func.count(MarketplaceStore.id)).where(MarketplaceStore.status=="PENDING")) or 0
+ active=await db.scalar(select(func.count(MarketplaceStore.id)).where(MarketplaceStore.status=="APPROVED")) or 0
+ offers=await db.scalar(select(func.count(MarketplaceOffer.id))) or 0
+ held=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.status=="ON_HOLD")) or 0
+ review=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.status=="REVIEW")) or 0
+ available=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.status=="AVAILABLE")) or 0
+ payout=await db.scalar(select(func.coalesce(func.sum(MarketplacePayout.amount),0)).where(MarketplacePayout.status=="REQUESTED")) or 0
+ return {"stores":stores,"pending_stores":pending,"active_stores":active,"offers":offers,"held_balance":float(held),"review_balance":float(review),"available_balance":float(available),"pending_payouts":float(payout)}
+
+@router.get("/admin/stores")
+async def admin_stores(user=admin,db:AsyncSession=Depends(get_db)):
+ rows=(await db.scalars(select(MarketplaceStore).order_by(MarketplaceStore.id.desc()))).all()
+ return [store_out(x) for x in rows]
+
+@router.put("/admin/stores/{store_id}")
+async def admin_update_store(store_id:int,data:dict,user=admin,db:AsyncSession=Depends(get_db)):
+ row=await db.get(MarketplaceStore,store_id)
+ if not row: raise HTTPException(404,"فروشگاه پیدا نشد")
+ status=str(data.get("status") or row.status).upper()
+ if status not in {"PENDING","APPROVED","REJECTED","SUSPENDED"}: raise HTTPException(422,"وضعیت فروشگاه معتبر نیست")
+ row.status=status
+ if status=="APPROVED" and not row.approved_at: row.approved_at=datetime.utcnow()
+ if status=="APPROVED":
+  owner=await db.get(User,row.owner_user_id)
+  if owner and owner.role=="CUSTOMER": owner.role="SUPPLIER"
+ if "commission_rate" in data:
+  rate=Decimal(str(data["commission_rate"]))
+  if rate<0 or rate>100: raise HTTPException(422,"نرخ کارمزد باید بین صفر تا صد باشد")
+  row.commission_rate=rate
+ await db.commit();return {"success":True,"store":store_out(row)}
+
+@router.get("/admin/ledger")
+async def admin_ledger(user=admin,db:AsyncSession=Depends(get_db)):
+ rows=(await db.execute(select(MarketplaceLedger,MarketplaceStore).join(MarketplaceStore,MarketplaceStore.id==MarketplaceLedger.store_id).order_by(MarketplaceLedger.id.desc()).limit(500))).all()
+ return [{"id":x.id,"store_id":s.id,"store_name":s.name,"order_id":x.order_id,"gross":float(x.gross_amount or 0),"commission":float(x.commission_amount or 0),"net":float(x.net_amount or 0),"status":x.status,"created_at":x.created_at.isoformat() if x.created_at else None} for x,s in rows]
+
+@router.get("/admin/payouts")
+async def admin_payouts(user=admin,db:AsyncSession=Depends(get_db)):
+ rows=(await db.execute(select(MarketplacePayout,MarketplaceStore).join(MarketplaceStore,MarketplaceStore.id==MarketplacePayout.store_id).order_by(MarketplacePayout.id.desc()))).all()
+ return [{"id":x.id,"store_id":s.id,"store_name":s.name,"amount":float(x.amount or 0),"status":x.status,"reference":x.reference,"note":x.note,"iban":s.payout_iban,"payout_name":s.payout_name,"requested_at":x.requested_at.isoformat() if x.requested_at else None} for x,s in rows]
+
+@router.put("/admin/payouts/{payout_id}")
+async def process_payout(payout_id:int,data:dict,user=admin,db:AsyncSession=Depends(get_db)):
+ row=await db.get(MarketplacePayout,payout_id)
+ if not row: raise HTTPException(404,"درخواست تسویه پیدا نشد")
+ status=str(data.get("status") or "").upper()
+ if status not in {"PAID","REJECTED"}: raise HTTPException(422,"وضعیت تسویه معتبر نیست")
+ if row.status!="REQUESTED": raise HTTPException(409,"این درخواست قبلاً پردازش شده است")
+ if status=="PAID":
+  reference=str(data.get("reference") or "").strip()[:120]
+  if not reference: raise HTTPException(422,"ثبت شماره پیگیری انتقال وجه الزامی است")
+  row.reference=reference
+ row.status=status;row.note=(row.note+"\n"+str(data.get("note") or ""))[:2000];row.processed_at=datetime.utcnow()
+ if status=="PAID":
+  ledgers=(await db.scalars(select(MarketplaceLedger).where(MarketplaceLedger.store_id==row.store_id,MarketplaceLedger.status=="AVAILABLE").order_by(MarketplaceLedger.id).with_for_update())).all()
+  remaining=Decimal(str(row.amount))
+  for entry in ledgers:
+   if remaining<=0: break
+   net=Decimal(str(entry.net_amount or 0))
+   if net<=remaining:
+    entry.status="PAID_OUT";remaining-=net
+   else:
+    entry.net_amount=net-remaining;remaining=Decimal("0")
+ await db.commit();return {"success":True,"status":row.status}
+
+@router.put("/admin/plans")
+async def save_plans(data:dict,user=admin,db:AsyncSession=Depends(get_db)):
+ plans=data.get("plans")
+ if not isinstance(plans,list) or not plans or len(plans)>10: raise HTTPException(422,"حداقل یک و حداکثر ۱۰ طرح تعریف کنید")
+ clean=[];seen=set()
+ for p in plans:
+  code=str(p.get("code") or "").upper()[:32]
+  name=str(p.get("name") or "").strip()[:100]
+  if not code or not name or code in seen: raise HTTPException(422,"کد و نام هر طرح باید یکتا و معتبر باشد")
+  seen.add(code)
+  fee=Decimal(str(p.get("monthly_fee") or 0));rate=Decimal(str(p.get("commission_rate") or 0))
+  if fee<0 or rate<0 or rate>100: raise HTTPException(422,"مبلغ اشتراک یا نرخ کارمزد معتبر نیست")
+  clean.append({"code":code,"name":name,"monthly_fee":float(fee),"commission_rate":float(rate),"description":str(p.get("description") or "")[:500]})
+ row=await db.scalar(select(MarketplaceSetting).where(MarketplaceSetting.key=="plans"))
+ if not row: row=MarketplaceSetting(key="plans",value="");db.add(row)
+ row.value=json.dumps(clean,ensure_ascii=False)
+ await db.commit();return clean
+
+@router.put("/admin/ledger/{entry_id}/release")
+async def release_ledger_entry(entry_id:int,user=admin,db:AsyncSession=Depends(get_db)):
+ entry=await db.get(MarketplaceLedger,entry_id)
+ if not entry: raise HTTPException(404,"رکورد دفترکل پیدا نشد")
+ if entry.status!="REVIEW": raise HTTPException(409,"این رکورد در وضعیت بررسی پس از تحویل نیست")
+ order=await db.get(Order,entry.order_id) if entry.order_id else None
+ if not order or order.payment_status!="PAID" or order.status not in {"DELIVERED","COMPLETED"}:
+  raise HTTPException(409,"آزادسازی فقط برای سفارش پرداخت‌شده و تحویل‌شده مجاز است")
+ entry.status="AVAILABLE";entry.note=(entry.note+"\nآزادسازی توسط مدیر پس از بررسی دوره اعتراض.")[:2000]
+ await db.commit();return {"success":True,"status":entry.status}
