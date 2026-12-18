@@ -3838,3 +3838,34 @@ select.global-searchable-native{cursor:pointer}
  .home-shopping-ctas .home-store-cta span{font-size:13px}
  .home-shopping-ctas .home-marketplace-browse-cta b{font-size:13px}
 }
+
+
+/* Homepage CTAs: preserve the two-column layout and shape each button like a car */
+.home-shopping-ctas{display:flex!important;flex-flow:row nowrap!important;align-items:center;gap:12px}
+.home-shopping-ctas>.home-store-cta,
+.home-shopping-ctas>.home-marketplace-browse-cta{
+  position:relative;display:flex;flex:1 1 0;min-width:0;max-width:none;min-height:86px;
+  align-items:center;justify-content:center;gap:8px;padding:22px 24px 19px;
+  border:0;border-radius:0;clip-path:polygon(0 52%,7% 52%,14% 25%,25% 12%,70% 12%,82% 25%,91% 52%,100% 52%,100% 78%,88% 78%,84% 94%,74% 94%,70% 78%,30% 78%,26% 94%,16% 94%,12% 78%,0 78%);
+  text-align:center;white-space:normal;box-shadow:none;transition:filter .2s ease,transform .2s ease;
+}
+.home-shopping-ctas>.home-store-cta{background:linear-gradient(135deg,#d2a27a,#a96f49);color:#fff}
+.home-shopping-ctas>.home-marketplace-browse-cta{background:linear-gradient(135deg,#237c68,#145746);color:#fff}
+.home-shopping-ctas>.home-store-cta:hover,
+.home-shopping-ctas>.home-marketplace-browse-cta:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:none}
+.home-shopping-ctas>.home-store-cta>svg,
+.home-shopping-ctas>.home-marketplace-browse-cta>svg{width:16px;height:16px;flex:0 0 auto}
+.home-shopping-ctas>.home-store-cta>span{font-size:13px;line-height:1.5}
+.home-shopping-ctas>.home-marketplace-browse-cta>span{display:grid;gap:1px}
+.home-shopping-ctas>.home-marketplace-browse-cta b{font-size:13px;line-height:1.45}
+.home-shopping-ctas>.home-marketplace-browse-cta small{font-size:9px;line-height:1.4}
+@media(max-width:760px){
+ .home-shopping-ctas{display:flex!important;flex-flow:row nowrap!important;gap:5px}
+ .home-shopping-ctas>.home-store-cta,
+ .home-shopping-ctas>.home-marketplace-browse-cta{width:auto;min-width:0;min-height:74px;padding:19px 8px 16px}
+ .home-shopping-ctas>.home-store-cta>span,
+ .home-shopping-ctas>.home-marketplace-browse-cta b{font-size:10px}
+ .home-shopping-ctas>.home-marketplace-browse-cta small{font-size:7px}
+ .home-shopping-ctas>.home-store-cta>svg,
+ .home-shopping-ctas>.home-marketplace-browse-cta>svg{width:12px;height:12px}
+}
