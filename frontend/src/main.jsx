@@ -613,7 +613,7 @@ function ProductCard({p,open,fav,toggleFav,compare,toggleCompare,texts={}}){
         {!demo&&<span><I.ShieldCheck/> {p.warranty}</span>}
       </div>
       <div className="product-foot">
-        <strong>{p.price_mode==='CALL'||p.price_on_request?'تماس بگیرید':(p.price_mode==='UNANNOUNCED'&&!hasCartPrice(p))||(demo&&!p.price_mode)?(texts['pricing.unannounced_label']||'قیمت اعلام نشده'):p.sales_mode==='WHOLESALE_ONLY'&&p.wholesale_price!=null?money(p.wholesale_price)+' (عمده)' :money(Number(p.price)>0?p.price:p.wholesale_price)}</strong>{!demo&&p.price_mode==='FIXED'&&Number(p.compare_at_price)>Number(p.price)&&<del className="product-old-price">{money(p.compare_at_price)}</del>}{!demo&&p.wholesale_price!=null&&p.sales_mode!=='RETAIL_ONLY'&&<small className="product-wholesale-hint">عمده: {money(p.wholesale_price)} · از {Number(p.wholesale_min_qty||1).toLocaleString('fa-IR')} عدد</small>}
+        <strong>{cartNeedsQuote(p)?'تماس بگیرید':(p.price_mode==='UNANNOUNCED'&&!hasCartPrice(p))||(demo&&!p.price_mode)?(texts['pricing.unannounced_label']||'قیمت اعلام نشده'):p.sales_mode==='WHOLESALE_ONLY'&&p.wholesale_price!=null?money(p.wholesale_price)+' (عمده)' :money(Number(p.price)>0?p.price:p.wholesale_price)}</strong>{!demo&&p.price_mode==='FIXED'&&Number(p.compare_at_price)>Number(p.price)&&<del className="product-old-price">{money(p.compare_at_price)}</del>}{!demo&&p.wholesale_price!=null&&p.sales_mode!=='RETAIL_ONLY'&&<small className="product-wholesale-hint">عمده: {money(p.wholesale_price)} · از {Number(p.wholesale_min_qty||1).toLocaleString('fa-IR')} عدد</small>}
         <a href={"#/product/"+p.id} onClick={e=>{e.preventDefault();open?.(p)}} className="primary small">جزئیات</a>
       </div>
     </div>
