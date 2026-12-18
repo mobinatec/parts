@@ -93,9 +93,8 @@ def upgrade():
             quoted = f'"{column}"'
             op.execute(sa.text(
                 f"UPDATE {table} SET {quoted} = "
-                f"REPLACE(REPLACE(REPLACE(COALESCE({quoted}, ''), 'اطلاعات نمونه', 'اطلاعات ثبت‌نشده'), "
-                f"'نمایشی', ''), 'آزمایشی', 'بررسی') "
-                f"WHERE {quoted} LIKE '%اطلاعات نمونه%' OR {quoted} LIKE '%نمایشی%' OR {quoted} LIKE '%آزمایشی%'"
+                f"REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE({quoted}, ''), 'برای نمونه', 'برای مثال'), 'اطلاعات نمونه', 'اطلاعات ثبت‌نشده'), 'نمونه ', ''), ' نمونه', ''), 'نمایشی', ''), 'آزمایشی', 'بررسی') "
+                f"WHERE {quoted} LIKE '%اطلاعات نمونه%' OR {quoted} LIKE '%نمایشی%' OR {quoted} LIKE '%آزمایشی%' OR {quoted} LIKE '%نمونه%'"
             ))
 
 
