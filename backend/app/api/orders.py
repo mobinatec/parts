@@ -51,6 +51,26 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
         part=await db.scalar(select(Part).where(Part.id==part_id,Part.active.is_(True)).with_for_update())
         if not part: raise HTTPException(404,'یکی از کالاهای سبد دیگر موجود نیست')
         pricing=await resolve_part_pricing(db,part)
+        wholesale_min=max(1,int(part.wholesale_min_qty or 1))
+        if part.sales_mode=='WHOLESALE_ONLY' and qty<wholesale_min:
+            raise HTTPException(409,f'حداقل تعداد سفارش عمده برای {part.name}، {wholesale_min} عدد است')
+        wholesale_order=(part.sales_mode=='WHOLESALE_ONLY' or (part.sales_mode=='BOTH' and part.wholesale_price is not None and qty>=wholesale_min))
+        if part.sales_mode=='WHOLESALE_ONLY' and part.wholesale_price is None:
+            raise HTTPException(409,f'قیمت عمده {part.name} هنوز تعیین نشده است')
+        if wholesale_order:
+            wholesale_amount=dec(part.wholesale_price)
+            if wholesale_amount<=0: raise HTTPException(409,f'قیمت عمده {part.name} معتبر نیست')
+            if int(part.stock or 0)>=qty:
+                part.stock=int(part.stock or 0)-qty
+            else:
+                offer=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
+                if not offer: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
+                offer.stock=int(offer.stock)-qty
+            lines.append((part,qty,wholesale_amount))
+            subtotal+=wholesale_amount*qty
+            continue
+        if part.sales_mode=='RETAIL_ONLY' and part.wholesale_price is not None:
+            pass
         if pricing['price_mode'] in {'CALL','UNANNOUNCED'}:
             message='برای خرید '+part.name+' ابتدا باید قیمت دریافت شود' if pricing['price_mode']=='CALL' else 'قیمت '+part.name+' هنوز اعلام نشده است'
             raise HTTPException(409,message)

@@ -66,6 +66,10 @@ class Part(Base):
     manufacturer_country: Mapped[str]=mapped_column(String(80), default='')
     authenticity_status: Mapped[str]=mapped_column(String(40), default='UNKNOWN')
     technical_specs: Mapped[str]=mapped_column(Text, default='')
+    wholesale_price: Mapped[float | None]=mapped_column(Numeric(14,2), nullable=True)
+    wholesale_min_qty: Mapped[int]=mapped_column(Integer, default=1)
+    sales_mode: Mapped[str]=mapped_column(String(24), default='BOTH')
+    custom_attributes: Mapped[str]=mapped_column(Text, default='{}')
 
 
 class PricingPolicy(Base):
@@ -534,3 +538,37 @@ class MissingPartRequest(Base):
     admin_note: Mapped[str]=mapped_column(Text,default='')
     ip: Mapped[str]=mapped_column(String(64),default='')
     created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
+
+
+class ProductGroup(Base):
+    __tablename__='product_groups'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    name: Mapped[str]=mapped_column(String(140), index=True)
+    slug: Mapped[str]=mapped_column(String(160), unique=True, index=True)
+    description: Mapped[str]=mapped_column(Text, default='')
+    group_type: Mapped[str]=mapped_column(String(32), default='CUSTOM')
+    criteria_json: Mapped[str]=mapped_column(Text, default='{}')
+    is_active: Mapped[bool]=mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+
+class PartGroupLink(Base):
+    __tablename__='part_group_links'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    part_id: Mapped[int]=mapped_column(ForeignKey('parts.id', ondelete='CASCADE'), index=True)
+    group_id: Mapped[int]=mapped_column(ForeignKey('product_groups.id', ondelete='CASCADE'), index=True)
+    __table_args__=(UniqueConstraint('part_id','group_id',name='uq_part_group_link'),)
+
+class Advertisement(Base):
+    __tablename__='advertisements'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    title: Mapped[str]=mapped_column(String(180))
+    subtitle: Mapped[str]=mapped_column(String(300), default='')
+    image_url: Mapped[str]=mapped_column(String(700), default='')
+    target_url: Mapped[str]=mapped_column(String(700), default='')
+    placement: Mapped[str]=mapped_column(String(40), default='HOME_HERO', index=True)
+    offer_code: Mapped[str]=mapped_column(String(80), default='')
+    starts_at: Mapped[datetime | None]=mapped_column(DateTime, nullable=True)
+    ends_at: Mapped[datetime | None]=mapped_column(DateTime, nullable=True)
+    priority: Mapped[int]=mapped_column(Integer, default=0)
+    is_active: Mapped[bool]=mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
