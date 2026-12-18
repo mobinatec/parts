@@ -590,6 +590,7 @@ class MarketplaceStore(Base):
     name: Mapped[str]=mapped_column(String(180), index=True)
     slug: Mapped[str]=mapped_column(String(180), unique=True, index=True)
     description: Mapped[str]=mapped_column(Text, default='')
+    logo_url: Mapped[str]=mapped_column(Text, default='')
     phone: Mapped[str]=mapped_column(String(24), default='')
     city: Mapped[str]=mapped_column(String(100), default='')
     address: Mapped[str]=mapped_column(Text, default='')
