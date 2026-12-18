@@ -3947,3 +3947,98 @@ select.global-searchable-native{cursor:pointer}
     filter:blur(3px);
   }
 }
+
+
+/* Realistic, visible car CTA treatment: raised silhouette, strong ground shadow,
+   luminous body edges, and independent rotating black alloy wheels. */
+.home-shopping-ctas{gap:clamp(12px,2.4vw,28px)!important;align-items:center!important;padding:14px 8px 26px!important}
+.home-shopping-ctas>.home-store-cta,
+.home-shopping-ctas>.home-marketplace-browse-cta{
+  min-height:128px!important;
+  flex:1 1 0!important;
+  padding:34px 18px 30px!important;
+  isolation:isolate!important;
+  overflow:visible!important;
+  transform:scale(1.035);
+  transform-origin:center;
+}
+.home-shopping-ctas>.home-store-cta::after,
+.home-shopping-ctas>.home-marketplace-browse-cta::after{
+  content:"";
+  position:absolute;
+  z-index:0!important;
+  pointer-events:none;
+  left:3%;
+  right:3%;
+  bottom:-15px;
+  height:34px;
+  background:
+    radial-gradient(ellipse 20% 62% at 24% 40%,rgba(0,0,0,.76) 0%,rgba(0,0,0,.42) 48%,transparent 100%),
+    radial-gradient(ellipse 20% 62% at 76% 40%,rgba(0,0,0,.76) 0%,rgba(0,0,0,.42) 48%,transparent 100%),
+    radial-gradient(ellipse 55% 78% at 50% 40%,rgba(0,0,0,.55) 0%,rgba(0,0,0,.25) 58%,transparent 100%);
+  filter:blur(7px);
+  opacity:1;
+}
+.home-shopping-ctas>.home-store-cta::before,
+.home-shopping-ctas>.home-marketplace-browse-cta::before{
+  z-index:1!important;
+  filter:
+    drop-shadow(0 0 2px rgba(255,255,255,.92))
+    drop-shadow(0 0 7px rgba(255,255,255,.58))
+    drop-shadow(0 0 15px rgba(255,255,255,.28))
+    drop-shadow(0 9px 5px rgba(0,0,0,.34))!important;
+}
+.home-shopping-ctas>.home-store-cta::before{
+  background:linear-gradient(145deg,#e8bd98 0%,#c58a60 43%,#8d5434 100%)!important;
+}
+.home-shopping-ctas>.home-marketplace-browse-cta::before{
+  background:linear-gradient(145deg,#43a58e 0%,#237c68 48%,#104535 100%)!important;
+}
+.home-shopping-ctas>.home-store-cta>svg,
+.home-shopping-ctas>.home-marketplace-browse-cta>svg,
+.home-shopping-ctas>.home-store-cta>span,
+.home-shopping-ctas>.home-marketplace-browse-cta>span{z-index:4!important}
+.home-shopping-ctas .home-car-wheel{
+  position:absolute;
+  z-index:3;
+  bottom:1%;
+  width:clamp(27px,5.2vw,48px);
+  aspect-ratio:1;
+  border-radius:50%;
+  border:3px solid #090d12;
+  background:
+    radial-gradient(circle at 50% 50%,#111923 0 12%,transparent 13%),
+    repeating-conic-gradient(from 0deg,#aeb8c2 0deg 7deg,#303a45 8deg 18deg,#dce2e7 19deg 23deg,#202a35 24deg 30deg),
+    radial-gradient(circle,#8995a0 0 42%,#111820 44% 64%,#030507 67% 100%);
+  box-shadow:0 3px 5px rgba(0,0,0,.72),inset 0 0 0 2px #59636d,inset 0 0 0 5px #111820;
+  animation:statour-wheel-spin 1.25s linear infinite;
+  pointer-events:none;
+}
+.home-shopping-ctas .home-car-wheel::after{
+  content:"";
+  position:absolute;
+  inset:34%;
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#f0f3f5,#68737e 48%,#171e26 72%);
+  border:1px solid #e0e5e9;
+  box-shadow:0 0 0 2px #303a44,0 0 0 4px #0a0e13;
+}
+.home-shopping-ctas .home-car-wheel-rear{left:17%}
+.home-shopping-ctas .home-car-wheel-front{right:17%}
+@keyframes statour-wheel-spin{to{transform:rotate(360deg)}}
+@media(max-width:760px){
+ .home-shopping-ctas{gap:5px!important;padding:12px 1px 23px!important}
+ .home-shopping-ctas>.home-store-cta,
+ .home-shopping-ctas>.home-marketplace-browse-cta{
+   min-height:108px!important;padding:28px 5px 25px!important;transform:none;
+ }
+ .home-shopping-ctas .home-car-wheel{width:clamp(22px,7vw,34px);border-width:2px;bottom:0}
+ .home-shopping-ctas .home-car-wheel-rear{left:16%}
+ .home-shopping-ctas .home-car-wheel-front{right:16%}
+ .home-shopping-ctas>.home-store-cta>span,
+ .home-shopping-ctas>.home-marketplace-browse-cta b{font-size:clamp(9px,2.5vw,11px)!important}
+ .home-shopping-ctas>.home-marketplace-browse-cta small{font-size:clamp(6px,1.8vw,8px)!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .home-shopping-ctas .home-car-wheel{animation:none}
+}
