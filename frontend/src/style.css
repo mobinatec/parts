@@ -3313,3 +3313,13 @@ select.global-searchable-native{cursor:pointer}
  .store-product-grid .product-card,.store-product-grid .product-foot .primary,.store-product-grid .card-tools button{transition:none}
  .store-product-grid .product-wrap:hover .product-card{transform:none}
 }
+
+
+/* Keep admin edit forms visible below the sticky site header after selecting a product. */
+.admin-content-manager .admin-edit-form{scroll-margin-top:104px}
+.admin-content-manager .admin-row-actions .table-action{white-space:nowrap}
+
+.admin-edit-form label.price-on-request-toggle{flex-direction:row;align-items:center;gap:10px}
+.admin-edit-form label.price-on-request-toggle input{width:auto;margin:0}
+
+.admin-edit-form input[type=checkbox]{width:auto}

@@ -52,6 +52,7 @@ class Part(Base):
     category: Mapped[str]=mapped_column(String(100), index=True)
     brand: Mapped[str]=mapped_column(String(100), default='')
     price: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    price_on_request: Mapped[bool]=mapped_column(Boolean, default=False)
     stock: Mapped[int]=mapped_column(Integer, default=0)
     warranty: Mapped[str]=mapped_column(String(80), default='')
     description: Mapped[str]=mapped_column(Text, default='')
