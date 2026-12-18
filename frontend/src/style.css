@@ -3753,3 +3753,88 @@ select.global-searchable-native{cursor:pointer}
 .marketplace-storefront .marketplace-browse-tools{align-items:center}
 @media(max-width:1100px){.marketplace-directory-tools{grid-template-columns:repeat(3,minmax(0,1fr))}.marketplace-directory-search{grid-column:1/-1}.marketplace-directory-reset{grid-column:1/-1}}
 @media(max-width:620px){.marketplace-directory-topbar{align-items:stretch;flex-direction:column}.marketplace-directory-topbar>span{display:none}.marketplace-directory-tools{grid-template-columns:1fr}.marketplace-directory-search,.marketplace-directory-reset{grid-column:auto}.marketplace-back-button{width:100%}}
+
+/* Header spacing: give the desktop brand and navigation more room, and
+   switch to the compact menu before the full navigation can collide. */
+@media (min-width: 1181px) {
+  .header > .nav {
+    width: calc(100% - 48px);
+    max-width: 1680px;
+    margin-inline: auto;
+    gap: 18px;
+  }
+  .header .nav > .brand {
+    flex: 0 0 184px;
+    width: 184px;
+    min-width: 184px;
+  }
+  .header .nav nav {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+    gap: 3px;
+  }
+  .header .nav nav a {
+    padding-inline: 8px;
+    font-size: 13.5px;
+  }
+  .header .nav-actions {
+    flex: 0 0 auto;
+    gap: 8px;
+  }
+}
+@media (max-width: 1180px) {
+  .header .nav {
+    gap: 12px;
+  }
+  .header .nav nav {
+    display: none;
+    position: absolute;
+    top: 70px;
+    right: 12px;
+    left: 12px;
+    z-index: 60;
+    padding: 10px;
+    border: 1px solid #DDD9D0;
+    border-radius: 15px;
+    background: #FAF9F6;
+    box-shadow: 0 14px 32px rgba(40,54,59,.12);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+  }
+  .header .nav nav.open {
+    display: flex;
+  }
+  .header .nav nav a {
+    justify-content: flex-start;
+    padding: 11px 13px;
+    font-size: 14px;
+  }
+  .header .nav .hamb {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border: 1px solid #DDD9D0;
+    border-radius: 12px;
+    background: #FAF9F6;
+    color: #293E44;
+  }
+}
+
+
+/* Car-shaped SVG accents for the two homepage shopping actions. */
+.home-shopping-ctas .home-cta-car{display:block;width:74px;height:42px;flex:0 0 74px;overflow:visible;color:currentColor;transition:transform .2s ease}
+.home-shopping-ctas .home-store-cta,.home-shopping-ctas .home-marketplace-browse-cta{min-height:66px;gap:12px}
+.home-shopping-ctas .home-store-cta .home-cta-car{width:78px;flex-basis:78px}
+.home-shopping-ctas .home-marketplace-browse-cta .home-cta-car{width:78px;flex-basis:78px}
+.home-shopping-ctas .home-store-cta:hover .home-cta-car,.home-shopping-ctas .home-marketplace-browse-cta:hover .home-cta-car{transform:translateX(-3px)}
+.home-shopping-ctas .home-store-cta span{font:inherit;white-space:nowrap}
+@media(max-width:560px){
+ .home-shopping-ctas{display:grid;grid-template-columns:1fr;gap:10px}
+ .home-shopping-ctas .home-store-cta,.home-shopping-ctas .home-marketplace-browse-cta{width:100%;min-width:0;justify-content:space-between;padding:11px 13px}
+ .home-shopping-ctas .home-cta-car{width:66px;flex-basis:66px;height:38px}
+ .home-shopping-ctas .home-store-cta span{font-size:13px}
+ .home-shopping-ctas .home-marketplace-browse-cta b{font-size:13px}
+}
