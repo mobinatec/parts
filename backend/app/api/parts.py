@@ -6,6 +6,7 @@ from .pricing import resolve_part_pricing
 from ..db import get_db
 from ..models import Part, PartImageRequest, PartImageShare, Supplier
 from ..schemas import PartOut
+from ..cart import cart_available
 from ..core.rate_limit import check_limit
 from ..core.deps import current_user, require_roles
 from pathlib import Path
@@ -28,7 +29,7 @@ async def list_parts(request:Request,q:str='',category:str='',db:AsyncSession=De
         mode=pricing["price_mode"]
         price=pricing["price"] if pricing["policy_applied"] else (inventory[x.id][1] if x.id in inventory else pricing["price"])
         if mode in {"CALL","UNANNOUNCED"}: price=0
-        result.append(PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,price_on_request=mode=="CALL",price_mode=mode,compare_at_price=pricing["compare_at_price"],pricing_group=pricing["pricing_group"],wholesale_price=float(x.wholesale_price) if x.wholesale_price is not None else None,wholesale_min_qty=x.wholesale_min_qty,sales_mode=x.sales_mode,cart_enabled=bool(x.cart_enabled),cart_disabled_reason=x.cart_disabled_reason or "",custom_attributes=x.custom_attributes,stock=inventory[x.id][0] if x.id in inventory else int(x.stock or 0),warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs))
+        result.append(PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,price_on_request=mode=="CALL",price_mode=mode,compare_at_price=pricing["compare_at_price"],pricing_group=pricing["pricing_group"],wholesale_price=float(x.wholesale_price) if x.wholesale_price is not None else None,wholesale_min_qty=x.wholesale_min_qty,sales_mode=x.sales_mode,cart_enabled=cart_available(x),cart_disabled_reason=x.cart_disabled_reason or "",custom_attributes=x.custom_attributes,stock=inventory[x.id][0] if x.id in inventory else int(x.stock or 0),warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs))
     return result
 
 @router.get('/{part_id}',response_model=PartOut)
@@ -41,7 +42,7 @@ async def get_part(part_id:int,db:AsyncSession=Depends(get_db)):
     mode=pricing["price_mode"]
     price=pricing["price"] if pricing["policy_applied"] else (float(inventory[1] or 0) if inventory[1] else float(x.price or 0))
     if mode in {"CALL","UNANNOUNCED"}: price=0
-    return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,price_on_request=mode=="CALL",price_mode=mode,compare_at_price=pricing["compare_at_price"],pricing_group=pricing["pricing_group"],sales_mode=x.sales_mode,cart_enabled=bool(x.cart_enabled),cart_disabled_reason=x.cart_disabled_reason or "",wholesale_price=float(x.wholesale_price) if x.wholesale_price is not None else None,wholesale_min_qty=x.wholesale_min_qty,stock=stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs)
+    return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,price_on_request=mode=="CALL",price_mode=mode,compare_at_price=pricing["compare_at_price"],pricing_group=pricing["pricing_group"],sales_mode=x.sales_mode,cart_enabled=cart_available(x),cart_disabled_reason=x.cart_disabled_reason or "",wholesale_price=float(x.wholesale_price) if x.wholesale_price is not None else None,wholesale_min_qty=x.wholesale_min_qty,stock=stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs)
 
 
 @router.post('/image-identify')
