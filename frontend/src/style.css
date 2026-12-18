@@ -3318,3 +3318,6 @@ select.global-searchable-native{cursor:pointer}
 /* Keep admin edit forms visible below the sticky site header after selecting a product. */
 .admin-content-manager .admin-edit-form{scroll-margin-top:104px}
 .admin-content-manager .admin-row-actions .table-action{white-space:nowrap}
+
+.admin-edit-form label.price-on-request-toggle{flex-direction:row;align-items:center;gap:10px}
+.admin-edit-form label.price-on-request-toggle input{width:auto;margin:0}
