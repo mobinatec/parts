@@ -54,7 +54,7 @@ async def test_sms(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     phone=str(payload.get('phone') or '').strip()
     if not phone: raise HTTPException(422,'شماره موبایل مقصد را وارد کنید')
     try:
-        await send_sms(db,phone,'پیام آزمایشی سامانه استاتور؛ اتصال سرویس پیامکی با موفقیت برقرار شد.')
+        await send_sms(db,phone,'پیام بررسی اتصال سامانه استاتور؛ اتصال سرویس پیامکی با موفقیت برقرار شد.')
     except Exception as exc:
-        raise HTTPException(502,str(exc) or 'ارسال پیامک آزمایشی ناموفق بود')
+        raise HTTPException(502,str(exc) or 'ارسال پیامک بررسی اتصال ناموفق بود')
     return {'sent':True}
