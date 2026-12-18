@@ -107,7 +107,7 @@ async def update_seller_store_profile(data:dict,user=Depends(current_user),db:As
   logo=str(data.get("logo_url") or "")
   if logo and not (logo.startswith("data:image/png;base64,") or logo.startswith("data:image/jpeg;base64,") or logo.startswith("data:image/webp;base64,") or logo.startswith("https://")):
    raise HTTPException(422,"فرمت تصویر فروشگاه معتبر نیست")
-  if len(logo)>2800000: raise HTTPException(413,"حجم تصویر فروشگاه باید کمتر از ۲ مگابایت باشد")
+  if len(logo)>2900000: raise HTTPException(413,"حجم تصویر فروشگاه باید کمتر از ۲ مگابایت باشد")
   store.logo_url=logo
  await db.commit();await db.refresh(store)
  return {"success":True,"store":store_out(store)}
