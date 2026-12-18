@@ -110,8 +110,11 @@ async def set_part_relations(part_id:int,payload:dict,user=admin,db:AsyncSession
         found=(await db.scalars(select(Vehicle.id).where(Vehicle.id.in_(ids),Vehicle.is_active.is_(True)))).all() if ids else []
         if set(ids)!=set(found): raise HTTPException(422,'یک یا چند خودرو معتبر نیست')
         old=(await db.scalars(select(VehiclePartFitment).where(VehiclePartFitment.part_id==part_id))).all()
-        for row in old: await db.delete(row)
-        for vehicle_id in ids: db.add(VehiclePartFitment(vehicle_id=vehicle_id,part_id=part_id,note='ثبت‌شده از فرم محصول',verified=bool(payload.get('fitment_verified',False))))
+        existing={row.vehicle_id:row for row in old}
+        for vehicle_id,row_fitment in existing.items():
+            if vehicle_id not in ids: await db.delete(row_fitment)
+        for vehicle_id in ids:
+            if vehicle_id not in existing: db.add(VehiclePartFitment(vehicle_id=vehicle_id,part_id=part_id,note='ثبت‌شده از فرم محصول',verified=bool(payload.get('fitment_verified',False))))
     if 'group_ids' in payload:
         ids=list(dict.fromkeys(int(x) for x in payload.get('group_ids') or []))
         found=(await db.scalars(select(ProductGroup.id).where(ProductGroup.id.in_(ids),ProductGroup.is_active.is_(True)))).all() if ids else []
