@@ -2,7 +2,7 @@ import json
 import re
 from datetime import datetime, timedelta
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
@@ -45,7 +45,7 @@ async def get_plans(db:AsyncSession=Depends(get_db)):
  return await settings(db)
 
 @router.post("/register-store")
-async def register_store(data:dict,request,db:AsyncSession=Depends(get_db)):
+async def register_store(data:dict,request:Request,db:AsyncSession=Depends(get_db)):
  await check_limit(request,"register-store",5,60)
  phone=str(data.get("phone") or "").strip()
  password=str(data.get("password") or "")
