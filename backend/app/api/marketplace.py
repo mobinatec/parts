@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, Part, User, Order
+from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, Part, User, Order, OrderItem
 from ..core.deps import current_user, require_roles
 
 router=APIRouter(prefix="/marketplace",tags=["Marketplace"])
@@ -89,6 +89,13 @@ async def seller_offers(user=Depends(current_user),db:AsyncSession=Depends(get_d
  if not store: raise HTTPException(404,"فروشگاه شما ثبت نشده است")
  rows=(await db.execute(select(MarketplaceOffer,Part).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceOffer.store_id==store.id).order_by(MarketplaceOffer.id.desc()))).all()
  return [{"id":o.id,"part_id":p.id,"name":p.name,"oem":p.oem,"price":float(o.price or 0),"stock":o.stock,"warranty":o.warranty,"delivery_days":o.delivery_days,"is_active":o.is_active} for o,p in rows]
+
+@router.get("/seller/orders")
+async def seller_orders(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id))
+ if not store: raise HTTPException(404,"فروشگاه شما ثبت نشده است")
+ rows=(await db.execute(select(OrderItem,Order).join(Order,Order.id==OrderItem.order_id).where(OrderItem.seller_store_id==store.id).order_by(Order.id.desc()).limit(300))).all()
+ return [{"order_id":o.id,"created_at":o.created_at.isoformat() if o.created_at else None,"order_status":o.status,"payment_status":o.payment_status,"product_name":i.product_name,"product_oem":i.product_oem,"quantity":i.quantity,"unit_price":float(i.unit_price or 0),"gross":float((i.unit_price or 0)*i.quantity),"commission":float(i.platform_commission or 0),"seller_net":float(i.seller_net or 0),"shipping_city":o.shipping_city,"tracking_code":o.tracking_code} for i,o in rows]
 
 @router.post("/seller/offers")
 async def upsert_offer(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
