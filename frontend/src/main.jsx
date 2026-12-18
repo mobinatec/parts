@@ -1163,6 +1163,7 @@ function CollectionModal({data,close,openPart}){if(!data)return null;return <Mod
   const wholesaleMin=Math.max(1,Number(part.wholesale_min_qty)||1);
   const wholesaleActive=part.wholesale_price!=null&&(part.sales_mode==='WHOLESALE_ONLY'||(part.sales_mode==='BOTH'&&purchaseQty>=wholesaleMin));
   const unitPrice=wholesaleActive?Number(part.wholesale_price):Number(part.price);
+  const customAttributes=(()=>{try{const value=JSON.parse(part.custom_attributes||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?Object.entries(value):[]}catch{return[]}})();
   return <Modal close={close}><div className="part-modal">
     <div className="product-image big" role="img" aria-label={part.name} style={{backgroundImage:`url(${part.image_url||partImage(part.category)})`,backgroundSize:"contain",backgroundPosition:"center",backgroundRepeat:"no-repeat"}}/>
     <div><span className="eyebrow">PART DETAIL</span>
@@ -1177,7 +1178,7 @@ function CollectionModal({data,close,openPart}){if(!data)return null;return <Mod
           <span>کد فنی / OEM<b>{part.oem||'ثبت نشده'}</b></span>
           <span>وضعیت اصالت<b>{part.authenticity_status==='VERIFIED_GENUINE'?'اصل و تأییدشده':part.authenticity_status==='AFTERMARKET'?'افترمارکت':part.authenticity_status==='REFURBISHED'?'بازسازی‌شده':part.authenticity_status==='COUNTERFEIT_SUSPECTED'?'مشکوک به تقلب':'تأیید نشده'}</b></span>
         </div>
-        <div className="part-identity-specs"><b>مشخصات فنی</b><p>{part.technical_specs||'مشخصات فنی تکمیلی هنوز ثبت نشده است.'}</p></div>
+        <div className="part-identity-specs"><b>مشخصات فنی</b><p>{part.technical_specs||'مشخصات فنی تکمیلی هنوز ثبت نشده است.'}</p></div>{customAttributes.length>0&&<div className="part-identity-specs"><b>ویژگی‌های محصول</b><div className="part-custom-attributes">{customAttributes.map(([key,value])=><span key={key}>{key}<b>{String(value)}</b></span>)}</div></div>}
         <div className="part-identity-suppliers"><b>اطلاعات تأمین‌کننده</b>{offersLoading?<p>در حال دریافت اطلاعات...</p>:offers.length?offers.map(o=><div key={o.id}><span>{o.supplier_name}<small>{o.city} · {o.verified?'تأمین‌کننده احراز‌شده':'احرازنشده'} · {o.condition==='NEW'?'نو':o.condition==='USED'?'کارکرده':'بازسازی‌شده'}</small></span><span>کد داخلی: {o.sku||'ثبت نشده'}<small>موجودی: {o.stock} · تحویل: {o.delivery_days} روز</small></span></div>):<p>هنوز اطلاعات تأمین‌کننده‌ای برای این قطعه ثبت نشده است.</p>}</div>
         <small className="part-identity-note">وضعیت اصالت فقط در صورت وجود مستندات و تأیید معتبر قابل اتکاست؛ اطلاعات ثبت‌نشده به‌معنای تأیید اصالت نیست.</small>
       </section>
