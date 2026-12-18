@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, Request, UploadFile, File, Form, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, func
-from ..models import SupplierInventory
+from ..models import SupplierInventory, PricingPolicy
+from .pricing import resolve_part_pricing
 from ..db import get_db
 from ..models import Part, PartImageRequest, PartImageShare, Supplier
 from ..schemas import PartOut
@@ -20,15 +21,27 @@ async def list_parts(request:Request,q:str='',category:str='',db:AsyncSession=De
     ids=[x.id for x in rows]
     inventory_rows=(await db.execute(select(SupplierInventory.part_id,func.max(SupplierInventory.stock),func.min(SupplierInventory.unit_price)).where(SupplierInventory.part_id.in_(ids),SupplierInventory.stock>0,SupplierInventory.unit_price>0).group_by(SupplierInventory.part_id))).all() if ids else []
     inventory={int(pid):(int(stock or 0),float(price or 0)) for pid,stock,price in inventory_rows}
-    return [PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=inventory[x.id][1] if x.id in inventory else float(x.price or 0),price_on_request=bool(x.price_on_request),stock=inventory[x.id][0] if x.id in inventory else int(x.stock or 0),warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs) for x in rows]
+    active_policies=(await db.scalars(select(PricingPolicy).where(PricingPolicy.is_active.is_(True)))).all()
+    result=[]
+    for x in rows:
+        pricing=await resolve_part_pricing(db,x,active_policies)
+        mode=pricing["price_mode"]
+        price=pricing["price"] if pricing["policy_applied"] else (inventory[x.id][1] if x.id in inventory else pricing["price"])
+        if mode in {"CALL","UNANNOUNCED"}: price=0
+        result.append(PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,price_on_request=mode=="CALL",price_mode=mode,compare_at_price=pricing["compare_at_price"],pricing_group=pricing["pricing_group"],stock=inventory[x.id][0] if x.id in inventory else int(x.stock or 0),warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs))
+    return result
+
 @router.get('/{part_id}',response_model=PartOut)
 async def get_part(part_id:int,db:AsyncSession=Depends(get_db)):
     x=await db.get(Part,part_id)
     if not x or not x.active: from fastapi import HTTPException; raise HTTPException(404,'قطعه پیدا نشد')
     inventory=(await db.execute(select(func.sum(SupplierInventory.stock),func.min(SupplierInventory.unit_price)).where(SupplierInventory.part_id==x.id,SupplierInventory.stock>0,SupplierInventory.unit_price>0))).one()
     stock=int(inventory[0] or 0) if inventory[0] else int(x.stock or 0)
-    price=float(inventory[1] or 0) if inventory[1] else float(x.price or 0)
-    return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,price_on_request=bool(x.price_on_request),stock=stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs)
+    pricing=await resolve_part_pricing(db,x)
+    mode=pricing["price_mode"]
+    price=pricing["price"] if pricing["policy_applied"] else (float(inventory[1] or 0) if inventory[1] else float(x.price or 0))
+    if mode in {"CALL","UNANNOUNCED"}: price=0
+    return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,price_on_request=mode=="CALL",price_mode=mode,compare_at_price=pricing["compare_at_price"],pricing_group=pricing["pricing_group"],stock=stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs)
 
 
 @router.post('/image-identify')

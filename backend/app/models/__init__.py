@@ -53,6 +53,9 @@ class Part(Base):
     brand: Mapped[str]=mapped_column(String(100), default='')
     price: Mapped[float]=mapped_column(Numeric(14,2), default=0)
     price_on_request: Mapped[bool]=mapped_column(Boolean, default=False)
+    price_mode: Mapped[str]=mapped_column(String(24), default='FIXED')
+    compare_at_price: Mapped[float|None]=mapped_column(Numeric(14,2), nullable=True)
+    pricing_group: Mapped[str]=mapped_column(String(120), default='', index=True)
     stock: Mapped[int]=mapped_column(Integer, default=0)
     warranty: Mapped[str]=mapped_column(String(80), default='')
     description: Mapped[str]=mapped_column(Text, default='')
@@ -63,6 +66,22 @@ class Part(Base):
     manufacturer_country: Mapped[str]=mapped_column(String(80), default='')
     authenticity_status: Mapped[str]=mapped_column(String(40), default='UNKNOWN')
     technical_specs: Mapped[str]=mapped_column(Text, default='')
+
+
+class PricingPolicy(Base):
+    __tablename__='pricing_policies'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    scope_type: Mapped[str]=mapped_column(String(24), index=True)
+    scope_value: Mapped[str]=mapped_column(String(180), default='')
+    price_mode: Mapped[str]=mapped_column(String(24), default='FIXED')
+    price: Mapped[float|None]=mapped_column(Numeric(14,2), nullable=True)
+    discount_type: Mapped[str]=mapped_column(String(16), default='PERCENT')
+    discount_value: Mapped[float|None]=mapped_column(Numeric(14,2), nullable=True)
+    is_active: Mapped[bool]=mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    __table_args__=(UniqueConstraint('scope_type','scope_value',name='uq_pricing_policy_scope'),)
+
 
 class Supplier(Base):
     __tablename__='suppliers'
