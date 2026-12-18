@@ -5,6 +5,9 @@ import './style.css';
 import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager,CatalogCommerceAdmin} from './StoreManagement.jsx';
 const API='/api/v1';
 const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان';
+const cartIsDisabled=part=>part?.cart_enabled===false&&!!String(part.cart_disabled_reason||'').trim();
+const hasCartPrice=part=>Number(part?.price)>0||Number(part?.wholesale_price)>0;
+const cartMinimumQuantity=part=>(part?.sales_mode==='WHOLESALE_ONLY'||(Number(part?.price)<=0&&Number(part?.wholesale_price)>0))?Math.max(1,Number(part?.wholesale_min_qty)||1):1;
 const partsFallback=[];
 const suppliersFallback=[];
 async function api(path,opts={}){const token=localStorage.getItem('access_token');const isForm=typeof FormData!=='undefined'&&opts.body instanceof FormData;const headers={...(isForm?{}:{'Content-Type':'application/json'}),...(opts.headers||{})};if(token)headers.Authorization=`Bearer ${token}`;let r=await fetch(API+path,{...opts,headers});if(!r.ok){let e='خطای سرور';try{const j=await r.json();e=j.detail||e}catch{}throw new Error(e)}return r.status===204?null:r.json()}
@@ -163,9 +166,6 @@ const cats=['همه',...categories.map(x=>x.name)];const brandNames=['همه',..
 const go=p=>{if(typeof window!=='undefined'){const hash='#/'+p; if(window.location.hash!==hash)window.location.hash=hash; else setPage(p)}else setPage(p);setMobile(false);window.scrollTo({top:0,behavior:'smooth'});if(p==='dashboard'&&user)api('/users/dashboard').then(setDashboard).catch(()=>{})};
 const logout=async()=>{try{await api('/auth/logout',{method:'POST'})}catch{}localStorage.removeItem('access_token');localStorage.removeItem('refresh_token');setUser(null);setDashboard(null);setPage('home');setToast('با موفقیت خارج شدید')};
 const authSuccess=u=>{setUser(u);setModal(null);setToast('ورود با موفقیت انجام شد');const target=u.role==='CUSTOMER'?'dashboard':u.role.includes('SUPPLIER')?'supplier:overview':u.role==='STAFF'?'staff:overview':'admin:overview';go(target)};
-const cartIsDisabled=part=>part?.cart_enabled===false&&!!String(part.cart_disabled_reason||'').trim();
-const hasCartPrice=part=>Number(part?.price)>0||Number(part?.wholesale_price)>0;
-const cartMinimumQuantity=part=>(part?.sales_mode==='WHOLESALE_ONLY'||(Number(part?.price)<=0&&Number(part?.wholesale_price)>0))?Math.max(1,Number(part?.wholesale_min_qty)||1):1;
 const addToCart=(part,requestedQuantity=1)=>{if(!part?.id||String(part.oem||'').startsWith('DEMO-'))return;if(cartIsDisabled(part)){setToast(part.cart_disabled_reason||'خرید آنلاین این محصول فعلاً غیرفعال است');return;}if(part.price_mode==='CALL'||part.price_on_request){setToast('برای دریافت قیمت این قطعه، درخواست استعلام ثبت کنید');return}if(!hasCartPrice(part)){setToast('قیمت این کالا هنوز اعلام نشده است');return}const stock=Math.max(0,Number(part.stock)||0);const minimumOrder=cartMinimumQuantity(part);const amount=Math.max(minimumOrder,Math.floor(Number(requestedQuantity)||1));const current=cart.find(x=>x.id===part.id)?.quantity||0;const next=current+amount;setCart(rows=>{const found=rows.find(x=>x.id===part.id);if(found)return rows.map(x=>x.id===part.id?{...x,quantity:next}:x);return [...rows,{id:part.id,name:part.name,oem:part.oem,price:Number(part.price)||0,wholesale_price:part.wholesale_price==null?null:Number(part.wholesale_price),wholesale_min_qty:Number(part.wholesale_min_qty)||1,sales_mode:part.sales_mode||'BOTH',stock,image_url:part.image_url||'',quantity:next}]});setToast(amount.toLocaleString('fa-IR')+' عدد به سبد خرید اضافه شد')};const toggleFav=id=>setFavorites(x=>x.includes(id)?x.filter(v=>v!==id):[...x,id]);
 const toggleCompare=id=>setCompare(x=>x.includes(id)?x.filter(v=>v!==id):x.length>=3?(setToast('حداکثر ۳ قطعه قابل مقایسه است'),x):[...x,id]);
 const sendNewMessage=(recipient,subject='گفتگوی جدید')=>{if(!user){setToast('برای ارسال پیام وارد حساب شوید');setModal('auth');return}setActive({recipient_user_id:recipient,subject});setModal('message')};
