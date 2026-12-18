@@ -194,7 +194,7 @@ return <div className={'app'+(page.startsWith('product/')?' product-detail-route
 {page==='vin'&&<VinLookupPage user={user} onAuth={()=>setModal('auth')}/>}
 {page==='returns'&&<ReturnsPage user={user} onAuth={()=>setModal('auth')}/>}
 {page==='warranty'&&<WarrantyVerifyPage/>}
-{page.startsWith('admin:shopkeepers:')&&<RoleGuard user={user} roles={['ADMIN','SUPER_ADMIN']}><ShopkeeperManagementWorkspace go={go} page={page}/></RoleGuard>}
+{page.startsWith('admin:shopkeepers:')&&<RoleGuard user={user} roles={['ADMIN','SUPER_ADMIN']}><ShopkeeperManagementWorkspace go={go} page={page}/></RoleGuard>}{page.startsWith('admin:store:')&&<RoleGuard user={user} roles={['ADMIN','SUPER_ADMIN']}><StoreManagementWorkspace go={go} page={page}/></RoleGuard>}
 {page.startsWith('admin:')&&!page.startsWith('admin:shopkeepers:')&&<RoleGuard user={user} roles={['ADMIN','SUPER_ADMIN']}><RolePanel role={user?.role} go={go} page={page}/></RoleGuard>}
 {page.startsWith('supplier:')&&<RoleGuard user={user} roles={['SUPPLIER','SUPPLIER_ADMIN']}><RolePanel role={user?.role} go={go} page={page}/></RoleGuard>}{page.startsWith('shopkeeper:')&&<RoleGuard user={user} roles={['SHOPKEEPER']}><RolePanel role='SHOPKEEPER' go={go} page={page}/></RoleGuard>}
 {page.startsWith('staff:')&&<RoleGuard user={user} roles={['STAFF']}><RolePanel role='STAFF' go={go} page={page}/></RoleGuard>}
@@ -849,16 +849,20 @@ function WarrantyVerifyPage(){
 function Dashboard({texts={},user,data,go,setModal,unread,nUnread}){if(!user)return <Empty title="ورود لازم است" text="برای مشاهده پنل کاربری وارد حساب شوید."/>;const m=roleMeta[user.role]||roleMeta.CUSTOMER;return <main className="container page dashboard"><div className="dash-hero"><div className="profile"><div className={'profile-avatar '+m.color}><m.icon size={30}/></div><div><span className="eyebrow">{texts['dashboard.header.eyebrow']||'MY WORKSPACE'}</span><h1>{texts['dashboard.header.title']||'سلام، '+user.full_name}</h1><p>{texts['dashboard.header.description']||m.label+' • '+user.phone}</p></div></div><button className="primary" onClick={()=>go('messages')}><I.MessageCircle/> صندوق پیام {unread>0&&<b>{unread}</b>}</button></div><div className="kpi-grid"><Kpi icon={I.FileSearch} title="استعلام‌ها" value={data?.rfqs??'—'}/><Kpi icon={I.ShoppingBag} title="سفارش‌ها" value={data?.orders??'—'}/><Kpi icon={I.Heart} title="علاقه‌مندی" value={data?.favorites??'—'}/><Kpi icon={I.Bell} title="اعلان جدید" value={nUnread}/></div><div className="dash-grid"><div className="dash-card"><div className="dash-card-head"><h3>{texts['dashboard.overview.quick_title']||'دسترسی سریع'}</h3><I.Zap/></div><div className="quick-grid"><Quick icon={I.Search} t="جستجوی قطعه" onClick={()=>go('catalog')}/><Quick icon={I.FilePlus2} t="ثبت استعلام" onClick={()=>go('rfqs')}/><Quick icon={I.MessageCircle} t="پیام‌های من" onClick={()=>go('messages')}/><Quick icon={I.ShoppingBag} t="سفارش‌ها" onClick={()=>go('orders')}/><Quick icon={I.CarFront} t="خودروهای من" onClick={()=>go('garage')}/><Quick icon={I.ScanSearch} t="شناسایی با VIN" onClick={()=>go('vin')}/><Quick icon={I.RefreshCw} t="درخواست مرجوعی" onClick={()=>go('returns')}/><Quick icon={I.BadgeCheck} t="بررسی ضمانت" onClick={()=>go('warranty')}/><Quick icon={I.Wrench} t="پنل تعمیرگاه" onClick={()=>go('workshop')}/></div></div><div className="dash-card"><div className="dash-card-head"><h3>{texts['dashboard.overview.security_title']||'امنیت حساب'}</h3><I.ShieldCheck/></div><div className="security-list"><span><I.CheckCircle2/> رمز عبور فعال</span><span><I.CheckCircle2/> نشست امن</span><span><I.MessageSquareLock/> هشدار پیام و اعلان فعال</span></div></div></div></main>}
 function Kpi({icon:Icon,title,value}){return <div className="kpi"><span><Icon/></span><div><small>{title}</small><b>{value}</b></div></div>};function Quick({icon:Icon,t,onClick,href}){return href?<a href={href}><span><Icon/></span><b>{t}</b><I.ArrowLeft/></a>:<button onClick={onClick}><span><Icon/></span><b>{t}</b><I.ArrowLeft/></button>}
 function ShopkeeperManagementWorkspace({go,page}){return <RolePanel role="ADMIN" go={go} page={page} shopkeeperWorkspace/>}
-function RolePanel({role,go,page,shopkeeperWorkspace=false}){
+function StoreManagementWorkspace({go,page}){return <RolePanel role="ADMIN" go={go} page={page} storeWorkspace/>}
+function RolePanel({role,go,page,shopkeeperWorkspace=false,storeWorkspace=false}){
  const m=roleMeta[role]||roleMeta.ADMIN;
  const isShopkeeper=role==='SHOPKEEPER';
  const isSup=role==='SUPPLIER'||role==='SUPPLIER_ADMIN';
  const isStaff=role==='STAFF';
  const prefix=isShopkeeper?'shopkeeper':isSup?'supplier':isStaff?'staff':'admin';
  const isShopkeeperAdminArea=prefix==='admin'&&(shopkeeperWorkspace||page.startsWith('admin:shopkeepers:'));
- const active=isShopkeeperAdminArea?(page.split(':')[2]||'overview'):(page.split(':')[1]||'overview');
+ const isStoreAdminArea=prefix==='admin'&&(storeWorkspace||page.startsWith('admin:store:'));
+ const active=(isShopkeeperAdminArea||isStoreAdminArea)?(page.split(':')[2]||'overview'):(page.split(':')[1]||'overview');
  const items=isShopkeeperAdminArea?[
-  ['داشبورد چندفروشندگی',I.LayoutDashboard,'marketplace_overview'],['فهرست مغازه‌دارها',I.Users,'users'],['فروشگاه‌های مغازه‌داران',I.Store,'stores'],['محصولات فروشگاه‌ها',I.Package,'products'],['طرح‌ها و کارمزد',I.Percent,'plans'],['دفترکل مالی چندفروشندگی',I.BookOpen,'marketplace_ledger'],['تسویه‌های مغازه‌داران',I.Banknote,'payouts'],['کاتالوگ محصولات فروشگاه',I.Package,'catalog'],['مدیریت فروشگاه',I.Store,'store_overview'],['قیمت‌گذاری محصولات',I.DollarSign,'store_pricing'],['سفارش‌ها و ارسال فروشگاه',I.ClipboardList,'store_orders'],['تراکنش‌ها و امور مالی فروشگاه',I.Wallet,'store_payments'],['کدهای تخفیف فروشگاه',I.TicketPercent,'store_coupons'],['گروه‌بندی محصولات',I.Folders,'store_groups'],['فروش عمده و خرده',I.Package,'store_wholesale'],['تبلیغات و آفرهای فروشگاه',I.Megaphone,'store_ads']
+  ['داشبورد چندفروشندگی',I.LayoutDashboard,'marketplace_overview'],['فهرست مغازه‌دارها',I.Users,'users'],['فروشگاه‌های مغازه‌داران',I.Store,'stores'],['محصولات فروشگاه‌ها',I.Package,'products'],['طرح‌ها و کارمزد',I.Percent,'plans'],['دفترکل مالی چندفروشندگی',I.BookOpen,'marketplace_ledger'],['تسویه‌های مغازه‌داران',I.Banknote,'payouts']
+ ]:isStoreAdminArea?[
+  ['داشبورد فروشگاه استاتور',I.LayoutDashboard,'overview'],['مدیریت فروشگاه',I.Store,'store_overview'],['کاتالوگ محصولات',I.Package,'catalog'],['قیمت‌گذاری محصولات',I.DollarSign,'store_pricing'],['سفارش‌ها و ارسال',I.ClipboardList,'store_orders'],['تراکنش‌ها و امور مالی',I.Wallet,'store_payments'],['کدهای تخفیف',I.TicketPercent,'store_coupons'],['گروه‌بندی محصولات',I.Folders,'store_groups'],['فروش عمده و خرده',I.Package,'store_wholesale'],['تبلیغات و آفرها',I.Megaphone,'store_ads']
  ]:isShopkeeper?[
   ['داشبورد مغازه‌دار',I.LayoutDashboard,'overview'],['مدیریت فروشگاه و محصولات',I.Store,'marketplace']
  ]:isSup?[
@@ -866,7 +870,7 @@ function RolePanel({role,go,page,shopkeeperWorkspace=false}){
  ]:isStaff?[
   ['داشبورد عملیات',I.LayoutDashboard,'overview'],['CRM و تیکتینگ',I.Headset,'tickets'],['RFQ و استعلام‌ها',I.FileSearch,'rfqs'],['سفارش‌ها',I.ShoppingBag,'orders'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications']
  ]:[
-  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['مدیریت مغازه‌دارها',I.Store,'shopkeepers'],['هوشمندی بازار و پایش قیمت',I.BarChart3,'market'],['CRM و تیکتینگ',I.Headset,'tickets'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['درگاه‌ها و پیامک (پلاگین‌ها)',I.Plug,'plugins'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['سازگاری قطعات',I.Wrench,'fitments'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['درخواست شناسایی با عکس',I.ScanSearch,'image_requests'],['درخواست VIN',I.CarFront,'vin_requests'],['تعمیرگاه‌ها',I.Wrench,'workshops'],['RFQ و Quote',I.FileSearch,'rfqs'],['مرجوعی‌ها',I.RefreshCcw,'returns'],['نقشه انفجاری قطعات',I.Layers,'diagrams'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
+  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['مدیریت مغازه‌دارها',I.Store,'shopkeepers'],['مدیریت فروشگاه استاتور',I.ShoppingBag,'store'],['هوشمندی بازار و پایش قیمت',I.BarChart3,'market'],['CRM و تیکتینگ',I.Headset,'tickets'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['درگاه‌ها و پیامک (پلاگین‌ها)',I.Plug,'plugins'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['سازگاری قطعات',I.Wrench,'fitments'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['درخواست شناسایی با عکس',I.ScanSearch,'image_requests'],['درخواست VIN',I.CarFront,'vin_requests'],['تعمیرگاه‌ها',I.Wrench,'workshops'],['RFQ و Quote',I.FileSearch,'rfqs'],['مرجوعی‌ها',I.RefreshCcw,'returns'],['نقشه انفجاری قطعات',I.Layers,'diagrams'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
  ];
  const [stats,setStats]=useState(null),[data,setData]=useState([]),[supplierUsers,setSupplierUsers]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(null),[saving,setSaving]=useState(false),[editError,setEditError]=useState(''),[passwordReset,setPasswordReset]=useState(''),[fitmentVehicles,setFitmentVehicles]=useState([]),[fitmentParts,setFitmentParts]=useState([]),[fitmentForm,setFitmentForm]=useState({vehicle_id:'',part_id:'',note:'',verified:true}),[fitmentSaving,setFitmentSaving]=useState(false),[fitmentError,setFitmentError]=useState('');
  useEffect(()=>{
@@ -907,7 +911,7 @@ function RolePanel({role,go,page,shopkeeperWorkspace=false}){
  },[active,prefix]);
  const counts=stats||{};
  const cards=isSup?[['RFQ فعال',counts.rfqs??'—',I.FileSearch],['سفارش فعال',counts.orders??'—',I.ShoppingBag],['پیام','صندوق',I.MessageCircle],['اعلان','مرکز',I.Bell]]:isStaff?[['RFQ فعال',counts.rfqs??'—',I.FileSearch],['سفارش فعال',counts.orders??'—',I.ShoppingBag],['پیام','صندوق',I.MessageCircle],['اعلان','مرکز',I.Bell]]:[['کاربران',counts.users??'—',I.Users],['تأمین‌کنندگان',counts.suppliers??'—',I.Store],['RFQ',counts.rfqs??'—',I.FileSearch],['سفارش',counts.orders??'—',I.ShoppingBag]];
- const routeFor=target=>target==='messages'?'messages':target==='notifications'?'notifications':(prefix==='admin'&&target==='shopkeepers')?'admin:shopkeepers:users':isShopkeeperAdminArea?'admin:shopkeepers:'+target:prefix+':'+target;
+ const routeFor=target=>target==='messages'?'messages':target==='notifications'?'notifications':(prefix==='admin'&&target==='shopkeepers')?'admin:shopkeepers:users':(prefix==='admin'&&target==='store')?'admin:store:overview':isShopkeeperAdminArea?'admin:shopkeepers:'+target:isStoreAdminArea?'admin:store:'+target:prefix+':'+target;
  const title=items.find(x=>x[2]===active)?.[0]||({store_overview:'مدیریت فروشگاه',store_pricing:'قیمت‌گذاری محصولات',store_orders:'سفارش‌ها و ارسال فروشگاه',store_payments:'تراکنش‌ها و امور مالی',store_coupons:'کدهای تخفیف',store_groups:'گروه‌بندی محصولات',store_wholesale:'فروش عمده و خرده',store_ads:'مرکز تبلیغات و آفرها',marketplace_overview:'بازار چندفروشندگی · داشبورد',marketplace_stores:'بازار چندفروشندگی · مدیریت فروشگاه‌ها',marketplace_products:'بازار چندفروشندگی · بررسی محصولات',marketplace_plans:'بازار چندفروشندگی · طرح‌ها و کارمزد',marketplace_ledger:'بازار چندفروشندگی · دفترکل مالی',marketplace_payouts:'بازار چندفروشندگی · تسویه فروشندگان',plugins:'مدیریت پلاگین‌ها و کلیدهای API',market:'هوشمندی بازار و پایش قیمت'}[active])||items[0][0];
  const openEditor=(kind,row)=>{
    const values=kind==='user'?(isShopkeeperAdminArea?{full_name:row.full_name,phone:row.phone,email:row.email||'',company_name:row.company_name||'',city:row.city||'',address:row.address||'',postal_code:row.postal_code||'',notes:row.notes||'',role:row.role,account_status:row.account_status||(row.is_active?'ACTIVE':'INACTIVE'),status_reason:row.status_reason||''}:{full_name:row.full_name,phone:row.phone,email:row.email||'',company_name:row.company_name||'',city:row.city||'',address:row.address||'',postal_code:row.postal_code||'',notes:row.notes||'',role:row.role,is_active:row.is_active})
@@ -941,7 +945,7 @@ function RolePanel({role,go,page,shopkeeperWorkspace=false}){
    try{const creating=kind==='user'&&!row.id;const updated=await api(creating?'/admin/users':(path+row.id),{method:creating?'POST':'PUT',body:JSON.stringify(values)});setData(current=>creating?[updated,...current]:current.map(item=>item.id===row.id?{...item,...updated}:item));setEditor(null)}
    catch(e){setEditError(e.message||'ذخیره تغییرات انجام نشد')}finally{setSaving(false)}
   };
- return <main className={`container page role-panel ${prefix==='admin'?'role-panel-admin':''} ${isShopkeeperAdminArea?'shopkeeper-management-workspace':''} ${editor?'is-editing':''}`}>
+ return <main className={`container page role-panel ${prefix==='admin'?'role-panel-admin':''} ${isShopkeeperAdminArea?'shopkeeper-management-workspace':''} ${isStoreAdminArea?'store-management-workspace':''} ${editor?'is-editing':''}`}>
    <div className="role-sticky-sections">
    {role!=='SUPER_ADMIN'&&<div className="role-hero">
     <div className={'role-icon '+m.color}><m.icon/></div>
@@ -956,8 +960,8 @@ function RolePanel({role,go,page,shopkeeperWorkspace=false}){
   <div className="role-layout">
    <aside>
     {prefix==='admin'&&<div className="admin-sidebar-actions">
-     {isShopkeeperAdminArea&&<a className="admin-sidebar-action" href="#/admin:overview"><I.ArrowRight/> بازگشت به داشبورد مدیر</a>}
-     {!isShopkeeperAdminArea&&<a className="admin-sidebar-action" href="#/home"><I.Home/> بازگشت به سایت</a>}
+     {(isShopkeeperAdminArea||isStoreAdminArea)&&<a className="admin-sidebar-action" href="#/admin:overview"><I.ArrowRight/> بازگشت به داشبورد مدیر</a>}
+     {!isShopkeeperAdminArea&&!isStoreAdminArea&&<a className="admin-sidebar-action" href="#/home"><I.Home/> بازگشت به سایت</a>}
     </div>}
     {items.map(([t,Icon,target])=><a href={"#/"+routeFor(target)} onClick={target==="overview"?()=>window.scrollTo({top:0,behavior:"smooth"}):undefined} className={active===target?'selected':''} key={t}><Icon/>{t}<I.ChevronLeft/></a>)}
    </aside>
@@ -973,8 +977,8 @@ function RolePanel({role,go,page,shopkeeperWorkspace=false}){
     {!loading&&active==='suppliers'&&<AdminTable title="شبکه تأمین‌کنندگان" columns={['شناسه','نام','شهر','حساب متصل','احراز','امتیاز','تحویل','عملیات']} rows={data.map(x=>[x.id,x.name,x.city,x.owner_user_id||'بدون اتصال',x.verified?'احراز شده':'در انتظار',x.rating,x.delivery_days+' روز',<button type="button" className="table-action" onClick={()=>openEditor('supplier',x)}>مدیریت</button>])}/>}
     {!loading&&active==='market'&&prefix==='admin'&&<MarketIntelligenceAdmin rows={data} onChanged={async()=>setData(await api('/market/admin/prices'))}/>}
     {!loading&&active==='catalog'&&prefix==='admin'&&<AdminContentManager section="catalog"/>}
-    {!loading&&prefix==='admin'&&['store_overview','store_pricing','store_orders','store_payments','store_coupons'].includes(active)&&<StoreAdminPanel section={active}/ >}
-    {!loading&&prefix==='admin'&&['store_groups','store_wholesale','store_ads'].includes(active)&&<CatalogCommerceAdmin section={active}/>}{!loading&&prefix==='admin'&&active.startsWith('marketplace_')&&<MarketplaceAdmin section={active}/ >}
+    {!loading&&isStoreAdminArea&&['store_overview','store_pricing','store_orders','store_payments','store_coupons'].includes(active)&&<StoreAdminPanel section={active}/ >}
+    {!loading&&isStoreAdminArea&&['store_groups','store_wholesale','store_ads'].includes(active)&&<CatalogCommerceAdmin section={active}/>}{!loading&&isShopkeeperAdminArea&&active.startsWith('marketplace_')&&<MarketplaceAdmin section={active}/ >}
     {!loading&&isShopkeeperAdminArea&&active==='stores'&&<MarketplaceAdmin section="marketplace_stores"/>}
     {!loading&&isShopkeeperAdminArea&&active==='products'&&<MarketplaceAdmin section="marketplace_products"/>}
     {!loading&&isShopkeeperAdminArea&&active==='plans'&&<MarketplaceAdmin section="marketplace_plans"/>}
