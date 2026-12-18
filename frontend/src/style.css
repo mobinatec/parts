@@ -3321,3 +3321,5 @@ select.global-searchable-native{cursor:pointer}
 
 .admin-edit-form label.price-on-request-toggle{flex-direction:row;align-items:center;gap:10px}
 .admin-edit-form label.price-on-request-toggle input{width:auto;margin:0}
+
+.admin-edit-form input[type=checkbox]{width:auto}
