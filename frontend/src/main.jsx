@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import * as I from 'lucide-react';
 import './style.css';
-import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager,CatalogCommerceAdmin,MarketplaceApplyPage,MarketplaceAdmin,MarketplaceSellerPanel} from './StoreManagement.jsx';
+import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager,CatalogCommerceAdmin,MarketplaceApplyPage,MarketplaceAdmin,MarketplaceSellerPanel,MarketplaceShopPage} from './StoreManagement.jsx';
 const API='/api/v1';
 const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان';
 const cartIsDisabled=part=>part?.cart_enabled===false&&!!String(part.cart_disabled_reason||'').trim();
@@ -181,7 +181,7 @@ return <div className={'app'+(page.startsWith('product/')?' product-detail-route
 {page==='symptoms'&&<SymptomPartFinder parts={parts} go={go} setQ={setQ}/>}
 {page==='cart'&&<StoreCartPage cart={cart} setCart={setCart} user={user} onAuth={()=>setModal('auth')} go={go}/>}
 {page==='payment-result'&&<PaymentResultPage go={go}/>}{page==='marketplace-apply'&&<MarketplaceApplyPage user={user} onAuth={()=>setModal('auth')} go={go}/ >}
-{page==='marketplace'&&<MarketplaceBrowsePage addToCart={addMarketplaceOffer} go={go}/>}{page==='catalog'&&<Catalog texts={siteTexts} addToCart={addToCart} vehicles={vehicles} parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} user={user} onAuth={()=>setModal('auth')} open={p=>{setActive(p);go('product/'+p.id)}}/>}
+{page==='marketplace'&&<MarketplaceBrowsePage addToCart={addMarketplaceOffer} go={go}/>}{page.startsWith('marketplace-shop/')&&<MarketplaceShopPage slug={page.slice('marketplace-shop/'.length)} go={go}/ >}{page==='catalog'&&<Catalog texts={siteTexts} addToCart={addToCart} vehicles={vehicles} parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} user={user} onAuth={()=>setModal('auth')} open={p=>{setActive(p);go('product/'+p.id)}}/>}
 {page.startsWith('product/')&&<PartModal part={(active&&String(active.id)===page.slice(8)?active:null)||parts.find(p=>String(p.id)===page.slice(8))} texts={siteTexts} close={()=>go('catalog')} addToCart={addToCart} onRfq={()=>{if(!user){setModal('auth')}else setModal('rfq')}}/>}
 {page==='suppliers'&&<Suppliers texts={siteTexts} suppliers={suppliers} send={sendNewMessage}/>}
 {page==='dashboard'&&<Dashboard texts={siteTexts} user={user} data={dashboard} go={go} setModal={setModal} unread={unread} nUnread={nUnread}/>}
