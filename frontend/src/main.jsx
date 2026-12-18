@@ -551,7 +551,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
      <div className="home-reference-shortcuts">
       <button type="button" onClick={()=>{setQ('');go('catalog')}}><I.ShieldCheck/> جستجو با کد OEM</button>
       <button type="button" onClick={openFinder}><I.CarFront/> تطبیق با خودرو</button>
-      <button type="button" onClick={()=>go('suppliers')}><I.Handshake/> تأمین‌کنندگان معتبر</button>
+      <button type="button" onClick={()=>go('suppliers')}><I.Handshake/> تأمین‌کنندگان معتبر</button><button type="button" onClick={()=>go('marketplace')}><I.Store/> پیشنهادهای مغازه‌ها</button>
      </div>
     </div>
    </div>
