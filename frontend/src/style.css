@@ -3869,3 +3869,47 @@ select.global-searchable-native{cursor:pointer}
  .home-shopping-ctas>.home-store-cta>svg,
  .home-shopping-ctas>.home-marketplace-browse-cta>svg{width:12px;height:12px}
 }
+
+
+/* Refined homepage CTA silhouette: a continuous side-profile car body with two wheels. */
+.home-shopping-ctas{display:flex!important;flex-flow:row nowrap!important;align-items:center;gap:12px}
+.home-shopping-ctas>.home-store-cta,
+.home-shopping-ctas>.home-marketplace-browse-cta{
+  position:relative;isolation:isolate;display:flex;flex:1 1 0;min-width:0;max-width:none;
+  min-height:96px;align-items:center;justify-content:center;gap:8px;
+  padding:24px 14px 20px;border:0;border-radius:0;background:transparent;
+  clip-path:none;overflow:visible;text-align:center;white-space:normal;
+  box-shadow:none;transition:transform .2s ease,filter .2s ease;
+}
+.home-shopping-ctas>.home-store-cta::before,
+.home-shopping-ctas>.home-marketplace-browse-cta::before{
+  content:"";position:absolute;z-index:0;inset:0;
+  background:linear-gradient(135deg,#d2a27a,#a96f49);
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 150'%3E%3Cpath fill='black' d='M16 83 Q16 76 28 73 L72 70 Q85 68 91 55 L109 25 Q114 16 126 16 L234 16 Q249 16 257 30 L274 58 Q280 69 295 71 L333 77 Q345 79 345 90 L345 108 Q345 118 333 120 L318 122 C316 139 301 148 282 148 C263 148 248 139 246 122 L113 122 C111 139 96 148 77 148 C58 148 43 139 41 122 L27 120 Q16 118 16 108 Z'/%3E%3C/svg%3E");
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 150'%3E%3Cpath fill='black' d='M16 83 Q16 76 28 73 L72 70 Q85 68 91 55 L109 25 Q114 16 126 16 L234 16 Q249 16 257 30 L274 58 Q280 69 295 71 L333 77 Q345 79 345 90 L345 108 Q345 118 333 120 L318 122 C316 139 301 148 282 148 C263 148 248 139 246 122 L113 122 C111 139 96 148 77 148 C58 148 43 139 41 122 L27 120 Q16 118 16 108 Z'/%3E%3C/svg%3E");
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  -webkit-mask-position:center;mask-position:center;
+  -webkit-mask-size:100% 100%;mask-size:100% 100%;
+  filter:drop-shadow(0 3px 1px rgba(30,43,39,.18));
+}
+.home-shopping-ctas>.home-marketplace-browse-cta::before{background:linear-gradient(135deg,#237c68,#145746)}
+.home-shopping-ctas>.home-store-cta>svg,
+.home-shopping-ctas>.home-marketplace-browse-cta>svg,
+.home-shopping-ctas>.home-store-cta>span,
+.home-shopping-ctas>.home-marketplace-browse-cta>span{position:relative;z-index:1}
+.home-shopping-ctas>.home-store-cta>span{font-size:13px;line-height:1.5;white-space:nowrap}
+.home-shopping-ctas>.home-marketplace-browse-cta>span{display:grid;gap:1px}
+.home-shopping-ctas>.home-marketplace-browse-cta b{font-size:13px;line-height:1.45}
+.home-shopping-ctas>.home-marketplace-browse-cta small{font-size:9px;line-height:1.4}
+.home-shopping-ctas>.home-store-cta:hover,
+.home-shopping-ctas>.home-marketplace-browse-cta:hover{transform:translateY(-2px);filter:brightness(1.06);box-shadow:none}
+@media(max-width:760px){
+  .home-shopping-ctas{display:flex!important;flex-flow:row nowrap!important;gap:4px}
+  .home-shopping-ctas>.home-store-cta,
+  .home-shopping-ctas>.home-marketplace-browse-cta{flex:1 1 0;width:auto;min-width:0;min-height:82px;padding:21px 5px 17px}
+  .home-shopping-ctas>.home-store-cta>span,
+  .home-shopping-ctas>.home-marketplace-browse-cta b{font-size:10px}
+  .home-shopping-ctas>.home-marketplace-browse-cta small{font-size:7px}
+  .home-shopping-ctas>.home-store-cta>svg,
+  .home-shopping-ctas>.home-marketplace-browse-cta>svg{width:12px;height:12px}
+}
