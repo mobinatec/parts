@@ -3319,7 +3319,4 @@ select.global-searchable-native{cursor:pointer}
 .admin-content-manager .admin-edit-form{scroll-margin-top:104px}
 .admin-content-manager .admin-row-actions .table-action{white-space:nowrap}
 
-.admin-edit-form label.price-on-request-toggle{flex-direction:row;align-items:center;gap:10px}
-.admin-edit-form label.price-on-request-toggle input{width:auto;margin:0}
-
-.admin-edit-form input[type=checkbox]{width:auto}
+.admin-edit-form .price-mode-control{display:grid;gap:10px;padding:14px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--surface-soft,#f7f7f7);margin:8px 0 16px}.admin-edit-form .price-mode-control>strong{font-size:14px}.admin-edit-form .price-mode-control label{display:flex;flex-direction:row;align-items:center;gap:9px;margin:0}.admin-edit-form .price-mode-control input{width:auto;margin:0}.admin-edit-form .price-mode-control small{color:var(--muted,#666);line-height:1.8}
