@@ -97,6 +97,26 @@ jobs:
           alembic current
           alembic heads
 
+      - name: Verify default cart availability and explicit opt-outs
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          from types import SimpleNamespace
+          from app.cart import cart_available
+
+          legacy = SimpleNamespace(cart_enabled=False, cart_disabled_reason="")
+          intentionally_disabled = SimpleNamespace(
+              cart_enabled=False,
+              cart_disabled_reason="فروش آنلاین این محصول متوقف شده است",
+          )
+          enabled = SimpleNamespace(cart_enabled=True, cart_disabled_reason="")
+
+          assert cart_available(legacy), "Legacy/default products must remain purchasable"
+          assert not cart_available(intentionally_disabled), "Explicit admin opt-outs must remain disabled"
+          assert cart_available(enabled), "Enabled products must remain purchasable"
+          print("PASS: legacy defaults are purchasable; reasoned admin opt-outs are enforced")
+          PY
+
       - name: Start backend API
         working-directory: backend
         run: |
