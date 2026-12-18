@@ -21,6 +21,12 @@ def _date(value):
     try: return datetime.fromisoformat(str(value).replace('Z','+00:00')).replace(tzinfo=None)
     except ValueError: raise HTTPException(422,'تاریخ زمان‌بندی معتبر نیست')
 
+def _safe_target(value):
+    value=str(value or '').strip()[:700]
+    if value and not (value.startswith('https://') or value.startswith('http://') or value.startswith('/#/') or value.startswith('#/') or (value.startswith('/') and not value.startswith('//'))):
+        raise HTTPException(422,'لینک مقصد باید نشانی وب یا مسیر داخلی سایت باشد')
+    return value
+
 def _group_out(x):
     return {'id':x.id,'name':x.name,'slug':x.slug,'description':x.description,'group_type':x.group_type,'criteria':_json(x.criteria_json,{}),'is_active':x.is_active}
 
@@ -77,7 +83,7 @@ async def update_group(group_id:int,payload:dict,user=admin,db:AsyncSession=Depe
     row=await db.get(ProductGroup,group_id)
     if not row: raise HTTPException(404,'گروه پیدا نشد')
     for key in ('name','slug','description','group_type','is_active'):
-        if key in payload: setattr(row,key,payload[key])
+        if key in payload: setattr(row,key,_safe_target(payload[key]) if key=='target_url' else payload[key])
     if 'criteria' in payload: row.criteria_json=json.dumps(payload['criteria'] or {},ensure_ascii=False)
     await db.commit(); return _group_out(row)
 
@@ -127,7 +133,9 @@ async def list_ads(user=admin,db:AsyncSession=Depends(get_db)):
 async def create_ad(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     title=str(payload.get('title') or '').strip()
     if not title: raise HTTPException(422,'عنوان بنر الزامی است')
-    row=Advertisement(title=title,subtitle=str(payload.get('subtitle') or '')[:300],image_url=str(payload.get('image_url') or '')[:700],target_url=str(payload.get('target_url') or '')[:700],placement=str(payload.get('placement') or 'HOME_HERO').upper(),offer_code=str(payload.get('offer_code') or '')[:80],starts_at=_date(payload.get('starts_at')),ends_at=_date(payload.get('ends_at')),priority=int(payload.get('priority') or 0),is_active=bool(payload.get('is_active',True)))
+    placement=str(payload.get('placement') or 'HOME_HERO').upper()
+    if placement not in {'HOME_HERO','HOME_SECONDARY','CATALOG','PRODUCT'}: raise HTTPException(422,'جایگاه تبلیغ معتبر نیست')
+    row=Advertisement(title=title,subtitle=str(payload.get('subtitle') or '')[:300],image_url=str(payload.get('image_url') or '')[:700],target_url=_safe_target(payload.get('target_url')),placement=placement,offer_code=str(payload.get('offer_code') or '')[:80],starts_at=_date(payload.get('starts_at')),ends_at=_date(payload.get('ends_at')),priority=int(payload.get('priority') or 0),is_active=bool(payload.get('is_active',True)))
     if row.starts_at and row.ends_at and row.ends_at<=row.starts_at: raise HTTPException(422,'پایان کمپین باید بعد از شروع باشد')
     db.add(row); await db.commit(); await db.refresh(row); return _ad_out(row)
 
