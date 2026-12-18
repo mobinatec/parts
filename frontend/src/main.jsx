@@ -1038,7 +1038,7 @@ function AdminContentManager({section}){
   await load({keepNotice:true});setSelected(null);setForm({});setNotice('تغییرات ذخیره شد');
  }catch(e){setNotice(e.message)}finally{setBusy(false)}};
  const visibilityKey=section==='catalog'?'active':'is_active';
- const setPriceMode=async row=>{const next=!row.price_on_request;try{await api('/admin/content/parts/'+row.id,{method:'PUT',body:JSON.stringify({price_on_request:next})});await load({keepNotice:true});setNotice(next?'حالت تماس برای این محصول فعال شد':'قیمت مشخص به تومان فعال شد')}catch(e){setNotice(e.message)}};
+ const setPriceMode=async row=>{const next=!row.price_on_request;try{await api('/admin/pricing/parts/'+row.id,{method:'PUT',body:JSON.stringify({price_mode:next?'CALL':'FIXED',price:Number(row.price||0),compare_at_price:row.compare_at_price??null,pricing_group:row.pricing_group||''})});await load({keepNotice:true});setNotice(next?'حالت تماس برای این محصول به‌عنوان آخرین سیاست ذخیره شد':'قیمت مشخص برای این محصول به‌عنوان آخرین سیاست ذخیره شد')}catch(e){setNotice(e.message)}};
  const setVisibility=async row=>{const visible=row[visibilityKey]!==false;const path={catalog:'/admin/content/parts',categories:'/admin/content/categories',brands:'/admin/content/brands',vehicles:'/admin/content/vehicles'}[section];if(!path)return;try{await api(path+'/'+row.id,{method:'PUT',body:JSON.stringify({[visibilityKey]:!visible})});await load({keepNotice:true});setNotice(visible?'از سایت پنهان شد':'دوباره در سایت فعال شد')}catch(e){setNotice(e.message)}};
 
  const saveText=async row=>{try{await api('/admin/content/texts',{method:'PUT',body:JSON.stringify(row)});setNotice('محتوا ذخیره شد');load()}catch(e){setNotice(e.message)}};
