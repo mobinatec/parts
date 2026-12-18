@@ -660,6 +660,9 @@ function Catalog({texts={},parts,cats,cat,setCat,brands,brand,setBrand,q,setQ,fa
  const [country,setCountry]=useState('همه');
  const [minPrice,setMinPrice]=useState('');
  const [maxPrice,setMaxPrice]=useState('');
+ const [groups,setGroups]=useState([]),[groupId,setGroupId]=useState(''),[groupPartIds,setGroupPartIds]=useState(null);
+ useEffect(()=>{let alive=true;api('/catalog/groups').then(rows=>{if(alive)setGroups(rows||[])}).catch(()=>{if(alive)setGroups([])});return()=>{alive=false}},[]);
+ useEffect(()=>{let alive=true;if(!groupId){setGroupPartIds(null);return()=>{alive=false}}setGroupPartIds(new Set());api('/catalog/groups/'+groupId+'/part-ids').then(x=>{if(alive)setGroupPartIds(new Set((x.part_ids||[]).map(Number)))}).catch(()=>{if(alive)setGroupPartIds(new Set())});return()=>{alive=false}},[groupId]);
  const vehicleBrands=useMemo(()=>['همه',...new Set(vehicles.map(v=>v.brand).filter(Boolean))],[vehicles]);
  const vehicleModels=useMemo(()=>vehicles.filter(v=>v.brand===vehicleBrand),[vehicles,vehicleBrand]);
  const countries=useMemo(()=>['همه',...new Set(parts.map(p=>String(p.manufacturer_country||'').trim()).filter(Boolean))],[parts]);
@@ -672,6 +675,7 @@ function Catalog({texts={},parts,cats,cat,setCat,brands,brand,setBrand,q,setQ,fa
   return()=>{alive=false};
  },[vehicleId]);
  const filteredProducts=useMemo(()=>parts.filter(p=>{
+  if(groupId&&(!groupPartIds||!groupPartIds.has(Number(p.id))))return false;
   if(vehicleId&&(!compatibleIds||!compatibleIds.has(Number(p.id))))return false;
   if(stockOnly&&Number(p.stock||0)<=0)return false;
   if(authenticity!=='همه'&&String(p.authenticity_status||'UNKNOWN')!==authenticity)return false;
@@ -679,11 +683,11 @@ function Catalog({texts={},parts,cats,cat,setCat,brands,brand,setBrand,q,setQ,fa
   if(minPrice!==''&&Number(p.price||0)<Number(minPrice))return false;
   if(maxPrice!==''&&Number(p.price||0)>Number(maxPrice))return false;
   return true;
- }),[parts,vehicleId,compatibleIds,stockOnly,authenticity,country,minPrice,maxPrice]);
+ }),[parts,groupId,groupPartIds,vehicleId,compatibleIds,stockOnly,authenticity,country,minPrice,maxPrice]);
  const sorted=useMemo(()=>[...filteredProducts].sort((a,b)=>sort==='price-low'?Number(a.price)-Number(b.price):sort==='price-high'?Number(b.price)-Number(a.price):sort==='name'?String(a.name).localeCompare(String(b.name),'fa'):Number(b.stock||0)-Number(a.stock||0)),[filteredProducts,sort]);
  const visibleProducts=sorted.slice(0,visibleCount);
- useEffect(()=>setVisibleCount(12),[parts,sort,cat,brand,q,vehicleId,stockOnly,authenticity,country,minPrice,maxPrice]);
- const resetFilters=()=>{setCat('همه');setBrand('همه');setQ('');setVehicleBrand('همه');setVehicleId('');setStockOnly(false);setAuthenticity('همه');setCountry('همه');setMinPrice('');setMaxPrice('')};
+ useEffect(()=>setVisibleCount(12),[parts,sort,cat,brand,q,groupId,vehicleId,stockOnly,authenticity,country,minPrice,maxPrice]);
+ const resetFilters=()=>{setCat('همه');setBrand('همه');setQ('');setGroupId('');setVehicleBrand('همه');setVehicleId('');setStockOnly(false);setAuthenticity('همه');setCountry('همه');setMinPrice('');setMaxPrice('')};
  const counts=cats.map(c=>({name:c,count:c==='همه'?parts.length:parts.filter(p=>p.category===c).length}));
  const authLabel=value=>({'UNKNOWN':'نامشخص','ORIGINAL':'اصل','AUTHENTIC':'اصالت تأییدشده','VERIFIED':'تأییدشده','COUNTERFEIT':'غیراصل','FAKE':'غیراصل','UNVERIFIED':'تأییدنشده'}[value]||value);
  return <main className="container page premium-catalog">
@@ -695,6 +699,7 @@ function Catalog({texts={},parts,cats,cat,setCat,brands,brand,setBrand,q,setQ,fa
    <aside className={'store-filters'+(filtersOpen?' open':'')}><div className="store-filter-title"><b>فیلتر محصولات</b><button type="button" onClick={resetFilters}>حذف فیلترها</button></div>
     <section><h3>خودرو سازگار</h3><select aria-label="برند خودرو" value={vehicleBrand} onChange={e=>{setVehicleBrand(e.target.value);setVehicleId('')}}><option value="همه">همه خودروسازها</option>{vehicleBrands.filter(x=>x!=='همه').map(x=><option key={x} value={x}>{x}</option>)}</select><select aria-label="مدل خودرو" value={vehicleId} onChange={e=>setVehicleId(e.target.value)} disabled={vehicleBrand==='همه'}><option value="">همه مدل‌ها</option>{vehicleModels.map(v=><option key={v.id} value={String(v.id)}>{v.model}{v.trim?' · '+v.trim:''}{v.engine?' · '+v.engine:''}</option>)}</select>{vehicleId&&<small className="store-filter-hint">فقط قطعات دارای سازگاری تأییدشده در دسترس قرار می‌گیرند.</small>}{fitmentLoading&&<small className="store-filter-hint">در حال بررسی سازگاری...</small>}{fitmentError&&<small className="store-filter-error">{fitmentError}</small>}</section>
     <section><h3>دسته‌بندی کالا</h3><select aria-label="فیلتر بر اساس دسته‌بندی" value={cat} onChange={e=>setCat(e.target.value)}>{counts.map(c=><option key={c.name} value={c.name}>{c.name==='همه'?'همه دسته‌بندی‌ها':c.name} · {new Intl.NumberFormat('fa-IR').format(c.count)} کالا</option>)}</select></section>
+    <section><h3>گروه محصولات</h3><select aria-label="فیلتر بر اساس گروه محصولات" value={groupId} onChange={e=>setGroupId(e.target.value)}><option value="">همه گروه‌ها</option>{groups.map(g=><option key={g.id} value={String(g.id)}>{g.name}</option>)}</select>{groupId&&<small className="store-filter-hint">اعمال گروه بر اساس خودرو، دسته و ویژگی‌های تعریف‌شده</small>}</section>
     <section><h3>برند سازنده قطعه</h3><select value={brand} onChange={e=>setBrand(e.target.value)}>{brands.map(b=><option key={b} value={b}>{b==='همه'?'همه برندها':b}</option>)}</select></section>
     <section><h3>موجودی</h3><label className="store-filter-check"><input type="checkbox" checked={stockOnly} onChange={e=>setStockOnly(e.target.checked)}/> فقط کالاهای موجود</label></section>
     <section><h3>وضعیت اصالت</h3><select aria-label="وضعیت اصالت کالا" value={authenticity} onChange={e=>setAuthenticity(e.target.value)}><option value="همه">همه وضعیت‌ها</option>{authenticityValues.map(v=><option key={v} value={v}>{authLabel(v)}</option>)}</select></section>
