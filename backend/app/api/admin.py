@@ -122,7 +122,7 @@ async def update_user(user_id: int, data: dict, user=Depends(require_roles('ADMI
             setattr(row, key, (value.lower() or None) if key == 'email' else value)
     if 'role' in data:
         role = str(data['role']).upper()
-        if role not in {'CUSTOMER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN','SUPER_ADMIN'}:
+        if role not in {'CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN','SUPER_ADMIN'}:
             raise HTTPException(status_code=422, detail='نقش کاربری معتبر نیست')
         if role == 'SUPER_ADMIN' and user.role != 'SUPER_ADMIN':
             raise HTTPException(status_code=403, detail='تغییر نقش مدیر ارشد فقط برای مدیر ارشد مجاز است')
@@ -133,7 +133,7 @@ async def update_user(user_id: int, data: dict, user=Depends(require_roles('ADMI
     await db.refresh(row)
     return {'id':row.id,'full_name':row.full_name,'phone':row.phone,'email':row.email,
             'company_name':row.company_name,'city':row.city,'address':row.address,
-            'postal_code':row.postal_code,'notes':row.notes,'role':row.role,'is_active':row.is_active}
+            'postal_code':row.postal_code,'notes':row.notes,'role':row.role,'is_active':row.is_active,'account_status':row.account_status,'status_reason':row.status_reason,'status_updated_at':row.status_updated_at.isoformat() if row.status_updated_at else None}
 
 @router.post('/users/{user_id}/reset-password')
 async def reset_user_password(user_id: int, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
