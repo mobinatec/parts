@@ -1,0 +1,131 @@
+import json
+import re
+from datetime import datetime
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from ..db import get_db
+from ..models import Advertisement, ProductGroup, PartGroupLink, Part, VehiclePartFitment, Vehicle
+from ..core.deps import require_roles
+
+router=APIRouter(tags=['Catalog groups, wholesale and advertisements'])
+admin=Depends(require_roles('ADMIN','SUPER_ADMIN'))
+
+def _json(value, fallback):
+    if isinstance(value, (dict,list)): return value
+    try: return json.loads(value or '')
+    except (TypeError,ValueError): return fallback
+
+def _date(value):
+    if value in (None,''): return None
+    try: return datetime.fromisoformat(str(value).replace('Z','+00:00')).replace(tzinfo=None)
+    except ValueError: raise HTTPException(422,'تاریخ زمان‌بندی معتبر نیست')
+
+def _group_out(x):
+    return {'id':x.id,'name':x.name,'slug':x.slug,'description':x.description,'group_type':x.group_type,'criteria':_json(x.criteria_json,{}),'is_active':x.is_active}
+
+def _ad_out(x):
+    return {'id':x.id,'title':x.title,'subtitle':x.subtitle,'image_url':x.image_url,'target_url':x.target_url,'placement':x.placement,'offer_code':x.offer_code,'starts_at':x.starts_at.isoformat() if x.starts_at else None,'ends_at':x.ends_at.isoformat() if x.ends_at else None,'priority':x.priority,'is_active':x.is_active}
+
+@router.get('/admin/catalog/groups')
+async def list_groups(user=admin,db:AsyncSession=Depends(get_db)):
+    rows=(await db.scalars(select(ProductGroup).order_by(ProductGroup.name))).all()
+    return [_group_out(x) for x in rows]
+
+@router.post('/admin/catalog/groups')
+async def create_group(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
+    name=str(payload.get('name') or '').strip()
+    if not name: raise HTTPException(422,'نام گروه الزامی است')
+    slug=str(payload.get('slug') or re.sub(r'[^a-z0-9-]+','-',name.lower()).strip('-') or ('group-'+str(abs(hash(name)))))[:160]
+    row=ProductGroup(name=name,slug=slug,description=str(payload.get('description') or ''),group_type=str(payload.get('group_type') or 'CUSTOM').upper(),criteria_json=json.dumps(payload.get('criteria') or {},ensure_ascii=False),is_active=bool(payload.get('is_active',True)))
+    db.add(row)
+    try: await db.commit()
+    except Exception: await db.rollback(); raise HTTPException(409,'شناسه گروه تکراری یا نامعتبر است')
+    await db.refresh(row); return _group_out(row)
+
+@router.put('/admin/catalog/groups/{group_id}')
+async def update_group(group_id:int,payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
+    row=await db.get(ProductGroup,group_id)
+    if not row: raise HTTPException(404,'گروه پیدا نشد')
+    for key in ('name','slug','description','group_type','is_active'):
+        if key in payload: setattr(row,key,payload[key])
+    if 'criteria' in payload: row.criteria_json=json.dumps(payload['criteria'] or {},ensure_ascii=False)
+    await db.commit(); return _group_out(row)
+
+@router.delete('/admin/catalog/groups/{group_id}')
+async def archive_group(group_id:int,user=admin,db:AsyncSession=Depends(get_db)):
+    row=await db.get(ProductGroup,group_id)
+    if not row: raise HTTPException(404,'گروه پیدا نشد')
+    row.is_active=False; await db.commit(); return {'success':True,'archived':True}
+
+@router.get('/admin/catalog/parts/{part_id}/relations')
+async def get_part_relations(part_id:int,user=admin,db:AsyncSession=Depends(get_db)):
+    part=await db.get(Part,part_id)
+    if not part: raise HTTPException(404,'محصول پیدا نشد')
+    vehicles=(await db.scalars(select(VehiclePartFitment.vehicle_id).where(VehiclePartFitment.part_id==part_id))).all()
+    groups=(await db.scalars(select(PartGroupLink.group_id).where(PartGroupLink.part_id==part_id))).all()
+    return {'vehicle_ids':vehicles,'group_ids':groups,'custom_attributes':_json(part.custom_attributes,{})}
+
+@router.put('/admin/catalog/parts/{part_id}/relations')
+async def set_part_relations(part_id:int,payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
+    part=await db.get(Part,part_id)
+    if not part: raise HTTPException(404,'محصول پیدا نشد')
+    if 'vehicle_ids' in payload:
+        ids=list(dict.fromkeys(int(x) for x in payload.get('vehicle_ids') or []))
+        found=(await db.scalars(select(Vehicle.id).where(Vehicle.id.in_(ids),Vehicle.is_active.is_(True)))).all() if ids else []
+        if set(ids)!=set(found): raise HTTPException(422,'یک یا چند خودرو معتبر نیست')
+        old=(await db.scalars(select(VehiclePartFitment).where(VehiclePartFitment.part_id==part_id))).all()
+        for row in old: await db.delete(row)
+        for vehicle_id in ids: db.add(VehiclePartFitment(vehicle_id=vehicle_id,part_id=part_id,note='ثبت‌شده از فرم محصول',verified=bool(payload.get('fitment_verified',False))))
+    if 'group_ids' in payload:
+        ids=list(dict.fromkeys(int(x) for x in payload.get('group_ids') or []))
+        found=(await db.scalars(select(ProductGroup.id).where(ProductGroup.id.in_(ids),ProductGroup.is_active.is_(True)))).all() if ids else []
+        if set(ids)!=set(found): raise HTTPException(422,'یک یا چند گروه معتبر نیست')
+        old=(await db.scalars(select(PartGroupLink).where(PartGroupLink.part_id==part_id))).all()
+        for row in old: await db.delete(row)
+        for group_id in ids: db.add(PartGroupLink(part_id=part_id,group_id=group_id))
+    if 'custom_attributes' in payload:
+        if not isinstance(payload['custom_attributes'],dict): raise HTTPException(422,'ویژگی‌های سفارشی باید به‌صورت کلید و مقدار ارسال شوند')
+        part.custom_attributes=json.dumps(payload['custom_attributes'],ensure_ascii=False)
+    await db.commit(); return {'success':True}
+
+@router.get('/admin/catalog/ads')
+async def list_ads(user=admin,db:AsyncSession=Depends(get_db)):
+    rows=(await db.scalars(select(Advertisement).order_by(Advertisement.priority.desc(),Advertisement.id.desc()))).all()
+    return [_ad_out(x) for x in rows]
+
+@router.post('/admin/catalog/ads')
+async def create_ad(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
+    title=str(payload.get('title') or '').strip()
+    if not title: raise HTTPException(422,'عنوان بنر الزامی است')
+    row=Advertisement(title=title,subtitle=str(payload.get('subtitle') or '')[:300],image_url=str(payload.get('image_url') or '')[:700],target_url=str(payload.get('target_url') or '')[:700],placement=str(payload.get('placement') or 'HOME_HERO').upper(),offer_code=str(payload.get('offer_code') or '')[:80],starts_at=_date(payload.get('starts_at')),ends_at=_date(payload.get('ends_at')),priority=int(payload.get('priority') or 0),is_active=bool(payload.get('is_active',True)))
+    if row.starts_at and row.ends_at and row.ends_at<=row.starts_at: raise HTTPException(422,'پایان کمپین باید بعد از شروع باشد')
+    db.add(row); await db.commit(); await db.refresh(row); return _ad_out(row)
+
+@router.put('/admin/catalog/ads/{ad_id}')
+async def update_ad(ad_id:int,payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
+    row=await db.get(Advertisement,ad_id)
+    if not row: raise HTTPException(404,'بنر پیدا نشد')
+    for key in ('title','subtitle','image_url','target_url','placement','offer_code','priority','is_active'):
+        if key in payload: setattr(row,key,payload[key])
+    if 'starts_at' in payload: row.starts_at=_date(payload['starts_at'])
+    if 'ends_at' in payload: row.ends_at=_date(payload['ends_at'])
+    if row.starts_at and row.ends_at and row.ends_at<=row.starts_at: raise HTTPException(422,'پایان کمپین باید بعد از شروع باشد')
+    await db.commit(); return _ad_out(row)
+
+@router.delete('/admin/catalog/ads/{ad_id}')
+async def disable_ad(ad_id:int,user=admin,db:AsyncSession=Depends(get_db)):
+    row=await db.get(Advertisement,ad_id)
+    if not row: raise HTTPException(404,'بنر پیدا نشد')
+    row.is_active=False; await db.commit(); return {'success':True,'disabled':True}
+
+@router.get('/ads')
+async def public_ads(placement:str='HOME_HERO',db:AsyncSession=Depends(get_db)):
+    now=datetime.utcnow()
+    rows=(await db.scalars(select(Advertisement).where(Advertisement.is_active.is_(True),Advertisement.placement==placement.upper()).order_by(Advertisement.priority.desc(),Advertisement.id.desc()))).all()
+    return [_ad_out(x) for x in rows if (not x.starts_at or x.starts_at<=now) and (not x.ends_at or x.ends_at>now)]
+
+@router.get('/admin/catalog/wholesale')
+async def wholesale_products(user=admin,db:AsyncSession=Depends(get_db)):
+    rows=(await db.scalars(select(Part).where(Part.active.is_(True)).order_by(Part.name))).all()
+    return [{'id':x.id,'name':x.name,'oem':x.oem,'retail_price':float(x.price or 0),'wholesale_price':float(x.wholesale_price) if x.wholesale_price is not None else None,'wholesale_min_qty':x.wholesale_min_qty,'sales_mode':x.sales_mode} for x in rows]
