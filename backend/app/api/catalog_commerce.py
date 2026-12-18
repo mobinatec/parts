@@ -134,7 +134,7 @@ async def create_ad(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     title=str(payload.get('title') or '').strip()
     if not title: raise HTTPException(422,'عنوان بنر الزامی است')
     placement=str(payload.get('placement') or 'HOME_HERO').upper()
-    if placement not in {'HOME_HERO','HOME_SECONDARY','CATALOG','PRODUCT'}: raise HTTPException(422,'جایگاه تبلیغ معتبر نیست')
+    if placement not in {'HOME_HERO','CATALOG'}: raise HTTPException(422,'جایگاه تبلیغ معتبر نیست')
     row=Advertisement(title=title,subtitle=str(payload.get('subtitle') or '')[:300],image_url=str(payload.get('image_url') or '')[:700],target_url=_safe_target(payload.get('target_url')),placement=placement,offer_code=str(payload.get('offer_code') or '')[:80],starts_at=_date(payload.get('starts_at')),ends_at=_date(payload.get('ends_at')),priority=int(payload.get('priority') or 0),is_active=bool(payload.get('is_active',True)))
     if row.starts_at and row.ends_at and row.ends_at<=row.starts_at: raise HTTPException(422,'پایان کمپین باید بعد از شروع باشد')
     db.add(row); await db.commit(); await db.refresh(row); return _ad_out(row)
