@@ -16,6 +16,7 @@ async def roles():
 async def register(data:RegisterIn,request:Request,db:AsyncSession=Depends(get_db)):
     await check_limit(request,'register',10,60)
     if await db.scalar(select(User).where(User.phone==data.phone)): raise HTTPException(409,'این شماره قبلاً ثبت شده است')
+    if data.role == 'SHOPKEEPER': raise HTTPException(422,'برای ساخت حساب مغازه‌دار از فرم «فروشگاهت رو بساز» استفاده کنید')
     role=data.role if data.role in ('CUSTOMER','SUPPLIER') else 'CUSTOMER'
     u=User(phone=data.phone.strip(),full_name=data.full_name.strip(),password_hash=hash_password(data.password),role=role);db.add(u);await db.flush()
     if role == 'SUPPLIER':
