@@ -3822,3 +3822,19 @@ select.global-searchable-native{cursor:pointer}
     color: #293E44;
   }
 }
+
+
+/* Car-shaped SVG accents for the two homepage shopping actions. */
+.home-shopping-ctas .home-cta-car{display:block;width:74px;height:42px;flex:0 0 74px;overflow:visible;color:currentColor;transition:transform .2s ease}
+.home-shopping-ctas .home-store-cta,.home-shopping-ctas .home-marketplace-browse-cta{min-height:66px;gap:12px}
+.home-shopping-ctas .home-store-cta .home-cta-car{width:78px;flex-basis:78px}
+.home-shopping-ctas .home-marketplace-browse-cta .home-cta-car{width:78px;flex-basis:78px}
+.home-shopping-ctas .home-store-cta:hover .home-cta-car,.home-shopping-ctas .home-marketplace-browse-cta:hover .home-cta-car{transform:translateX(-3px)}
+.home-shopping-ctas .home-store-cta span{font:inherit;white-space:nowrap}
+@media(max-width:560px){
+ .home-shopping-ctas{display:grid;grid-template-columns:1fr;gap:10px}
+ .home-shopping-ctas .home-store-cta,.home-shopping-ctas .home-marketplace-browse-cta{width:100%;min-width:0;justify-content:space-between;padding:11px 13px}
+ .home-shopping-ctas .home-cta-car{width:66px;flex-basis:66px;height:38px}
+ .home-shopping-ctas .home-store-cta span{font-size:13px}
+ .home-shopping-ctas .home-marketplace-browse-cta b{font-size:13px}
+}
