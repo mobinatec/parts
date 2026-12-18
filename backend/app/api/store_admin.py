@@ -75,7 +75,7 @@ async def update_order(order_id:int,payload:dict,user=admin,db:AsyncSession=Depe
         o.status=status
     if status in {'DELIVERED','COMPLETED'} and o.payment_status=='PAID':
         ledger_rows=(await db.scalars(select(MarketplaceLedger).where(MarketplaceLedger.order_id==o.id,MarketplaceLedger.status=='ON_HOLD').with_for_update())).all()
-        for entry in ledger_rows: entry.status='AVAILABLE'
+        for entry in ledger_rows: entry.status='REVIEW'
     if 'shipping_carrier' in payload: o.shipping_carrier=str(payload['shipping_carrier'] or '')[:100]
     if 'tracking_code' in payload: o.tracking_code=str(payload['tracking_code'] or '')[:120]
     if 'shipping_method' in payload: o.shipping_method=str(payload['shipping_method'] or '')[:40]
