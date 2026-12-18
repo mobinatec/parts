@@ -4042,3 +4042,55 @@ select.global-searchable-native{cursor:pointer}
 @media(prefers-reduced-motion:reduce){
  .home-shopping-ctas .home-car-wheel{animation:none}
 }
+
+
+/* Subtle dimensional depth and gentle idle vibration for both car CTAs.
+   Keep the silhouette, layout, labels and navigation unchanged. */
+.home-shopping-ctas>.home-store-cta,
+.home-shopping-ctas>.home-marketplace-browse-cta{
+  transform-style:preserve-3d;
+  perspective:700px;
+  animation:statour-car-idle 3.8s ease-in-out infinite;
+  will-change:transform;
+}
+.home-shopping-ctas>.home-marketplace-browse-cta{animation-delay:-1.9s}
+.home-shopping-ctas>.home-store-cta::before,
+.home-shopping-ctas>.home-marketplace-browse-cta::before{
+  transform:perspective(650px) rotateX(7deg) translateY(-2px) scaleY(.98);
+  transform-origin:50% 100%;
+  filter:
+    drop-shadow(0 0 2px rgba(255,255,255,.92))
+    drop-shadow(0 0 7px rgba(255,255,255,.58))
+    drop-shadow(0 0 15px rgba(255,255,255,.28))
+    drop-shadow(0 5px 2px rgba(0,0,0,.24))
+    drop-shadow(0 12px 7px rgba(0,0,0,.30))!important;
+}
+.home-shopping-ctas>.home-store-cta::after,
+.home-shopping-ctas>.home-marketplace-browse-cta::after{
+  animation:statour-shadow-breathe 3.8s ease-in-out infinite;
+}
+.home-shopping-ctas>.home-marketplace-browse-cta::after{animation-delay:-1.9s}
+@keyframes statour-car-idle{
+  0%,100%{transform:translate3d(0,0,0) perspective(700px) rotateX(0deg) rotateZ(0deg)}
+  22%{transform:translate3d(0,-1px,0) perspective(700px) rotateX(1.1deg) rotateZ(-.18deg)}
+  48%{transform:translate3d(0,0,0) perspective(700px) rotateX(.2deg) rotateZ(.12deg)}
+  73%{transform:translate3d(0,-.7px,0) perspective(700px) rotateX(.9deg) rotateZ(-.1deg)}
+}
+@keyframes statour-shadow-breathe{
+  0%,100%{transform:scaleX(1) translateY(0);opacity:1}
+  50%{transform:scaleX(.94) translateY(1px);opacity:.82}
+}
+@media(max-width:760px){
+ .home-shopping-ctas>.home-store-cta,
+ .home-shopping-ctas>.home-marketplace-browse-cta{animation-duration:4.4s}
+ .home-shopping-ctas>.home-store-cta::before,
+ .home-shopping-ctas>.home-marketplace-browse-cta::before{
+   transform:perspective(500px) rotateX(5deg) translateY(-1px) scaleY(.99);
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .home-shopping-ctas>.home-store-cta,
+ .home-shopping-ctas>.home-marketplace-browse-cta,
+ .home-shopping-ctas>.home-store-cta::after,
+ .home-shopping-ctas>.home-marketplace-browse-cta::after{animation:none}
+}
