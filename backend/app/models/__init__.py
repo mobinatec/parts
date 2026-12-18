@@ -164,6 +164,10 @@ class OrderItem(Base):
     unit_price: Mapped[float]=mapped_column(Numeric(14,2), default=0)
     product_name: Mapped[str]=mapped_column(String(180), default='')
     product_oem: Mapped[str]=mapped_column(String(80), default='')
+    seller_store_id: Mapped[int|None]=mapped_column(ForeignKey('marketplace_stores.id'), nullable=True, index=True)
+    marketplace_offer_id: Mapped[int|None]=mapped_column(ForeignKey('marketplace_offers.id'), nullable=True, index=True)
+    platform_commission: Mapped[float]=mapped_column(Numeric(14,2), default=0)
+    seller_net: Mapped[float]=mapped_column(Numeric(14,2), default=0)
 
 class PaymentTransaction(Base):
     __tablename__='payment_transactions'
