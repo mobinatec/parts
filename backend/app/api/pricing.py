@@ -17,11 +17,21 @@ def _money(value):
 async def resolve_part_pricing(db,part,policies=None):
     if policies is None:
         policies=(await db.scalars(select(PricingPolicy).where(PricingPolicy.is_active.is_(True)))).all()
-    scopes=[("PART",str(part.id)),("GROUP",str(part.pricing_group or "")),("CATEGORY",str(part.category or "")),("ALL","")]
-    policy=None
-    for scope in scopes:
-        policy=next((x for x in policies if (x.scope_type,x.scope_value)==scope),None)
-        if policy: break
+    # An explicit product policy is strongest. Without one, product-level CALL,
+    # UNANNOUNCED, and sale pricing must not be overwritten by broader rules.
+    policy=next((x for x in policies if x.scope_type=="PART" and x.scope_value==str(part.id)),None)
+    if policy is None:
+        direct_mode=part.price_mode or ("CALL" if part.price_on_request else "FIXED")
+        if part.price_on_request and direct_mode=="FIXED":
+            direct_mode="CALL"
+        if direct_mode in {"CALL","UNANNOUNCED"}:
+            return {"price_mode":direct_mode,"price":float(_money(part.price)),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":False,"policy_id":None}
+        if part.compare_at_price is not None and part.compare_at_price>part.price:
+            return {"price_mode":"FIXED","price":float(_money(part.price)),"compare_at_price":float(_money(part.compare_at_price)),"pricing_group":part.pricing_group or "","policy_applied":True,"policy_id":None}
+        scopes=[("GROUP",str(part.pricing_group or "")),("CATEGORY",str(part.category or "")),("ALL","")]
+        for scope in scopes:
+            policy=next((x for x in policies if (x.scope_type,x.scope_value)==scope),None)
+            if policy: break
     if policy:
         mode=policy.price_mode
         base=_money(policy.price if policy.price is not None else (part.compare_at_price if part.compare_at_price is not None and part.compare_at_price>part.price else part.price))
@@ -34,9 +44,7 @@ async def resolve_part_pricing(db,part,policies=None):
             current=max(Decimal("0"),current)
             return {"price_mode":"FIXED","price":float(current),"compare_at_price":float(original),"pricing_group":part.pricing_group or "","policy_applied":True,"policy_id":policy.id}
         return {"price_mode":mode,"price":float(base),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":True,"policy_id":policy.id}
-    mode=part.price_mode or ("CALL" if part.price_on_request else "FIXED")
-    if part.price_on_request and mode=="FIXED": mode="CALL"
-    return {"price_mode":mode,"price":float(_money(part.price)),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":bool(part.compare_at_price is not None and part.compare_at_price>part.price),"policy_id":None}
+    return {"price_mode":"FIXED","price":float(_money(part.price)),"compare_at_price":float(part.compare_at_price or 0) or None,"pricing_group":part.pricing_group or "","policy_applied":False,"policy_id":None}
 
 def _validate(payload):
     scope=str(payload.get("scope_type","")).upper()
