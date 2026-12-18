@@ -3585,3 +3585,18 @@ select.global-searchable-native{cursor:pointer}
 .marketplace-admin .store-admin-kpis,.marketplace-seller .store-admin-kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 @media(max-width:850px){.marketplace-plan-row{grid-template-columns:repeat(2,minmax(0,1fr))}.marketplace-plan-row .table-action{grid-column:1/-1}.marketplace-apply-hero{padding:24px}}
 @media(max-width:560px){.home-marketplace-cta{padding:14px;border-radius:14px}.home-marketplace-cta b{font-size:13px}.home-marketplace-cta small{font-size:10px}.marketplace-plan-row{grid-template-columns:1fr}.marketplace-apply-hero{padding:18px}}
+
+
+.marketplace-browse-tools{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:22px 0}
+.marketplace-browse-tools input{flex:1;min-width:0;padding:13px 15px;border:1px solid var(--line,#dbe2ea);border-radius:12px;background:var(--surface,#fff);color:inherit}
+.marketplace-browse-tools span{font-size:12px;color:var(--muted,#667085)}
+.marketplace-offer-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:16px}
+.marketplace-offer-card{overflow:hidden;border:1px solid var(--line,#e5e7eb);border-radius:18px;background:var(--surface,#fff);box-shadow:0 8px 24px rgba(15,35,60,.06)}
+.marketplace-offer-card>img{width:100%;height:175px;object-fit:contain;background:#f7f9fc;padding:14px}
+.marketplace-offer-copy{display:grid;gap:8px;padding:15px}
+.marketplace-offer-copy>small:first-child{color:#168b91;font-weight:700}
+.marketplace-offer-copy h3{margin:0;font-size:15px;line-height:1.6}
+.marketplace-offer-copy>b{font-size:18px;color:var(--primary,#176b83)}
+.marketplace-offer-copy>small{font-size:11px;color:var(--muted,#667085);line-height:1.7}
+.marketplace-offer-copy button{display:flex;align-items:center;justify-content:center;gap:8px}
+@media(max-width:600px){.marketplace-browse-tools{align-items:stretch;flex-direction:column}.marketplace-offer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.marketplace-offer-card>img{height:125px}.marketplace-offer-copy{padding:10px}.marketplace-offer-copy h3{font-size:13px}}
