@@ -138,7 +138,11 @@ async def update_part_pricing(part_id:int,payload:dict,db:AsyncSession=Depends(g
     if "compare_at_price" in payload:
         original=payload["compare_at_price"]
         part.compare_at_price=_money(original) if original not in (None,"") else None
-        if part.compare_at_price is not None and part.compare_at_price<part.price: raise HTTPException(422,"قیمت قبل از تخفیف باید بیشتر از قیمت فعلی باشد")
+        # Compare-at price is relevant only when an actual discount is selected.
+        # Switching to FIXED, CALL, or UNANNOUNCED must not be blocked by a
+        # stale optional compare_at_price value left from a previous edit.
+        if mode=="DISCOUNT" and part.compare_at_price is not None and part.compare_at_price<part.price:
+            raise HTTPException(422,"قیمت قبل از تخفیف باید بیشتر از قیمت فعلی باشد")
     if "pricing_group" in payload:
         part.pricing_group=str(payload["pricing_group"] or "").strip()[:120]
     part.price_mode="FIXED" if mode=="DISCOUNT" else mode
