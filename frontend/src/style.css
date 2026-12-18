@@ -4399,3 +4399,8 @@ select.global-searchable-native{cursor:pointer}
   .home-shopping-ctas .home-car-headlight::before,
   .home-shopping-ctas .home-car-headlight::after{animation:none!important}
 }
+
+
+/* User-requested cleanup: remove glazing and slightly reduce both wheels. */
+.home-shopping-ctas .home-car-wheel{width:clamp(25px,4.8vw,44px)!important;}
+@media(max-width:760px){.home-shopping-ctas .home-car-wheel{width:clamp(20px,6.2vw,29px)!important;}}
