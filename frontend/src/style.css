@@ -3623,3 +3623,29 @@ select.global-searchable-native{cursor:pointer}
 
 /* Add breathing room below the site header for the store-admin return link. */
 .store-management-workspace .role-layout>aside .admin-sidebar-actions{top:36px}
+
+
+/* Keep the store-workspace return navigation as a simple text link. */
+.store-management-workspace .role-layout>aside .admin-sidebar-actions{
+ margin:0 10px 18px;
+ padding:0;
+ border:0;
+ background:transparent;
+ box-shadow:none;
+}
+.store-management-workspace .role-layout>aside .admin-sidebar-action{
+ display:inline-flex;
+ padding:0;
+ border:0;
+ border-radius:0;
+ background:transparent;
+ box-shadow:none;
+ color:#52616a;
+}
+.store-management-workspace .role-layout>aside .admin-sidebar-action:hover{
+ border:0;
+ background:transparent;
+ color:#344b5a;
+ text-decoration:underline;
+}
+.store-management-workspace .role-layout>aside .admin-sidebar-action svg{display:none}
