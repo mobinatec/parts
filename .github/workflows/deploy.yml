@@ -317,7 +317,51 @@ jobs:
             cd /srv/auto-parts/app
             git fetch origin main
             git reset --hard origin/main
-            # This release changes only the frontend. Do not rebuild/restart the backend:
-            # its healthcheck is currently failing, and frontend deployment must not depend on it.
-            docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml build frontend
-            docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml up -d --no-deps frontend
+            COMPOSE="docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml"
+
+            # Keep the currently running backend image for rollback before touching production.
+            BACKEND_CID=$($COMPOSE ps -q backend)
+            if [ -z "$BACKEND_CID" ]; then
+              echo "No running backend container found; refusing an unguarded backend deployment."
+              exit 1
+            fi
+            BACKEND_IMAGE=$(docker inspect -f '{{.Config.Image}}' "$BACKEND_CID")
+            BACKEND_IMAGE_ID=$(docker inspect -f '{{.Image}}' "$BACKEND_CID")
+            if [ -z "$BACKEND_IMAGE" ] || [ -z "$BACKEND_IMAGE_ID" ]; then
+              echo "Could not identify the current backend image; refusing deployment."
+              exit 1
+            fi
+            docker tag "$BACKEND_IMAGE_ID" "${BACKEND_IMAGE}:rollback"
+
+            # Backend startup applies the additive Alembic migration before serving requests.
+            $COMPOSE build backend
+            $COMPOSE up -d --no-deps backend
+
+            BACKEND_HEALTH=unknown
+            for attempt in $(seq 1 60); do
+              BACKEND_CID=$($COMPOSE ps -q backend)
+              if [ -z "$BACKEND_CID" ]; then
+                BACKEND_HEALTH=missing
+                break
+              fi
+              BACKEND_HEALTH=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$BACKEND_CID" 2>/dev/null || echo missing)
+              if [ "$BACKEND_HEALTH" = "healthy" ]; then
+                break
+              fi
+              if [ "$BACKEND_HEALTH" = "unhealthy" ] || [ "$BACKEND_HEALTH" = "missing" ] || [ "$BACKEND_HEALTH" = "none" ]; then
+                break
+              fi
+              sleep 5
+            done
+
+            if [ "$BACKEND_HEALTH" != "healthy" ]; then
+              echo "New backend did not become healthy (status: $BACKEND_HEALTH). Rolling back."
+              $COMPOSE logs --tail=100 backend || true
+              docker tag "${BACKEND_IMAGE}:rollback" "$BACKEND_IMAGE"
+              $COMPOSE up -d --no-deps --no-build backend
+              exit 1
+            fi
+
+            # Deploy the frontend only after the new API is healthy.
+            $COMPOSE build frontend
+            $COMPOSE up -d --no-deps frontend
