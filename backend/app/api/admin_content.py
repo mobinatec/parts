@@ -1,10 +1,11 @@
 from pathlib import Path
 import uuid
+import json
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import Category, PartBrand, Part, Vehicle, SiteContent
+from ..models import Category, PartBrand, Part, Vehicle, SiteContent, VehiclePartFitment, ProductGroup, PartGroupLink
 from ..core.deps import require_roles
 
 router=APIRouter(prefix="/admin/content",tags=["Admin content"])
@@ -46,24 +47,62 @@ async def archive_category(item_id:int,user=admin,db:AsyncSession=Depends(get_db
 @router.get("/parts")
 async def parts(user=admin,db:AsyncSession=Depends(get_db)):
     rows=(await db.scalars(select(Part).order_by(Part.id.desc()))).all()
-    return [{"id":x.id,"name":x.name,"oem":x.oem,"category":x.category,"brand":x.brand,"price":float(x.price or 0),"price_on_request":bool(x.price_on_request),"stock":x.stock,"warranty":x.warranty,"description":x.description,"image_url":x.image_url,"active":x.active,"manufacturer_country":x.manufacturer_country,"authenticity_status":x.authenticity_status,"technical_specs":x.technical_specs,"price_mode":x.price_mode,"compare_at_price":float(x.compare_at_price) if x.compare_at_price is not None else None,"pricing_group":x.pricing_group,"category_id":x.category_id,"brand_id":x.brand_id} for x in rows]
+    return [{"id":x.id,"name":x.name,"oem":x.oem,"category":x.category,"brand":x.brand,"price":float(x.price or 0),"price_on_request":bool(x.price_on_request),"stock":x.stock,"warranty":x.warranty,"description":x.description,"image_url":x.image_url,"active":x.active,"manufacturer_country":x.manufacturer_country,"authenticity_status":x.authenticity_status,"technical_specs":x.technical_specs,"price_mode":x.price_mode,"compare_at_price":float(x.compare_at_price) if x.compare_at_price is not None else None,"pricing_group":x.pricing_group,"category_id":x.category_id,"brand_id":x.brand_id,"wholesale_price":float(x.wholesale_price) if x.wholesale_price is not None else None,"wholesale_min_qty":x.wholesale_min_qty,"sales_mode":x.sales_mode,"custom_attributes":x.custom_attributes} for x in rows]
 
 @router.post("/parts")
 async def create_part(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     if any(not str(payload.get(k,"")).strip() for k in ("name","oem","category")): raise HTTPException(422,"نام، کد OEM و دسته‌بندی الزامی است")
-    row=Part(name=payload["name"],oem=payload["oem"],category=payload["category"],brand=str(payload.get("brand") or ""),price=payload.get("price") or 0,price_on_request=bool(payload.get("price_on_request",False)),price_mode=str(payload.get("price_mode") or ("CALL" if payload.get("price_on_request") else "FIXED")),compare_at_price=payload.get("compare_at_price"),pricing_group=str(payload.get("pricing_group") or ""),stock=int(payload.get("stock") or 0),warranty=str(payload.get("warranty") or ""),description=str(payload.get("description") or ""),image_url=str(payload.get("image_url") or ""),active=bool(payload.get("active",True)),manufacturer_country=str(payload.get("manufacturer_country") or ""),authenticity_status=str(payload.get("authenticity_status") or "UNKNOWN"),technical_specs=str(payload.get("technical_specs") or ""),category_id=payload.get("category_id") or None,brand_id=payload.get("brand_id") or None)
+    row=Part(name=payload["name"],oem=payload["oem"],category=payload["category"],brand=str(payload.get("brand") or ""),price=payload.get("price") or 0,price_on_request=bool(payload.get("price_on_request",False)),price_mode=str(payload.get("price_mode") or ("CALL" if payload.get("price_on_request") else "FIXED")),compare_at_price=payload.get("compare_at_price"),pricing_group=str(payload.get("pricing_group") or ""),stock=int(payload.get("stock") or 0),warranty=str(payload.get("warranty") or ""),description=str(payload.get("description") or ""),image_url=str(payload.get("image_url") or ""),active=bool(payload.get("active",True)),manufacturer_country=str(payload.get("manufacturer_country") or ""),authenticity_status=str(payload.get("authenticity_status") or "UNKNOWN"),technical_specs=str(payload.get("technical_specs") or ""),category_id=payload.get("category_id") or None,brand_id=payload.get("brand_id") or None,wholesale_price=payload.get("wholesale_price") or None,wholesale_min_qty=max(1,int(payload.get("wholesale_min_qty") or 1)),sales_mode=str(payload.get("sales_mode") or "BOTH").upper(),custom_attributes=json.dumps(payload.get("custom_attributes") or {},ensure_ascii=False))
+    if row.sales_mode not in {"BOTH","RETAIL_ONLY","WHOLESALE_ONLY"}: raise HTTPException(422,"نوع فروش معتبر نیست")
     db.add(row)
-    try: await db.commit()
-    except Exception: await db.rollback(); raise HTTPException(409,"کد OEM تکراری یا اطلاعات نامعتبر است")
+    try:
+        await db.flush()
+        vehicle_ids=list(dict.fromkeys(int(x) for x in payload.get("vehicle_ids",[]) or []))
+        group_ids=list(dict.fromkeys(int(x) for x in payload.get("group_ids",[]) or []))
+        if vehicle_ids:
+            found=(await db.scalars(select(Vehicle.id).where(Vehicle.id.in_(vehicle_ids),Vehicle.is_active.is_(True)))).all()
+            if set(vehicle_ids)!=set(found): raise HTTPException(422,"خودرو نامعتبر است")
+            for vehicle_id in vehicle_ids: db.add(VehiclePartFitment(vehicle_id=vehicle_id,part_id=row.id,note="ثبت‌شده از فرم محصول",verified=bool(payload.get("fitment_verified",False))))
+        if group_ids:
+            found=(await db.scalars(select(ProductGroup.id).where(ProductGroup.id.in_(group_ids),ProductGroup.is_active.is_(True)))).all()
+            if set(group_ids)!=set(found): raise HTTPException(422,"گروه نامعتبر است")
+            for group_id in group_ids: db.add(PartGroupLink(part_id=row.id,group_id=group_id))
+        await db.commit()
+    except Exception as exc:
+        await db.rollback()
+        if isinstance(exc,HTTPException): raise
+        raise HTTPException(409,"کد OEM تکراری یا اطلاعات نامعتبر است")
     return {"success":True,"id":row.id}
 
 @router.put("/parts/{item_id}")
 async def update_part(item_id:int,payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     row=await db.get(Part,item_id)
     if not row: raise HTTPException(404,"قطعه پیدا نشد")
-    for k in ("name","oem","category","brand","price","price_on_request","stock","warranty","description","image_url","active","manufacturer_country","authenticity_status","technical_specs","category_id","brand_id","price_mode","compare_at_price","pricing_group"):
+    for k in ("name","oem","category","brand","price","price_on_request","stock","warranty","description","image_url","active","manufacturer_country","authenticity_status","technical_specs","category_id","brand_id","price_mode","compare_at_price","pricing_group","wholesale_price","wholesale_min_qty","sales_mode"):
         if k in payload: setattr(row,k,payload[k])
     if "price_on_request" in payload and "price_mode" not in payload: row.price_mode="CALL" if payload["price_on_request"] else "FIXED"
+    if "wholesale_min_qty" in payload: row.wholesale_min_qty=max(1,int(payload["wholesale_min_qty"] or 1))
+    if "sales_mode" in payload:
+        row.sales_mode=str(payload["sales_mode"]).upper()
+        if row.sales_mode not in {"BOTH","RETAIL_ONLY","WHOLESALE_ONLY"}: raise HTTPException(422,"نوع فروش معتبر نیست")
+    if "custom_attributes" in payload:
+        if not isinstance(payload["custom_attributes"],dict): raise HTTPException(422,"ویژگی‌های محصول باید به‌صورت کلید و مقدار باشند")
+        row.custom_attributes=json.dumps(payload["custom_attributes"],ensure_ascii=False)
+    if "vehicle_ids" in payload or "group_ids" in payload:
+        if "vehicle_ids" in payload:
+            ids=list(dict.fromkeys(int(x) for x in payload.get("vehicle_ids") or []))
+            found=(await db.scalars(select(Vehicle.id).where(Vehicle.id.in_(ids),Vehicle.is_active.is_(True)))).all() if ids else []
+            if set(ids)!=set(found): raise HTTPException(422,"خودرو نامعتبر است")
+            old=(await db.scalars(select(VehiclePartFitment).where(VehiclePartFitment.part_id==item_id))).all()
+            for x in old: await db.delete(x)
+            for vehicle_id in ids: db.add(VehiclePartFitment(vehicle_id=vehicle_id,part_id=item_id,note="ثبت‌شده از فرم محصول",verified=bool(payload.get("fitment_verified",False))))
+        if "group_ids" in payload:
+            ids=list(dict.fromkeys(int(x) for x in payload.get("group_ids") or []))
+            found=(await db.scalars(select(ProductGroup.id).where(ProductGroup.id.in_(ids),ProductGroup.is_active.is_(True)))).all() if ids else []
+            if set(ids)!=set(found): raise HTTPException(422,"گروه نامعتبر است")
+            old=(await db.scalars(select(PartGroupLink).where(PartGroupLink.part_id==item_id))).all()
+            for x in old: await db.delete(x)
+            for group_id in ids: db.add(PartGroupLink(part_id=item_id,group_id=group_id))
     try: await db.commit()
     except Exception: await db.rollback(); raise HTTPException(409,"کد OEM تکراری یا اطلاعات نامعتبر است")
     return {"success":True}
