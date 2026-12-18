@@ -3334,3 +3334,29 @@ select.global-searchable-native{cursor:pointer}
 @media(max-width:640px){.home-managed-ad{min-height:125px;padding:18px}.home-managed-ad b{font-size:19px}}
 
 .part-custom-attributes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}.part-custom-attributes span{padding:9px 10px;border:1px solid var(--line,#ddd);border-radius:10px;color:var(--muted,#667085);font-size:12px}.part-custom-attributes b{display:block;color:var(--text,#1d2939);margin-top:4px}
+
+
+/* Admin-only viewport layout: keep the site footer stationary while the admin workspace scrolls. */
+@media(min-width:761px){
+ .app:has(.role-panel-admin){
+  display:flex;
+  flex-direction:column;
+  height:100vh;
+  height:100dvh;
+  overflow:hidden;
+ }
+ .app:has(.role-panel-admin)>.header{flex:0 0 auto}
+ .app:has(.role-panel-admin)>.role-panel-admin{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  margin-block:0;
+  scrollbar-gutter:stable;
+ }
+ .app:has(.role-panel-admin)>footer{
+  position:relative;
+  flex:0 0 auto;
+  z-index:1101;
+ }
+}
