@@ -327,11 +327,13 @@ jobs:
             fi
             BACKEND_IMAGE=$(docker inspect -f '{{.Config.Image}}' "$BACKEND_CID")
             BACKEND_IMAGE_ID=$(docker inspect -f '{{.Image}}' "$BACKEND_CID")
+            BACKEND_IMAGE_REPO="${BACKEND_IMAGE%:*}"
+            BACKEND_ROLLBACK_IMAGE="${BACKEND_IMAGE_REPO}:rollback"
             if [ -z "$BACKEND_IMAGE" ] || [ -z "$BACKEND_IMAGE_ID" ]; then
               echo "Could not identify the current backend image; refusing deployment."
               exit 1
             fi
-            docker tag "$BACKEND_IMAGE_ID" "${BACKEND_IMAGE}:rollback"
+            docker tag "$BACKEND_IMAGE_ID" "$BACKEND_ROLLBACK_IMAGE"
 
             # Backend startup applies the additive Alembic migration before serving requests.
             $COMPOSE build backend
@@ -357,7 +359,7 @@ jobs:
             if [ "$BACKEND_HEALTH" != "healthy" ]; then
               echo "New backend did not become healthy (status: $BACKEND_HEALTH). Rolling back."
               $COMPOSE logs --tail=100 backend || true
-              docker tag "${BACKEND_IMAGE}:rollback" "$BACKEND_IMAGE"
+              docker tag "$BACKEND_ROLLBACK_IMAGE" "$BACKEND_IMAGE"
               $COMPOSE up -d --no-deps --no-build backend
               exit 1
             fi
