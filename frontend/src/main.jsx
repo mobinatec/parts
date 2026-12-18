@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import * as I from 'lucide-react';
 import './style.css';
-import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager,CatalogCommerceAdmin} from './StoreManagement.jsx';
+import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager,CatalogCommerceAdmin,MarketplaceApplyPage,MarketplaceAdmin,MarketplaceSellerPanel} from './StoreManagement.jsx';
 const API='/api/v1';
 const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان';
 const cartIsDisabled=part=>part?.cart_enabled===false&&!!String(part.cart_disabled_reason||'').trim();
@@ -180,7 +180,7 @@ return <div className={'app'+(page.startsWith('product/')?' product-detail-route
 {page==='missing-part'&&<MissingPartRequestPage/>}
 {page==='symptoms'&&<SymptomPartFinder parts={parts} go={go} setQ={setQ}/>}
 {page==='cart'&&<StoreCartPage cart={cart} setCart={setCart} user={user} onAuth={()=>setModal('auth')} go={go}/>}
-{page==='payment-result'&&<PaymentResultPage go={go}/>}
+{page==='payment-result'&&<PaymentResultPage go={go}/>}{page==='marketplace-apply'&&<MarketplaceApplyPage user={user} onAuth={()=>setModal('auth')} go={go}/ >}
 {page==='catalog'&&<Catalog texts={siteTexts} addToCart={addToCart} vehicles={vehicles} parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} user={user} onAuth={()=>setModal('auth')} open={p=>{setActive(p);go('product/'+p.id)}}/>}
 {page.startsWith('product/')&&<PartModal part={(active&&String(active.id)===page.slice(8)?active:null)||parts.find(p=>String(p.id)===page.slice(8))} texts={siteTexts} close={()=>go('catalog')} addToCart={addToCart} onRfq={()=>{if(!user){setModal('auth')}else setModal('rfq')}}/>}
 {page==='suppliers'&&<Suppliers texts={siteTexts} suppliers={suppliers} send={sendNewMessage}/>}
@@ -543,7 +543,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
     <div className="home-reference-copy">
      <h1>استاتور؛<br/>قطعه درست،<br/><em>برای خودروی شما</em></h1>
      <p>{texts['home.hero.subtitle']||'جستجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
-     <button type="button" className="home-store-cta" onClick={()=>go('catalog')}><I.ShoppingBag/> ورود به فروشگاه استاتور <I.ArrowLeft/></button>
+     <button type="button" className="home-store-cta" onClick={()=>go('catalog')}><I.ShoppingBag/> ورود به فروشگاه استاتور <I.ArrowLeft/></button><button type="button" className="home-marketplace-cta" onClick={()=>go('marketplace-apply')}><I.Store/><span><b>مغازه خودت را در بازار استاتور راه بنداز</b><small>فروشگاه خودت را بساز و به جمع فروشندگان استاتور بپیوند</small></span><I.ArrowLeft/></button>
      <form className="home-reference-search" onSubmit={e=>{e.preventDefault();go('catalog')}}>
       <input value={q} onChange={e=>setQ(e.target.value)} placeholder="نام قطعه، کد OEM یا مدل خودرو..." aria-label="جستجوی قطعه، کد OEM یا مدل خودرو"/>
       <button type="submit" aria-label="جستجو"><I.Search/></button>
@@ -853,11 +853,11 @@ function RolePanel({role,go,page}){
  const prefix=isSup?'supplier':isStaff?'staff':'admin';
  const active=page.split(':')[1]||'overview';
  const items=isSup?[
-  ['داشبورد تأمین‌کننده',I.LayoutDashboard,'overview'],['محصولات من',I.Package,'catalog'],['درخواست‌های تصویری قطعه',I.Image,'image_inbox'],['ثبت ضمانت قطعات',I.BadgeCheck,'warranties'],['RFQهای دریافتی',I.FileSearch,'rfqs'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications'],['پروفایل شرکت',I.Building2,'profile']
+  ['داشبورد تأمین‌کننده',I.LayoutDashboard,'overview'],['بازار چندفروشندگی',I.Store,'marketplace'],['محصولات من',I.Package,'catalog'],['درخواست‌های تصویری قطعه',I.Image,'image_inbox'],['ثبت ضمانت قطعات',I.BadgeCheck,'warranties'],['RFQهای دریافتی',I.FileSearch,'rfqs'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications'],['پروفایل شرکت',I.Building2,'profile']
  ]:isStaff?[
   ['داشبورد عملیات',I.LayoutDashboard,'overview'],['CRM و تیکتینگ',I.Headset,'tickets'],['RFQ و استعلام‌ها',I.FileSearch,'rfqs'],['سفارش‌ها',I.ShoppingBag,'orders'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications']
  ]:[
-  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['هوشمندی بازار و پایش قیمت',I.BarChart3,'market'],['CRM و تیکتینگ',I.Headset,'tickets'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['محصولات فروشگاه',I.Package,'catalog'],['مدیریت فروشگاه',I.Store,'store_overview'],['مرکز کنترل قیمت',I.DollarSign,'store_pricing'],['سفارش‌ها و ارسال فروشگاه',I.ClipboardList,'store_orders'],['تراکنش‌ها و امور مالی',I.Wallet,'store_payments'],['کدهای تخفیف',I.TicketPercent,'store_coupons'],['گروه‌بندی محصولات',I.Folders,'store_groups'],['فروش عمده و خرده',I.Package,'store_wholesale'],['مرکز تبلیغات و آفرها',I.Megaphone,'store_ads'],['درگاه‌ها و پیامک (پلاگین‌ها)',I.Plug,'plugins'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['سازگاری قطعات',I.Wrench,'fitments'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['درخواست شناسایی با عکس',I.ScanSearch,'image_requests'],['درخواست VIN',I.CarFront,'vin_requests'],['تعمیرگاه‌ها',I.Wrench,'workshops'],['RFQ و Quote',I.FileSearch,'rfqs'],['مرجوعی‌ها',I.RefreshCcw,'returns'],['نقشه انفجاری قطعات',I.Layers,'diagrams'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
+  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['هوشمندی بازار و پایش قیمت',I.BarChart3,'market'],['CRM و تیکتینگ',I.Headset,'tickets'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['محصولات فروشگاه',I.Package,'catalog'],['مدیریت فروشگاه',I.Store,'store_overview'],['بازار چندفروشندگی · داشبورد',I.Store,'marketplace_overview'],['بازار چندفروشندگی · فروشگاه‌ها',I.Store,'marketplace_stores'],['بازار چندفروشندگی · طرح‌ها و کارمزد',I.Percent,'marketplace_plans'],['بازار چندفروشندگی · دفترکل مالی',I.Ledger,'marketplace_ledger'],['بازار چندفروشندگی · تسویه فروشندگان',I.Banknote,'marketplace_payouts'],['مرکز کنترل قیمت',I.DollarSign,'store_pricing'],['سفارش‌ها و ارسال فروشگاه',I.ClipboardList,'store_orders'],['تراکنش‌ها و امور مالی',I.Wallet,'store_payments'],['کدهای تخفیف',I.TicketPercent,'store_coupons'],['گروه‌بندی محصولات',I.Folders,'store_groups'],['فروش عمده و خرده',I.Package,'store_wholesale'],['مرکز تبلیغات و آفرها',I.Megaphone,'store_ads'],['درگاه‌ها و پیامک (پلاگین‌ها)',I.Plug,'plugins'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['سازگاری قطعات',I.Wrench,'fitments'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['درخواست شناسایی با عکس',I.ScanSearch,'image_requests'],['درخواست VIN',I.CarFront,'vin_requests'],['تعمیرگاه‌ها',I.Wrench,'workshops'],['RFQ و Quote',I.FileSearch,'rfqs'],['مرجوعی‌ها',I.RefreshCcw,'returns'],['نقشه انفجاری قطعات',I.Layers,'diagrams'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
  ];
  const [stats,setStats]=useState(null),[data,setData]=useState([]),[supplierUsers,setSupplierUsers]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(null),[saving,setSaving]=useState(false),[editError,setEditError]=useState(''),[passwordReset,setPasswordReset]=useState(''),[fitmentVehicles,setFitmentVehicles]=useState([]),[fitmentParts,setFitmentParts]=useState([]),[fitmentForm,setFitmentForm]=useState({vehicle_id:'',part_id:'',note:'',verified:true}),[fitmentSaving,setFitmentSaving]=useState(false),[fitmentError,setFitmentError]=useState('');
  useEffect(()=>{
@@ -898,7 +898,7 @@ function RolePanel({role,go,page}){
  const counts=stats||{};
  const cards=isSup?[['RFQ فعال',counts.rfqs??'—',I.FileSearch],['سفارش فعال',counts.orders??'—',I.ShoppingBag],['پیام','صندوق',I.MessageCircle],['اعلان','مرکز',I.Bell]]:isStaff?[['RFQ فعال',counts.rfqs??'—',I.FileSearch],['سفارش فعال',counts.orders??'—',I.ShoppingBag],['پیام','صندوق',I.MessageCircle],['اعلان','مرکز',I.Bell]]:[['کاربران',counts.users??'—',I.Users],['تأمین‌کنندگان',counts.suppliers??'—',I.Store],['RFQ',counts.rfqs??'—',I.FileSearch],['سفارش',counts.orders??'—',I.ShoppingBag]];
  const routeFor=target=>target==='messages'?'messages':target==='notifications'?'notifications':prefix+':'+target;
- const title=items.find(x=>x[2]===active)?.[0]||({store_overview:'مدیریت فروشگاه',store_pricing:'قیمت‌گذاری محصولات',store_orders:'سفارش‌ها و ارسال فروشگاه',store_payments:'تراکنش‌ها و امور مالی',store_coupons:'کدهای تخفیف',store_groups:'گروه‌بندی محصولات',store_wholesale:'فروش عمده و خرده',store_ads:'مرکز تبلیغات و آفرها',plugins:'مدیریت پلاگین‌ها و کلیدهای API',market:'هوشمندی بازار و پایش قیمت'}[active])||items[0][0];
+ const title=items.find(x=>x[2]===active)?.[0]||({store_overview:'مدیریت فروشگاه',store_pricing:'قیمت‌گذاری محصولات',store_orders:'سفارش‌ها و ارسال فروشگاه',store_payments:'تراکنش‌ها و امور مالی',store_coupons:'کدهای تخفیف',store_groups:'گروه‌بندی محصولات',store_wholesale:'فروش عمده و خرده',store_ads:'مرکز تبلیغات و آفرها',marketplace_overview:'بازار چندفروشندگی · داشبورد',marketplace_stores:'بازار چندفروشندگی · مدیریت فروشگاه‌ها',marketplace_plans:'بازار چندفروشندگی · طرح‌ها و کارمزد',marketplace_ledger:'بازار چندفروشندگی · دفترکل مالی',marketplace_payouts:'بازار چندفروشندگی · تسویه فروشندگان',plugins:'مدیریت پلاگین‌ها و کلیدهای API',market:'هوشمندی بازار و پایش قیمت'}[active])||items[0][0];
  const openEditor=(kind,row)=>{
    const values=kind==='user'?{full_name:row.full_name,phone:row.phone,email:row.email||'',company_name:row.company_name||'',city:row.city||'',address:row.address||'',postal_code:row.postal_code||'',notes:row.notes||'',role:row.role,is_active:row.is_active}
     :kind==='supplier'?{name:row.name,city:row.city,phone:row.phone||'',verified:row.verified,is_active:!!row.account_is_active,rating:row.rating??0,delivery_days:row.delivery_days??0,description:row.description||'',owner_user_id:row.owner_user_id??''}
@@ -958,7 +958,7 @@ function RolePanel({role,go,page}){
     {!loading&&active==='market'&&prefix==='admin'&&<MarketIntelligenceAdmin rows={data} onChanged={async()=>setData(await api('/market/admin/prices'))}/>}
     {!loading&&active==='catalog'&&prefix==='admin'&&<AdminContentManager section="catalog"/>}
     {!loading&&prefix==='admin'&&['store_overview','store_pricing','store_orders','store_payments','store_coupons'].includes(active)&&<StoreAdminPanel section={active}/ >}
-    {!loading&&prefix==='admin'&&['store_groups','store_wholesale','store_ads'].includes(active)&&<CatalogCommerceAdmin section={active}/>}
+    {!loading&&prefix==='admin'&&['store_groups','store_wholesale','store_ads'].includes(active)&&<CatalogCommerceAdmin section={active}/>}{!loading&&prefix==='admin'&&active.startsWith('marketplace_')&&<MarketplaceAdmin section={active}/ >}{!loading&&isSup&&active==='marketplace'&&<MarketplaceSellerPanel/>}
     {!loading&&prefix==='admin'&&active==='plugins'&&<PluginManager/>}
     {!loading&&active==='returns'&&prefix==='admin'&&<AdminReturns rows={data} onChanged={async()=>setData(await api('/admin/returns'))}/>}
     {!loading&&active==='vin_requests'&&prefix==='admin'&&<AdminVinRequests rows={data} vehicles={fitmentVehicles}/ >}
