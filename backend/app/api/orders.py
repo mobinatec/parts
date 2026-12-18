@@ -62,6 +62,7 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
         part=await db.scalar(select(Part).where(Part.id==part_id,Part.active.is_(True)).with_for_update())
         if not part: raise HTTPException(404,'یکی از کالاهای سبد دیگر موجود نیست')
         if offer:
+            if not cart_available(part): raise HTTPException(409,part.cart_disabled_reason or f'خرید آنلاین {part.name} فعلاً غیرفعال است')
             price=dec(offer.price)
             if price<=0: raise HTTPException(409,'قیمت پیشنهاد فروش معتبر نیست')
             offer.stock=int(offer.stock)-qty
