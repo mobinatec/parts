@@ -108,6 +108,9 @@ async def confirm_manual_payment(order_id:int,payload:dict,user=admin,db:AsyncSe
     note=str(payload.get('note') or '')[:1000]
     tx=PaymentTransaction(order_id=o.id,user_id=o.user_id,gateway=method,authority='MANUAL-'+uuid.uuid4().hex,ref_id=reference,amount=o.total,status='PAID',message=note or ('وصول وجه هنگام تحویل' if method=='CASH_ON_DELIVERY' else 'واریز بانکی توسط مدیر تطبیق شد'),verified_at=datetime.utcnow())
     o.payment_status='PAID'
+    if o.status in {'DELIVERED','COMPLETED'}:
+        ledger_rows=(await db.scalars(select(MarketplaceLedger).where(MarketplaceLedger.order_id==o.id,MarketplaceLedger.status=='ON_HOLD').with_for_update())).all()
+        for entry in ledger_rows: entry.status='REVIEW'
     if o.status=='PENDING': o.status='CONFIRMED'
     db.add(tx)
     db.add(OrderTrackingEvent(order_id=o.id,status=o.status,title='وصول وجه تأیید شد',description=tx.message))
