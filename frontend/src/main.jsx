@@ -346,7 +346,7 @@ function MarketIntelligenceAdmin({rows=[],onChanged=()=>{}}){
    <div className="dash-card-head"><h3>اسکرپر فروشگاه‌ها</h3><span className="panel-note">{stores.length} فروشگاه ثبت‌شده</span></div>
    <p className="panel-note">می‌توانید تعداد نامحدودی فروشگاه ثبت کنید. با واردکردن URL، خزنده بدون نیاز به Tavily صفحات داخلی همان دامنه را می‌خواند؛ برای ثبت فقط نام فروشگاه، کلید Tavily جهت یافتن دامنه لازم است. صفحات محصول مرتبط با کاتالوگ بررسی می‌شوند و قیمت، موجودی، عنوان، برند، شناسه و توضیحات استخراج و در هر نوبت به‌روزرسانی می‌شوند. خزش فقط در دامنه ثبت‌شده انجام می‌شود.</p>
    <form className="market-store-form" onSubmit={async e=>{e.preventDefault();setStoreBusy(true);setNotice("");try{const result=await api("/market/admin/stores",{method:"PUT",body:JSON.stringify({...storeForm,interval_minutes:Number(storeForm.interval_minutes),max_pages:Number(storeForm.max_pages)})});setStores(result);setStoreForm({name:"",url:"",interval_minutes:360,max_pages:120,enabled:true});setNotice("فروشگاه ثبت شد و در صف خزش دوره‌ای قرار گرفت.")}catch(err){setNotice(err.message)}finally{setStoreBusy(false)}}}>
-    <label>نام فروشگاه<input maxLength="180" value={storeForm.name} onChange={e=>setStoreForm(x=>({...x,name:e.target.value}))} placeholder="مثلاً فروشگاه نمونه"/></label>
+    <label>نام فروشگاه<input maxLength="180" value={storeForm.name} onChange={e=>setStoreForm(x=>({...x,name:e.target.value}))} placeholder="نام فروشگاه شما"/></label>
     <label>URL سایت (برای خزش مستقیم)<input value={storeForm.url} onChange={e=>setStoreForm(x=>({...x,url:e.target.value}))} placeholder="https://example.com یا example.com"/></label>
     <label>فاصله خزش (دقیقه)<input type="number" min="1" max="43200" required value={storeForm.interval_minutes} onChange={e=>setStoreForm(x=>({...x,interval_minutes:e.target.value}))}/></label>
     <label>حداکثر صفحات در هر نوبت<input type="number" min="1" max="2000" required value={storeForm.max_pages} onChange={e=>setStoreForm(x=>({...x,max_pages:e.target.value}))}/></label>
@@ -551,6 +551,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
     </div>
    </div>
   </section>
+  {homeAds.length>0&&<section className="container home-managed-ads">{homeAds.map(ad=><a key={ad.id} href={ad.target_url||'#/catalog'} className="home-managed-ad" style={ad.image_url?{backgroundImage:'linear-gradient(90deg,rgba(5,18,34,.86),rgba(5,18,34,.18)),url('+ad.image_url+')'}:{}}><span><b>{ad.title}</b>{ad.subtitle&&<small>{ad.subtitle}</small>}{ad.offer_code&&<em>کد آفر: {ad.offer_code}</em>}</span><I.ArrowLeft/></a>)}</section>}
   <section className="home-reference-actions container">
    <button type="button" className="home-photo-banner" onClick={openPhoto}>
     <span className="home-photo-banner-icon"><I.Camera/></span>
@@ -609,7 +610,7 @@ function ProductCard({p,open,fav,toggleFav,compare,toggleCompare,texts={}}){
         {!demo&&<span><I.ShieldCheck/> {p.warranty}</span>}
       </div>
       <div className="product-foot">
-        <strong>{demo||p.price_mode==='UNANNOUNCED'?(texts['pricing.unannounced_label']||'قیمت اعلام نشده'):p.price_mode==='CALL'||p.price_on_request?'تماس بگیرید':money(p.price)}</strong>{!demo&&p.price_mode==='FIXED'&&Number(p.compare_at_price)>Number(p.price)&&<del className="product-old-price">{money(p.compare_at_price)}</del>}
+        <strong>{demo||p.price_mode==='UNANNOUNCED'?(texts['pricing.unannounced_label']||'قیمت اعلام نشده'):p.price_mode==='CALL'||p.price_on_request?'تماس بگیرید':money(p.price)}</strong>{!demo&&p.price_mode==='FIXED'&&Number(p.compare_at_price)>Number(p.price)&&<del className="product-old-price">{money(p.compare_at_price)}</del>}{!demo&&p.wholesale_price!=null&&p.sales_mode!=='RETAIL_ONLY'&&<small className="product-wholesale-hint">عمده: {money(p.wholesale_price)} · از {Number(p.wholesale_min_qty||1).toLocaleString('fa-IR')} عدد</small>}
         <a href={"#/product/"+p.id} onClick={e=>{e.preventDefault();open?.(p)}} className="primary small">جزئیات</a>
       </div>
     </div>
@@ -726,9 +727,9 @@ function SupplierCard({s,send}){
       </div>
       <div className="supplier-actions">
         <button className="primary" onClick={send} disabled={!canMessage}>
-          <I.MessageCircle/> {demo?'تأمین‌کننده غیرفعال':!s.owner_user_id?'حساب متصل نیست':!s.account_is_active?'حساب غیرفعال است':'پیام مستقیم'}
+          <I.MessageCircle/> {demo?'قابلیت پیام‌رسانی در دسترس نیست':!s.owner_user_id?'حساب متصل نیست':!s.account_is_active?'حساب غیرفعال است':'پیام مستقیم'}
         </button>
-        <button disabled={demo}>{demo?'تماس غیرفعال':<><I.Phone/> تماس</>}</button>
+        <button disabled={demo}>{demo?'تماس در دسترس نیست':<><I.Phone/> تماس</>}</button>
       </div>
     </div>
   </article>;
@@ -938,7 +939,7 @@ function RolePanel({role,go,page}){
    </aside>
    <section className="role-content">
     <div className="role-top"><div><span className="eyebrow">{prefix.toUpperCase()} / WORKSPACE</span><h2>{title}</h2></div><span className="live-pill"><i/> LIVE</span></div>
-    {error&&<div className="panel-warning"><I.Info/> داده زنده بارگذاری نشد؛ اطلاعات نمونه در دسترس است.</div>}
+    {error&&<div className="panel-warning"><I.Info/> بارگذاری اطلاعات با مشکل مواجه شد.</div>}
     {loading&&<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال بارگذاری...</div>}
     {!loading&&active==='overview'&&<><div className="admin-kpis">{cards.map(([t,v,Icon])=><Kpi key={t} icon={Icon} title={t} value={v}/>)}</div><div className="table-card"><div className="dash-card-head"><h3>دسترسی سریع</h3><I.Activity/></div><div className="quick-grid"><Quick icon={I.FileSearch} t="استعلام‌ها" href={"#/"+routeFor('rfqs')}/><Quick icon={I.ShoppingBag} t="سفارش‌ها" href={"#/"+routeFor('orders')}/><Quick icon={I.MessageCircle} t="صندوق پیام" href="#/messages"/><Quick icon={I.Bell} t="اعلان‌ها" href="#/notifications"/></div></div></>}
     {!loading&&active==='tickets'&&['admin','staff'].includes(prefix)&&<SupportDesk rows={data} onChanged={async()=>setData(await api('/admin/tickets'))}/>}
@@ -1179,7 +1180,7 @@ function CollectionModal({data,close,openPart}){if(!data)return null;return <Mod
       </div>
 
       {diagram&&<div className="part-exploded-diagram"><h3>{diagram.title}</h3><div className="diagram-stage"><img src={diagram.image_url} alt={diagram.title}/>{diagram.markers?.filter(x=>Number.isFinite(Number(x.x))&&Number.isFinite(Number(x.y))).map((x,i)=><span className="diagram-pin" key={i} style={{left:Number(x.x)+'%',top:Number(x.y)+'%'}} title={x.label||x.name||('جزء '+(i+1))}>{i+1}</span>)}</div>{diagram.instructions&&<p>{diagram.instructions}</p>}{diagram.markers?.length>0&&<ol>{diagram.markers.map((x,i)=><li key={i}>{x.label||x.name||('جزء '+(i+1))}{x.description?' — '+x.description:''}</li>)}</ol>}</div>}{!demo&&part.price_mode!=='CALL'&&part.price_mode!=='UNANNOUNCED'&&!part.price_on_request&&<div className="part-supplier-offers"><div className="dash-card-head"><h3>موجودی تأمین‌کنندگان</h3><span className="live-pill">{offers.length} پیشنهاد</span></div>{offersLoading?<p>در حال بررسی موجودی فروشندگان...</p>:offers.length?offers.map((offer,index)=><div className="part-offer-row" key={offer.id}><div><b>{offer.supplier_name}</b><small>{offer.city} · {offer.verified?'تأمین‌کننده احراز‌شده':'احرازنشده'} · {offer.condition==='NEW'?'نو':offer.condition==='USED'?'کارکرده':'بازسازی‌شده'}</small><small>موجودی: {offer.stock} · تحویل معمول: {offer.delivery_days} روز</small></div><strong>{money(offer.unit_price)}</strong></div>):<p className="panel-note">هنوز موجودی مستقلی از تأمین‌کنندگان برای این قطعه ثبت نشده است؛ می‌توانید استعلام قیمت بفرستید.</p>}</div>}
-      {demo?<p className="demo-warning">این کالا برای بررسی فرایندهای سامانه ثبت شده است؛ قیمت و موجودی آن واقعی نیست.</p>:part.price_mode==='UNANNOUNCED'?<p className="demo-warning">قیمت این کالا هنوز اعلام نشده است.</p>:part.price_mode==='CALL'||part.price_on_request?
+      {demo?<p className="demo-warning">اطلاعات قیمت و موجودی این کالا ثبت نشده است.</p>:part.price_mode==='UNANNOUNCED'?<p className="demo-warning">قیمت این کالا هنوز اعلام نشده است.</p>:part.price_mode==='CALL'||part.price_on_request?
       <section className="part-purchase-panel"><div className="part-purchase-top"><div><small>قیمت</small><strong>تماس بگیرید</strong></div><span className="part-stock-ok">برای دریافت قیمت استعلام بگیرید</span></div><div className="part-purchase-actions"><button className="primary full" onClick={onRfq}><I.FilePlus2/> درخواست استعلام قیمت</button></div></section>:
       <section className="part-purchase-panel"><div className="part-purchase-top"><div><small>قیمت هر واحد</small><strong>{money(part.price)}</strong>{Number(part.compare_at_price)>Number(part.price)&&<del className="product-old-price">{money(part.compare_at_price)}</del>}</div><span className={Number(part.stock)>0?'part-stock-ok':'part-stock-empty'}><i/> {Number(part.stock)>0?'موجود · '+Number(part.stock).toLocaleString('fa-IR')+' عدد':'ناموجود'}</span></div><div className="part-purchase-bottom"><div className="part-quantity-picker" aria-label="تعداد موردنظر"><button type="button" aria-label="کاهش تعداد" disabled={purchaseQty<=1} onClick={()=>setPurchaseQty(q=>Math.max(1,q-1))}>−</button><output>{purchaseQty.toLocaleString('fa-IR')}</output><button type="button" aria-label="افزایش تعداد" disabled={purchaseQty>=Number(part.stock)} onClick={()=>setPurchaseQty(q=>Math.min(Math.max(1,Number(part.stock)||1),q+1))}>+</button><small>تعداد</small></div><div className="part-purchase-total"><small>جمع مبلغ</small><strong>{money(Number(part.price)*purchaseQty)}</strong></div></div><div className="part-purchase-actions"><button className="primary full" disabled={Number(part.stock)<=0||Number(part.price)<=0} onClick={()=>addToCart(part,purchaseQty)}><I.ShoppingCart/> افزودن {purchaseQty.toLocaleString('fa-IR')} عدد به سبد خرید</button><button className="secondary full" onClick={onRfq}><I.FilePlus2/> درخواست استعلام قیمت</button></div><div className="part-purchase-assurances"><span><I.ShieldCheck/> خرید امن</span><span><I.PackageCheck/> بررسی موجودی</span><span><I.Headset/> پشتیبانی خرید</span></div></section>}
     </div>
