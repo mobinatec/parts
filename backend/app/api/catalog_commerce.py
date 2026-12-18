@@ -83,7 +83,7 @@ async def update_group(group_id:int,payload:dict,user=admin,db:AsyncSession=Depe
     row=await db.get(ProductGroup,group_id)
     if not row: raise HTTPException(404,'گروه پیدا نشد')
     for key in ('name','slug','description','group_type','is_active'):
-        if key in payload: setattr(row,key,_safe_target(payload[key]) if key=='target_url' else payload[key])
+        if key in payload: setattr(row,key,payload[key])
     if 'criteria' in payload: row.criteria_json=json.dumps(payload['criteria'] or {},ensure_ascii=False)
     await db.commit(); return _group_out(row)
 
