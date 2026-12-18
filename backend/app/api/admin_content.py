@@ -144,7 +144,10 @@ async def texts(user=admin,db:AsyncSession=Depends(get_db)):
     phone=await db.scalar(select(SiteContent).where(SiteContent.content_key=="footer.contact_phone"))
     if phone is None:
         db.add(SiteContent(content_key="footer.contact_phone",value="09330121231"))
-        await db.commit()
+    price_label=await db.scalar(select(SiteContent).where(SiteContent.content_key=="pricing.unannounced_label"))
+    if price_label is None:
+        db.add(SiteContent(content_key="pricing.unannounced_label",value="قیمت اعلام نشده"))
+    await db.commit()
     rows=(await db.scalars(select(SiteContent).order_by(SiteContent.content_key))).all()
     return [{"id":x.id,"key":x.content_key,"value":x.value} for x in rows]
 
