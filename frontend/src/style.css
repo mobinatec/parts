@@ -3332,3 +3332,5 @@ select.global-searchable-native{cursor:pointer}
 .home-managed-ad span{display:flex;flex-direction:column;gap:8px}.home-managed-ad b{font-size:clamp(18px,2.4vw,28px)}.home-managed-ad small{font-size:14px}.home-managed-ad em{font-style:normal;font-size:12px;font-weight:700;color:#f5d98b}.home-managed-ad>svg{flex:none}
 .product-wholesale-hint{display:block;color:#087b58;font-size:12px;font-weight:700;margin-top:5px}
 @media(max-width:640px){.home-managed-ad{min-height:125px;padding:18px}.home-managed-ad b{font-size:19px}}
+
+.part-custom-attributes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}.part-custom-attributes span{padding:9px 10px;border:1px solid var(--line,#ddd);border-radius:10px;color:var(--muted,#667085);font-size:12px}.part-custom-attributes b{display:block;color:var(--text,#1d2939);margin-top:4px}
