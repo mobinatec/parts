@@ -1,6 +1,6 @@
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func
@@ -17,8 +17,13 @@ DEFAULT_PLANS=[
  {"code":"BUSINESS","name":"کسب‌وکار ویژه","monthly_fee":1490000,"commission_rate":3,"description":"برای فروشگاه‌های پرتراکنش با کارمزد کمتر"},
 ]
 
+def trial_info(s):
+ start=s.created_at or datetime.utcnow()
+ remaining=max(0,30-max(0,(datetime.utcnow()-start).days))
+ return {"plan_code":"TRIAL" if remaining>0 else "EXPIRED","trial_started_at":start.isoformat(),"trial_ends_at":(start+timedelta(days=30)).isoformat(),"trial_days_remaining":remaining,"trial_active":remaining>0,"product_limit":20}
+
 def store_out(s):
- return {"id":s.id,"owner_user_id":s.owner_user_id,"name":s.name,"slug":s.slug,"description":s.description,"phone":s.phone,"city":s.city,"address":s.address,"national_id":s.national_id,"registration_no":s.registration_no,"payout_iban":s.payout_iban,"payout_name":s.payout_name,"plan_code":s.plan_code,"status":s.status,"commission_rate":float(s.commission_rate or 0),"created_at":s.created_at.isoformat() if s.created_at else None,"approved_at":s.approved_at.isoformat() if s.approved_at else None}
+ return {"id":s.id,"owner_user_id":s.owner_user_id,"name":s.name,"slug":s.slug,"description":s.description,"phone":s.phone,"city":s.city,"address":s.address,"national_id":s.national_id,"registration_no":s.registration_no,"payout_iban":s.payout_iban,"payout_name":s.payout_name,"plan_code":s.plan_code,"status":s.status,"commission_rate":float(s.commission_rate or 0),"created_at":s.created_at.isoformat() if s.created_at else None,"approved_at":s.approved_at.isoformat() if s.approved_at else None,**trial_info(s)}
 
 def slugify(value):
  value=re.sub(r"[^\w\u0600-\u06FF-]+","-",str(value or "").strip().lower()).strip("-")
@@ -41,19 +46,18 @@ async def get_plans(db:AsyncSession=Depends(get_db)):
 async def apply_store(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
  name=str(data.get("name") or "").strip()[:180]
  if len(name)<2: raise HTTPException(422,"نام فروشگاه حداقل ۲ نویسه باشد")
- plans=await settings(db);code=str(data.get("plan_code") or "COMMISSION").upper()
- plan=next((x for x in plans if x.get("code")==code),None)
- if not plan: raise HTTPException(422,"طرح انتخابی معتبر نیست")
  existing=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id))
  if existing:
-  if existing.status=="APPROVED": raise HTTPException(409,"برای این حساب فروشگاه فعال وجود دارد")
+  if existing.status=="APPROVED": return {"success":True,"store":store_out(existing),"message":"فروشگاه شما از قبل فعال است."}
   row=existing
  else:
   row=MarketplaceStore(owner_user_id=user.id,name=name,slug=slugify(name)+"-"+str(user.id))
   db.add(row)
- row.name=name;row.description=str(data.get("description") or "")[:3000];row.phone=str(data.get("phone") or user.phone or "")[:24];row.city=str(data.get("city") or "")[:100];row.address=str(data.get("address") or "")[:2000];row.national_id=str(data.get("national_id") or "")[:32];row.registration_no=str(data.get("registration_no") or "")[:80];row.payout_iban=str(data.get("payout_iban") or "").replace(" ","").upper()[:34];row.payout_name=str(data.get("payout_name") or user.full_name)[:180];row.plan_code=code;row.commission_rate=float(plan.get("commission_rate") or 0);row.status="PENDING"
+ row.name=name;row.description=str(data.get("description") or "")[:3000];row.phone=str(data.get("phone") or user.phone or "")[:24];row.city=str(data.get("city") or user.city or "")[:100];row.address=str(data.get("address") or "")[:2000]
+ row.plan_code="TRIAL";row.commission_rate=10;row.status="APPROVED";row.approved_at=datetime.utcnow()
+ if user.role=="CUSTOMER": user.role="SUPPLIER"
  await db.commit();await db.refresh(row)
- return {"success":True,"store":store_out(row),"message":"درخواست فروشگاه برای بررسی مدیر ارسال شد."}
+ return {"success":True,"store":store_out(row),"message":"فروشگاه شما ساخته شد؛ دوره آزمایشی ۳۰ روزه فعال است."}
 
 @router.get("/stores")
 async def public_stores(db:AsyncSession=Depends(get_db)):
@@ -81,7 +85,7 @@ async def seller_me(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
  review=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.store_id==store.id,MarketplaceLedger.status=="REVIEW")) or 0
  available=await db.scalar(select(func.coalesce(func.sum(MarketplaceLedger.net_amount),0)).where(MarketplaceLedger.store_id==store.id,MarketplaceLedger.status=="AVAILABLE")) or 0
  payouts=await db.scalar(select(func.coalesce(func.sum(MarketplacePayout.amount),0)).where(MarketplacePayout.store_id==store.id,MarketplacePayout.status.in_(["REQUESTED","APPROVED"]))) or 0
- return {"store":store_out(store),"offers":offers,"held_balance":float(held),"review_balance":float(review),"available_balance":float(available),"payouts_in_process":float(payouts),"withdrawable":max(0,float(available)-float(payouts))}
+ return {"store":store_out(store),"subscription":trial_info(store),"offers":offers,"held_balance":float(held),"review_balance":float(review),"available_balance":float(available),"payouts_in_process":float(payouts),"withdrawable":max(0,float(available)-float(payouts))}
 
 @router.get("/seller/offers")
 async def seller_offers(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
@@ -155,6 +159,10 @@ async def seller_products(user=Depends(current_user),db:AsyncSession=Depends(get
 async def create_seller_product(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
  store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id,MarketplaceStore.status=="APPROVED"))
  if not store: raise HTTPException(403,"پس از تأیید فروشگاه امکان ثبت محصول وجود دارد")
+ trial=trial_info(store)
+ if not trial["trial_active"]: raise HTTPException(403,"دوره رایگان فروشگاه تمام شده است؛ برای ثبت محصول اشتراک خود را ارتقا دهید.")
+ product_count=await db.scalar(select(func.count(MarketplaceProduct.id)).where(MarketplaceProduct.store_id==store.id)) or 0
+ if product_count>=trial["product_limit"]: raise HTTPException(403,"در دوره رایگان حداکثر ۲۰ قطعه می‌توانید ثبت کنید؛ برای افزایش سقف، اشتراک را ارتقا دهید.")
  title=str(data.get("title") or "").strip()[:180]
  if len(title)<2: raise HTTPException(422,"نام محصول حداقل ۲ نویسه باشد")
  try: price=Decimal(str(data.get("price")));stock=int(data.get("stock") or 0)
