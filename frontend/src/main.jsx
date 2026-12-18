@@ -511,7 +511,7 @@ function AcademySection(){
  </section>;
 }
 
-function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat,texts={},user,onAuth=()=>{},openPhoto=()=>{},openFinder=()=>{}}) {
+function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat,texts={},user,onAuth=()=>{},openPhoto=()=>{},openFinder=()=>{},homeAds=[]}) {
  const featured=parts.slice(0,12);
  const categoryIcons=[I.Disc3,I.Filter,I.Zap,I.CarFront,I.Settings,I.Lightbulb];
  const categoryNames=cats.filter(x=>x!=='همه').slice(0,6);
