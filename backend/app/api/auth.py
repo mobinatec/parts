@@ -8,14 +8,15 @@ from ..core.security import hash_password, verify_password, make_access, make_re
 from ..core.rate_limit import check_limit
 from ..core.deps import current_user
 router=APIRouter(prefix='/auth',tags=['Authentication'])
-ROLES={'CUSTOMER':'مشتری','SUPPLIER':'تأمین‌کننده','SUPPLIER_ADMIN':'مدیر تأمین‌کننده','STAFF':'کارشناس','ADMIN':'مدیر سیستم','SUPER_ADMIN':'مدیر ارشد'}
+ROLES={'CUSTOMER':'مشتری','SHOPKEEPER':'مغازه‌دار','SUPPLIER':'تأمین‌کننده','SUPPLIER_ADMIN':'مدیر تأمین‌کننده','STAFF':'کارشناس','ADMIN':'مدیر سیستم','SUPER_ADMIN':'مدیر ارشد'}
 @router.get('/roles',response_model=list[RoleRegisterOut])
 async def roles():
-    return [{'role':k,'label':v,'description':('حساب خرید و استعلام قطعات' if k=='CUSTOMER' else 'حساب حرفه‌ای تامین و فروش قطعات' if k=='SUPPLIER' else 'مدیریت شرکت و کارکنان تامین‌کننده' if k=='SUPPLIER_ADMIN' else 'عملیات و پشتیبانی داخلی' if k=='STAFF' else 'مدیریت پلتفرم' if k=='ADMIN' else 'کنترل کامل سیستم')} for k,v in ROLES.items() if k in ('CUSTOMER','SUPPLIER')]
+    return [{'role':k,'label':v,'description':('حساب خرید و استعلام قطعات' if k=='CUSTOMER' else 'مدیریت فروشگاه مستقل و عرضه مستقیم قطعات' if k=='SHOPKEEPER' else 'حساب حرفه‌ای تامین و فروش قطعات' if k=='SUPPLIER' else 'مدیریت شرکت و کارکنان تامین‌کننده' if k=='SUPPLIER_ADMIN' else 'عملیات و پشتیبانی داخلی' if k=='STAFF' else 'مدیریت پلتفرم' if k=='ADMIN' else 'کنترل کامل سیستم')} for k,v in ROLES.items() if k in ('CUSTOMER','SUPPLIER','SHOPKEEPER')]
 @router.post('/register',response_model=TokenOut)
 async def register(data:RegisterIn,request:Request,db:AsyncSession=Depends(get_db)):
     await check_limit(request,'register',10,60)
     if await db.scalar(select(User).where(User.phone==data.phone)): raise HTTPException(409,'این شماره قبلاً ثبت شده است')
+    if data.role == 'SHOPKEEPER': raise HTTPException(422,'برای ساخت حساب مغازه‌دار از فرم «فروشگاهت رو بساز» استفاده کنید')
     role=data.role if data.role in ('CUSTOMER','SUPPLIER') else 'CUSTOMER'
     u=User(phone=data.phone.strip(),full_name=data.full_name.strip(),password_hash=hash_password(data.password),role=role);db.add(u);await db.flush()
     if role == 'SUPPLIER':

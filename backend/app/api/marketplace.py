@@ -2,11 +2,13 @@ import json
 import re
 from datetime import datetime, timedelta
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, MarketplaceProduct, Part, User, Order, OrderItem
+from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, MarketplaceProduct, Part, User, Order, OrderItem, AuditLog
+from ..core.security import hash_password, make_access, make_refresh
+from ..core.rate_limit import check_limit
 from ..core.deps import current_user, require_roles
 
 router=APIRouter(prefix="/marketplace",tags=["Marketplace"])
@@ -42,6 +44,26 @@ async def settings(db):
 async def get_plans(db:AsyncSession=Depends(get_db)):
  return await settings(db)
 
+@router.post("/register-store")
+async def register_store(data:dict,request:Request,db:AsyncSession=Depends(get_db)):
+ await check_limit(request,"register-store",5,60)
+ phone=str(data.get("phone") or "").strip()
+ password=str(data.get("password") or "")
+ name=str(data.get("name") or "").strip()[:180]
+ city=str(data.get("city") or "").strip()[:100]
+ if not re.fullmatch(r"09\d{9}",phone): raise HTTPException(422,"شماره موبایل باید به شکل 09xxxxxxxxx وارد شود")
+ if len(password)<8: raise HTTPException(422,"رمز عبور باید حداقل ۸ نویسه باشد")
+ if len(name)<2: raise HTTPException(422,"نام فروشگاه حداقل ۲ نویسه باشد")
+ if len(city)<2: raise HTTPException(422,"شهر را وارد کنید")
+ if await db.scalar(select(User).where(User.phone==phone)): raise HTTPException(409,"این شماره موبایل قبلاً در استاتور ثبت شده است؛ برای ساخت حساب مغازه‌دار از شماره دیگری استفاده کنید.")
+ user=User(phone=phone,full_name=name,password_hash=hash_password(password),role="SHOPKEEPER",city=city,address=str(data.get("address") or "")[:2000])
+ db.add(user);await db.flush()
+ store=MarketplaceStore(owner_user_id=user.id,name=name,slug=slugify(name)+"-"+str(user.id),description=str(data.get("description") or "")[:3000],phone=phone,city=city,address=str(data.get("address") or "")[:2000],plan_code="TRIAL",commission_rate=10,status="APPROVED",approved_at=datetime.utcnow())
+ db.add(store)
+ db.add(AuditLog(user_id=user.id,action="REGISTER_SHOPKEEPER",resource="MARKETPLACE_STORE",ip=request.client.host if request.client else "",user_agent=request.headers.get("user-agent","")))
+ await db.commit();await db.refresh(store)
+ return {"success":True,"access_token":make_access(str(user.id),user.role),"refresh_token":make_refresh(str(user.id)),"user":{"id":user.id,"phone":user.phone,"full_name":user.full_name,"role":user.role,"is_active":user.is_active},"store":store_out(store),"message":"حساب مغازه‌دار و فروشگاه شما ساخته شد؛ دوره آزمایشی ۳۰ روزه فعال است."}
+
 @router.post("/apply")
 async def apply_store(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
  name=str(data.get("name") or "").strip()[:180]
@@ -55,7 +77,7 @@ async def apply_store(data:dict,user=Depends(current_user),db:AsyncSession=Depen
   db.add(row)
  row.name=name;row.description=str(data.get("description") or "")[:3000];row.phone=str(data.get("phone") or user.phone or "")[:24];row.city=str(data.get("city") or user.city or "")[:100];row.address=str(data.get("address") or "")[:2000]
  row.plan_code="TRIAL";row.commission_rate=10;row.status="APPROVED";row.approved_at=datetime.utcnow()
- if user.role=="CUSTOMER": user.role="SUPPLIER"
+ if user.role=="CUSTOMER": user.role="SHOPKEEPER"
  await db.commit();await db.refresh(row)
  return {"success":True,"store":store_out(row),"message":"فروشگاه شما ساخته شد؛ دوره آزمایشی ۳۰ روزه فعال است."}
 
