@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import Order, OrderItem, User, Part, PaymentTransaction, StoreCoupon, OrderTrackingEvent, MarketplaceLedger
+from ..models import Order, OrderItem, User, Part, PaymentTransaction, StoreCoupon, OrderTrackingEvent, MarketplaceLedger, MarketplaceOffer
 from ..core.deps import require_roles
 from ..integrations import zarinpal_merchant
 
@@ -63,8 +63,12 @@ async def update_order(order_id:int,payload:dict,user=admin,db:AsyncSession=Depe
             if o.payment_status=='PAID': raise HTTPException(409,'سفارش پرداخت‌شده را نمی‌توان بدون ثبت فرایند استرداد لغو کرد.')
             items=(await db.scalars(select(OrderItem).where(OrderItem.order_id==o.id))).all()
             for item in items:
-                part=await db.get(Part,item.part_id)
-                if part: part.stock=int(part.stock or 0)+int(item.quantity or 0)
+                if item.marketplace_offer_id:
+                    vendor_offer=await db.get(MarketplaceOffer,item.marketplace_offer_id)
+                    if vendor_offer: vendor_offer.stock=int(vendor_offer.stock or 0)+int(item.quantity or 0)
+                else:
+                    part=await db.get(Part,item.part_id)
+                    if part: part.stock=int(part.stock or 0)+int(item.quantity or 0)
             if o.coupon_code:
                 coupon=await db.scalar(select(StoreCoupon).where(StoreCoupon.code==o.coupon_code))
                 if coupon: coupon.used_count=max(0,coupon.used_count-1)
