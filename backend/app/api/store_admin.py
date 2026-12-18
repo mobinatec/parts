@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import Order, OrderItem, User, Part, PaymentTransaction, StoreCoupon, OrderTrackingEvent
+from ..models import Order, OrderItem, User, Part, PaymentTransaction, StoreCoupon, OrderTrackingEvent, MarketplaceLedger
 from ..core.deps import require_roles
 from ..integrations import zarinpal_merchant
 
@@ -69,6 +69,9 @@ async def update_order(order_id:int,payload:dict,user=admin,db:AsyncSession=Depe
                 coupon=await db.scalar(select(StoreCoupon).where(StoreCoupon.code==o.coupon_code))
                 if coupon: coupon.used_count=max(0,coupon.used_count-1)
         o.status=status
+    if status in {'DELIVERED','COMPLETED'} and o.payment_status=='PAID':
+        ledger_rows=(await db.scalars(select(MarketplaceLedger).where(MarketplaceLedger.order_id==o.id,MarketplaceLedger.status=='ON_HOLD').with_for_update())).all()
+        for entry in ledger_rows: entry.status='AVAILABLE'
     if 'shipping_carrier' in payload: o.shipping_carrier=str(payload['shipping_carrier'] or '')[:100]
     if 'tracking_code' in payload: o.tracking_code=str(payload['tracking_code'] or '')[:120]
     if 'shipping_method' in payload: o.shipping_method=str(payload['shipping_method'] or '')[:40]
