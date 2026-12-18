@@ -3563,3 +3563,25 @@ select.global-searchable-native{cursor:pointer}
   .product-detail-route .part-identity-grid,
   .product-detail-route .detail-grid{grid-template-columns:1fr}
 }
+
+
+/* Multi-vendor marketplace */
+.home-marketplace-cta{display:flex;align-items:center;gap:14px;width:min(100%,560px);margin-top:14px;padding:17px 20px;border:1px solid rgba(255,255,255,.18);border-radius:18px;background:linear-gradient(115deg,#102d50,#176b83 62%,#21a4a0);color:#fff;text-align:right;box-shadow:0 16px 36px rgba(8,37,67,.2);cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.home-marketplace-cta:hover{transform:translateY(-2px);box-shadow:0 20px 42px rgba(8,37,67,.28)}
+.home-marketplace-cta>svg:first-child{width:28px;height:28px;flex:none}
+.home-marketplace-cta>svg:last-child{margin-right:auto;flex:none}
+.home-marketplace-cta span{display:grid;gap:4px}
+.home-marketplace-cta b{font-size:15px;line-height:1.6}
+.home-marketplace-cta small{font-size:11px;opacity:.86;line-height:1.6}
+.marketplace-apply-hero{background:linear-gradient(125deg,#102b4b,#176a83);color:#fff;border-radius:24px;padding:34px}
+.marketplace-apply-hero p{color:rgba(255,255,255,.84)}
+.marketplace-apply-form{max-width:980px;margin:24px auto}
+.marketplace-apply-form h2{margin-top:0}
+.marketplace-plan-row{display:grid;grid-template-columns:1fr 1.2fr 1.2fr 1fr 1.5fr auto;gap:10px;align-items:end;padding:14px 0;border-bottom:1px solid var(--line,#e5e7eb)}
+.marketplace-plan-row label{display:grid;gap:6px;font-size:12px}
+.marketplace-plan-row input{min-width:0;width:100%;padding:10px;border:1px solid var(--line,#dbe2ea);border-radius:10px;background:var(--surface,#fff);color:inherit}
+.marketplace-flow{display:grid;gap:12px;padding-right:24px;line-height:1.9}
+.marketplace-flow li::marker{color:#168b91;font-weight:800}
+.marketplace-admin .store-admin-kpis,.marketplace-seller .store-admin-kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+@media(max-width:850px){.marketplace-plan-row{grid-template-columns:repeat(2,minmax(0,1fr))}.marketplace-plan-row .table-action{grid-column:1/-1}.marketplace-apply-hero{padding:24px}}
+@media(max-width:560px){.home-marketplace-cta{padding:14px;border-radius:14px}.home-marketplace-cta b{font-size:13px}.home-marketplace-cta small{font-size:10px}.marketplace-plan-row{grid-template-columns:1fr}.marketplace-apply-hero{padding:18px}}
