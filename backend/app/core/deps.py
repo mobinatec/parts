@@ -10,7 +10,7 @@ async def current_user(creds: HTTPAuthorizationCredentials=Depends(bearer), db: 
     if not creds: raise HTTPException(status_code=401, detail='احراز هویت لازم است')
     try: data=decode_access(creds.credentials)
     except Exception: raise HTTPException(status_code=401, detail='توکن نامعتبر یا منقضی شده است')
-    user=await db.scalar(select(User).where(User.id==int(data['sub']),User.is_active==True))
+    user=await db.scalar(select(User).where(User.id==int(data['sub']),User.is_active==True,User.account_status=='ACTIVE'))
     if not user: raise HTTPException(status_code=401, detail='کاربر فعال نیست')
     return user
 def require_roles(*roles):

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 import secrets
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from datetime import datetime
 from ..db import get_db
 from ..models import User, Part, Supplier, RFQ, Order, AuditLog
 from ..core.deps import require_roles
@@ -21,10 +22,50 @@ async def overview(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: Async
 @router.get('/users')
 async def users(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
     rows = (await db.scalars(select(User).order_by(User.id.desc()))).all()
-    return [{'id': x.id, 'full_name': x.full_name, 'phone': x.phone, 'email': x.email,
-             'company_name': x.company_name, 'city': x.city, 'address': x.address,
-             'postal_code': x.postal_code, 'notes': x.notes, 'role': x.role,
-             'is_active': x.is_active, 'created_at': x.created_at.isoformat() if x.created_at else None} for x in rows]
+    out=[]
+    for x in rows:
+        rfqs=await db.scalar(select(func.count(RFQ.id)).where(RFQ.user_id==x.id)) or 0
+        orders=await db.scalar(select(func.count(Order.id)).where(Order.user_id==x.id)) or 0
+        out.append({'id':x.id,'full_name':x.full_name,'phone':x.phone,'email':x.email,
+            'company_name':x.company_name,'city':x.city,'address':x.address,
+            'postal_code':x.postal_code,'notes':x.notes,'role':x.role,
+            'is_active':x.is_active,'account_status':getattr(x,'account_status','ACTIVE'),
+            'status_reason':getattr(x,'status_reason',''),'status_updated_at':x.status_updated_at.isoformat() if x.status_updated_at else None,
+            'created_at':x.created_at.isoformat() if x.created_at else None,'rfq_count':rfqs,'order_count':orders})
+    return out
+
+@router.post('/users')
+async def create_user(data: dict, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
+    phone=str(data.get('phone') or '').strip()
+    full_name=str(data.get('full_name') or '').strip()
+    password=str(data.get('password') or '')
+    if not phone or not full_name or len(password)<8:
+        raise HTTPException(status_code=422,detail='نام، موبایل و رمز حداقل ۸ کاراکتری الزامی است')
+    if await db.scalar(select(User).where(User.phone==phone)):
+        raise HTTPException(status_code=409,detail='این شماره موبایل قبلاً ثبت شده است')
+    role=str(data.get('role') or 'SHOPKEEPER').upper()
+    if role not in {'CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF'}:
+        raise HTTPException(status_code=422,detail='نقش کاربری معتبر نیست')
+    row=User(phone=phone[:20],full_name=full_name[:120],password_hash=hash_password(password),role=role,
+        email=str(data.get('email') or '').strip().lower() or None,company_name=str(data.get('company_name') or '').strip(),
+        city=str(data.get('city') or '').strip(),address=str(data.get('address') or '').strip(),
+        postal_code=str(data.get('postal_code') or '').strip(),notes=str(data.get('notes') or '').strip(),
+        is_active=True,account_status='ACTIVE')
+    db.add(row); await db.flush()
+    db.add(AuditLog(user_id=user.id,action='ADMIN_USER_CREATED',resource=f'USER:{row.id}'))
+    await db.commit(); await db.refresh(row)
+    return {'id':row.id,'full_name':row.full_name,'phone':row.phone,'role':row.role,'is_active':row.is_active,'account_status':row.account_status}
+
+@router.delete('/users/{user_id}')
+async def archive_user(user_id:int,user=Depends(require_roles('ADMIN','SUPER_ADMIN')),db:AsyncSession=Depends(get_db)):
+    row=await db.get(User,user_id)
+    if not row: raise HTTPException(status_code=404,detail='کاربر پیدا نشد')
+    if row.role in {'ADMIN','SUPER_ADMIN'}: raise HTTPException(status_code=403,detail='حذف حساب مدیر سیستم مجاز نیست')
+    row.is_active=False; row.account_status='DELETED'; row.status_reason='حذف نرم‌افزاری توسط مدیر'
+    row.status_updated_at=datetime.utcnow()
+    db.add(AuditLog(user_id=user.id,action='ADMIN_USER_ARCHIVED',resource=f'USER:{row.id}'))
+    await db.commit()
+    return {'ok':True,'id':row.id,'account_status':row.account_status}
 
 @router.get('/suppliers')
 async def admin_suppliers(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
@@ -81,7 +122,7 @@ async def update_user(user_id: int, data: dict, user=Depends(require_roles('ADMI
             setattr(row, key, (value.lower() or None) if key == 'email' else value)
     if 'role' in data:
         role = str(data['role']).upper()
-        if role not in {'CUSTOMER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN','SUPER_ADMIN'}:
+        if role not in {'CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN','SUPER_ADMIN'}:
             raise HTTPException(status_code=422, detail='نقش کاربری معتبر نیست')
         if role == 'SUPER_ADMIN' and user.role != 'SUPER_ADMIN':
             raise HTTPException(status_code=403, detail='تغییر نقش مدیر ارشد فقط برای مدیر ارشد مجاز است')
@@ -92,7 +133,7 @@ async def update_user(user_id: int, data: dict, user=Depends(require_roles('ADMI
     await db.refresh(row)
     return {'id':row.id,'full_name':row.full_name,'phone':row.phone,'email':row.email,
             'company_name':row.company_name,'city':row.city,'address':row.address,
-            'postal_code':row.postal_code,'notes':row.notes,'role':row.role,'is_active':row.is_active}
+            'postal_code':row.postal_code,'notes':row.notes,'role':row.role,'is_active':row.is_active,'account_status':row.account_status,'status_reason':row.status_reason,'status_updated_at':row.status_updated_at.isoformat() if row.status_updated_at else None}
 
 @router.post('/users/{user_id}/reset-password')
 async def reset_user_password(user_id: int, user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):

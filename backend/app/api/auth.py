@@ -31,6 +31,7 @@ async def register(data:RegisterIn,request:Request,db:AsyncSession=Depends(get_d
 async def login(data:LoginIn,request:Request,db:AsyncSession=Depends(get_db)):
     await check_limit(request,'login',20,60);u=await db.scalar(select(User).where(User.phone==data.phone.strip()))
     if not u or not verify_password(data.password,u.password_hash):raise HTTPException(401,'شماره موبایل یا رمز عبور صحیح نیست')
+    if not u.is_active or getattr(u,'account_status','ACTIVE')!='ACTIVE':raise HTTPException(403,'حساب کاربری شما غیرفعال یا تعلیق شده است؛ با پشتیبانی تماس بگیرید')
     return TokenOut(access_token=make_access(str(u.id),u.role),refresh_token=make_refresh(str(u.id)))
 @router.post('/refresh',response_model=TokenOut)
 async def refresh(data:RefreshIn,db:AsyncSession=Depends(get_db)):

@@ -18,6 +18,9 @@ class User(Base):
     password_hash: Mapped[str]=mapped_column(String(255))
     role: Mapped[str]=mapped_column(String(30), default='CUSTOMER', index=True)
     is_active: Mapped[bool]=mapped_column(Boolean, default=True)
+    account_status: Mapped[str]=mapped_column(String(24), default='ACTIVE', index=True)
+    status_reason: Mapped[str]=mapped_column(Text, default='')
+    status_updated_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
 
 class Vehicle(Base):
