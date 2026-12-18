@@ -1,12 +1,12 @@
-"""Restore default cart availability for legacy products without an opt-out reason.
+"""Restore default cart availability for legacy products without opt-out reason.
 
-Revision ID: 0018_restore_default_cart_availability
+Revision ID: 0018_cart_default_fix
 Revises: 0017_part_cart_control
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0018_restore_default_cart_availability"
+revision = "0018_cart_default_fix"
 down_revision = "0017_part_cart_control"
 branch_labels = None
 depends_on = None
