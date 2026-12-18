@@ -1009,7 +1009,7 @@ function AdminContentManager({section}){
  const [rows,setRows]=useState([]),[selected,setSelected]=useState(null),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [form,setForm]=useState({}),[support,setSupport]=useState({vehicles:[],groups:[],categories:[]});
  const editorRef=useRef(null);
- const load=async({keepNotice=false}={})=>{if(!keepNotice)setNotice('');const path={catalog:'/admin/content/parts',categories:'/admin/content/categories',brands:'/admin/content/brands',vehicles:'/admin/content/vehicles',texts:'/admin/content/texts'}[section];if(path){try{setRows(await api(path))}catch(e){setNotice(e.message)}}};
+ const load=async({keepNotice=false}={})=>{if(!keepNotice)setNotice('');const path={catalog:'/admin/content/parts',categories:'/admin/content/categories',brands:'/admin/content/brands',vehicles:'/admin/content/vehicles',texts:'/admin/content/texts'}[section];if(path){try{const data=await api(path);if(section==='catalog'){try{const dashboard=await api('/admin/pricing/dashboard');const byId=Object.fromEntries((dashboard.products||[]).map(item=>[String(item.id),item]));setRows(data.map(row=>({...row,effective_pricing:byId[String(row.id)]||null})));}catch{setRows(data)}}else setRows(data)}catch(e){setNotice(e.message)}}};
  useEffect(()=>{setRows([]);setSelected(null);setForm({});setNotice('');load();if(['catalog','categories'].includes(section)){Promise.all([api('/admin/content/vehicles'),api('/admin/catalog/groups'),api('/admin/content/categories')]).then(([vehicles,groups,categories])=>setSupport({vehicles,groups,categories})).catch(e=>setNotice(e.message))}},[section]);
  const fields={
   catalog:[['name','نام قطعه'],['image_url','نشانی تصویر'],['oem','کد OEM'],['category','نام دسته‌بندی'],['brand','برند'],['price','قیمت پایه خرده (تومان)'],['compare_at_price','قیمت قبل از تخفیف (اختیاری)'],['pricing_group','گروه قیمت‌گذاری'],['wholesale_price','قیمت عمده (تومان)'],['wholesale_min_qty','حداقل تعداد عمده'],['stock','موجودی'],['warranty','گارانتی'],['manufacturer_country','کشور سازنده'],['authenticity_status','وضعیت اصالت'],['technical_specs','مشخصات فنی'],['description','توضیحات'],['custom_attributes','ویژگی‌های دلخواه (JSON)']],
@@ -1033,10 +1033,16 @@ function AdminContentManager({section}){
   if(section==='catalog'&&!selected)payload.price_on_request=form.price_mode==='CALL';
   const saved=await api(url,{method,body:JSON.stringify(payload)});
   const partId=selected?.id||saved?.id;
+  let pricingResult=null;
   if(section==='catalog'&&partId&&(pricingChanged||(!selected&&form.price_mode!=='FIXED'))){
-   await api('/admin/pricing/parts/'+partId,{method:'PUT',body:JSON.stringify({price_mode:form.price_mode||'FIXED',price:Number(form.price||0),compare_at_price:form.compare_at_price===''?null:Number(form.compare_at_price),pricing_group:form.pricing_group||'',discount_type:form.discount_type||'PERCENT',discount_value:form.discount_value===''?null:Number(form.discount_value)})});
+   pricingResult=await api('/admin/pricing/parts/'+partId,{method:'PUT',body:JSON.stringify({price_mode:form.price_mode||'FIXED',price:Number(form.price||0),compare_at_price:form.compare_at_price===''?null:Number(form.compare_at_price),pricing_group:form.pricing_group||'',discount_type:form.discount_type||'PERCENT',discount_value:form.discount_value===''?null:Number(form.discount_value)})});
+   const verified=await api('/admin/pricing/parts/'+partId);
+   const expectedMode=form.price_mode||'FIXED';
+   if(verified.policy_mode!==expectedMode)throw new Error('درخواست ذخیره شد اما وضعیت مؤثر قیمت با انتخاب شما یکسان نیست؛ صفحه را تازه‌سازی کنید یا با پشتیبانی تماس بگیرید.');
+   if(expectedMode==='FIXED'&&Math.abs(Number(verified.price)-Number(form.price||0))>0.02)throw new Error('نوع قیمت‌گذاری ثبت شد اما مبلغ نهایی تأیید نشد؛ دوباره ذخیره کنید.');
   }
-  await load({keepNotice:true});setSelected(null);setForm({});setNotice('تغییرات ذخیره شد');
+  await load({keepNotice:true});setSelected(null);setForm({});
+  setNotice(section==='catalog'?(pricingResult?'قیمت و نوع قیمت‌گذاری محصول با موفقیت ذخیره و دوباره بررسی شد.':'مشخصات محصول با موفقیت ذخیره شد.'):'تغییرات با موفقیت ذخیره شد.');
  }catch(e){setNotice(e.message)}finally{setBusy(false)}};
  const visibilityKey=section==='catalog'?'active':'is_active';
 
@@ -1071,7 +1077,7 @@ function AdminContentManager({section}){
    {['catalog','categories','brands','vehicles'].includes(section)&&<label>وضعیت فعالیت در سایت<select value={String((section==='catalog'?form.active:form.is_active)!==false)} onChange={e=>change(section==='catalog'?'active':'is_active',e.target.value==='true')}><option value="true">فعال</option><option value="false">غیرفعال</option></select></label>}
    <div className="modal-actions"><button type="button" onClick={()=>start(null)}>انصراف</button><button className="primary" disabled={busy}>{busy?'در حال ذخیره...':'ذخیره'}</button></div>
   </form></>}
-  {section!=='texts'&&section!=='media'&&<div className="admin-content-list">{rows.map(x=><div className="admin-content-row" key={x.id}><div><b>{x.name||x.brand+' '+x.model||x.key}</b><small>{x.oem||x.slug||x.country||x.description||('شناسه '+x.id)}{section==='catalog'?' · '+(x.price_on_request?'قیمت: تماس بگیرید':'قیمت: '+money(x.price)):''}{section==='categories'&&x.parent_id?' · زیرمجموعه '+(rows.find(y=>y.id===x.parent_id)?.name||'دسته دیگر'):''}</small></div><div className="admin-row-actions">{fields[section]&&<button className="table-action" onClick={()=>start(x)}>ویرایش</button>}{['catalog','categories','brands','vehicles'].includes(section)&&<button className="table-action" onClick={()=>setVisibility(x)}>{(section==='catalog'?x.active:x.is_active)===false?'فعال‌سازی':'غیرفعال‌سازی'}</button>}</div></div>)}</div>}
+  {section!=='texts'&&section!=='media'&&<div className="admin-content-list">{rows.map(x=><div className="admin-content-row" key={x.id}><div><b>{x.name||x.brand+' '+x.model||x.key}</b><small>{x.oem||x.slug||x.country||x.description||('شناسه '+x.id)}{section==='catalog'?' · '+(x.effective_pricing?(({FIXED:'قیمت مشخص',CALL:'تماس بگیرید',UNANNOUNCED:'قیمت اعلام نشده'})[x.effective_pricing.price_mode]||'تخفیف'):(x.price_on_request?'تماس بگیرید':money(x.price))):''}{section==='categories'&&x.parent_id?' · زیرمجموعه '+(rows.find(y=>y.id===x.parent_id)?.name||'دسته دیگر'):''}</small></div><div className="admin-row-actions">{section==='catalog'&&<button className="table-action pricing-status-action" onClick={()=>start(x)}>قیمت‌گذاری: {x.effective_pricing?(({FIXED:'مشخص',CALL:'تماس',UNANNOUNCED:'اعلام‌نشده'})[x.effective_pricing.price_mode]||'تخفیف'):(x.price_on_request?'تماس':'پایه')}</button>}{fields[section]&&<button className="table-action" onClick={()=>start(x)}>ویرایش</button>}{['catalog','categories','brands','vehicles'].includes(section)&&<button className="table-action" onClick={()=>setVisibility(x)}>{(section==='catalog'?x.active:x.is_active)===false?'فعال‌سازی':'غیرفعال‌سازی'}</button>}</div></div>)}</div>}
  </div>
 }
 
