@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, Part, User, Order, OrderItem
+from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, MarketplaceProduct, Part, User, Order, OrderItem
 from ..core.deps import current_user, require_roles
 
 router=APIRouter(prefix="/marketplace",tags=["Marketplace"])
@@ -122,6 +122,90 @@ async def request_payout(data:dict,user=Depends(current_user),db:AsyncSession=De
  if amount<=0 or amount>Decimal(str(available))-Decimal(str(pending)): raise HTTPException(409,"مبلغ بیشتر از مانده قابل برداشت است")
  row=MarketplacePayout(store_id=store.id,amount=amount,status="REQUESTED",note=str(data.get("note") or "")[:1000]);db.add(row);await db.commit()
  return {"success":True,"payout_id":row.id,"status":row.status}
+
+
+def product_out(p,store=None):
+ return {"id":p.id,"store_id":p.store_id,"title":p.title,"slug":p.slug,"description":p.description,"category":p.category,"brand":p.brand,"oem":p.oem,"sku":p.sku,"price":float(p.price or 0),"compare_at_price":float(p.compare_at_price) if p.compare_at_price is not None else None,"stock":p.stock,"image_url":p.image_url,"warranty":p.warranty,"status":p.status,"store_name":store.name if store else None,"store_slug":store.slug if store else None,"city":store.city if store else None}
+
+@router.get("/products")
+async def public_products(q:str="",category:str="",db:AsyncSession=Depends(get_db)):
+ stmt=select(MarketplaceProduct,MarketplaceStore).join(MarketplaceStore,MarketplaceStore.id==MarketplaceProduct.store_id).where(MarketplaceStore.status=="APPROVED",MarketplaceProduct.status=="ACTIVE",MarketplaceProduct.stock>0)
+ if q.strip():
+  term="%"+q.strip()[:100]+"%"
+  stmt=stmt.where((MarketplaceProduct.title.ilike(term))|(MarketplaceProduct.oem.ilike(term))|(MarketplaceProduct.brand.ilike(term))|(MarketplaceStore.name.ilike(term)))
+ if category.strip(): stmt=stmt.where(MarketplaceProduct.category==category.strip()[:100])
+ rows=(await db.execute(stmt.order_by(MarketplaceProduct.id.desc()).limit(500))).all()
+ return [product_out(p,s) for p,s in rows]
+
+@router.get("/stores/{slug}")
+async def public_storefront(slug:str,db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.slug==slug,MarketplaceStore.status=="APPROVED"))
+ if not store: raise HTTPException(404,"فروشگاه پیدا نشد")
+ products=(await db.scalars(select(MarketplaceProduct).where(MarketplaceProduct.store_id==store.id,MarketplaceProduct.status=="ACTIVE",MarketplaceProduct.stock>0).order_by(MarketplaceProduct.id.desc()))).all()
+ return {"store":store_out(store),"products":[product_out(p,store) for p in products]}
+
+@router.get("/seller/products")
+async def seller_products(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id))
+ if not store: raise HTTPException(404,"فروشگاه شما ثبت نشده است")
+ rows=(await db.scalars(select(MarketplaceProduct).where(MarketplaceProduct.store_id==store.id).order_by(MarketplaceProduct.id.desc()))).all()
+ return [product_out(p,store) for p in rows]
+
+@router.post("/seller/products")
+async def create_seller_product(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id,MarketplaceStore.status=="APPROVED"))
+ if not store: raise HTTPException(403,"پس از تأیید فروشگاه امکان ثبت محصول وجود دارد")
+ title=str(data.get("title") or "").strip()[:180]
+ if len(title)<2: raise HTTPException(422,"نام محصول حداقل ۲ نویسه باشد")
+ try: price=Decimal(str(data.get("price")));stock=int(data.get("stock") or 0)
+ except Exception: raise HTTPException(422,"قیمت و موجودی معتبر نیست")
+ if price<=0 or stock<0 or stock>100000: raise HTTPException(422,"قیمت باید مثبت و موجودی معتبر باشد")
+ compare=None
+ if data.get("compare_at_price") not in (None,""):
+  try: compare=Decimal(str(data.get("compare_at_price")))
+  except Exception: raise HTTPException(422,"قیمت قبلی معتبر نیست")
+  if compare<price: raise HTTPException(422,"قیمت قبلی نباید کمتر از قیمت فروش باشد")
+ row=MarketplaceProduct(store_id=store.id,title=title,slug=slugify(title)+"-"+str(user.id)+"-"+str(datetime.utcnow().timestamp()).replace(".",""),description=str(data.get("description") or "")[:5000],category=str(data.get("category") or "")[:100],brand=str(data.get("brand") or "")[:100],oem=str(data.get("oem") or "")[:80],sku=str(data.get("sku") or "")[:80],price=price,compare_at_price=compare,stock=stock,image_url=str(data.get("image_url") or "")[:700],warranty=str(data.get("warranty") or "")[:100],status="PENDING")
+ db.add(row);await db.commit();await db.refresh(row)
+ return {"success":True,"product":product_out(row,store),"message":"محصول ثبت شد و پس از بررسی مدیر در ویترین فروشگاه نمایش داده می‌شود."}
+
+@router.put("/seller/products/{product_id}")
+async def update_seller_product(product_id:int,data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id,MarketplaceStore.status=="APPROVED"))
+ if not store: raise HTTPException(403,"فروشگاه فعال نیست")
+ row=await db.scalar(select(MarketplaceProduct).where(MarketplaceProduct.id==product_id,MarketplaceProduct.store_id==store.id))
+ if not row: raise HTTPException(404,"محصول پیدا نشد")
+ title=str(data.get("title",row.title) or "").strip()[:180]
+ try: price=Decimal(str(data.get("price",row.price)));stock=int(data.get("stock",row.stock))
+ except Exception: raise HTTPException(422,"قیمت و موجودی معتبر نیست")
+ if len(title)<2 or price<=0 or stock<0 or stock>100000: raise HTTPException(422,"اطلاعات محصول معتبر نیست")
+ row.title=title;row.description=str(data.get("description",row.description) or "")[:5000];row.category=str(data.get("category",row.category) or "")[:100];row.brand=str(data.get("brand",row.brand) or "")[:100];row.oem=str(data.get("oem",row.oem) or "")[:80];row.sku=str(data.get("sku",row.sku) or "")[:80];row.price=price;row.stock=stock;row.image_url=str(data.get("image_url",row.image_url) or "")[:700];row.warranty=str(data.get("warranty",row.warranty) or "")[:100]
+ if row.status=="ACTIVE": row.status="PENDING"
+ await db.commit();return {"success":True,"product":product_out(row,store),"message":"تغییرات ذخیره شد؛ محصول برای بازبینی دوباره به صف بررسی رفت."}
+
+@router.delete("/seller/products/{product_id}")
+async def archive_seller_product(product_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id))
+ if not store: raise HTTPException(404,"فروشگاه پیدا نشد")
+ row=await db.scalar(select(MarketplaceProduct).where(MarketplaceProduct.id==product_id,MarketplaceProduct.store_id==store.id))
+ if not row: raise HTTPException(404,"محصول پیدا نشد")
+ row.status="ARCHIVED";await db.commit();return {"success":True}
+
+@router.get("/admin/products")
+async def admin_products(user=admin,db:AsyncSession=Depends(get_db)):
+ rows=(await db.execute(select(MarketplaceProduct,MarketplaceStore).join(MarketplaceStore,MarketplaceStore.id==MarketplaceProduct.store_id).order_by(MarketplaceProduct.id.desc()).limit(1000))).all()
+ return [product_out(p,s) for p,s in rows]
+
+@router.put("/admin/products/{product_id}")
+async def admin_review_product(product_id:int,data:dict,user=admin,db:AsyncSession=Depends(get_db)):
+ row=await db.get(MarketplaceProduct,product_id)
+ if not row: raise HTTPException(404,"محصول پیدا نشد")
+ status=str(data.get("status") or "").upper()
+ if status not in {"ACTIVE","REJECTED","ARCHIVED"}: raise HTTPException(422,"وضعیت محصول معتبر نیست")
+ if status=="ACTIVE":
+  store=await db.get(MarketplaceStore,row.store_id)
+  if not store or store.status!="APPROVED": raise HTTPException(409,"ابتدا فروشگاه باید تأیید شده باشد")
+ row.status=status;await db.commit();return {"success":True,"status":row.status}
 
 @router.get("/admin/overview")
 async def admin_overview(user=admin,db:AsyncSession=Depends(get_db)):
