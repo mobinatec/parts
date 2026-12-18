@@ -25,7 +25,7 @@ def trial_info(s):
  return {"plan_code":"TRIAL" if remaining>0 else "EXPIRED","trial_started_at":start.isoformat(),"trial_ends_at":(start+timedelta(days=30)).isoformat(),"trial_days_remaining":remaining,"trial_active":remaining>0,"product_limit":20}
 
 def store_out(s):
- return {"id":s.id,"owner_user_id":s.owner_user_id,"name":s.name,"slug":s.slug,"description":s.description,"phone":s.phone,"city":s.city,"address":s.address,"national_id":s.national_id,"registration_no":s.registration_no,"payout_iban":s.payout_iban,"payout_name":s.payout_name,"plan_code":s.plan_code,"status":s.status,"commission_rate":float(s.commission_rate or 0),"created_at":s.created_at.isoformat() if s.created_at else None,"approved_at":s.approved_at.isoformat() if s.approved_at else None,**trial_info(s)}
+ return {"id":s.id,"owner_user_id":s.owner_user_id,"name":s.name,"slug":s.slug,"description":s.description,"logo_url":s.logo_url or "","phone":s.phone,"city":s.city,"address":s.address,"national_id":s.national_id,"registration_no":s.registration_no,"payout_iban":s.payout_iban,"payout_name":s.payout_name,"plan_code":s.plan_code,"status":s.status,"commission_rate":float(s.commission_rate or 0),"created_at":s.created_at.isoformat() if s.created_at else None,"approved_at":s.approved_at.isoformat() if s.approved_at else None,**trial_info(s)}
 
 def slugify(value):
  value=re.sub(r"[^\w\u0600-\u06FF-]+","-",str(value or "").strip().lower()).strip("-")
@@ -58,7 +58,7 @@ async def register_store(data:dict,request:Request,db:AsyncSession=Depends(get_d
  if await db.scalar(select(User).where(User.phone==phone)): raise HTTPException(409,"این شماره موبایل قبلاً در استاتور ثبت شده است؛ برای ساخت حساب مغازه‌دار از شماره دیگری استفاده کنید.")
  user=User(phone=phone,full_name=name,password_hash=hash_password(password),role="SHOPKEEPER",city=city,address=str(data.get("address") or "")[:2000])
  db.add(user);await db.flush()
- store=MarketplaceStore(owner_user_id=user.id,name=name,slug=slugify(name)+"-"+str(user.id),description=str(data.get("description") or "")[:3000],phone=phone,city=city,address=str(data.get("address") or "")[:2000],plan_code="TRIAL",commission_rate=10,status="APPROVED",approved_at=datetime.utcnow())
+ store=MarketplaceStore(owner_user_id=user.id,name=name,slug=slugify(name)+"-"+str(user.id),description=str(data.get("description") or "")[:3000],logo_url=str(data.get("logo_url") or "")[:2800000],phone=phone,city=city,address=str(data.get("address") or "")[:2000],plan_code="TRIAL",commission_rate=10,status="APPROVED",approved_at=datetime.utcnow())
  db.add(store)
  db.add(AuditLog(user_id=user.id,action="REGISTER_SHOPKEEPER",resource="MARKETPLACE_STORE",ip=request.client.host if request.client else "",user_agent=request.headers.get("user-agent","")))
  await db.commit();await db.refresh(store)
@@ -75,7 +75,7 @@ async def apply_store(data:dict,user=Depends(current_user),db:AsyncSession=Depen
  else:
   row=MarketplaceStore(owner_user_id=user.id,name=name,slug=slugify(name)+"-"+str(user.id))
   db.add(row)
- row.name=name;row.description=str(data.get("description") or "")[:3000];row.phone=str(data.get("phone") or user.phone or "")[:24];row.city=str(data.get("city") or user.city or "")[:100];row.address=str(data.get("address") or "")[:2000]
+ row.name=name;row.description=str(data.get("description") or "")[:3000];row.logo_url=str(data.get("logo_url") or row.logo_url or "")[:2800000];row.phone=str(data.get("phone") or user.phone or "")[:24];row.city=str(data.get("city") or user.city or "")[:100];row.address=str(data.get("address") or "")[:2000]
  row.plan_code="TRIAL";row.commission_rate=10;row.status="APPROVED";row.approved_at=datetime.utcnow()
  if user.role=="CUSTOMER": user.role="SHOPKEEPER"
  await db.commit();await db.refresh(row)
@@ -84,7 +84,33 @@ async def apply_store(data:dict,user=Depends(current_user),db:AsyncSession=Depen
 @router.get("/stores")
 async def public_stores(db:AsyncSession=Depends(get_db)):
  rows=(await db.scalars(select(MarketplaceStore).where(MarketplaceStore.status=="APPROVED").order_by(MarketplaceStore.name))).all()
- return [{"id":x.id,"name":x.name,"slug":x.slug,"city":x.city,"description":x.description} for x in rows]
+ product_counts=dict((await db.execute(select(MarketplaceProduct.store_id,func.count(MarketplaceProduct.id)).where(MarketplaceProduct.status=="ACTIVE").group_by(MarketplaceProduct.store_id))).all())
+ offer_counts=dict((await db.execute(select(MarketplaceOffer.store_id,func.count(MarketplaceOffer.id)).where(MarketplaceOffer.is_active.is_(True),MarketplaceOffer.stock>0).group_by(MarketplaceOffer.store_id))).all())
+ categories_by_store={}
+ for store_id,category in (await db.execute(select(MarketplaceProduct.store_id,MarketplaceProduct.category).where(MarketplaceProduct.status=="ACTIVE",MarketplaceProduct.category!="").distinct())).all():
+  categories_by_store.setdefault(store_id,[]).append(category)
+ return [{"id":x.id,"name":x.name,"slug":x.slug,"city":x.city,"description":x.description,"logo_url":x.logo_url or "","phone":x.phone,"created_at":x.created_at.isoformat() if x.created_at else None,"product_count":int(product_counts.get(x.id,0)),"offer_count":int(offer_counts.get(x.id,0)),"categories":sorted(categories_by_store.get(x.id,[]))} for x in rows]
+
+@router.put("/seller/store-profile")
+async def update_seller_store_profile(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+ store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.owner_user_id==user.id))
+ if not store: raise HTTPException(404,"فروشگاه شما ثبت نشده است")
+ if "name" in data:
+  name=str(data.get("name") or "").strip()[:180]
+  if len(name)<2: raise HTTPException(422,"نام فروشگاه حداقل ۲ نویسه باشد")
+  store.name=name
+ if "description" in data: store.description=str(data.get("description") or "")[:3000]
+ if "phone" in data: store.phone=str(data.get("phone") or "")[:24]
+ if "city" in data: store.city=str(data.get("city") or "")[:100]
+ if "address" in data: store.address=str(data.get("address") or "")[:2000]
+ if "logo_url" in data:
+  logo=str(data.get("logo_url") or "")
+  if logo and not (logo.startswith("data:image/png;base64,") or logo.startswith("data:image/jpeg;base64,") or logo.startswith("data:image/webp;base64,") or logo.startswith("https://")):
+   raise HTTPException(422,"فرمت تصویر فروشگاه معتبر نیست")
+  if len(logo)>2800000: raise HTTPException(413,"حجم تصویر فروشگاه باید کمتر از ۲ مگابایت باشد")
+  store.logo_url=logo
+ await db.commit();await db.refresh(store)
+ return {"success":True,"store":store_out(store)}
 
 @router.get("/offers")
 async def public_offers(db:AsyncSession=Depends(get_db)):
