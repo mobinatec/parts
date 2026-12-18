@@ -116,7 +116,7 @@ async def seed_showcase_data():
             row.brand_id = brand.id
             row.manufacturer_country = brand.country
             row.authenticity_status = "UNKNOWN"
-            row.technical_specs = "رکورد نمایشی استاتور؛ مشخصات فنی نمونه و نیازمند تطبیق با کاتالوگ سازنده."
+            row.technical_specs = "مشخصات فنی این قطعه باید با کاتالوگ سازنده تطبیق داده شود."
             parts[oem] = row
 
         # Supplier profiles are deliberately unverified: they are not real merchants.
