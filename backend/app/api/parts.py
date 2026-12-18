@@ -41,7 +41,7 @@ async def get_part(part_id:int,db:AsyncSession=Depends(get_db)):
     mode=pricing["price_mode"]
     price=pricing["price"] if pricing["policy_applied"] else (float(inventory[1] or 0) if inventory[1] else float(x.price or 0))
     if mode in {"CALL","UNANNOUNCED"}: price=0
-    return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,price_on_request=mode=="CALL",price_mode=mode,compare_at_price=pricing["compare_at_price"],pricing_group=pricing["pricing_group"],stock=stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs)
+    return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,price_on_request=mode=="CALL",price_mode=mode,compare_at_price=pricing["compare_at_price"],pricing_group=pricing["pricing_group"],sales_mode=x.sales_mode,cart_enabled=bool(x.cart_enabled),cart_disabled_reason=x.cart_disabled_reason or "",wholesale_price=float(x.wholesale_price) if x.wholesale_price is not None else None,wholesale_min_qty=x.wholesale_min_qty,stock=stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs)
 
 
 @router.post('/image-identify')
