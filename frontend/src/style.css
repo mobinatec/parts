@@ -4157,3 +4157,83 @@ select.global-searchable-native{cursor:pointer}
   .home-shopping-ctas .home-car-headlight::before,
   .home-shopping-ctas .home-car-headlight::after{animation:none}
 }
+
+
+/* Larger car proportions, visible glass and headlights mounted on the front nose. */
+.home-shopping-ctas{gap:clamp(14px,2.8vw,32px)!important;padding:18px 10px 34px!important}
+.home-shopping-ctas>.home-store-cta,
+.home-shopping-ctas>.home-marketplace-browse-cta{
+  min-height:166px!important;
+  padding:43px 22px 37px!important;
+  perspective:900px;
+  transform-style:preserve-3d;
+}
+.home-shopping-ctas>.home-store-cta>span{font-size:clamp(15px,1.35vw,19px)!important;font-weight:900!important}
+.home-shopping-ctas>.home-marketplace-browse-cta b{font-size:clamp(15px,1.35vw,19px)!important;font-weight:900!important}
+.home-shopping-ctas>.home-marketplace-browse-cta small{font-size:clamp(10px,1vw,12px)!important}
+.home-shopping-ctas .home-car-wheel{width:clamp(31px,5.8vw,54px);bottom:0}
+.home-shopping-ctas .home-car-wheel-rear{left:16%}
+.home-shopping-ctas .home-car-wheel-front{right:16%}
+
+/* Glazed side windows follow the roofline of the car silhouette. */
+.home-shopping-ctas .home-car-window{
+  position:absolute;z-index:5;pointer-events:none;
+  top:20%;height:25%;
+  background:linear-gradient(145deg,rgba(236,250,255,.96),rgba(112,177,204,.82) 48%,rgba(28,66,91,.94));
+  border:1px solid rgba(255,255,255,.92);
+  box-shadow:inset 0 2px 5px rgba(255,255,255,.75),0 1px 3px rgba(0,0,0,.24);
+}
+.home-shopping-ctas .home-car-window-side{
+  left:34%;width:32%;
+  clip-path:polygon(8% 0,87% 0,100% 100%,0 100%);
+  border-radius:5px 8px 2px 2px;
+}
+.home-shopping-ctas .home-car-window-front{
+  left:67%;width:10%;height:23%;top:22%;
+  clip-path:polygon(0 0,42% 0,100% 100%,18% 100%);
+  background:linear-gradient(145deg,rgba(245,253,255,.98),rgba(92,157,187,.9));
+}
+.home-shopping-ctas .home-car-headlight{
+  right:3.7%!important;left:auto!important;
+  top:60%!important;
+  width:16px!important;height:11px!important;
+  border-radius:3px 8px 8px 3px!important;
+  border:1px solid rgba(255,255,255,.95);
+  box-shadow:0 0 5px 3px rgba(255,250,211,1),0 0 16px 8px rgba(255,211,105,.88),0 0 30px 12px rgba(255,191,74,.48)!important;
+}
+.home-shopping-ctas .home-car-headlight::before{
+  left:100%!important;right:auto!important;
+  width:clamp(90px,13vw,155px)!important;height:84px!important;
+  clip-path:polygon(0 42%,100% 0,100% 100%,0 58%)!important;
+  background:linear-gradient(90deg,rgba(255,248,203,.66),rgba(255,226,143,.28) 55%,rgba(255,220,130,0))!important;
+  filter:blur(2px)!important;
+}
+.home-shopping-ctas>.home-store-cta,
+.home-shopping-ctas>.home-marketplace-browse-cta{
+  animation:statour-car-idle-strong 2.9s ease-in-out infinite!important;
+}
+.home-shopping-ctas>.home-marketplace-browse-cta{animation-delay:-1.45s!important}
+@keyframes statour-car-idle-strong{
+  0%,100%{transform:translate3d(0,0,0) perspective(850px) rotateX(0deg) rotateZ(0deg) rotateY(-1deg)}
+  22%{transform:translate3d(0,-4px,0) perspective(850px) rotateX(2.2deg) rotateZ(-.65deg) rotateY(1.2deg)}
+  48%{transform:translate3d(0,1px,0) perspective(850px) rotateX(-.8deg) rotateZ(.5deg) rotateY(-.6deg)}
+  73%{transform:translate3d(0,-3px,0) perspective(850px) rotateX(1.7deg) rotateZ(-.4deg) rotateY(1deg)}
+}
+@media(max-width:760px){
+  .home-shopping-ctas{gap:5px!important;padding:14px 1px 27px!important}
+  .home-shopping-ctas>.home-store-cta,
+  .home-shopping-ctas>.home-marketplace-browse-cta{
+    min-height:124px!important;padding:33px 5px 28px!important;
+  }
+  .home-shopping-ctas>.home-store-cta>span,
+  .home-shopping-ctas>.home-marketplace-browse-cta b{font-size:clamp(11px,3.15vw,14px)!important}
+  .home-shopping-ctas>.home-marketplace-browse-cta small{font-size:clamp(8px,2.2vw,10px)!important}
+  .home-shopping-ctas .home-car-window{top:21%;height:23%}
+  .home-shopping-ctas .home-car-headlight{top:60%!important;right:3.5%!important;width:11px!important;height:8px!important}
+  .home-shopping-ctas .home-car-headlight::before{width:clamp(48px,15vw,84px)!important;height:54px!important}
+  .home-shopping-ctas .home-car-wheel{width:clamp(23px,7vw,34px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .home-shopping-ctas>.home-store-cta,
+  .home-shopping-ctas>.home-marketplace-browse-cta{animation:none!important}
+}
