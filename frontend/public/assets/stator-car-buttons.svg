@@ -41,7 +41,7 @@
 <path class="wheel-spin" d="M164 284l7 22 24 9-24 9-7 22-7-22-24-9 24-9Z" fill="#9fb4b9" opacity=".95"/><path class="wheel-spin" d="M468 284l7 22 24 9-24 9-7 22-7-22-24-9 24-9Z" fill="#9fb4b9" opacity=".95"/>
 <path d="M112 315q3-51 52-51t52 51m200 0q3-51 52-51t52 51" fill="none" stroke="#d2e3e2" stroke-opacity=".7" stroke-width="4"/>
 <path d="M216 320q114 11 200 0" fill="none" stroke="url(#chrome)" stroke-width="5" stroke-linecap="round"/>
-<path d="M389 218q16-13 31 0l-4 12h-21Z" fill="var(--body)" stroke="#d9eeee" stroke-width="2"/>
+<path d="M474 220q16-13 31 0l-4 12h-21Z" fill="var(--body)" stroke="#d9eeee" stroke-width="2"/>
 </g>
 </defs>
 <g class="car-motion" transform="translate(4 22) scale(1.05)" style="--body:url(#teal)">
