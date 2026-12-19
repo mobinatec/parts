@@ -123,7 +123,7 @@ async def play_voice_request(tracking_code: str, request: Request, db: AsyncSess
     row = await db.scalar(select(VoicePartRequest).where(VoicePartRequest.tracking_code == tracking_code))
     if not row or request.cookies.get("statour_guest_id") != row.guest_id or not row.audio_path or not Path(row.audio_path).is_file():
         raise HTTPException(404, "فایل صوتی در دسترس نیست.")
-    return FileResponse(row.audio_path, media_type=row.audio_mime, filename=f"{tracking_code}.audio")
+    return FileResponse(row.audio_path, media_type=row.audio_mime)
 
 @router.get("/admin/config")
 async def voice_admin_config(user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
@@ -163,7 +163,7 @@ async def play_admin_voice_request(request_id: int, user=Depends(require_roles(*
     row = await db.get(VoicePartRequest, request_id)
     if not row or not row.audio_path or not Path(row.audio_path).is_file():
         raise HTTPException(404, "فایل صوتی در دسترس نیست.")
-    return FileResponse(row.audio_path, media_type=row.audio_mime, filename=f"{row.tracking_code}.audio")
+    return FileResponse(row.audio_path, media_type=row.audio_mime)
 
 @router.get("/admin/requests")
 async def voice_admin_requests(user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
