@@ -545,6 +545,7 @@ class MissingPartRequest(Base):
     note: Mapped[str]=mapped_column(Text,default='')
     status: Mapped[str]=mapped_column(String(24),default='NEW',index=True)
     admin_note: Mapped[str]=mapped_column(Text,default='')
+    response_note: Mapped[str]=mapped_column(Text,default='')
     ip: Mapped[str]=mapped_column(String(64),default='')
     tracking_code: Mapped[str]=mapped_column(String(24),unique=True,index=True,default='')
     guest_id: Mapped[str]=mapped_column(String(36),default='',index=True)
