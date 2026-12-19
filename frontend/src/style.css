@@ -4535,23 +4535,23 @@ select.global-searchable-native{cursor:pointer}
 .home-car-wheel:after{content:"";position:absolute;inset:38%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#82979d 55%,#263e46)}
 .home-car-wheel.wheel-a{left:11.5%;top:57.8%}.home-car-wheel.wheel-b{left:35.4%;top:57.8%}
 .home-car-wheel.wheel-c{left:60.7%;top:57.8%}.home-car-wheel.wheel-d{left:84.5%;top:57.8%}
-/* Exhaust is anchored at each rear tailpipe; puffs drift backward (left) and upward. */
-.home-car-smoke{position:absolute;z-index:2;left:1.45%;top:52.4%;width:4.5%;aspect-ratio:1;border-radius:50%;pointer-events:none;
+/* Swap requested: exhaust overlays move to the former headlight positions and drift right. */
+.home-car-smoke{position:absolute;z-index:2;left:42.1%;top:49.3%;width:4.5%;aspect-ratio:1;border-radius:50%;pointer-events:none;
  background:radial-gradient(circle at 35% 40%,rgba(255,255,255,.98),rgba(239,247,249,.72) 42%,rgba(255,255,255,0) 72%);
  filter:blur(1px);opacity:0;animation:home-car-exhaust 2.2s ease-out infinite}
 .home-car-smoke:after{content:"";position:absolute;width:72%;height:72%;left:30%;top:-22%;border-radius:50%;background:inherit}
-.home-car-smoke.smoke-b{left:50.61%;top:52.4%;animation-delay:1.1s}
-/* Headlights sit at the front-right of each right-facing car and cast a beam forward. */
-.home-car-lamp{position:absolute;z-index:2;left:42.1%;top:49.3%;width:4.2%;height:8%;border-radius:50%;pointer-events:none;
+.home-car-smoke.smoke-b{left:91.2%;top:49.3%;animation-delay:1.1s}
+/* Swap requested: headlight overlays move to the former exhaust positions. */
+.home-car-lamp{position:absolute;z-index:2;left:1.45%;top:52.4%;width:4.2%;height:8%;border-radius:50%;pointer-events:none;
  background:radial-gradient(ellipse,rgba(255,255,225,.98),rgba(255,221,125,.48) 38%,transparent 72%);
  filter:blur(2px);animation:home-car-headlight 1.5s ease-in-out infinite}
 .home-car-lamp:before{content:"";position:absolute;left:58%;top:18%;width:250%;height:64%;border-radius:0 100% 100% 0;
  background:linear-gradient(90deg,rgba(255,239,177,.48),rgba(255,224,145,.2) 45%,transparent 100%);
  clip-path:polygon(0 34%,100% 0,100% 100%,0 66%);filter:blur(3px);transform-origin:left center}
-.home-car-lamp.lamp-b{left:91.2%;top:49.3%;animation-delay:.35s}
+.home-car-lamp.lamp-b{left:50.61%;top:52.4%;animation-delay:.35s}
 @keyframes home-car-idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes home-car-wheel-spin{to{transform:rotate(360deg)}}
-@keyframes home-car-exhaust{0%{opacity:0;transform:translate(0,0) scale(.3)}15%{opacity:.92}72%{opacity:.38;transform:translate(-25px,-17px) scale(1.9)}100%{opacity:0;transform:translate(-39px,-26px) scale(2.5)}}
+@keyframes home-car-exhaust{0%{opacity:0;transform:translate(0,0) scale(.3)}15%{opacity:.92}72%{opacity:.38;transform:translate(25px,-17px) scale(1.9)}100%{opacity:0;transform:translate(39px,-26px) scale(2.5)}}
 @keyframes home-car-headlight{0%,100%{opacity:.62}50%{opacity:1;filter:blur(1px) drop-shadow(0 0 10px #ffe7a0)}}
 @media(prefers-reduced-motion:reduce){
  .home-car-visual-ctas{animation:none}
