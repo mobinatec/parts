@@ -45,7 +45,7 @@ async def security_headers(request: Request, call_next):
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "DENY",
         "Referrer-Policy": "strict-origin-when-cross-origin",
-        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
         "X-XSS-Protection": "0",
         "Cache-Control": "no-store" if request.url.path.startswith("/api/") else "public, max-age=300"
     })
