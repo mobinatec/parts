@@ -175,7 +175,7 @@ EXPERT_ROLES = ("ADMIN", "SUPER_ADMIN", "STAFF")
 @router.get("/expert/requests")
 async def expert_voice_requests(user=Depends(require_roles(*EXPERT_ROLES)), db: AsyncSession=Depends(get_db)):
     rows = (await db.scalars(select(VoicePartRequest).order_by(VoicePartRequest.created_at.desc()).limit(500))).all()
-    return [{"id":x.id,**_out(x),"guest_id":x.guest_id,"audio_path":bool(x.audio_path)} for x in rows]
+    return [{"id":x.id,**_out(x),"guest_id":x.guest_id,"user_id":x.user_id,"audio_path":bool(x.audio_path)} for x in rows]
 
 @router.patch("/expert/requests/{request_id}")
 async def expert_update_voice_request(request_id: int, data: dict, user=Depends(require_roles(*EXPERT_ROLES)), db: AsyncSession=Depends(get_db)):
