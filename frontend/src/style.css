@@ -4490,3 +4490,13 @@ select.global-searchable-native{cursor:pointer}
   .home-shopping-ctas .home-car-wheel,
   .home-shopping-ctas .home-car-headlight::before{animation:none!important}
 }
+
+
+/* Homepage car CTAs: replace the old CSS car illustrations with the supplied premium two-car artwork. */
+.home-car-visual-ctas{position:relative;width:min(100%,760px);margin:14px 0 8px;line-height:0;isolation:isolate}
+.home-car-visual-ctas>img{display:block;width:100%;height:auto;object-fit:contain}
+.home-car-visual-hit{position:absolute;top:0;bottom:0;width:50%;border:0;border-radius:22px;background:transparent;cursor:pointer;transition:background .2s ease,filter .2s ease}
+.home-car-visual-hit-left{left:0}
+.home-car-visual-hit-right{right:0}
+.home-car-visual-hit:hover,.home-car-visual-hit:focus-visible{background:rgba(255,255,255,.055);outline:2px solid rgba(255,255,255,.7);outline-offset:-5px;filter:brightness(1.06)}
+@media(max-width:760px){.home-car-visual-ctas{width:100%;margin:10px auto 6px}.home-car-visual-hit{border-radius:12px}}
