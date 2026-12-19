@@ -545,7 +545,11 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
      <h1>استاتور؛<br/>قطعه درست،<br/><em>برای خودروی شما</em></h1>
      <p>{texts['home.hero.subtitle']||'جستجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
      <div className="home-car-visual-ctas">
-      <img src="/assets/stator-car-buttons.svg" alt="دو انتخاب استاتور: بررسی قطعه و ورود به فروشگاه" />
+      <img className="home-car-visual-art" src="/assets/stator-car-buttons.svg" alt="دو انتخاب استاتور: بررسی قطعه و ورود به فروشگاه" />
+      <span className="home-car-wheel wheel-a" aria-hidden="true"></span><span className="home-car-wheel wheel-b" aria-hidden="true"></span>
+      <span className="home-car-wheel wheel-c" aria-hidden="true"></span><span className="home-car-wheel wheel-d" aria-hidden="true"></span>
+      <span className="home-car-smoke smoke-a" aria-hidden="true"></span><span className="home-car-smoke smoke-b" aria-hidden="true"></span>
+      <span className="home-car-lamp lamp-a" aria-hidden="true"></span><span className="home-car-lamp lamp-b" aria-hidden="true"></span>
       <button type="button" className="home-car-visual-hit home-car-visual-hit-left" onClick={()=>go('catalog')} aria-label="بررسی قطعه در استاتور"></button>
       <button type="button" className="home-car-visual-hit home-car-visual-hit-right" onClick={()=>go('marketplace-stores')} aria-label="ورود به فروشگاه استاتور"></button>
      </div>
