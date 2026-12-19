@@ -169,6 +169,32 @@ async def play_admin_voice_request(request_id: int, user=Depends(require_roles(*
         raise HTTPException(404, "فایل صوتی در دسترس نیست.")
     return FileResponse(row.audio_path, media_type=row.audio_mime)
 
+
+EXPERT_ROLES = ("ADMIN", "SUPER_ADMIN", "STAFF")
+
+@router.get("/expert/requests")
+async def expert_voice_requests(user=Depends(require_roles(*EXPERT_ROLES)), db: AsyncSession=Depends(get_db)):
+    rows = (await db.scalars(select(VoicePartRequest).order_by(VoicePartRequest.created_at.desc()).limit(500))).all()
+    return [{"id":x.id,**_out(x),"guest_id":x.guest_id,"audio_path":bool(x.audio_path)} for x in rows]
+
+@router.patch("/expert/requests/{request_id}")
+async def expert_update_voice_request(request_id: int, data: dict, user=Depends(require_roles(*EXPERT_ROLES)), db: AsyncSession=Depends(get_db)):
+    row = await db.get(VoicePartRequest, request_id)
+    if not row: raise HTTPException(404, "درخواست پیدا نشد.")
+    status = str(data.get("status", row.status)).upper()
+    if status not in {"SEARCHING","FOUND","REFERRED","REVIEW","RESOLVED"}:
+        raise HTTPException(422, "وضعیت درخواست معتبر نیست.")
+    row.status = status
+    await db.commit()
+    return {"id":row.id,"status":row.status}
+
+@router.get("/expert/requests/{request_id}/audio")
+async def expert_play_voice_request(request_id: int, user=Depends(require_roles(*EXPERT_ROLES)), db: AsyncSession=Depends(get_db)):
+    row = await db.get(VoicePartRequest, request_id)
+    if not row or not row.audio_path or not Path(row.audio_path).is_file():
+        raise HTTPException(404, "فایل صوتی در دسترس نیست.")
+    return FileResponse(row.audio_path, media_type=row.audio_mime)
+
 @router.get("/admin/requests")
 async def voice_admin_requests(user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
     rows = (await db.scalars(select(VoicePartRequest).order_by(VoicePartRequest.created_at.desc()).limit(500))).all()
