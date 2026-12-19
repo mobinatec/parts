@@ -546,6 +546,11 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
     <div className="home-reference-left">
      <button type="button" className="home-marketplace-cta" onClick={()=>go('marketplace-apply')}><I.Store/><span><b>مغازه‌ات را در بازار بزرگ استاتور افتتاح کن</b><small>همین الان مغازه‌ات را تأسیس کن و فروش محصولاتت را شروع کن</small></span><I.ArrowLeft/></button>
      <VoicePartAssistant go={go}/>
+     <button type="button" className="home-photo-banner home-photo-banner-hero" onClick={openPhoto}>
+      <span className="home-photo-banner-icon"><I.Camera/></span>
+      <span className="home-photo-banner-copy"><b>قطعه را با عکس پیدا کن</b><strong>عکس قطعه را ارسال کن</strong><small>برای شناسایی و بررسی کارشناسی</small></span>
+      <span className="home-photo-banner-cta">ارسال عکس <I.ArrowLeft/></span>
+     </button>
     </div>
     <div className="home-reference-copy">
      <h1>استاتور؛<br/>قطعه درست،<br/><em>برای خودروی شما</em></h1>
@@ -569,11 +574,6 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
   </section>
   {homeAds.length>0&&<section className="container home-managed-ads">{homeAds.map(ad=><a key={ad.id} href={ad.target_url||'#/catalog'} className="home-managed-ad" style={ad.image_url?{backgroundImage:'linear-gradient(90deg,rgba(5,18,34,.86),rgba(5,18,34,.18)),url('+ad.image_url+')'}:{}}><span><b>{ad.title}</b>{ad.subtitle&&<small>{ad.subtitle}</small>}{ad.offer_code&&<em>کد آفر: {ad.offer_code}</em>}</span><I.ArrowLeft/></a>)}</section>}
   <section className="home-reference-actions container">
-   <button type="button" className="home-photo-banner" onClick={openPhoto}>
-    <span className="home-photo-banner-icon"><I.Camera/></span>
-    <span className="home-photo-banner-copy"><b>قطعه رو نمی‌شناسی؟</b><strong>عکسش رو بفرست</strong><small>عکس را ارسال کن تا درخواست بررسی کارشناسی ثبت شود.</small></span>
-    <span className="home-photo-banner-cta">شناسایی قطعه <I.ArrowLeft/></span>
-   </button>
    <button type="button" className="home-request-banner" onClick={()=>go('catalog')}>
     <span className="home-request-icon"><I.FilePlus2/></span>
     <span><b>درخواست قطعه</b><small>پیداش نکردی؟ مشخصاتش را بفرست تا تأمینش کنیم.</small></span>
