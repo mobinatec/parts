@@ -546,12 +546,12 @@ async def create_missing(request: Request, db: AsyncSession = Depends(get_db), _
 
 def _missing_out(x, include_private=False):
     result = {"id":x.id,"tracking_code":x.tracking_code,"part_name":x.part_name,"oem":x.oem,
-        "vehicle":x.vehicle,"contact":x.contact,"phone":x.phone,"quantity":x.quantity,
+        "vehicle":x.vehicle,"quantity":x.quantity,
         "image_url":x.image_url,"note":x.note,"status":x.status,
         "response_note":getattr(x,"response_note",""),"quoted_price":float(x.quoted_price) if getattr(x,"quoted_price",None) is not None else None,
         "created_at":x.created_at.isoformat() if x.created_at else None}
     if include_private:
-        result.update({"admin_note":x.admin_note,"assigned_to":getattr(x,"assigned_to",""),"user_id":x.user_id,"guest_id":x.guest_id,"ip":x.ip})
+        result.update({"contact":x.contact,"phone":x.phone,"admin_note":x.admin_note,"assigned_to":getattr(x,"assigned_to",""),"user_id":x.user_id,"guest_id":x.guest_id,"ip":x.ip})
     return result
 
 @router.get("/missing/mine")
