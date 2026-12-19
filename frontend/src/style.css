@@ -4547,7 +4547,6 @@ select.global-searchable-native{cursor:pointer}
 @keyframes home-car-headlight{0%,100%{opacity:.62}50%{opacity:1;filter:blur(1px) drop-shadow(0 0 10px #ffe7a0)}}
 @media(prefers-reduced-motion:reduce){
  .home-car-visual-ctas{animation:none}
- .home-car-wheel{animation-duration:8s}
  .home-car-smoke{animation-duration:5s}
  .home-car-lamp{animation-duration:4s}
 }
