@@ -85,7 +85,7 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
             offer_map = {}
             for offer, store in offers:
                 offer_map.setdefault(offer.part_id, []).append({"store_name":store.name,"city":store.city,
-                    "price":float(offer.price),"stock":offer.stock,"warranty":offer.warranty,"delivery_days":offer.delivery_days,
+                    "price":float(offer.price) if offer.price and float(offer.price)>0 else None,"stock":offer.stock,"warranty":offer.warranty,"delivery_days":offer.delivery_days,
                     "offer_id":offer.id,"store_slug":store.slug,"source":"marketplace"})
             supplier_rows = (await db.scalars(select(MarketPrice).where(MarketPrice.part_id.in_(part_ids)).order_by(MarketPrice.checked_at.desc().nullslast()).limit(100))).all() if part_ids else []
             supplier_map = {}
