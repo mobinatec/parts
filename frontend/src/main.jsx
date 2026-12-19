@@ -551,7 +551,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
       <span className="home-car-smoke smoke-a" aria-hidden="true"></span><span className="home-car-smoke smoke-b" aria-hidden="true"></span>
       <span className="home-car-lamp lamp-a" aria-hidden="true"></span><span className="home-car-lamp lamp-b" aria-hidden="true"></span>
       <button type="button" className="home-car-visual-hit home-car-visual-hit-left" onClick={()=>go('catalog')} aria-label="بررسی قطعه در استاتور"></button>
-      <button type="button" className="home-car-visual-hit home-car-visual-hit-right" onClick={()=>go('marketplace-stores')} aria-label="ورود به فروشگاه استاتور"></button>
+      <button type="button" className="home-car-visual-hit home-car-visual-hit-right" onClick={()=>go('marketplace-stores')} aria-label="ورود به بازارگاه استاتور و مشاهده مغازه‌دارها"></button>
      </div>
      <button type="button" className="home-marketplace-cta" onClick={()=>go('marketplace-apply')}><I.Store/><span><b>مغازه‌ات را در بازار بزرگ استاتور افتتاح کن</b><small>همین الان مغازه‌ات را تأسیس کن و فروش محصولاتت را شروع کن</small></span><I.ArrowLeft/></button>
      <form className="home-reference-search" onSubmit={e=>{e.preventDefault();go('catalog')}}>
