@@ -4995,3 +4995,96 @@ select.global-searchable-native{cursor:pointer}
   font-weight: 600 !important;
   text-shadow: 0 1px 3px rgba(0, 0, 0, .28);
 }
+
+
+/* Give the homepage missing-part request banner a warmer, more inviting call-to-action treatment. */
+.home-reference-actions .home-request-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 132px;
+  padding: 20px 24px;
+  gap: 18px;
+  border: 1px solid rgba(217, 189, 152, .72);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 8% 50%, rgba(217,189,152,.24), transparent 34%),
+    linear-gradient(110deg, #fffaf2 0%, #ffffff 58%, #f5f8fc 100%);
+  color: #17324b;
+  box-shadow: 0 12px 30px rgba(20, 45, 70, .09);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+.home-reference-actions .home-request-banner::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 18px;
+  inset-inline-start: 0;
+  width: 4px;
+  border-radius: 0 5px 5px 0;
+  background: linear-gradient(180deg, #d9bd98, #b88759);
+}
+.home-reference-actions .home-request-banner .home-request-icon {
+  width: 68px;
+  height: 68px;
+  flex: 0 0 68px;
+  border: 1px solid rgba(255,255,255,.55);
+  border-radius: 19px;
+  background: linear-gradient(145deg, #244762, #142f49);
+  color: #f0d2a8;
+  box-shadow: 0 8px 18px rgba(20,47,73,.18);
+}
+.home-reference-actions .home-request-banner .home-request-icon svg {
+  width: 32px;
+  height: 32px;
+}
+.home-reference-actions .home-request-banner > span:nth-child(2) { gap: 7px; }
+.home-reference-actions .home-request-banner b {
+  color: #17324b;
+  font-size: 19px;
+  font-weight: 850;
+}
+.home-reference-actions .home-request-banner small {
+  color: #536779;
+  font-size: 12px;
+  line-height: 1.9;
+}
+.home-reference-actions .home-request-banner > svg {
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  flex: 0 0 40px;
+  border-radius: 50%;
+  background: #e9d4b8;
+  color: #244762;
+  transition: transform .22s ease, background .22s ease;
+}
+.home-reference-actions .home-request-banner:hover {
+  transform: translateY(-3px);
+  border-color: #c99e70;
+  box-shadow: 0 17px 34px rgba(20,45,70,.14);
+}
+.home-reference-actions .home-request-banner:hover > svg { transform: translateX(-3px); background: #dfc19b; }
+@media (max-width: 760px) {
+  .home-reference-actions .home-request-banner {
+    min-height: 104px;
+    padding: 13px 14px;
+    gap: 11px;
+    border-radius: 18px;
+  }
+  .home-reference-actions .home-request-banner .home-request-icon {
+    width: 52px;
+    height: 52px;
+    flex-basis: 52px;
+    border-radius: 15px;
+  }
+  .home-reference-actions .home-request-banner .home-request-icon svg { width: 26px; height: 26px; }
+  .home-reference-actions .home-request-banner b { font-size: 15px; }
+  .home-reference-actions .home-request-banner small { font-size: 10px; }
+  .home-reference-actions .home-request-banner > svg {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+    padding: 8px;
+  }
+}
