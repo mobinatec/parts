@@ -119,13 +119,18 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
     await db.refresh(row)
     # The request is durably stored before any catalog search begins.
     try:
-        terms = [x for x in re.findall(r"[\w\u0600-\u06FF-]{2,}", text) if x not in {"برای","خودرو","ماشین","میخوام","می‌خوام","قطعه","لطفا","لطفاً"}][:8]
+        interpretation = await _interpret_request(text)
+        terms = interpretation["search_terms"]
         predicates = []
         for term in terms:
+            term = _normalize_fa(term)
+            if len(term) < 2: continue
             pattern = f"%{term}%"
-            predicates.extend([Part.name.ilike(pattern), Part.oem.ilike(pattern), Part.brand.ilike(pattern), Part.category.ilike(pattern)])
+            predicates.extend([Part.name.ilike(pattern), Part.oem.ilike(pattern), Part.brand.ilike(pattern), Part.category.ilike(pattern), Part.description.ilike(pattern), Part.technical_specs.ilike(pattern)])
+        for vehicle_term in interpretation.get("vehicle_terms", []):
+            predicates.append(Part.description.ilike(f"%{vehicle_term}%"))
         if vehicle.strip():
-            predicates.extend([Part.description.ilike(f"%{vehicle.strip()[:80]}%")])
+            predicates.append(Part.description.ilike(f"%{vehicle.strip()[:80]}%"))
         found = []
         if predicates:
             parts = (await db.scalars(select(Part).where(Part.active == True, or_(*predicates)).order_by(Part.stock.desc(), Part.id.desc()).limit(30))).all()
