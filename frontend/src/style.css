@@ -4801,3 +4801,84 @@ select.global-searchable-native{cursor:pointer}
 
 
 .voice-retention-form{max-width:760px;flex-wrap:wrap}.voice-retention-form label{min-width:220px;display:grid;gap:6px}.voice-retention-form>small{width:100%;font-size:11px;color:var(--muted);line-height:1.8}.voice-retention-form button{min-height:42px}
+
+
+/* Homepage search: collapsed magnifier, expanding horizontally from right to left. */
+.home-reference-left .home-search-expand{
+  position:relative;
+  direction:rtl;
+  align-self:flex-start;
+  width:58px;
+  min-height:58px;
+  overflow:hidden;
+  border-radius:18px;
+  transition:width .38s cubic-bezier(.2,.75,.25,1);
+}
+.home-reference-left .home-search-expand:hover,
+.home-reference-left .home-search-expand:focus-within,
+.home-reference-left .home-search-expand.is-open{
+  width:100%;
+}
+.home-reference-left .home-search-expand .home-reference-search{
+  width:100%;
+  min-height:58px;
+  height:58px;
+  margin:0;
+  padding:5px;
+  padding-right:62px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity .2s ease .08s;
+}
+.home-reference-left .home-search-expand:hover .home-reference-search,
+.home-reference-left .home-search-expand:focus-within .home-reference-search,
+.home-reference-left .home-search-expand.is-open .home-reference-search{
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+}
+.home-reference-left .home-search-expand .home-reference-search input{
+  min-width:0;
+  width:100%;
+  height:46px;
+}
+.home-reference-left .home-search-expand .home-reference-search button{
+  flex:0 0 46px;
+  width:46px;
+  height:46px;
+}
+.home-reference-left .home-search-toggle{
+  position:absolute;
+  z-index:2;
+  top:5px;
+  right:5px;
+  width:48px;
+  height:48px;
+  display:grid;
+  place-items:center;
+  border:0;
+  border-radius:13px;
+  color:#243d50;
+  background:#d9bd98;
+  cursor:pointer;
+  box-shadow:0 5px 16px rgba(0,0,0,.12);
+}
+.home-reference-left .home-search-toggle svg{width:22px;height:22px}
+@media (max-width:760px){
+  .home-reference-left .home-search-expand{
+    width:58px;
+    min-height:58px;
+    align-self:flex-start;
+  }
+  .home-reference-left .home-search-expand:hover{width:58px}
+  .home-reference-left .home-search-expand.is-open,
+  .home-reference-left .home-search-expand:focus-within{width:100%}
+}
+@media (prefers-reduced-motion:reduce){
+  .home-reference-left .home-search-expand,
+  .home-reference-left .home-search-expand .home-reference-search{transition:none}
+}
