@@ -4528,13 +4528,6 @@ select.global-searchable-native{cursor:pointer}
 /* Visible car motion layers: animate HTML elements instead of relying on CSS
    animations inside an SVG loaded through an img element. */
 .home-car-visual-ctas{animation:home-car-idle 2.2s ease-in-out infinite;transform-origin:50% 80%}
-.home-car-wheel{position:absolute;z-index:1;display:block;width:5.6%;aspect-ratio:1;border-radius:50%;pointer-events:none;
- background:conic-gradient(from 0deg,#d9e5e7 0 9deg,transparent 9deg 81deg,#d9e5e7 81deg 99deg,transparent 99deg 171deg,#d9e5e7 171deg 189deg,transparent 189deg 261deg,#d9e5e7 261deg 279deg,transparent 279deg 351deg,#d9e5e7 351deg 360deg);
- -webkit-mask:radial-gradient(circle,transparent 0 22%,#000 24% 100%);mask:radial-gradient(circle,transparent 0 22%,#000 24% 100%);
- filter:drop-shadow(0 0 2px rgba(220,240,245,.8));animation:home-car-wheel-spin 1.35s linear infinite}
-.home-car-wheel:after{content:"";position:absolute;inset:38%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#82979d 55%,#263e46)}
-.home-car-wheel.wheel-a{left:11.5%;top:57.8%}.home-car-wheel.wheel-b{left:35.4%;top:57.8%}
-.home-car-wheel.wheel-c{left:60.7%;top:57.8%}.home-car-wheel.wheel-d{left:84.5%;top:57.8%}
 /* Swap requested: exhaust overlays move to the former headlight positions and drift right. */
 .home-car-smoke{position:absolute;z-index:2;left:42.1%;top:49.3%;width:4.5%;aspect-ratio:1;border-radius:50%;pointer-events:none;
  background:radial-gradient(circle at 35% 40%,rgba(255,255,255,.98),rgba(239,247,249,.72) 42%,rgba(255,255,255,0) 72%);
@@ -4550,7 +4543,6 @@ select.global-searchable-native{cursor:pointer}
  clip-path:polygon(0 34%,100% 0,100% 100%,0 66%);filter:blur(3px);transform-origin:left center}
 .home-car-lamp.lamp-b{left:50.61%;top:52.4%;animation-delay:.35s}
 @keyframes home-car-idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-@keyframes home-car-wheel-spin{to{transform:rotate(360deg)}}
 @keyframes home-car-exhaust{0%{opacity:0;transform:translate(0,0) scale(.3)}15%{opacity:.92}72%{opacity:.38;transform:translate(25px,-17px) scale(1.9)}100%{opacity:0;transform:translate(39px,-26px) scale(2.5)}}
 @keyframes home-car-headlight{0%,100%{opacity:.62}50%{opacity:1;filter:blur(1px) drop-shadow(0 0 10px #ffe7a0)}}
 @media(prefers-reduced-motion:reduce){
