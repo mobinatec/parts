@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import * as I from 'lucide-react';
 import './style.css';
+import {VoicePartAssistant,VoiceSearchResultPage} from './VoiceAssistant.jsx';
 import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager,CatalogCommerceAdmin,MarketplaceApplyPage,MarketplaceAdmin,MarketplaceSellerPanel,MarketplaceShopPage,MarketplaceStoresDirectory} from './StoreManagement.jsx';
 const API='/api/v1';
 const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان';
@@ -175,6 +176,7 @@ const sendNewMessage=(recipient,subject='گفتگوی جدید')=>{if(!user){set
 return <div className={'app'+(page.startsWith('product/')?' product-detail-route':'')}><a className="skip-link" href="#main-content">پرش به محتوای اصلی</a><Header page={page} go={go} q={q} setQ={setQ} cartCount={cart.reduce((n,x)=>n+x.quantity,0)} user={user} logout={logout} onAuth={()=>setModal('auth')} unread={unread} nUnread={nUnread} mobile={mobile} setMobile={setMobile}/>
 {page==='contact'&&<ContactPage user={user} setToast={setToast}/>}
 {page==='my-tickets'&&<MySupportTickets user={user} onAuth={()=>setModal('auth')}/>}
+{page.startsWith('voice-results/')&&<VoiceSearchResultPage trackingCode={page.slice('voice-results/'.length)}/>}
 {page==='home'&&<Home go={go} parts={parts} suppliers={suppliers} categories={categories} vehicles={vehicles} user={user} onAuth={()=>setModal('auth')} openPhoto={()=>setModal('photo')} openFinder={()=>setModal('vehicleFinder')} openCollection={data=>{setCollection(data);setModal('collection')}} q={q} setQ={setQ} cats={cats} setCat={setCat} texts={siteTexts} open={p=>{setActive(p);go('product/'+p.id)}}/>}
 {page==='hunter'&&<BestOfferHunter parts={parts} user={user} onAuth={()=>setModal('auth')} go={go} setToast={setToast}/>}
 {page==='missing-part'&&<MissingPartRequestPage/>}
@@ -546,6 +548,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
       <input value={q} onChange={e=>setQ(e.target.value)} placeholder="نام قطعه، کد OEM یا مدل خودرو..." aria-label="جستجوی قطعه، کد OEM یا مدل خودرو"/>
       <button type="submit" aria-label="جستجو"><I.Search/></button>
      </form>
+     <VoicePartAssistant go={go}/>
      <button type="button" className="home-marketplace-cta" onClick={()=>go('marketplace-apply')}><I.Store/><span><b>مغازه‌ات را در بازار بزرگ استاتور افتتاح کن</b><small>همین الان مغازه‌ات را تأسیس کن و فروش محصولاتت را شروع کن</small></span><I.ArrowLeft/></button>
     </div>
     <div className="home-reference-copy">
