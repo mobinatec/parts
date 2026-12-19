@@ -552,7 +552,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
      <h1>استاتور؛<br/>قطعه درست،<br/><em>برای خودروی شما</em></h1>
      <p>{texts['home.hero.subtitle']||'جستجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
      <div className="home-car-visual-ctas">
-      <img className="home-car-visual-art" src="/assets/stator-car-buttons.svg?v=20261219-hero2" alt="خودروی سمت چپ: ورود به بازارگاه مغازه‌داران استاتور؛ خودروی سمت راست: جستجو و بررسی قطعه" />
+      <img className="home-car-visual-art" src="/assets/stator-car-buttons.svg?v=20261219-hero3" alt="خودروی سمت چپ: ورود به بازارگاه مغازه‌داران استاتور؛ خودروی سمت راست: جستجو و بررسی قطعه" />
       <span className="home-car-wheel wheel-a" aria-hidden="true"></span><span className="home-car-wheel wheel-b" aria-hidden="true"></span>
       <span className="home-car-wheel wheel-c" aria-hidden="true"></span><span className="home-car-wheel wheel-d" aria-hidden="true"></span>
       <span className="home-car-smoke smoke-a" aria-hidden="true"></span><span className="home-car-smoke smoke-b" aria-hidden="true"></span>
