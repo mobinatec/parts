@@ -4593,3 +4593,30 @@ select.global-searchable-native{cursor:pointer}
   .home-reference-inner { padding-top: 64px !important; }
   .home-reference-shortcuts button { font-size: 9px !important; padding-inline: 6px !important; }
 }
+
+
+/* Restore the homepage hero height to the previous compact layout (before the extra squeeze). */
+@media (min-width: 761px) {
+  .home-reference-inner { padding-top: 26px !important; padding-bottom: 30px !important; }
+  .home-reference-copy h1 { font-size: clamp(29px, 3vw, 39px) !important; line-height: 1.38 !important; margin: 4px 0 8px !important; }
+  .home-reference-copy > p { font-size: 13px !important; line-height: 1.75 !important; margin-bottom: 10px !important; }
+  .home-car-visual-ctas { width: min(100%, 760px) !important; margin: 14px 0 8px !important; }
+  .home-reference-search { min-height: unset !important; padding: unset !important; margin: 10px 0 8px !important; }
+  .home-reference-search input { height: auto !important; }
+  .home-reference-search button { width: auto !important; height: auto !important; flex-basis: auto !important; }
+  .home-reference-shortcuts { margin-top: 9px !important; }
+}
+@media (max-width: 760px) {
+  .home-reference-inner { padding-top: 170px !important; padding-bottom: 16px !important; }
+  .home-reference-copy h1 { font-size: clamp(24px, 6vw, 29px) !important; line-height: 1.38 !important; margin: 0 0 6px !important; }
+  .home-reference-copy > p { font-size: 11px !important; line-height: 1.7 !important; margin: 0 0 8px !important; }
+  .home-car-visual-ctas { width: 100% !important; margin: 10px auto 6px !important; }
+  .home-marketplace-cta { padding: revert !important; margin-top: 8px !important; }
+  .home-reference-search { min-height: unset !important; padding: revert !important; margin: 8px 0 7px !important; }
+  .home-reference-search input { height: auto !important; }
+  .home-reference-search button { width: auto !important; height: auto !important; flex-basis: auto !important; }
+  .home-reference-shortcuts { margin-top: 7px !important; }
+}
+@media (max-width: 380px) {
+  .home-reference-inner { padding-top: 150px !important; }
+}
