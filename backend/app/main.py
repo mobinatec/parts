@@ -10,10 +10,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .api import api_router
 from .api.market import market_search_scheduler, market_store_scheduler
+from .api.voice_search import cleanup_voice_audio
 from .config import settings
 
 market_search_task = None
 market_store_task = None
+voice_cleanup_task = None
 
 app = FastAPI(
     title="Auto Parts Platform API",
@@ -88,13 +90,21 @@ async def ensure_content_tables():
     # Idempotent showcase data makes every major section explorable on fresh installs.
     from .seed_showcase import seed_showcase_data
     await seed_showcase_data()
-    global market_search_task, market_store_task
+    global market_search_task, market_store_task, voice_cleanup_task
     market_search_task = asyncio.create_task(market_search_scheduler())
     market_store_task = asyncio.create_task(market_store_scheduler())
+    async def voice_retention_scheduler():
+        while True:
+            try:
+                await cleanup_voice_audio()
+            except Exception:
+                pass
+            await asyncio.sleep(6 * 60 * 60)
+    voice_cleanup_task = asyncio.create_task(voice_retention_scheduler())
 
 @app.on_event('shutdown')
 async def stop_market_search_scheduler():
-    for task in (market_search_task, market_store_task):
+    for task in (market_search_task, market_store_task, voice_cleanup_task):
         if task:
             task.cancel()
             try:
