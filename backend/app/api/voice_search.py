@@ -30,7 +30,7 @@ def _out(row):
 @router.post("/requests")
 async def create_voice_request(request: Request, transcript: str = Form(""), vehicle: str = Form(""),
                                audio: UploadFile | None = File(None), db: AsyncSession = Depends(get_db)):
-    text = re.sub(r"\\s+", " ", (transcript or "").strip())[:4000]
+    text = re.sub(r"\s+", " ", (transcript or "").strip())[:4000]
     if len(text) < 3 and audio is None:
         raise HTTPException(422, "متن درخواست یا پیام صوتی را ارسال کنید.")
     guest_id = request.cookies.get("statour_guest_id") or str(uuid.uuid4())
@@ -63,7 +63,7 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
     await db.refresh(row)
     # The request is durably stored before any catalog search begins.
     try:
-        terms = [x for x in re.findall(r"[\\w\u0600-\u06FF-]{2,}", text) if x not in {"برای","خودرو","ماشین","میخوام","می‌خوام","قطعه","لطفا","لطفاً"}][:8]
+        terms = [x for x in re.findall(r"[\w\u0600-\u06FF-]{2,}", text) if x not in {"برای","خودرو","ماشین","میخوام","می‌خوام","قطعه","لطفا","لطفاً"}][:8]
         predicates = []
         for term in terms:
             pattern = f"%{term}%"
