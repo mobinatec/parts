@@ -4881,3 +4881,63 @@ select.global-searchable-native{cursor:pointer}
   .home-reference-left .home-search-expand,
   .home-reference-left .home-search-expand .home-reference-search{transition:none}
 }
+
+
+/* Refine homepage search: use the form's own magnifier as the collapsed handle. */
+.home-reference-left .home-search-expand{
+  box-sizing:border-box;
+  position:relative;
+  direction:rtl;
+  align-self:flex-start;
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  gap:0;
+  width:58px;
+  min-width:58px;
+  max-width:100%;
+  height:58px;
+  min-height:58px;
+  padding:5px;
+  overflow:hidden;
+  border-radius:18px;
+  transition:width .42s cubic-bezier(.2,.75,.25,1);
+}
+.home-reference-left .home-search-expand:hover,
+.home-reference-left .home-search-expand:focus-within,
+.home-reference-left .home-search-expand.is-open{
+  width:100%;
+}
+.home-reference-left .home-search-expand input{
+  flex:1 1 auto;
+  min-width:0;
+  width:0;
+  height:46px;
+  padding-inline:12px;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity .18s ease;
+}
+.home-reference-left .home-search-expand:hover input,
+.home-reference-left .home-search-expand:focus-within input,
+.home-reference-left .home-search-expand.is-open input{
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+}
+.home-reference-left .home-search-expand > button[type="submit"]{
+  flex:0 0 46px;
+  width:46px;
+  min-width:46px;
+  height:46px;
+  margin:0;
+  display:grid;
+  place-items:center;
+}
+@media (max-width:760px){
+  .home-reference-left .home-search-expand{width:58px}
+  .home-reference-left .home-search-expand:hover{width:58px}
+  .home-reference-left .home-search-expand.is-open,
+  .home-reference-left .home-search-expand:focus-within{width:100%}
+}
