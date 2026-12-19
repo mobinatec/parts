@@ -22,6 +22,61 @@ VOICE_DIR.mkdir(parents=True, exist_ok=True)
 MAX_AUDIO_BYTES = 12 * 1024 * 1024
 ALLOWED_AUDIO = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav"}
 
+
+LOCAL_SYNONYMS = {
+    "دینام": ["آلترناتور", "alternator"], "استارت": ["استارتر", "starter"],
+    "واترپمپ": ["پمپ آب", "water pump"], "ترموستات": ["thermostat"],
+    "کمک فنر": ["کمک", "shock absorber"], "لنت": ["لنت ترمز", "brake pad"],
+    "تسمه": ["تسمه تایم", "تسمه دینام", "belt"], "کلاچ": ["دیسک", "صفحه", "clutch"],
+    "شمع": ["spark plug"], "سنسور": ["حسگر", "sensor"],
+}
+LOCAL_STOPWORDS = {"برای","خودرو","ماشین","میخوام","می‌خوام","میخواهم","قطعه","لطفا","لطفاً","دارم","نیاز","یک","یه","از","به","با","که","این","آن","صدای","صدا","مشکل","خراب","خرابی"}
+
+def _normalize_fa(value):
+    value = str(value or "").casefold().replace("ي","ی").replace("ك","ک").replace("ۀ","ه")
+    return re.sub(r"\s+", " ", value).strip()
+
+def _local_interpret(text):
+    normalized = _normalize_fa(text)
+    tokens = [x for x in re.findall(r"[\w\u0600-\u06FF-]{2,}", normalized) if x not in LOCAL_STOPWORDS]
+    terms = list(tokens)
+    for name, aliases in LOCAL_SYNONYMS.items():
+        if name in normalized or any(_normalize_fa(alias) in normalized for alias in aliases):
+            terms.extend([name] + aliases)
+    models = [m for m in ("۲۰۶","206","۲۰۷","207","۴۰۵","405","پارس","سمند","دنا","تیبا","ساینا","کوییک","پراید","شاهین","ال۹۰","l90","مگان","ساندرو","پژو") if _normalize_fa(m) in normalized]
+    years = re.findall(r"(?<!\d)(?:13|14)\d{2}(?!\d)|(?<!\d)(?:19|20)\d{2}(?!\d)", normalized)
+    return {"search_terms": list(dict.fromkeys(terms))[:24], "vehicle_terms": models, "year": years[0] if years else None, "engine": "local"}
+
+async def _interpret_request(text):
+    local = _local_interpret(text)
+    key = os.getenv("VOICE_AI_API_KEY", "").strip()
+    model = os.getenv("VOICE_AI_MODEL", "").strip()
+    if not key or not model:
+        return local
+    import httpx
+    base = os.getenv("VOICE_AI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    system = ("درخواست فارسی قطعه‌یابی را به JSON تبدیل کن. هیچ قیمت یا موجودی نساز. "
+              "فقط فیلدهای search_terms و vehicle_terms به صورت آرایه و year به صورت رشته یا null بده. "
+              "واژه‌های هم‌معنی و نام‌های احتمالی قطعه را استخراج کن.")
+    try:
+        async with httpx.AsyncClient(timeout=8) as client:
+            response = await client.post(base + "/chat/completions",
+                headers={"Authorization": "Bearer " + key},
+                json={"model": model, "temperature": 0, "response_format": {"type":"json_object"},
+                      "messages":[{"role":"system","content":system},{"role":"user","content":text}]})
+            response.raise_for_status()
+            parsed = json.loads(response.json()["choices"][0]["message"]["content"])
+            terms = parsed.get("search_terms", [])
+            vehicles = parsed.get("vehicle_terms", [])
+            if not isinstance(terms,list) or not isinstance(vehicles,list): return local
+            return {"search_terms":list(dict.fromkeys([str(x)[:80] for x in terms if str(x).strip()] + local["search_terms"]))[:32],
+                    "vehicle_terms":list(dict.fromkeys([str(x)[:80] for x in vehicles if str(x).strip()] + local["vehicle_terms"]))[:12],
+                    "year":str(parsed.get("year") or local["year"])[:8] if parsed.get("year") or local["year"] else None,
+                    "engine":"api"}
+    except Exception:
+        return local
+
+
 def _out(row):
     return {"tracking_code": row.tracking_code, "transcript": row.transcript, "vehicle": row.vehicle,
             "status": row.status, "results": json.loads(row.result_json or "[]"),
