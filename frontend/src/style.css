@@ -4626,3 +4626,15 @@ select.global-searchable-native{cursor:pointer}
 @media (min-width: 761px) {
   .home-car-visual-ctas { width: min(100%, 980px) !important; }
 }
+
+
+/* Final homepage car CTA sizing and typography: larger artwork and readable labels on desktop and mobile. */
+.home-car-visual-ctas{width:min(100%,980px)!important;margin:16px 0 12px!important}
+.home-car-visual-ctas>img{width:100%;height:auto;display:block}
+.home-car-visual-hit{width:50%;top:0;bottom:0}
+@media(max-width:760px){
+  .home-car-visual-ctas{width:100%!important;max-width:620px!important;margin:12px auto 10px!important}
+}
+@media(max-width:420px){
+  .home-car-visual-ctas{width:100%!important;margin:10px auto 8px!important}
+}
