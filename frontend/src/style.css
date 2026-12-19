@@ -4735,3 +4735,52 @@ select.global-searchable-native{cursor:pointer}
     gap: 7px !important;
   }
 }
+
+
+/* Final desktop hero composition: real two-column grid (left search, right headline). */
+@media (min-width: 761px) {
+  .home-reference-inner {
+    display: grid !important;
+    direction: ltr !important;
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr) !important;
+    align-items: center !important;
+    column-gap: clamp(24px, 3vw, 48px) !important;
+    padding: 28px clamp(24px, 3.8vw, 60px) !important;
+  }
+  .home-reference-left {
+    direction: rtl !important;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    align-self: center !important;
+    justify-content: center !important;
+    gap: 16px !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+  .home-reference-copy {
+    direction: rtl !important;
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    max-width: 620px !important;
+    justify-self: end !important;
+    align-self: center !important;
+    margin: 0 !important;
+  }
+  .home-reference-copy .home-car-visual-ctas {
+    width: min(100%, 560px) !important;
+    max-width: 560px !important;
+    margin: 8px auto 2px !important;
+  }
+  .home-reference-copy .home-reference-shortcuts {
+    justify-content: center !important;
+    gap: 7px !important;
+    margin-top: 7px !important;
+  }
+  .home-reference-copy .home-reference-shortcuts button {
+    min-height: 36px !important;
+    padding: 6px 10px !important;
+    font-size: 10px !important;
+  }
+}
