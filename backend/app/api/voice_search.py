@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.deps import require_roles
+from ..core.rate_limit import check_limit
 from ..db import get_db
 from ..models import VoicePartRequest, Part, MarketplaceOffer, MarketplaceStore, PluginConfiguration, MarketPrice
 from ..integrations import encrypt_config, decrypt_config
@@ -28,8 +29,8 @@ def _out(row):
             "created_at": row.created_at.isoformat() if row.created_at else None}
 
 @router.post("/requests")
-async def create_voice_request(request: Request, transcript: str = Form(""), vehicle: str = Form(""),
-                               audio: UploadFile | None = File(None), db: AsyncSession = Depends(get_db)):
+async def create_voice_request(request: Request, transcript: str = Form(""), vehicle: str = Form(""), audio_duration_ms: int = Form(0),
+                               audio: UploadFile | None = File(None), db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
     text = re.sub(r"\s+", " ", (transcript or "").strip())[:4000]
     if len(text) < 3 and audio is None:
         raise HTTPException(422, "متن درخواست یا پیام صوتی را ارسال کنید.")
@@ -43,7 +44,7 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
     retention_config = decrypt_config(retention_row.encrypted_config) if retention_row else {}
     retention_days = max(1, min(3650, int(retention_config.get("retention_days", 30))))
     tracking = str(uuid.uuid4())
-    audio_path, audio_mime, duration = "", "", 0
+    audio_path, audio_mime, duration = "", "", max(0, min(600000, int(audio_duration_ms or 0)))
     if audio is not None:
         mime = (audio.content_type or "").split(";")[0].lower()
         if mime not in ALLOWED_AUDIO:
