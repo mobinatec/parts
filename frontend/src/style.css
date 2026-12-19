@@ -4769,8 +4769,8 @@ select.global-searchable-native{cursor:pointer}
     margin: 0 !important;
   }
   .home-reference-copy .home-car-visual-ctas {
-    width: min(100%, 560px) !important;
-    max-width: 560px !important;
+    width: min(100%, 500px) !important;
+    max-width: 500px !important;
     margin: 8px auto 2px !important;
   }
   .home-reference-copy .home-reference-shortcuts {
