@@ -545,7 +545,15 @@ class MissingPartRequest(Base):
     note: Mapped[str]=mapped_column(Text,default='')
     status: Mapped[str]=mapped_column(String(24),default='NEW',index=True)
     admin_note: Mapped[str]=mapped_column(Text,default='')
+    response_note: Mapped[str]=mapped_column(Text,default='')
+    assigned_to: Mapped[str]=mapped_column(String(120),default='')
+    quoted_price: Mapped[float|None]=mapped_column(Numeric(14,2),nullable=True)
     ip: Mapped[str]=mapped_column(String(64),default='')
+    tracking_code: Mapped[str]=mapped_column(String(24),unique=True,index=True,default='')
+    guest_id: Mapped[str]=mapped_column(String(36),default='',index=True)
+    user_id: Mapped[int|None]=mapped_column(ForeignKey('users.id'),nullable=True,index=True)
+    quantity: Mapped[int]=mapped_column(Integer,default=1)
+    image_url: Mapped[str]=mapped_column(String(700),default='')
     created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
 
 

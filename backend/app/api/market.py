@@ -3,17 +3,23 @@ import ipaddress
 import json
 import re
 import socket
+import os
+import secrets
+import uuid
+from pathlib import Path
 from datetime import datetime
 from html import unescape
 from urllib.parse import urlparse, urljoin, urldefrag
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from ..core.deps import require_roles
+from ..core.deps import require_roles, current_user
+from ..core.security import decode_access
 from ..core.rate_limit import check_limit
 from ..db import get_db
-from ..models import MarketPrice, MarketPriceHistory, MissingPartRequest, Part, PluginConfiguration
+from ..models import MarketPrice, MarketPriceHistory, MissingPartRequest, Part, PluginConfiguration, User
 from ..db import SessionLocal
 from ..integrations import encrypt_config, decrypt_config
 
@@ -473,35 +479,113 @@ async def market_store_scheduler():
         await asyncio.sleep(60)
 
 @router.post("/missing")
-async def create_missing(data: dict, request: Request, db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
+async def create_missing(request: Request, db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
+    if "application/json" in (request.headers.get("content-type") or ""):
+        data = await request.json()
+        photo = None
+    else:
+        form = await request.form()
+        data = dict(form)
+        photo = form.get("photo")
     name = str(data.get("part_name") or "").strip()
     contact = str(data.get("contact") or "").strip()
     phone = str(data.get("phone") or "").strip()
-    if len(name) < 2 or len(name) > 180 or len(contact) < 2 or len(contact) > 120 or len(phone) < 8 or len(phone) > 24:
-        raise HTTPException(422, "نام قطعه، نام تماس‌گیرنده و شماره تماس معتبر الزامی است.")
+    if len(name) < 2 or len(name) > 180:
+        raise HTTPException(422, "نام قطعه را به‌درستی وارد کنید.")
     if str(data.get("website") or "").strip():
         raise HTTPException(400, "درخواست قابل ثبت نیست.")
-    row = MissingPartRequest(part_name=name, oem=str(data.get("oem") or "").strip()[:80], vehicle=str(data.get("vehicle") or "").strip()[:160], contact=contact, phone=phone, note=str(data.get("note") or "").strip()[:2000], status="NEW", ip=(request.client.host if request.client else "")[:64])
+    authorization = request.headers.get("authorization", "")
+    account = None
+    if authorization.lower().startswith("bearer "):
+        try:
+            token_data = decode_access(authorization.split(" ", 1)[1])
+            account = await db.scalar(select(User).where(User.id == int(token_data["sub"]), User.is_active.is_(True), User.account_status == "ACTIVE"))
+        except Exception:
+            account = None
+    if account:
+        contact = contact or account.full_name
+        phone = phone or account.phone
+    if len(contact) < 2 or len(contact) > 120 or len(phone) < 8 or len(phone) > 24:
+        raise HTTPException(422, "نام و شماره تماس معتبر الزامی است.")
+    try:
+        quantity = max(1, min(999, int(data.get("quantity") or 1)))
+    except (TypeError, ValueError):
+        raise HTTPException(422, "تعداد درخواستی معتبر نیست.")
+    guest_id = request.cookies.get("statour_guest_id") or str(uuid.uuid4())
+    tracking = "ST-" + secrets.token_hex(8).upper()
+    image_url = ""
+    if photo is not None and hasattr(photo, "read") and getattr(photo, "filename", ""):
+        mime = (getattr(photo, "content_type", "") or "").split(";")[0].lower()
+        extensions = {"image/jpeg":"jpg", "image/png":"png", "image/webp":"webp"}
+        if mime not in extensions:
+            raise HTTPException(415, "فرمت تصویر باید JPG، PNG یا WEBP باشد.")
+        payload = await photo.read(5 * 1024 * 1024 + 1)
+        if not payload or len(payload) > 5 * 1024 * 1024:
+            raise HTTPException(413, "حجم تصویر باید حداکثر ۵ مگابایت باشد.")
+        upload_root = Path(os.getenv("UPLOAD_DIR", str(Path(__file__).resolve().parents[2] / "uploads")))
+        target_dir = upload_root / "missing_parts"
+        target_dir.mkdir(parents=True, exist_ok=True)
+        filename = uuid.uuid4().hex + "." + extensions[mime]
+        (target_dir / filename).write_bytes(payload)
+        image_url = "/uploads/missing_parts/" + filename
+    row = MissingPartRequest(
+        tracking_code=tracking, guest_id=guest_id, user_id=account.id if account else None,
+        part_name=name, oem=str(data.get("oem") or "").strip()[:80],
+        vehicle=str(data.get("vehicle") or "").strip()[:160], contact=contact, phone=phone,
+        quantity=quantity, image_url=image_url, note=str(data.get("note") or "").strip()[:2000],
+        status="NEW", ip=(request.client.host if request.client else "")[:64]
+    )
     db.add(row)
     await db.commit()
     await db.refresh(row)
-    return {"ok": True, "id": row.id, "message": "درخواست تأمین قطعه ثبت شد؛ کارشناسان بررسی می‌کنند."}
+    response = JSONResponse({"ok": True, "id": row.id, "tracking_code": row.tracking_code,
+        "message": "درخواست شما ثبت شد. کد رهگیری را برای پیگیری نگه دارید."})
+    response.set_cookie("statour_guest_id", guest_id, max_age=31536000, httponly=True,
+        secure=not os.getenv("DEBUG", "true").lower() == "true", samesite="lax")
+    return response
+
+def _missing_out(x, include_private=False):
+    result = {"id":x.id,"tracking_code":x.tracking_code,"part_name":x.part_name,"oem":x.oem,
+        "vehicle":x.vehicle,"quantity":x.quantity,
+        "image_url":x.image_url,"note":x.note,"status":x.status,
+        "response_note":getattr(x,"response_note",""),"quoted_price":float(x.quoted_price) if getattr(x,"quoted_price",None) is not None else None,
+        "created_at":x.created_at.isoformat() if x.created_at else None}
+    if include_private:
+        result.update({"contact":x.contact,"phone":x.phone,"admin_note":x.admin_note,"assigned_to":getattr(x,"assigned_to",""),"user_id":x.user_id,"guest_id":x.guest_id,"ip":x.ip})
+    return result
+
+@router.get("/missing/mine")
+async def my_missing(user=Depends(current_user), db: AsyncSession = Depends(get_db)):
+    rows = (await db.scalars(select(MissingPartRequest).where(MissingPartRequest.user_id == user.id).order_by(MissingPartRequest.id.desc()).limit(200))).all()
+    return [_missing_out(x) for x in rows]
+
+@router.get("/missing/track/{tracking_code}")
+async def track_missing(tracking_code: str, db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
+    row = await db.scalar(select(MissingPartRequest).where(MissingPartRequest.tracking_code == tracking_code.strip().upper()))
+    if not row:
+        raise HTTPException(404, "درخواستی با این کد رهگیری پیدا نشد.")
+    return _missing_out(row)
 
 @router.get("/admin/missing")
 async def list_missing(user=Depends(require_roles(*ADMIN)), db: AsyncSession = Depends(get_db)):
     rows = (await db.scalars(select(MissingPartRequest).order_by(MissingPartRequest.id.desc()).limit(500))).all()
-    return [{"id":x.id,"part_name":x.part_name,"oem":x.oem,"vehicle":x.vehicle,"contact":x.contact,"phone":x.phone,"note":x.note,"status":x.status,"admin_note":x.admin_note,"created_at":x.created_at.isoformat() if x.created_at else None} for x in rows]
+    return [_missing_out(x, include_private=True) for x in rows]
 
 @router.patch("/admin/missing/{request_id}")
 async def update_missing(request_id: int, data: dict, user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
-    row=await db.get(MissingPartRequest, request_id)
+    row = await db.get(MissingPartRequest, request_id)
     if not row: raise HTTPException(404, "درخواست پیدا نشد.")
-    status=str(data.get("status", row.status)).upper()
+    status = str(data.get("status", row.status)).upper()
     if status not in STATUSES: raise HTTPException(422, "وضعیت درخواست معتبر نیست.")
-    row.status=status
-    if "admin_note" in data: row.admin_note=str(data["admin_note"] or "").strip()[:2000]
+    row.status = status
+    if "admin_note" in data: row.admin_note = str(data["admin_note"] or "").strip()[:2000]
+    if "response_note" in data: row.response_note = str(data["response_note"] or "").strip()[:2000]
+    if "assigned_to" in data: row.assigned_to = str(data["assigned_to"] or "").strip()[:120]
+    if "quoted_price" in data:
+        try: row.quoted_price = max(0, float(data["quoted_price"])) if data["quoted_price"] not in (None, "") else None
+        except (TypeError, ValueError): raise HTTPException(422, "قیمت پیشنهادی معتبر نیست.")
     await db.commit()
-    return {"id":row.id,"status":row.status,"admin_note":row.admin_note}
+    return _missing_out(row, include_private=True)
 
 @router.get("/admin/prices")
 async def list_prices(user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
