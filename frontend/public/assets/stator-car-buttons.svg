@@ -38,7 +38,7 @@
 <g fill="url(#rim)" stroke="#e8f1f0" stroke-width="2"><circle cx="164" cy="315" r="34"/><circle cx="468" cy="315" r="34"/></g>
 <g fill="#1c343d" stroke="#d5e0e1" stroke-width="3"><circle cx="164" cy="315" r="23"/><circle cx="468" cy="315" r="23"/></g>
 <g fill="#d8e3e3"><circle cx="164" cy="315" r="8"/><circle cx="468" cy="315" r="8"/></g>
-<g class="wheel-spin" fill="#9fb4b9" opacity=".95"><path d="M164 284l7 22 24 9-24 9-7 22-7-22-24-9 24-9Z"/><path d="M468 284l7 22 24 9-24 9-7 22-7-22-24-9 24-9Z"/></g>
+<path class="wheel-spin" d="M164 284l7 22 24 9-24 9-7 22-7-22-24-9 24-9Z" fill="#9fb4b9" opacity=".95"/><path class="wheel-spin" d="M468 284l7 22 24 9-24 9-7 22-7-22-24-9 24-9Z" fill="#9fb4b9" opacity=".95"/>
 <path d="M112 315q3-51 52-51t52 51m200 0q3-51 52-51t52 51" fill="none" stroke="#d2e3e2" stroke-opacity=".7" stroke-width="4"/>
 <path d="M216 320q114 11 200 0" fill="none" stroke="url(#chrome)" stroke-width="5" stroke-linecap="round"/>
 <path d="M389 218q16-13 31 0l-4 12h-21Z" fill="var(--body)" stroke="#d9eeee" stroke-width="2"/>
