@@ -3,18 +3,55 @@ import * as I from 'lucide-react';
 const API='/api/v1';
 async function request(path,options={}){const token=localStorage.getItem('access_token');const headers={...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})};const response=await fetch(API+path,{...options,headers});if(!response.ok){let detail='خطای سرور';try{detail=(await response.json()).detail||detail}catch{}throw new Error(detail)}return response.json()}
 export function VoicePartAssistant({go}){
- const [recording,setRecording]=useState(false),[busy,setBusy]=useState(false),[transcript,setTranscript]=useState(''),[audioBlob,setAudioBlob]=useState(null),[duration,setDuration]=useState(0),[notice,setNotice]=useState('');
- const recorder=useRef(null),chunks=useRef([]),recognition=useRef(null),stream=useRef(null),startedAt=useRef(0);
- useEffect(()=>()=>{try{recognition.current?.stop();if(recorder.current?.state==='recording')recorder.current.stop();stream.current?.getTracks().forEach(t=>t.stop())}catch{}},[]);
- const start=async()=>{setNotice('');setTranscript('');setAudioBlob(null);setDuration(0);if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setNotice('ضبط صدا در این مرورگر پشتیبانی نمی‌شود؛ متن درخواست را وارد کنید.');return}
-  try{stream.current=await navigator.mediaDevices.getUserMedia({audio:true});chunks.current=[];const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported?.(x));recorder.current=new MediaRecorder(stream.current,mime?{mimeType:mime}:undefined);recorder.current.ondataavailable=e=>{if(e.data?.size)chunks.current.push(e.data)};recorder.current.onstop=()=>{const blob=new Blob(chunks.current,{type:recorder.current?.mimeType||'audio/webm'});if(blob.size)setAudioBlob(blob);stream.current?.getTracks().forEach(t=>t.stop());stream.current=null};recorder.current.start(500);startedAt.current=Date.now();
-   const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(Speech){const rec=new Speech();rec.lang='fa-IR';rec.continuous=true;rec.interimResults=true;rec.onresult=e=>{let value='';for(let i=0;i<e.results.length;i++)value+=e.results[i][0].transcript+' ';setTranscript(value.trim())};rec.onerror=()=>setNotice('ضبط ادامه دارد؛ در صورت تشخیص‌ندادن گفتار، متن را دستی وارد کنید.');recognition.current=rec;try{rec.start()}catch{}}
-   setRecording(true)
-  }catch{setNotice('دسترسی به میکروفن ممکن نشد. مجوز میکروفن مرورگر را بررسی کنید.')}
+ const [recording,setRecording]=useState(false),[busy,setBusy]=useState(false),[transcript,setTranscript]=useState(''),[notice,setNotice]=useState('برای شروع، میکروفن را لمس کنید.');
+ const recorder=useRef(null),chunks=useRef([]),recognition=useRef(null),stream=useRef(null),startedAt=useRef(0),silenceTimer=useRef(null),transcriptRef=useRef(''),recordingRef=useRef(false),busyRef=useRef(false);
+ const clearSilence=()=>{if(silenceTimer.current){clearTimeout(silenceTimer.current);silenceTimer.current=null}};
+ const submitRequest=async(blob,durationMs)=>{
+  if(busyRef.current)return;
+  const spoken=transcriptRef.current.trim();
+  if(spoken.length<3&&!blob){setNotice('گفتاری تشخیص داده نشد؛ دوباره صحبت کنید و کمی واضح‌تر بگویید.');return}
+  busyRef.current=true;setBusy(true);setNotice('درخواست شما ارسال شد؛ در حال جست‌وجوی قطعه هستیم…');
+  try{const data=new FormData();data.append('transcript',spoken);data.append('audio_duration_ms',String(durationMs||0));if(blob)data.append('audio',blob,'voice-request.webm');const result=await request('/voice-search/requests',{method:'POST',body:data});setNotice('درخواست ثبت شد؛ نتایج در حال آماده‌سازی است.');go('voice-results/'+result.tracking_code)}
+  catch(e){setNotice(e.message||'ارسال درخواست انجام نشد؛ لطفاً دوباره تلاش کنید.')}
+  finally{busyRef.current=false;setBusy(false)}
  };
- const stop=()=>{if(!recording)return;setDuration(Math.max(0,Date.now()-startedAt.current));setRecording(false);try{recognition.current?.stop();if(recorder.current?.state==='recording')recorder.current.stop()}catch{}};
- const submit=async()=>{if(busy)return;if(transcript.trim().length<3&&!audioBlob){setNotice('درخواست را بیان کنید یا متن آن را بنویسید.');return}setBusy(true);setNotice('');try{const data=new FormData();data.append('transcript',transcript);data.append('audio_duration_ms',String(duration));if(audioBlob)data.append('audio',audioBlob,'voice-request.webm');const result=await request('/voice-search/requests',{method:'POST',body:data});go('voice-results/'+result.tracking_code)}catch(e){setNotice(e.message||'ثبت درخواست انجام نشد.')}finally{setBusy(false)}};
- return <section className="voice-assistant-card" dir="rtl" aria-label="دستیار صوتی قطعه‌یابی"><div className="voice-assistant-copy"><span className="voice-assistant-kicker">STATOUR VOICE FINDER</span><b>قطعه را با صدایت پیدا کن</b><small>حتی اگر نام دقیق قطعه را نمی‌دانی، مشکل یا مشخصات خودرو را توضیح بده.</small></div><div className="voice-assistant-controls"><button type="button" className={'voice-record-button'+(recording?' is-recording':'')} onClick={recording?stop:start} aria-label={recording?'پایان ضبط':'شروع ضبط درخواست صوتی'}>{recording?<I.Square/>:<I.Mic/>}</button><span>{recording?'در حال ضبط؛ برای پایان لمس کن':audioBlob?'صدای درخواست ضبط شد':'برای صحبت با دستیار لمس کن'}</span></div><label className="voice-transcript-label">متن درخواست (قابل ویرایش)<textarea rows="2" value={transcript} onChange={e=>setTranscript(e.target.value)} placeholder="مثلاً برای پژو ۲۰۶ تیپ ۵، قطعه‌ای که صدای جیرجیر از سمت تسمه دارد می‌خواهم..."/></label><div className="voice-assistant-footer"><small>{audioBlob?'صدای اصلی همراه درخواست ثبت می‌شود.':'در صورت پشتیبانی مرورگر، گفتار به متن تبدیل می‌شود.'}</small><button type="button" className="primary" disabled={busy||recording} onClick={submit}>{busy?'در حال ثبت و جست‌وجو...':'ثبت درخواست و جست‌وجو'} <I.ArrowLeft/></button></div>{notice&&<p className="voice-assistant-notice" role="status">{notice}</p>}</section>
+ const stop=()=>{
+  if(!recordingRef.current)return;
+  recordingRef.current=false;setRecording(false);clearSilence();setNotice('صحبت تمام شد؛ درخواست شما در حال ارسال و جست‌وجو است…');
+  try{recognition.current?.stop()}catch{}
+  try{if(recorder.current?.state==='recording')recorder.current.stop();else{stream.current?.getTracks().forEach(t=>t.stop());stream.current=null}}catch{}
+ };
+ const start=async()=>{
+  if(busyRef.current||recordingRef.current)return;
+  setNotice('در حال آماده‌سازی میکروفن…');setTranscript('');transcriptRef.current='';chunks.current=[];
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setNotice('ضبط صدا در این مرورگر پشتیبانی نمی‌شود. لطفاً از مرورگر دیگری استفاده کنید.');return}
+  try{
+   stream.current=await navigator.mediaDevices.getUserMedia({audio:true});
+   const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported?.(x));
+   recorder.current=new MediaRecorder(stream.current,mime?{mimeType:mime}:undefined);
+   recorder.current.ondataavailable=e=>{if(e.data?.size)chunks.current.push(e.data)};
+   recorder.current.onstop=()=>{const blob=new Blob(chunks.current,{type:recorder.current?.mimeType||'audio/webm'});const durationMs=Math.max(0,Date.now()-startedAt.current);stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;if(blob.size)submitRequest(blob,durationMs)};
+   recorder.current.start(250);startedAt.current=Date.now();recordingRef.current=true;setRecording(true);setNotice('در حال شنیدن… پس از تمام‌شدن صحبت، ارسال خودکار انجام می‌شود.');
+   const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+   if(Speech){
+    const rec=new Speech();rec.lang='fa-IR';rec.continuous=true;rec.interimResults=true;
+    rec.onresult=e=>{
+     let finalText='',interim='';
+     for(let i=0;i<e.results.length;i++){const value=e.results[i][0]?.transcript||'';if(e.results[i].isFinal)finalText+=value+' ';else interim+=value+' '}
+     if(finalText.trim()){transcriptRef.current=(transcriptRef.current+' '+finalText).trim();setTranscript(transcriptRef.current);clearSilence();silenceTimer.current=setTimeout(()=>stop(),1900)}
+     else if(interim.trim()){setTranscript((transcriptRef.current+' '+interim).trim());clearSilence();silenceTimer.current=setTimeout(()=>stop(),3500)}
+    };
+    rec.onerror=()=>{if(recordingRef.current)setNotice('صدای شما در حال ضبط است؛ اگر مکث کنید، درخواست خودکار ارسال می‌شود.')};
+    recognition.current=rec;try{rec.start()}catch{}
+   }
+  }catch{recordingRef.current=false;setRecording(false);stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;setNotice('دسترسی به میکروفن ممکن نشد. مجوز میکروفن مرورگر را بررسی کنید.')}
+ };
+ useEffect(()=>()=>{clearSilence();try{recognition.current?.stop();if(recorder.current?.state==='recording')recorder.current.stop();stream.current?.getTracks().forEach(t=>t.stop())}catch{}},[]);
+ return <section className="voice-assistant-card voice-assistant-compact" dir="rtl" aria-label="دستیار صوتی قطعه‌یابی">
+  <div className="voice-assistant-copy"><span className="voice-assistant-kicker">STATOUR VOICE FINDER</span><b>قطعه را با صدایت پیدا کن</b><small>مشکل یا مشخصات خودرو را به زبان ساده بگو.</small></div>
+  <div className="voice-assistant-controls"><button type="button" className={'voice-record-button'+(recording?' is-recording':'')} onClick={recording?stop:start} disabled={busy} aria-label={recording?'پایان ضبط و ارسال درخواست':'شروع ضبط درخواست صوتی'}>{recording?<I.Square/>:<I.Mic/>}</button><span role="status">{busy?'در حال ثبت و جست‌وجو…':notice}</span></div>
+  {transcript&&<label className="voice-transcript-label">متن تشخیص‌داده‌شده<textarea rows="1" value={transcript} onChange={e=>{transcriptRef.current=e.target.value;setTranscript(e.target.value)}} /></label>}
+ </section>
 }
 
 
