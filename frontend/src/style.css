@@ -5088,3 +5088,54 @@ select.global-searchable-native{cursor:pointer}
     padding: 8px;
   }
 }
+
+
+/* Place the missing-part request as the fourth compact card inside the hero column. */
+@media (min-width: 761px) {
+  .home-reference-inner { min-height: 620px !important; }
+  .home-reference-left {
+    gap: 12px !important;
+    transform: translateY(-12px) !important;
+  }
+  .home-reference-left .home-request-banner-hero {
+    width: 100%;
+    min-height: 76px;
+    padding: 9px 14px;
+    gap: 12px;
+    border-radius: 17px;
+  }
+  .home-reference-left .home-request-banner-hero .home-request-icon {
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
+    border-radius: 13px;
+  }
+  .home-reference-left .home-request-banner-hero .home-request-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+  .home-reference-left .home-request-banner-hero b { font-size: 15px; }
+  .home-reference-left .home-request-banner-hero small { font-size: 10px; line-height: 1.6; }
+  .home-reference-left .home-request-banner-hero > svg {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+    padding: 7px;
+  }
+}
+@media (max-width: 760px) {
+  .home-reference-left .home-request-banner-hero {
+    width: 100%;
+    min-height: 82px;
+    padding: 11px 12px;
+    gap: 10px;
+  }
+  .home-reference-left .home-request-banner-hero .home-request-icon {
+    width: 46px;
+    height: 46px;
+    flex-basis: 46px;
+  }
+  .home-reference-left .home-request-banner-hero .home-request-icon svg { width: 23px; height: 23px; }
+  .home-reference-left .home-request-banner-hero b { font-size: 14px; }
+  .home-reference-left .home-request-banner-hero small { font-size: 10px; }
+}
