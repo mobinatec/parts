@@ -4638,3 +4638,58 @@ select.global-searchable-native{cursor:pointer}
 @media(max-width:420px){
   .home-car-visual-ctas{width:100%!important;margin:10px auto 8px!important}
 }
+
+
+/* Desktop hero composition follows the supplied two-column reference. */
+@media (min-width: 761px) {
+ .home-reference-inner {
+  display:grid !important;
+  grid-template-columns:minmax(0, .94fr) minmax(0, 1.06fr);
+  align-items:center !important;
+  gap:clamp(28px,4vw,76px);
+  width:min(100% - 48px, 1560px);
+  min-height:620px !important;
+  padding-top:38px !important;
+  padding-bottom:38px !important;
+ }
+ .home-reference-left {
+  grid-column:1;
+  grid-row:1;
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  justify-content:center;
+  gap:14px;
+ }
+ .home-reference-copy {
+  grid-column:2;
+  grid-row:1;
+  width:100% !important;
+  max-width:none;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  text-align:right;
+ }
+ .home-reference-copy h1 {
+  font-size:clamp(36px,3.2vw,54px) !important;
+  line-height:1.4 !important;
+  margin:0 0 10px !important;
+ }
+ .home-reference-copy>p {font-size:clamp(13px,1vw,16px) !important;margin-bottom:12px !important}
+ .home-reference-copy .home-car-visual-ctas {width:100%;max-width:760px;margin:12px auto 4px}
+ .home-reference-copy .home-reference-shortcuts {justify-content:center;gap:8px;margin-top:8px}
+ .home-reference-copy .home-reference-shortcuts button {font-size:11px;padding:8px 12px}
+ .home-reference-left .home-reference-search {width:100%;max-width:none;min-height:88px}
+ .home-reference-left .home-marketplace-cta {width:100%;max-width:none;margin:0;min-height:100px}
+}
+@media (max-width: 760px) {
+ .home-reference-inner {display:flex !important;flex-direction:column;align-items:stretch !important;gap:14px}
+ .home-reference-copy {order:1;width:100% !important;text-align:right}
+ .home-reference-left {order:2;width:100%;display:flex;flex-direction:column;gap:10px}
+ .home-reference-copy .home-car-visual-ctas {width:100%;margin:8px auto 4px}
+ .home-reference-copy .home-reference-shortcuts {margin-top:8px}
+ .home-reference-left .home-reference-search {width:100%}
+ .home-reference-left .home-marketplace-cta {width:100%;margin:0}
+}
