@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.deps import require_roles
@@ -254,7 +254,6 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
             row.result_json = "[]"
             await db.commit()
     response = _out(row)
-    from fastapi.responses import JSONResponse
     result = JSONResponse(response)
     result.set_cookie("statour_guest_id", guest_id, max_age=31536000, httponly=True, secure=not os.getenv("DEBUG","true").lower()=="true", samesite="lax")
     return result
