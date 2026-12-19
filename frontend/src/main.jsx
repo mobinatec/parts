@@ -520,6 +520,7 @@ function AcademySection(){
 }
 
 function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat,texts={},user,onAuth=()=>{},openPhoto=()=>{},openFinder=()=>{},homeAds=[]}) {
+ const [searchOpen,setSearchOpen]=useState(false);
  const featured=parts.slice(0,12);
  const categoryIcons=[I.Disc3,I.Filter,I.Zap,I.CarFront,I.Settings,I.Lightbulb];
  const categoryNames=cats.filter(x=>x!=='همه').slice(0,6);
@@ -546,10 +547,13 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
     <div className="home-reference-left">
      <button type="button" className="home-marketplace-cta" onClick={()=>go('marketplace-apply')}><I.Store/><span><b>مغازه‌ات را در بازار بزرگ استاتور افتتاح کن</b><small>همین الان مغازه‌ات را تأسیس کن و فروش محصولاتت را شروع کن</small></span><I.ArrowLeft/></button>
      <VoicePartAssistant go={go}/>
-     <form className="home-reference-search" onSubmit={e=>{e.preventDefault();go('catalog')}}>
-      <input value={q} onChange={e=>setQ(e.target.value)} placeholder="نام قطعه، کد OEM یا مدل خودرو..." aria-label="جستجوی قطعه، کد OEM یا مدل خودرو"/>
-      <button type="submit" aria-label="جستجو"><I.Search/></button>
-     </form>
+     <div className={`home-search-expand${searchOpen?' is-open':''}`}>
+      <button type="button" className="home-search-toggle" aria-label="باز کردن جستجو" aria-expanded={searchOpen} onClick={()=>setSearchOpen(value=>!value)}><I.Search/></button>
+      <form className="home-reference-search" onSubmit={e=>{e.preventDefault();go('catalog');setSearchOpen(false)}}>
+       <input value={q} onChange={e=>setQ(e.target.value)} placeholder="نام قطعه، کد OEM یا مدل خودرو..." aria-label="جستجوی قطعه، کد OEM یا مدل خودرو"/>
+       <button type="submit" aria-label="جستجو"><I.Search/></button>
+      </form>
+     </div>
     </div>
     <div className="home-reference-copy">
      <h1>استاتور؛<br/>قطعه درست،<br/><em>برای خودروی شما</em></h1>
