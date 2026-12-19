@@ -17,7 +17,7 @@ from ..core.security import decode_access
 
 router = APIRouter(prefix="/voice-search", tags=["Voice part assistant"])
 ADMIN = ("ADMIN", "SUPER_ADMIN")
-VOICE_DIR = Path(os.getenv("VOICE_UPLOAD_DIR", "/app/private_voice"))
+VOICE_DIR = Path(os.getenv("VOICE_UPLOAD_DIR", str(Path(__file__).resolve().parents[2] / "private_voice")))
 VOICE_DIR.mkdir(parents=True, exist_ok=True)
 MAX_AUDIO_BYTES = 12 * 1024 * 1024
 ALLOWED_AUDIO = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav"}
