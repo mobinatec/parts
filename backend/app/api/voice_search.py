@@ -34,6 +34,14 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
     if len(text) < 3 and audio is None:
         raise HTTPException(422, "متن درخواست یا پیام صوتی را ارسال کنید.")
     guest_id = request.cookies.get("statour_guest_id") or str(uuid.uuid4())
+    user_id = None
+    authorization = request.headers.get("authorization", "")
+    if authorization.lower().startswith("bearer "):
+        try: user_id = int(decode_access(authorization.split(" ", 1)[1])["sub"])
+        except Exception: user_id = None
+    retention_row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
+    retention_config = decrypt_config(retention_row.encrypted_config) if retention_row else {}
+    retention_days = max(1, min(3650, int(retention_config.get("retention_days", 30))))
     tracking = str(uuid.uuid4())
     audio_path, audio_mime, duration = "", "", 0
     if audio is not None:
@@ -125,6 +133,9 @@ async def save_voice_admin_config(data: dict, user=Depends(require_roles(*ADMIN)
     config = {"retention_days":days}
     if row: row.encrypted_config = encrypt_config(config); row.updated_by = user.id; row.enabled = True
     else: db.add(PluginConfiguration(name="voice_assistant",encrypted_config=encrypt_config(config),enabled=True,updated_by=user.id))
+    rows = (await db.scalars(select(VoicePartRequest).where(VoicePartRequest.audio_path != ""))).all()
+    for item in rows:
+        item.audio_expires_at = item.created_at + timedelta(days=days)
     await db.commit()
     return {"retention_days":days}
 
