@@ -47,14 +47,16 @@ def _local_interpret(text):
     years = re.findall(r"(?<!\d)(?:13|14)\d{2}(?!\d)|(?<!\d)(?:19|20)\d{2}(?!\d)", normalized)
     return {"search_terms": list(dict.fromkeys(terms))[:24], "vehicle_terms": models, "year": years[0] if years else None, "engine": "local"}
 
-async def _interpret_request(text):
+async def _interpret_request(text, db):
     local = _local_interpret(text)
-    key = os.getenv("VOICE_AI_API_KEY", "").strip()
-    model = os.getenv("VOICE_AI_MODEL", "").strip()
+    plugin_row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
+    plugin_config = decrypt_config(plugin_row.encrypted_config) if plugin_row else {}
+    key = str(plugin_config.get("api_key") or os.getenv("VOICE_AI_API_KEY", "")).strip()
+    model = str(plugin_config.get("model") or os.getenv("VOICE_AI_MODEL", "")).strip()
     if not key or not model:
         return local
     import httpx
-    base = os.getenv("VOICE_AI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    base = str(plugin_config.get("base_url") or os.getenv("VOICE_AI_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
     system = ("درخواست فارسی قطعه‌یابی را به JSON تبدیل کن. هیچ قیمت یا موجودی نساز. "
               "فقط فیلدهای search_terms و vehicle_terms به صورت آرایه و year به صورت رشته یا null بده. "
               "واژه‌های هم‌معنی و نام‌های احتمالی قطعه را استخراج کن.")
@@ -119,7 +121,7 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
     await db.refresh(row)
     # The request is durably stored before any catalog search begins.
     try:
-        interpretation = await _interpret_request(text)
+        interpretation = await _interpret_request(text, db)
         terms = interpretation["search_terms"]
         predicates = []
         for term in terms:
@@ -208,7 +210,7 @@ async def play_voice_request(tracking_code: str, request: Request, db: AsyncSess
 async def voice_admin_config(user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
     row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
     config = decrypt_config(row.encrypted_config) if row else {}
-    return {"retention_days": int(config.get("retention_days",30))}
+    return {"retention_days": int(config.get("retention_days",30)), "ai_enabled": bool(config.get("api_key") and config.get("model")), "ai_model": config.get("model", ""), "ai_base_url": config.get("base_url", "https://api.openai.com/v1")}
 
 @router.put("/admin/config")
 async def save_voice_admin_config(data: dict, user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
@@ -216,7 +218,15 @@ async def save_voice_admin_config(data: dict, user=Depends(require_roles(*ADMIN)
     except (TypeError,ValueError): raise HTTPException(422,"مدت بایگانی معتبر نیست.")
     if days < 1 or days > 3650: raise HTTPException(422,"مدت بایگانی باید بین ۱ تا ۳۶۵۰ روز باشد.")
     row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
-    config = {"retention_days":days}
+    config = decrypt_config(row.encrypted_config) if row else {}
+    api_key = data.get("api_key")
+    if api_key is not None and str(api_key).strip():
+        config["api_key"] = str(api_key).strip()[:500]
+    model = data.get("model")
+    if model is not None: config["model"] = str(model).strip()[:120]
+    base_url = data.get("base_url")
+    if base_url is not None: config["base_url"] = str(base_url).strip()[:300]
+    config["retention_days"] = days
     if row: row.encrypted_config = encrypt_config(config); row.updated_by = user.id; row.enabled = True
     else: db.add(PluginConfiguration(name="voice_assistant",encrypted_config=encrypt_config(config),enabled=True,updated_by=user.id))
     rows = (await db.scalars(select(VoicePartRequest).where(VoicePartRequest.audio_path != ""))).all()
