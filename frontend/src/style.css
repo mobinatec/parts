@@ -4875,8 +4875,7 @@ select.global-searchable-native{cursor:pointer}
     align-self:flex-start;
   }
   .home-reference-left .home-search-expand:hover{width:58px}
-  .home-reference-left .home-search-expand.is-open,
-  .home-reference-left .home-search-expand:focus-within{width:100%}
+  .home-reference-left .home-search-expand.is-open{width:100%}
 }
 @media (prefers-reduced-motion:reduce){
   .home-reference-left .home-search-expand,
