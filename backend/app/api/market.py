@@ -548,10 +548,10 @@ def _missing_out(x, include_private=False):
     result = {"id":x.id,"tracking_code":x.tracking_code,"part_name":x.part_name,"oem":x.oem,
         "vehicle":x.vehicle,"contact":x.contact,"phone":x.phone,"quantity":x.quantity,
         "image_url":x.image_url,"note":x.note,"status":x.status,
-        "response_note":getattr(x,"response_note",""),"assigned_to":getattr(x,"assigned_to",""),"quoted_price":float(x.quoted_price) if getattr(x,"quoted_price",None) is not None else None,
+        "response_note":getattr(x,"response_note",""),"quoted_price":float(x.quoted_price) if getattr(x,"quoted_price",None) is not None else None,
         "created_at":x.created_at.isoformat() if x.created_at else None}
     if include_private:
-        result.update({"admin_note":x.admin_note,"user_id":x.user_id,"guest_id":x.guest_id,"ip":x.ip})
+        result.update({"admin_note":x.admin_note,"assigned_to":getattr(x,"assigned_to",""),"user_id":x.user_id,"guest_id":x.guest_id,"ip":x.ip})
     return result
 
 @router.get("/missing/mine")
@@ -560,7 +560,7 @@ async def my_missing(user=Depends(current_user), db: AsyncSession = Depends(get_
     return [_missing_out(x) for x in rows]
 
 @router.get("/missing/track/{tracking_code}")
-async def track_missing(tracking_code: str, db: AsyncSession = Depends(get_db)):
+async def track_missing(tracking_code: str, db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
     row = await db.scalar(select(MissingPartRequest).where(MissingPartRequest.tracking_code == tracking_code.strip().upper()))
     if not row:
         raise HTTPException(404, "درخواستی با این کد رهگیری پیدا نشد.")
