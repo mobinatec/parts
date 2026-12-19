@@ -154,10 +154,25 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
                     "price":float(source.competitor_price) if source.competitor_price is not None else None,
                     "currency":source.currency,"availability":source.availability,"verified":source.verified,
                     "checked_at":source.checked_at.isoformat() if source.checked_at else None,"status":source.status})
+            def relevance(part):
+                name, oem, brand, category = map(_normalize_fa, (part.name, part.oem, part.brand, part.category))
+                description = _normalize_fa(part.description) + " " + _normalize_fa(part.technical_specs)
+                score = 0
+                for term in terms:
+                    term = _normalize_fa(term)
+                    if not term: continue
+                    if term == oem: score += 15
+                    elif term in oem and oem: score += 10
+                    if term in name: score += 7
+                    if term in brand: score += 3
+                    if term in category: score += 2
+                    if term in description: score += 1
+                return score
+            parts = sorted((p for p in parts if relevance(p) > 0), key=lambda p: (relevance(p), int(p.stock or 0)), reverse=True)
             for p in parts:
                 found.append({"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"category":p.category,
                     "price":float(p.price) if p.price and float(p.price)>0 else None,"stock":p.stock,
-                    "source":"statour_catalog","offers":offer_map.get(p.id,[]),"supplier_sources":supplier_map.get(p.id,[])})
+                    "source":"statour_catalog","match_score":relevance(p),"offers":offer_map.get(p.id,[]),"supplier_sources":supplier_map.get(p.id,[])})
         row.result_json = json.dumps(found, ensure_ascii=False)
         row.status = "FOUND" if found else "REFERRED"
         await db.commit()
