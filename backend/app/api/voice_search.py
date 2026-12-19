@@ -277,7 +277,7 @@ async def play_voice_request(tracking_code: str, request: Request, db: AsyncSess
 async def voice_admin_config(user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
     row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
     config = decrypt_config(row.encrypted_config) if row else {}
-    return {"retention_days": int(config.get("retention_days",30)), "ai_enabled": bool(config.get("api_key") and config.get("model")), "ai_model": config.get("model", ""), "ai_base_url": config.get("base_url", "https://api.openai.com/v1")}
+    return {"retention_days": int(config.get("retention_days",30)), "ai_enabled": bool(config.get("api_key") and config.get("model")), "ai_model": config.get("model", ""), "ai_vision_model": config.get("vision_model", ""), "ai_base_url": config.get("base_url", "https://api.openai.com/v1")}
 
 @router.put("/admin/config")
 async def save_voice_admin_config(data: dict, user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
@@ -291,6 +291,8 @@ async def save_voice_admin_config(data: dict, user=Depends(require_roles(*ADMIN)
         config["api_key"] = str(api_key).strip()[:500]
     model = data.get("model")
     if model is not None: config["model"] = str(model).strip()[:120]
+    vision_model = data.get("vision_model")
+    if vision_model is not None: config["vision_model"] = str(vision_model).strip()[:120]
     base_url = data.get("base_url")
     if base_url is not None: config["base_url"] = str(base_url).strip()[:300]
     config["retention_days"] = days
