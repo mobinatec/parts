@@ -4941,3 +4941,12 @@ select.global-searchable-native{cursor:pointer}
   .home-reference-left .home-search-expand.is-open,
   .home-reference-left .home-search-expand:focus-within{width:100%}
 }
+
+
+/* Keep the existing magnifier visible at the right edge in RTL collapsed state. */
+.home-reference-left .home-search-expand{direction:rtl;justify-content:flex-start;}
+.home-reference-left .home-search-expand > button[type="submit"]{order:0;flex:0 0 46px;width:46px;min-width:46px;height:46px;margin:0;}
+.home-reference-left .home-search-expand > input{order:1;flex:1 1 auto;min-width:0;width:0;padding-inline:0;}
+.home-reference-left .home-search-expand:hover > input,
+.home-reference-left .home-search-expand:focus-within > input,
+.home-reference-left .home-search-expand.is-open > input{padding-inline:12px;}
