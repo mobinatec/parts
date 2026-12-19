@@ -4693,3 +4693,45 @@ select.global-searchable-native{cursor:pointer}
  .home-reference-left .home-reference-search {width:100%}
  .home-reference-left .home-marketplace-cta {width:100%;margin:0}
 }
+
+
+/* Homepage hero: vertically balance the search/marketplace column with the headline and car actions. */
+@media (min-width: 761px) {
+  .home-reference-hero {
+    min-height: 580px !important;
+  }
+  .home-reference-inner {
+    min-height: 580px !important;
+    grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr) !important;
+    align-items: center !important;
+    gap: clamp(24px, 3.2vw, 56px) !important;
+    padding-top: 30px !important;
+    padding-bottom: 30px !important;
+  }
+  .home-reference-left {
+    align-self: center !important;
+    justify-content: center !important;
+    gap: 16px !important;
+    transform: translateY(0) !important;
+  }
+  .home-reference-copy {
+    align-self: center !important;
+    justify-content: center !important;
+  }
+  .home-reference-left .home-reference-search {
+    min-height: 78px !important;
+  }
+  .home-reference-left .home-marketplace-cta {
+    min-height: 88px !important;
+  }
+  .home-reference-copy .home-car-visual-ctas {
+    width: 100% !important;
+    max-width: 700px !important;
+    margin: 10px 0 4px !important;
+  }
+  .home-reference-copy .home-reference-shortcuts {
+    justify-content: flex-start !important;
+    flex-wrap: wrap !important;
+    gap: 7px !important;
+  }
+}
