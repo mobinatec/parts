@@ -10,7 +10,7 @@ from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.deps import require_roles
 from ..db import get_db
-from ..models import VoicePartRequest, Part, MarketplaceOffer, MarketplaceStore, PluginConfiguration
+from ..models import VoicePartRequest, Part, MarketplaceOffer, MarketplaceStore, PluginConfiguration, MarketPrice
 from ..integrations import encrypt_config, decrypt_config
 from ..core.security import decode_access
 
@@ -86,10 +86,17 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
                 offer_map.setdefault(offer.part_id, []).append({"store_name":store.name,"city":store.city,
                     "price":float(offer.price),"stock":offer.stock,"warranty":offer.warranty,"delivery_days":offer.delivery_days,
                     "offer_id":offer.id,"store_slug":store.slug,"source":"marketplace"})
+            supplier_rows = (await db.scalars(select(MarketPrice).where(MarketPrice.part_id.in_(part_ids)).order_by(MarketPrice.checked_at.desc().nullslast()).limit(100))).all() if part_ids else []
+            supplier_map = {}
+            for source in supplier_rows:
+                supplier_map.setdefault(source.part_id, []).append({"store_name":source.store_name,"url":source.url,
+                    "price":float(source.competitor_price) if source.competitor_price is not None else None,
+                    "currency":source.currency,"availability":source.availability,"verified":source.verified,
+                    "checked_at":source.checked_at.isoformat() if source.checked_at else None,"status":source.status})
             for p in parts:
                 found.append({"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"category":p.category,
                     "price":float(p.price) if p.price and float(p.price)>0 else None,"stock":p.stock,
-                    "source":"statour_catalog","offers":offer_map.get(p.id,[])})
+                    "source":"statour_catalog","offers":offer_map.get(p.id,[]),"supplier_sources":supplier_map.get(p.id,[])})
         row.result_json = json.dumps(found, ensure_ascii=False)
         row.status = "FOUND" if found else "REFERRED"
         await db.commit()
