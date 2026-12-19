@@ -59,6 +59,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Build frontend
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+        working-directory: frontend
+        run: |
+          npm install
+          npm run build
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
