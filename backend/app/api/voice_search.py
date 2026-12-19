@@ -233,7 +233,7 @@ async def save_voice_admin_config(data: dict, user=Depends(require_roles(*ADMIN)
     for item in rows:
         item.audio_expires_at = item.created_at + timedelta(days=days)
     await db.commit()
-    return {"retention_days":days}
+    return {"retention_days":days, "ai_enabled": bool(config.get("api_key") and config.get("model"))}
 
 
 @router.patch("/admin/requests/{request_id}")
