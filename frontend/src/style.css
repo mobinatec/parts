@@ -4987,3 +4987,11 @@ select.global-searchable-native{cursor:pointer}
  .home-reference-left .home-photo-banner-hero .home-photo-banner-copy small{font-size:9px}
  .home-reference-left .home-photo-banner-hero .home-photo-banner-cta{padding:8px 9px;font-size:10px}
 }
+
+
+/* Improve contrast of the homepage hero tagline against its background. */
+.home-reference-copy > p {
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .28);
+}
