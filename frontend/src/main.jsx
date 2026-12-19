@@ -545,13 +545,13 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
      <h1>استاتور؛<br/>قطعه درست،<br/><em>برای خودروی شما</em></h1>
      <p>{texts['home.hero.subtitle']||'جستجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
      <div className="home-car-visual-ctas">
-      <img className="home-car-visual-art" src="/assets/stator-car-buttons.svg" alt="دو انتخاب استاتور: بررسی قطعه و ورود به فروشگاه" />
+      <img className="home-car-visual-art" src="/assets/stator-car-buttons.svg" alt="ورود به بازارگاه مغازه‌داران استاتور و بررسی قطعات" />
       <span className="home-car-wheel wheel-a" aria-hidden="true"></span><span className="home-car-wheel wheel-b" aria-hidden="true"></span>
       <span className="home-car-wheel wheel-c" aria-hidden="true"></span><span className="home-car-wheel wheel-d" aria-hidden="true"></span>
       <span className="home-car-smoke smoke-a" aria-hidden="true"></span><span className="home-car-smoke smoke-b" aria-hidden="true"></span>
       <span className="home-car-lamp lamp-a" aria-hidden="true"></span><span className="home-car-lamp lamp-b" aria-hidden="true"></span>
-      <button type="button" className="home-car-visual-hit home-car-visual-hit-left" onClick={()=>go('catalog')} aria-label="بررسی قطعه در استاتور"></button>
-      <button type="button" className="home-car-visual-hit home-car-visual-hit-right" onClick={()=>go('marketplace-stores')} aria-label="ورود به بازارگاه استاتور و مشاهده مغازه‌دارها"></button>
+      <button type="button" className="home-car-visual-hit home-car-visual-hit-left" onClick={()=>go('marketplace-stores')} aria-label="ورود به بازارگاه مغازه‌داران استاتور"></button>
+      <button type="button" className="home-car-visual-hit home-car-visual-hit-right" onClick={()=>go('catalog')} aria-label="بررسی قطعه در استاتور"></button>
      </div>
      <button type="button" className="home-marketplace-cta" onClick={()=>go('marketplace-apply')}><I.Store/><span><b>مغازه‌ات را در بازار بزرگ استاتور افتتاح کن</b><small>همین الان مغازه‌ات را تأسیس کن و فروش محصولاتت را شروع کن</small></span><I.ArrowLeft/></button>
      <form className="home-reference-search" onSubmit={e=>{e.preventDefault();go('catalog')}}>
