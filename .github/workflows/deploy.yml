@@ -352,9 +352,17 @@ jobs:
             COMPOSE="docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml"
 
             # Keep the currently running backend image for rollback before touching production.
+            echo "Compose services:"
+            $COMPOSE config --services
+            echo "Compose project containers:"
+            $COMPOSE ps -a
+            echo "Running autoparts containers:"
+            docker ps --filter "name=autoparts-" --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'
             BACKEND_CID=$($COMPOSE ps -q backend)
             if [ -z "$BACKEND_CID" ]; then
-              echo "No running backend container found; refusing an unguarded backend deployment."
+              echo "Compose could not identify the existing backend. Inspecting known backend container labels."
+              docker inspect autoparts-backend-1 --format 'name={{.Name}} project={{index .Config.Labels "com.docker.compose.project"}} service={{index .Config.Labels "com.docker.compose.service"}} image={{.Config.Image}} status={{.State.Status}}' 2>&1 || true
+              echo "Refusing deployment until the production Compose project/service mapping is confirmed."
               exit 1
             fi
             BACKEND_IMAGE=$(docker inspect -f '{{.Config.Image}}' "$BACKEND_CID")
