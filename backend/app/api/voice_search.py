@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.deps import require_roles
 from ..core.rate_limit import check_limit
 from ..db import get_db
-from ..models import VoicePartRequest, Part, MarketplaceOffer, MarketplaceStore, PluginConfiguration, MarketPrice
+from ..models import VoicePartRequest, Part, MarketplaceOffer, MarketplaceStore, MarketplaceProduct, PluginConfiguration, MarketPrice
 from ..integrations import encrypt_config, decrypt_config
 from ..core.security import decode_access
 
@@ -37,7 +37,7 @@ def _normalize_fa(value):
     return re.sub(r"\s+", " ", value).strip()
 
 def _local_interpret(text):
-    normalized = _normalize_fa(text)
+    normalized = _normalize_fa(text).replace("روغن ماشین", "روغن موتور").replace("روغن خودرو", "روغن موتور")
     tokens = [x for x in re.findall(r"[\w\u0600-\u06FF-]{2,}", normalized) if x not in LOCAL_STOPWORDS]
     terms = list(tokens)
     for name, aliases in LOCAL_SYNONYMS.items():
@@ -46,6 +46,29 @@ def _local_interpret(text):
     models = [m for m in ("۲۰۶","206","۲۰۷","207","۴۰۵","405","پارس","سمند","دنا","تیبا","ساینا","کوییک","پراید","شاهین","ال۹۰","l90","مگان","ساندرو","پژو") if _normalize_fa(m) in normalized]
     years = re.findall(r"(?<!\d)(?:13|14)\d{2}(?!\d)|(?<!\d)(?:19|20)\d{2}(?!\d)", normalized)
     return {"search_terms": list(dict.fromkeys(terms))[:24], "vehicle_terms": models, "year": years[0] if years else None, "engine": "local"}
+
+async def _transcribe_audio(audio_path, audio_mime, db):
+    """Transcribe uploaded audio when browser speech recognition produced no text."""
+    plugin_row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
+    plugin_config = decrypt_config(plugin_row.encrypted_config) if plugin_row else {}
+    key = str(plugin_config.get("api_key") or os.getenv("VOICE_AI_API_KEY", "")).strip()
+    if not key or not audio_path or not Path(audio_path).is_file():
+        return ""
+    import httpx
+    base = str(plugin_config.get("base_url") or os.getenv("VOICE_AI_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
+    model = str(plugin_config.get("transcription_model") or "whisper-1").strip()
+    try:
+        with open(audio_path, "rb") as audio_file:
+            async with httpx.AsyncClient(timeout=45) as client:
+                response = await client.post(base + "/audio/transcriptions",
+                    headers={"Authorization": "Bearer " + key},
+                    data={"model": model, "language": "fa", "prompt": "درخواست جست‌وجوی قطعات خودرو مانند روغن موتور، فیلتر روغن و لنت ترمز."},
+                    files={"file": (Path(audio_path).name, audio_file, audio_mime or "application/octet-stream")})
+        response.raise_for_status()
+        return re.sub(r"\s+", " ", str(response.json().get("text") or "")).strip()[:4000]
+    except Exception:
+        return ""
+
 
 async def _interpret_request(text, db):
     local = _local_interpret(text)
@@ -119,8 +142,20 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
     db.add(row)
     await db.commit()
     await db.refresh(row)
-    # The request is durably stored before any catalog search begins.
+    # The request is durably stored before transcription or catalog search begins.
     try:
+        if len(text) < 3 and audio_path:
+            text = await _transcribe_audio(audio_path, audio_mime, db)
+            if text:
+                row.transcript = text
+                await db.commit()
+        if len(text) < 3:
+            row.status = "REVIEW"
+            row.result_json = "[]"
+            await db.commit()
+            response = JSONResponse(_out(row))
+            response.set_cookie("statour_guest_id", guest_id, max_age=31536000, httponly=True, secure=not os.getenv("DEBUG","true").lower()=="true", samesite="lax")
+            return response
         interpretation = await _interpret_request(text, db)
         terms = interpretation["search_terms"]
         predicates = []
@@ -175,6 +210,36 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
                 found.append({"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"category":p.category,
                     "price":float(p.price) if p.price and float(p.price)>0 else None,"stock":p.stock,
                     "source":"statour_catalog","match_score":relevance(p),"offers":offer_map.get(p.id,[]),"supplier_sources":supplier_map.get(p.id,[])})
+        # Search approved marketplace listings directly, including products not linked to Part.
+        product_predicates = []
+        for term in terms:
+            term = _normalize_fa(term)
+            if len(term) >= 2:
+                pattern = f"%{term}%"
+                product_predicates.extend([MarketplaceProduct.title.ilike(pattern), MarketplaceProduct.category.ilike(pattern),
+                    MarketplaceProduct.brand.ilike(pattern), MarketplaceProduct.oem.ilike(pattern),
+                    MarketplaceProduct.description.ilike(pattern)])
+        if product_predicates:
+            product_rows = (await db.execute(
+                select(MarketplaceProduct, MarketplaceStore)
+                .join(MarketplaceStore, MarketplaceStore.id == MarketplaceProduct.store_id)
+                .where(MarketplaceProduct.status == "APPROVED", MarketplaceProduct.stock > 0,
+                       MarketplaceStore.status == "APPROVED", or_(*product_predicates))
+                .order_by(MarketplaceProduct.updated_at.desc()).limit(40)
+            )).all()
+            existing = {str(x.get("name", "")).casefold() for x in found}
+            for product, store in product_rows:
+                if product.title.casefold() in existing:
+                    continue
+                found.append({"part_id": -product.id, "name": product.title, "oem": product.oem,
+                    "brand": product.brand, "category": product.category,
+                    "price": float(product.price) if product.price and float(product.price) > 0 else None,
+                    "stock": product.stock, "source": "marketplace_product", "match_score": 1,
+                    "offers": [{"offer_id": product.id, "store_name": store.name, "city": store.city,
+                        "price": float(product.price) if product.price and float(product.price) > 0 else None,
+                        "stock": product.stock, "warranty": product.warranty, "store_slug": store.slug,
+                        "source": "marketplace_product"}], "supplier_sources": []})
+                existing.add(product.title.casefold())
         row.result_json = json.dumps(found, ensure_ascii=False)
         row.status = "FOUND" if found else "REFERRED"
         await db.commit()
