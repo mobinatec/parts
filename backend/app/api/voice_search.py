@@ -223,7 +223,7 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
             product_rows = (await db.execute(
                 select(MarketplaceProduct, MarketplaceStore)
                 .join(MarketplaceStore, MarketplaceStore.id == MarketplaceProduct.store_id)
-                .where(MarketplaceProduct.status == "APPROVED", MarketplaceProduct.stock > 0,
+                .where(MarketplaceProduct.status == "ACTIVE", MarketplaceProduct.stock > 0,
                        MarketplaceStore.status == "APPROVED", or_(*product_predicates))
                 .order_by(MarketplaceProduct.updated_at.desc()).limit(40)
             )).all()
