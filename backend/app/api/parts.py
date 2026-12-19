@@ -11,6 +11,11 @@ from ..core.rate_limit import check_limit
 from ..core.deps import current_user, require_roles
 from pathlib import Path
 import uuid
+import base64
+import json
+import httpx
+from ..models import PluginConfiguration
+from ..integrations import decrypt_config
 router=APIRouter(prefix='/parts',tags=['Parts'])
 @router.get('',response_model=list[PartOut])
 async def list_parts(request:Request,q:str='',category:str='',db:AsyncSession=Depends(get_db)):
@@ -45,6 +50,62 @@ async def get_part(part_id:int,db:AsyncSession=Depends(get_db)):
     return PartOut(id=x.id,name=x.name,oem=x.oem,category=x.category,brand=x.brand,price=price,price_on_request=mode=="CALL",price_mode=mode,compare_at_price=pricing["compare_at_price"],pricing_group=pricing["pricing_group"],sales_mode=x.sales_mode,cart_enabled=cart_available(x),cart_disabled_reason=x.cart_disabled_reason or "",wholesale_price=float(x.wholesale_price) if x.wholesale_price is not None else None,wholesale_min_qty=x.wholesale_min_qty,stock=stock,warranty=x.warranty,description=x.description,image_url=x.image_url,manufacturer_country=x.manufacturer_country,authenticity_status=x.authenticity_status,technical_specs=x.technical_specs)
 
 
+
+async def _analyze_part_image(data: bytes, mime: str, description: str, db: AsyncSession):
+    """Return a cautious visual description using the configured OpenAI-compatible vision model."""
+    config_row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
+    config = decrypt_config(config_row.encrypted_config) if config_row else {}
+    api_key = str(config.get("api_key") or "").strip()
+    model = str(config.get("vision_model") or config.get("model") or "").strip()
+    if not api_key or not model:
+        return None
+    base_url = str(config.get("base_url") or "https://api.openai.com/v1").rstrip("/")
+    encoded = base64.b64encode(data).decode("ascii")
+    prompt = (
+        "این تصویر مربوط به قطعه خودرو است. فقط JSON معتبر برگردان با کلیدهای "
+        "part_name, brand, oem, category, visual_description, search_terms, confidence. "
+        "اگر مطمئن نیستی مقدار رشته را خالی و confidence را پایین بده. "
+        "شماره فنی را فقط اگر واقعاً در تصویر خواناست استخراج کن؛ حدس نزن. "
+        "search_terms آرایه‌ای از حداکثر ۸ عبارت فارسی یا انگلیسی برای جست‌وجوی کاتالوگ باشد. "
+        "قیمت، موجودی، سازگاری خودرو یا اصالت را استنتاج نکن. "
+        "توضیح کاربر: " + (description or "ارائه نشده")
+    )
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(35.0)) as client:
+            response = await client.post(
+                base_url + "/chat/completions",
+                headers={"Authorization": "Bearer " + api_key},
+                json={
+                    "model": model,
+                    "temperature": 0,
+                    "response_format": {"type": "json_object"},
+                    "messages": [{
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": prompt},
+                            {"type": "image_url", "image_url": {"url": "data:" + mime + ";base64," + encoded, "detail": "high"}}
+                        ]
+                    }]
+                }
+            )
+            response.raise_for_status()
+            raw = response.json()["choices"][0]["message"]["content"]
+            parsed = json.loads(raw)
+        terms = parsed.get("search_terms", [])
+        if not isinstance(terms, list):
+            terms = []
+        return {
+            "part_name": str(parsed.get("part_name") or "")[:180],
+            "brand": str(parsed.get("brand") or "")[:100],
+            "oem": str(parsed.get("oem") or "")[:100],
+            "category": str(parsed.get("category") or "")[:100],
+            "visual_description": str(parsed.get("visual_description") or "")[:500],
+            "search_terms": list(dict.fromkeys(str(x).strip()[:100] for x in terms if str(x).strip()))[:8],
+            "confidence": max(0, min(1, float(parsed.get("confidence") or 0)))
+        }
+    except Exception:
+        return None
+
 @router.post('/image-identify')
 async def image_identify(
     image: UploadFile = File(...),
@@ -71,6 +132,7 @@ async def image_identify(
     folder.mkdir(parents=True, exist_ok=True)
     (folder / filename).write_bytes(data)
     image_url = '/uploads/' + filename
+    analysis = await _analyze_part_image(data, image.content_type, description.strip()[:1000], db)
     request_row = PartImageRequest(
         user_id=user.id, image_url=image_url,
         description=description.strip()[:1000], status='PENDING_REVIEW'
@@ -87,6 +149,9 @@ async def image_identify(
     await db.refresh(request_row)
     matches = []
     terms = [x for x in description.strip().split() if len(x) > 1]
+    if analysis:
+        terms = list(dict.fromkeys(terms + [analysis.get('part_name', ''), analysis.get('brand', ''), analysis.get('oem', ''), analysis.get('category', '')] + analysis.get('search_terms', [])))
+        terms = [x for x in terms if len(x.strip()) > 1][:16]
     if terms:
         conditions = [Part.name.ilike(f'%{term}%') | Part.oem.ilike(f'%{term}%') | Part.brand.ilike(f'%{term}%') for term in terms[:8]]
         rows = (await db.scalars(select(Part).where(Part.active.is_(True), or_(*conditions)).order_by(Part.id.desc()).limit(8))).all()
@@ -94,7 +159,8 @@ async def image_identify(
     return {
         'request_id': request_row.id, 'image_url': image_url,
         'status': request_row.status,
-        'message': 'تصویر دریافت شد و برای شناسایی توسط کارشناس قطعات ثبت شد. پیشنهادهای متنی احتمالی قطعی نیستند.',
+        'message': ('تحلیل اولیه تصویر: ' + (analysis.get('part_name') or 'نوع قطعه هنوز قطعی نیست') + ((' · برند احتمالی: ' + analysis['brand']) if analysis.get('brand') else '') + ((' · کد خوانده‌شده: ' + analysis['oem']) if analysis.get('oem') else '') + (' · ' + analysis['visual_description'] if analysis.get('visual_description') else '') + ' · این تشخیص خودکار اولیه است و پیش از خرید باید توسط کارشناس و مشخصات خودرو تأیید شود.') if analysis else 'تصویر دریافت شد و برای شناسایی توسط کارشناس قطعات ثبت شد. برای فعال‌کردن تحلیل خودکار، مدل بینایی و کلید API را در تنظیمات دستیار هوشمند وارد کنید.',
+        'analysis': analysis,
         'matches': matches, 'shared_with_suppliers': supplier_count
     }
 
