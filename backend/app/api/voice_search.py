@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.deps import require_roles
 from ..db import get_db
 from ..models import VoicePartRequest, Part, MarketplaceOffer, MarketplaceStore, PluginConfiguration
+from ..integrations import encrypt_config, decrypt_config
 
 router = APIRouter(prefix="/voice-search", tags=["Voice part assistant"])
 ADMIN = ("ADMIN", "SUPER_ADMIN")
@@ -111,7 +112,7 @@ async def play_voice_request(tracking_code: str, request: Request, db: AsyncSess
 @router.get("/admin/config")
 async def voice_admin_config(user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
     row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
-    config = json.loads(row.encrypted_config) if row and row.encrypted_config.startswith("{") else {}
+    config = decrypt_config(row.encrypted_config) if row else {}
     return {"retention_days": int(config.get("retention_days",30))}
 
 @router.put("/admin/config")
@@ -121,8 +122,8 @@ async def save_voice_admin_config(data: dict, user=Depends(require_roles(*ADMIN)
     if days < 1 or days > 3650: raise HTTPException(422,"مدت بایگانی باید بین ۱ تا ۳۶۵۰ روز باشد.")
     row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
     config = {"retention_days":days}
-    if row: row.encrypted_config = json.dumps(config); row.updated_by = user.id; row.enabled = True
-    else: db.add(PluginConfiguration(name="voice_assistant",encrypted_config=json.dumps(config),enabled=True,updated_by=user.id))
+    if row: row.encrypted_config = encrypt_config(config); row.updated_by = user.id; row.enabled = True
+    else: db.add(PluginConfiguration(name="voice_assistant",encrypted_config=encrypt_config(config),enabled=True,updated_by=user.id))
     await db.commit()
     return {"retention_days":days}
 
