@@ -101,9 +101,12 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
         row.status = "FOUND" if found else "REFERRED"
         await db.commit()
     except Exception:
-        row.status = "REVIEW"
-        row.result_json = "[]"
-        await db.commit()
+        await db.rollback()
+        row = await db.get(VoicePartRequest, row.id)
+        if row:
+            row.status = "REVIEW"
+            row.result_json = "[]"
+            await db.commit()
     response = _out(row)
     from fastapi.responses import JSONResponse
     result = JSONResponse(response)
