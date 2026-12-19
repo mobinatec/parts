@@ -4624,5 +4624,5 @@ select.global-searchable-native{cursor:pointer}
 
 /* Give both homepage car CTAs more room so their harmonized labels read larger. */
 @media (min-width: 761px) {
-  .home-car-visual-ctas { width: min(100%, 900px) !important; }
+  .home-car-visual-ctas { width: min(100%, 980px) !important; }
 }
