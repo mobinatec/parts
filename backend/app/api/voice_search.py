@@ -12,6 +12,7 @@ from ..core.deps import require_roles
 from ..db import get_db
 from ..models import VoicePartRequest, Part, MarketplaceOffer, MarketplaceStore, PluginConfiguration
 from ..integrations import encrypt_config, decrypt_config
+from ..core.security import decode_access
 
 router = APIRouter(prefix="/voice-search", tags=["Voice part assistant"])
 ADMIN = ("ADMIN", "SUPER_ADMIN")
@@ -46,9 +47,9 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
         target = VOICE_DIR / f"{tracking}.{ext}"
         target.write_bytes(payload)
         audio_path, audio_mime = str(target), mime
-    row = VoicePartRequest(tracking_code=tracking, guest_id=guest_id, transcript=text,
+    row = VoicePartRequest(tracking_code=tracking, guest_id=guest_id, user_id=user_id, transcript=text,
         vehicle=vehicle.strip()[:200], status="SEARCHING", audio_path=audio_path, audio_mime=audio_mime,
-        audio_duration_ms=duration, audio_expires_at=datetime.utcnow()+timedelta(days=30) if audio_path else None)
+        audio_duration_ms=duration, audio_expires_at=datetime.utcnow()+timedelta(days=retention_days) if audio_path else None)
     db.add(row)
     await db.commit()
     await db.refresh(row)
