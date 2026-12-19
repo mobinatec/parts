@@ -75,6 +75,7 @@ async def ensure_content_tables():
         await conn.execute(text("ALTER TABLE missing_part_requests ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id)"))
         await conn.execute(text("ALTER TABLE missing_part_requests ADD COLUMN IF NOT EXISTS quantity INTEGER NOT NULL DEFAULT 1"))
         await conn.execute(text("ALTER TABLE missing_part_requests ADD COLUMN IF NOT EXISTS image_url VARCHAR(700) NOT NULL DEFAULT ''"))
+        await conn.execute(text("ALTER TABLE missing_part_requests ADD COLUMN IF NOT EXISTS response_note TEXT NOT NULL DEFAULT ''"))
         await conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_missing_part_requests_tracking_code ON missing_part_requests (tracking_code)"))
         await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_missing_part_requests_user_id ON missing_part_requests (user_id)"))
         await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_missing_part_requests_guest_id ON missing_part_requests (guest_id)"))
