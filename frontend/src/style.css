@@ -4500,3 +4500,26 @@ select.global-searchable-native{cursor:pointer}
 .home-car-visual-hit-right{right:0}
 .home-car-visual-hit:hover,.home-car-visual-hit:focus-visible{background:rgba(255,255,255,.055);outline:2px solid rgba(255,255,255,.7);outline-offset:-5px;filter:brightness(1.06)}
 @media(max-width:760px){.home-car-visual-ctas{width:100%;margin:10px auto 6px}.home-car-visual-hit{border-radius:12px}}
+
+
+/* Compact homepage hero so the key actions and search are visible sooner. */
+@media (min-width: 761px) {
+  .home-reference-hero { min-height: 0 !important; }
+  .home-reference-inner { min-height: 0 !important; padding-top: 26px !important; padding-bottom: 30px !important; }
+  .home-reference-copy h1 { font-size: clamp(29px, 3vw, 39px) !important; line-height: 1.38 !important; margin-top: 4px !important; margin-bottom: 8px !important; }
+  .home-reference-copy > p { font-size: 13px !important; line-height: 1.75 !important; margin-bottom: 10px !important; }
+  .home-reference-search { margin-top: 10px !important; margin-bottom: 8px !important; }
+  .home-reference-shortcuts { margin-top: 9px !important; }
+}
+@media (max-width: 760px) {
+  .home-reference-hero { min-height: 0 !important; }
+  .home-reference-inner { min-height: 0 !important; padding-top: 170px !important; padding-bottom: 16px !important; }
+  .home-reference-copy h1 { font-size: clamp(24px, 6vw, 29px) !important; line-height: 1.38 !important; margin-top: 0 !important; margin-bottom: 6px !important; }
+  .home-reference-copy > p { font-size: 11px !important; line-height: 1.7 !important; margin-bottom: 8px !important; }
+  .home-shopping-ctas { margin-top: 8px !important; margin-bottom: 2px !important; }
+  .home-reference-search { margin-top: 8px !important; margin-bottom: 7px !important; }
+  .home-reference-shortcuts { margin-top: 7px !important; }
+}
+@media (max-width: 380px) {
+  .home-reference-inner { padding-top: 150px !important; }
+}
