@@ -52,11 +52,13 @@ services:
     build: ./backend
     volumes:
       - autoparts_uploads:/app/uploads
+      - autoparts_voice:/app/private_voice
     restart: unless-stopped
     env_file:
       - .env.production
     environment:
       UPLOAD_DIR: /app/uploads
+      VOICE_UPLOAD_DIR: /app/private_voice
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,6 +94,7 @@ services:
 
 volumes:
   autoparts_uploads:
+  autoparts_voice:
   autoparts_postgres_data:
   autoparts_redis_data:
   autoparts_rabbitmq_data:

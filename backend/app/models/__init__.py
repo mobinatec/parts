@@ -670,3 +670,21 @@ class MarketplaceSetting(Base):
     key: Mapped[str]=mapped_column(String(80), unique=True, index=True)
     value: Mapped[str]=mapped_column(Text, default='')
     updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class VoicePartRequest(Base):
+    __tablename__='voice_part_requests'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    tracking_code: Mapped[str]=mapped_column(String(36),unique=True,index=True)
+    guest_id: Mapped[str]=mapped_column(String(36),index=True)
+    user_id: Mapped[int|None]=mapped_column(ForeignKey('users.id'),nullable=True,index=True)
+    transcript: Mapped[str]=mapped_column(Text,default='')
+    vehicle: Mapped[str]=mapped_column(String(200),default='')
+    status: Mapped[str]=mapped_column(String(24),default='SEARCHING',index=True)
+    result_json: Mapped[str]=mapped_column(Text,default='[]')
+    audio_path: Mapped[str]=mapped_column(String(1200),default='')
+    audio_mime: Mapped[str]=mapped_column(String(100),default='')
+    audio_duration_ms: Mapped[int]=mapped_column(Integer,default=0)
+    audio_expires_at: Mapped[datetime|None]=mapped_column(DateTime,nullable=True,index=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now(),index=True)
+    updated_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now(),onupdate=func.now())

@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import * as I from 'lucide-react';
 import './style.css';
+import {VoicePartAssistant,VoiceSearchResultPage,VoiceArchiveAdmin,VoiceExpertInbox} from './VoiceAssistant.jsx';
 import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager,CatalogCommerceAdmin,MarketplaceApplyPage,MarketplaceAdmin,MarketplaceSellerPanel,MarketplaceShopPage,MarketplaceStoresDirectory} from './StoreManagement.jsx';
 const API='/api/v1';
 const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان';
@@ -175,6 +176,7 @@ const sendNewMessage=(recipient,subject='گفتگوی جدید')=>{if(!user){set
 return <div className={'app'+(page.startsWith('product/')?' product-detail-route':'')}><a className="skip-link" href="#main-content">پرش به محتوای اصلی</a><Header page={page} go={go} q={q} setQ={setQ} cartCount={cart.reduce((n,x)=>n+x.quantity,0)} user={user} logout={logout} onAuth={()=>setModal('auth')} unread={unread} nUnread={nUnread} mobile={mobile} setMobile={setMobile}/>
 {page==='contact'&&<ContactPage user={user} setToast={setToast}/>}
 {page==='my-tickets'&&<MySupportTickets user={user} onAuth={()=>setModal('auth')}/>}
+{page.startsWith('voice-results/')&&<VoiceSearchResultPage trackingCode={page.slice('voice-results/'.length)}/>}
 {page==='home'&&<Home go={go} parts={parts} suppliers={suppliers} categories={categories} vehicles={vehicles} user={user} onAuth={()=>setModal('auth')} openPhoto={()=>setModal('photo')} openFinder={()=>setModal('vehicleFinder')} openCollection={data=>{setCollection(data);setModal('collection')}} q={q} setQ={setQ} cats={cats} setCat={setCat} texts={siteTexts} open={p=>{setActive(p);go('product/'+p.id)}}/>}
 {page==='hunter'&&<BestOfferHunter parts={parts} user={user} onAuth={()=>setModal('auth')} go={go} setToast={setToast}/>}
 {page==='missing-part'&&<MissingPartRequestPage/>}
@@ -546,6 +548,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
       <input value={q} onChange={e=>setQ(e.target.value)} placeholder="نام قطعه، کد OEM یا مدل خودرو..." aria-label="جستجوی قطعه، کد OEM یا مدل خودرو"/>
       <button type="submit" aria-label="جستجو"><I.Search/></button>
      </form>
+     <VoicePartAssistant go={go}/>
      <button type="button" className="home-marketplace-cta" onClick={()=>go('marketplace-apply')}><I.Store/><span><b>مغازه‌ات را در بازار بزرگ استاتور افتتاح کن</b><small>همین الان مغازه‌ات را تأسیس کن و فروش محصولاتت را شروع کن</small></span><I.ArrowLeft/></button>
     </div>
     <div className="home-reference-copy">
@@ -878,7 +881,7 @@ function RolePanel({role,go,page,shopkeeperWorkspace=false,storeWorkspace=false}
  ]:isSup?[
   ['داشبورد تأمین‌کننده',I.LayoutDashboard,'overview'],['بازار چندفروشندگی',I.Store,'marketplace'],['محصولات من',I.Package,'catalog'],['درخواست‌های تصویری قطعه',I.Image,'image_inbox'],['ثبت ضمانت قطعات',I.BadgeCheck,'warranties'],['RFQهای دریافتی',I.FileSearch,'rfqs'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications'],['پروفایل شرکت',I.Building2,'profile']
  ]:isStaff?[
-  ['داشبورد عملیات',I.LayoutDashboard,'overview'],['CRM و تیکتینگ',I.Headset,'tickets'],['RFQ و استعلام‌ها',I.FileSearch,'rfqs'],['سفارش‌ها',I.ShoppingBag,'orders'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications']
+  ['داشبورد عملیات',I.LayoutDashboard,'overview'],['CRM و تیکتینگ',I.Headset,'tickets'],['درخواست‌های صوتی قطعه‌یابی',I.Mic,'voice_requests'],['RFQ و استعلام‌ها',I.FileSearch,'rfqs'],['سفارش‌ها',I.ShoppingBag,'orders'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications']
  ]:[
   ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['مدیریت مغازه‌دارها',I.Store,'shopkeepers'],['مدیریت فروشگاه استاتور',I.ShoppingBag,'store'],['هوشمندی بازار و پایش قیمت',I.BarChart3,'market'],['CRM و تیکتینگ',I.Headset,'tickets'],['کاربران',I.Users,'users'],['تأمین‌کنندگان',I.Store,'suppliers'],['درگاه‌ها و پیامک (پلاگین‌ها)',I.Plug,'plugins'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['سازگاری قطعات',I.Wrench,'fitments'],['متون سایت',I.Type,'texts'],['مدیریت تصاویر',I.Images,'media'],['درخواست شناسایی با عکس',I.ScanSearch,'image_requests'],['درخواست VIN',I.CarFront,'vin_requests'],['تعمیرگاه‌ها',I.Wrench,'workshops'],['RFQ و Quote',I.FileSearch,'rfqs'],['مرجوعی‌ها',I.RefreshCcw,'returns'],['نقشه انفجاری قطعات',I.Layers,'diagrams'],['اعلان‌ها',I.Bell,'notifications'],['Audit Log',I.ScrollText,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports']
  ];
@@ -981,11 +984,12 @@ function RolePanel({role,go,page,shopkeeperWorkspace=false,storeWorkspace=false}
     {loading&&<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال بارگذاری...</div>}
     {!loading&&isShopkeeper&&active==='overview'&&<MarketplaceSellerPanel/>}
     {!loading&&!isShopkeeper&&active==='overview'&&<><div className="admin-kpis">{cards.map(([t,v,Icon])=><Kpi key={t} icon={Icon} title={t} value={v}/>)}</div><div className="table-card"><div className="dash-card-head"><h3>دسترسی سریع</h3><I.Activity/></div><div className="quick-grid"><Quick icon={I.FileSearch} t="استعلام‌ها" href={"#/"+routeFor('rfqs')}/><Quick icon={I.ShoppingBag} t="سفارش‌ها" href={"#/"+routeFor('orders')}/><Quick icon={I.MessageCircle} t="صندوق پیام" href="#/messages"/><Quick icon={I.Bell} t="اعلان‌ها" href="#/notifications"/></div></div></>}
+    {!loading&&active==='voice_requests'&&prefix==='staff'&&<VoiceExpertInbox/>}
     {!loading&&active==='tickets'&&['admin','staff'].includes(prefix)&&<SupportDesk rows={data} onChanged={async()=>setData(await api('/admin/tickets'))}/>}
      {!loading&&active==='users'&&prefix==='admin'&&isShopkeeperAdminArea&&<><div className="user-admin-tools"><div><b>{isShopkeeperAdminArea?'مدیریت پرونده مغازه‌داران':'مدیریت کاربران سیستم'}</b><small>جزئیات حساب، سوابق استعلام و سفارش، و کنترل وضعیت دسترسی</small></div><button className="primary" type="button" onClick={createUser}>افزودن کاربر جدید</button></div><AdminTable title={isShopkeeperAdminArea?'مغازه‌دارهای ثبت‌نام‌شده':'کاربران سیستم'} columns={['شناسه','نام','موبایل','ایمیل','شرکت','شهر','تاریخ ثبت','نقش','استعلام','سفارش','وضعیت','عملیات']} rows={data.map(x=>[x.id,x.full_name,x.phone,x.email||'—',x.company_name||'—',x.city||'—',x.created_at?new Date(x.created_at).toLocaleDateString('fa-IR'):'—',x.role,x.rfq_count??0,x.order_count??0,x.account_status==='SUSPENDED'?'تعلیق‌شده':x.account_status==='DELETED'?'بایگانی':x.account_status==='INACTIVE'?'غیرفعال':'فعال',<div className="user-row-actions"><button type="button" className="table-action" onClick={()=>openEditor('user',x)}>پرونده / ویرایش</button>{x.account_status==='SUSPENDED'||x.account_status==='INACTIVE'||x.account_status==='DELETED'?<button type="button" className="table-action" onClick={()=>changeUserStatus(x,'ACTIVE')}>فعال‌سازی</button>:<button type="button" className="table-action danger" onClick={()=>changeUserStatus(x,'SUSPENDED')}>تعلیق</button>}<button type="button" className="table-action danger" onClick={()=>archiveUser(x)}>بایگانی</button></div>])}/></>}
     {!loading&&active==='users'&&prefix==='admin'&&!isShopkeeperAdminArea&&<AdminTable title="کاربران سیستم" columns={['شناسه','نام','موبایل','ایمیل','شرکت','شهر','نقش','وضعیت','عملیات']} rows={data.map(x=>[x.id,x.full_name,x.phone,x.email||'—',x.company_name||'—',x.city||'—',x.role,x.is_active?'فعال':'غیرفعال',<button type="button" className="table-action" onClick={()=>openEditor('user',x)}>ویرایش</button>])}/>}
     {!loading&&active==='suppliers'&&<AdminTable title="شبکه تأمین‌کنندگان" columns={['شناسه','نام','شهر','حساب متصل','احراز','امتیاز','تحویل','عملیات']} rows={data.map(x=>[x.id,x.name,x.city,x.owner_user_id||'بدون اتصال',x.verified?'احراز شده':'در انتظار',x.rating,x.delivery_days+' روز',<button type="button" className="table-action" onClick={()=>openEditor('supplier',x)}>مدیریت</button>])}/>}
-    {!loading&&active==='market'&&prefix==='admin'&&<MarketIntelligenceAdmin rows={data} onChanged={async()=>setData(await api('/market/admin/prices'))}/>}
+    {!loading&&active==='market'&&prefix==='admin'&&<><VoiceArchiveAdmin/><MarketIntelligenceAdmin rows={data} onChanged={async()=>setData(await api('/market/admin/prices'))}/></>}
     {!loading&&active==='catalog'&&prefix==='admin'&&<AdminContentManager section="catalog"/>}
     {!loading&&isStoreAdminArea&&['store_overview','store_pricing','store_orders','store_payments','store_coupons'].includes(active)&&<StoreAdminPanel section={active}/ >}
     {!loading&&isStoreAdminArea&&['store_groups','store_wholesale','store_ads'].includes(active)&&<CatalogCommerceAdmin section={active}/>}{!loading&&isShopkeeperAdminArea&&active.startsWith('marketplace_')&&<MarketplaceAdmin section={active}/ >}

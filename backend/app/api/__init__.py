@@ -21,6 +21,7 @@ from .support import router as support
 from .store_admin import router as store_admin
 from .plugin_manager import router as plugin_manager
 from .market import router as market
+from .voice_search import router as voice_search
 from .pricing import router as pricing
 from .catalog_commerce import router as catalog_commerce
 from .marketplace import router as marketplace
@@ -38,6 +39,7 @@ api_router.include_router(support)
 api_router.include_router(store_admin)
 api_router.include_router(plugin_manager)
 api_router.include_router(market)
+api_router.include_router(voice_search)
 api_router.include_router(pricing)
 api_router.include_router(catalog_commerce)
 
