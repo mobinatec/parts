@@ -551,6 +551,11 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
       <span className="home-photo-banner-copy"><b>قطعه را با عکس پیدا کن</b><strong>عکس قطعه را ارسال کن</strong><small>برای شناسایی و بررسی کارشناسی</small></span>
       <span className="home-photo-banner-cta">ارسال عکس <I.ArrowLeft/></span>
      </button>
+     <button type="button" className="home-request-banner home-request-banner-hero" onClick={()=>go('catalog')}>
+      <span className="home-request-icon"><I.FilePlus2/></span>
+      <span><b>درخواست قطعه</b><small>پیداش نکردی؟ مشخصاتش را بفرست تا تأمینش کنیم.</small></span>
+      <I.ChevronLeft/>
+     </button>
     </div>
     <div className="home-reference-copy">
      <h1>استاتور؛<br/>قطعه درست،<br/><em>برای خودروی شما</em></h1>
@@ -574,11 +579,6 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
   </section>
   {homeAds.length>0&&<section className="container home-managed-ads">{homeAds.map(ad=><a key={ad.id} href={ad.target_url||'#/catalog'} className="home-managed-ad" style={ad.image_url?{backgroundImage:'linear-gradient(90deg,rgba(5,18,34,.86),rgba(5,18,34,.18)),url('+ad.image_url+')'}:{}}><span><b>{ad.title}</b>{ad.subtitle&&<small>{ad.subtitle}</small>}{ad.offer_code&&<em>کد آفر: {ad.offer_code}</em>}</span><I.ArrowLeft/></a>)}</section>}
   <section className="home-reference-actions container">
-   <button type="button" className="home-request-banner" onClick={()=>go('catalog')}>
-    <span className="home-request-icon"><I.FilePlus2/></span>
-    <span><b>درخواست قطعه</b><small>پیداش نکردی؟ مشخصاتش را بفرست تا تأمینش کنیم.</small></span>
-    <I.ChevronLeft/>
-   </button>
    <section className="home-special-offers" aria-labelledby="home-special-title">
     <div className="home-rail-heading"><div className="home-special-heading"><span></span><h2 id="home-special-title">پیشنهادهای ویژه</h2><I.Trophy/><span></span></div><div className="home-rail-controls" aria-label="کنترل اسلایدر پیشنهادهای ویژه"><button type="button" aria-label="قبلی" onClick={()=>scrollHomeRail('home-special-rail',-1)}><I.ChevronRight/></button><button type="button" aria-label="بعدی" onClick={()=>scrollHomeRail('home-special-rail',1)}><I.ChevronLeft/></button></div></div>
     {offers.length?<div id="home-special-rail" className="home-special-grid home-product-rail" role="region" aria-label="اسلایدر پیشنهادهای ویژه">{offers.map(p=><button type="button" className="home-special-card" key={p.id} onClick={()=>open(p)}>
