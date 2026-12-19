@@ -4964,3 +4964,26 @@ select.global-searchable-native{cursor:pointer}
 .home-reference-left .home-search-expand{width:64px;min-width:64px;padding:6px}
 .home-reference-left .home-search-expand > button[type="submit"]{width:48px;min-width:48px;flex-basis:48px;height:46px}
 @media(max-width:760px){.voice-assistant-compact{padding:12px}.home-reference-left .home-search-expand{width:64px;min-width:64px}}
+
+
+/* Compact photo-finder banner placed in the homepage hero's left column. */
+.home-reference-left .home-photo-banner-hero{
+  width:100%;min-height:112px;gap:12px;padding:13px 15px;border-radius:18px;
+  box-shadow:0 9px 22px rgba(13,40,70,.14);
+}
+.home-reference-left .home-photo-banner-hero .home-photo-banner-icon{width:62px;height:62px;flex:0 0 62px;border-radius:16px}
+.home-reference-left .home-photo-banner-hero .home-photo-banner-icon svg{width:32px;height:32px}
+.home-reference-left .home-photo-banner-hero .home-photo-banner-copy{gap:2px;min-width:0}
+.home-reference-left .home-photo-banner-hero .home-photo-banner-copy b{font-size:clamp(15px,1.35vw,19px)}
+.home-reference-left .home-photo-banner-hero .home-photo-banner-copy strong{font-size:clamp(13px,1.15vw,16px)}
+.home-reference-left .home-photo-banner-hero .home-photo-banner-copy small{font-size:10px;line-height:1.55}
+.home-reference-left .home-photo-banner-hero .home-photo-banner-cta{padding:9px 12px;font-size:11px;gap:5px}
+@media(max-width:760px){
+ .home-reference-left .home-photo-banner-hero{min-height:94px;padding:10px;gap:9px;border-radius:15px}
+ .home-reference-left .home-photo-banner-hero .home-photo-banner-icon{width:48px;height:48px;flex-basis:48px;border-radius:13px}
+ .home-reference-left .home-photo-banner-hero .home-photo-banner-icon svg{width:25px;height:25px}
+ .home-reference-left .home-photo-banner-hero .home-photo-banner-copy b{font-size:14px}
+ .home-reference-left .home-photo-banner-hero .home-photo-banner-copy strong{font-size:12px}
+ .home-reference-left .home-photo-banner-hero .home-photo-banner-copy small{font-size:9px}
+ .home-reference-left .home-photo-banner-hero .home-photo-banner-cta{padding:8px 9px;font-size:10px}
+}
