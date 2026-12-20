@@ -5106,7 +5106,7 @@ select.global-searchable-native{cursor:pointer}
     height: 24px;
   }
   .home-reference-left .home-request-banner-hero b { font-size: 15px; }
-  .home-reference-left .home-request-banner-hero small { font-size: 10px; line-height: 1.6; }
+  .home-reference-left .home-request-banner-hero small { font-size: 16px; line-height: 1.6; }
   .home-reference-left .home-request-banner-hero > svg {
     width: 30px;
     height: 30px;
@@ -5128,7 +5128,7 @@ select.global-searchable-native{cursor:pointer}
   }
   .home-reference-left .home-request-banner-hero .home-request-icon svg { width: 23px; height: 23px; }
   .home-reference-left .home-request-banner-hero b { font-size: 14px; }
-  .home-reference-left .home-request-banner-hero small { font-size: 10px; }
+  .home-reference-left .home-request-banner-hero small { font-size: 14px; }
 }
 
 
