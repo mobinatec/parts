@@ -561,7 +561,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
      <h1>استاتور؛<br/>قطعه درست،<br/><em>برای خودروی شما</em></h1>
      <p>{texts['home.hero.subtitle']||'جستجوی دقیق، مقایسه هوشمند و تأمین مطمئن قطعات خودرو'}</p>
      <div className="home-car-visual-ctas">
-      <img className="home-car-visual-art" src="/assets/stator-car-buttons.svg?v=20261219-hero8" alt="خودروی سمت چپ: ورود به بازارگاه مغازه‌داران استاتور؛ خودروی سمت راست: ورود به فروشگاه استاتور" />
+      <img className="home-car-visual-art" src="/assets/stator-car-buttons.svg?v=20261220-hero9" alt="خودروی سمت چپ: ورود به بازارگاه مغازه‌داران استاتور؛ خودروی سمت راست: ورود به فروشگاه استاتور" />
       <span className="home-car-smoke smoke-a" aria-hidden="true"></span><span className="home-car-smoke smoke-b" aria-hidden="true"></span>
       <span className="home-car-lamp lamp-a" aria-hidden="true"></span><span className="home-car-lamp lamp-b" aria-hidden="true"></span>
       <button type="button" className="home-car-visual-hit home-car-visual-hit-left" onClick={()=>go('marketplace-stores')} aria-label="ورود به بازارگاه مغازه‌داران استاتور"></button>
