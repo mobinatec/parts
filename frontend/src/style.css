@@ -5037,7 +5037,7 @@ select.global-searchable-native{cursor:pointer}
 }
 .home-reference-actions .home-request-banner small {
   color: #536779;
-  font-size: 12px;
+  font-size: 16px;
   line-height: 1.9;
 }
 .home-reference-actions .home-request-banner > svg {
@@ -5071,7 +5071,7 @@ select.global-searchable-native{cursor:pointer}
   }
   .home-reference-actions .home-request-banner .home-request-icon svg { width: 26px; height: 26px; }
   .home-reference-actions .home-request-banner b { font-size: 15px; }
-  .home-reference-actions .home-request-banner small { font-size: 10px; }
+  .home-reference-actions .home-request-banner small { font-size: 14px; }
   .home-reference-actions .home-request-banner > svg {
     width: 32px;
     height: 32px;
