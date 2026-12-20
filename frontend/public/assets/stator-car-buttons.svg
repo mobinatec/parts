@@ -11,7 +11,7 @@
 @keyframes car-idle{0%,100%{translate:0 0}50%{translate:0 -2.2px}}
 @keyframes wheel-turn{to{transform:rotate(-360deg)}}
 @keyframes lamp-pulse{0%,100%{opacity:.82}50%{opacity:1}}
-@keyframes exhaust-puff{0%{opacity:0;transform:translate(0,0) scale(.55)}18%{opacity:.55}75%{opacity:.2;transform:translate(-23px,-10px) scale(1.7)}100%{opacity:0;transform:translate(-32px,-15px) scale(2)}}
+@keyframes exhaust-puff{0%{opacity:0;transform:translate(0,0) scale(.55)}18%{opacity:.55}75%{opacity:.2;transform:translate(-25px,-2px) scale(1.7)}100%{opacity:0;transform:translate(-42px,-4px) scale(2)}}
 @media(prefers-reduced-motion:reduce){.car-motion,.wheel-spin,.headlight-glow,.exhaust-smoke{animation:none!important}.exhaust-smoke{opacity:.22}}
 </style>
 <linearGradient id="teal" x2=".12" y2="1"><stop stop-color="#b9f4ed"/><stop offset=".16" stop-color="#4fa99f"/><stop offset=".4" stop-color="#126e70"/><stop offset=".72" stop-color="#073e49"/><stop offset="1" stop-color="#061c27"/></linearGradient>
