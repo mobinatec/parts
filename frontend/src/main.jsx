@@ -177,7 +177,7 @@ return <div className={'app'+(page.startsWith('product/')?' product-detail-route
 {page==='contact'&&<ContactPage user={user} setToast={setToast}/>}
 {page==='my-tickets'&&<MySupportTickets user={user} onAuth={()=>setModal('auth')}/>}
 {page.startsWith('voice-results/')&&<VoiceSearchResultPage trackingCode={page.slice('voice-results/'.length)}/>}
-{page==='home'&&<Home go={go} parts={parts} suppliers={suppliers} categories={categories} vehicles={vehicles} user={user} onAuth={()=>setModal('auth')} openPhoto={()=>setModal('photo')} openFinder={()=>setModal('vehicleFinder')} openMissing={()=>setModal('missingPart')} openCollection={data=>{setCollection(data);setModal('collection')}} q={q} setQ={setQ} cats={cats} setCat={setCat} texts={siteTexts} open={p=>{setActive(p);go('product/'+p.id)}}/>}
+{page==='home'&&<Home go={go} parts={parts} suppliers={suppliers} categories={categories} vehicles={vehicles} user={user} onAuth={()=>setModal('auth')} openPhoto={()=>setModal('photo')} openFinder={()=>setModal('vehicleFinder')} openMissing={()=>setModal('missingPart')} openCollection={data=>{setCollection(data);setModal('collection')}} q={q} setQ={setQ} cats={cats} setCat={setCat} texts={siteTexts} open={p=>{setActive(p);go('product/'+p.id)}} onSymptomTranscript={text=>{setSymptomDraft(text);go('symptoms')}}/>}
 {page==='hunter'&&<BestOfferHunter parts={parts} user={user} onAuth={()=>setModal('auth')} go={go} setToast={setToast}/>}
 {page==='missing-part'&&<MissingPartRequestPage/>}{page==='missing-requests'&&<MyMissingPartRequests user={user} onAuth={()=>setModal('auth')}/ >}
 {page==='symptoms'&&<SymptomPartFinder parts={parts} go={go} setQ={setQ} initialProblem={symptomDraft}/>}
@@ -200,7 +200,7 @@ return <div className={'app'+(page.startsWith('product/')?' product-detail-route
 {page.startsWith('admin:')&&!page.startsWith('admin:shopkeepers:')&&<RoleGuard user={user} roles={['ADMIN','SUPER_ADMIN']}><RolePanel role={user?.role} go={go} page={page}/></RoleGuard>}
 {page.startsWith('supplier:')&&<RoleGuard user={user} roles={['SUPPLIER','SUPPLIER_ADMIN']}><RolePanel role={user?.role} go={go} page={page}/></RoleGuard>}{page.startsWith('shopkeeper:')&&<RoleGuard user={user} roles={['SHOPKEEPER']}><RolePanel role='SHOPKEEPER' go={go} page={page}/></RoleGuard>}
 {page.startsWith('staff:')&&<RoleGuard user={user} roles={['STAFF']}><RolePanel role='STAFF' go={go} page={page}/></RoleGuard>}
-<Footer go={go} texts={siteTexts}/>{page!=='symptoms'&&<><button type="button" className="symptom-float" onClick={()=>go('symptoms')}><I.Stethoscope/><span><b>قطعه‌یابی با شرح مشکل</b><small>راهنمای انتخاب قطعه</small></span><I.ArrowLeft/></button><VoiceSymptomAssistant onTranscript={text=>{setSymptomDraft(text);go('symptoms')}}/></>}{compare.length>0&&<CompareBar count={compare.length} clear={()=>setCompare([])} onOpen={()=>setModal('compare')}/>}
+<Footer go={go} texts={siteTexts}/>{page!=='symptoms'&&page!=='home'&&<button type="button" className="symptom-float" onClick={()=>go('symptoms')}><I.Stethoscope/><span><b>قطعه‌یابی با شرح مشکل</b><small>راهنمای انتخاب قطعه</small></span><I.ArrowLeft/></button>}{compare.length>0&&<CompareBar count={compare.length} clear={()=>setCompare([])} onOpen={()=>setModal('compare')}/>}
 {modal==='missingPart'&&<MissingPartRequestModal user={user} close={()=>setModal(null)}/>} {modal==='auth'&&<AuthModal close={()=>setModal(null)} success={authSuccess}/>} {modal==='photo'&&<Modal close={()=>setModal(null)}><div className="ux-modal-shell"><div className="ux-modal-head"><div><span className="eyebrow">PHOTO IDENTIFICATION</span><h2>شناسایی قطعه با تصویر</h2><p>عکس قطعه را بفرست تا درخواست بررسی کارشناسی ثبت شود.</p></div><button type="button" className="ux-modal-close" onClick={()=>setModal(null)} aria-label="بستن"><I.X/></button></div><ImagePartFinder user={user} onAuth={()=>setModal('auth')} openPart={p=>{setActive(p);go('product/'+p.id)}}/></div></Modal>} {modal==='vehicleFinder'&&<Modal close={()=>setModal(null)}><div className="ux-modal-shell"><div className="ux-modal-head"><div><span className="eyebrow">SMART VEHICLE MATCH</span><h2>جستجو و تطبیق قطعه با خودرو</h2><p>نام قطعه، کد OEM یا مدل خودرو را انتخاب کن.</p></div><button type="button" className="ux-modal-close" onClick={()=>setModal(null)} aria-label="بستن"><I.X/></button></div><VehiclePartsFinder vehicles={vehicles} texts={siteTexts} user={user} onAuth={()=>setModal('auth')} openPart={p=>{setActive(p);go('product/'+p.id)}}/></div></Modal>} {modal==='collection'&&<CollectionModal data={collection} close={()=>setModal(null)} openPart={p=>{setActive(p);go('product/'+p.id)}}/>} {modal==='part'&&<PartModal part={active} texts={siteTexts} close={()=>setModal(null)} addToCart={addToCart} onRfq={()=>{if(!user){setModal('auth')}else setModal('rfq')}}/>} {modal==='rfq'&&<RFQModal part={active} close={()=>setModal(null)} setToast={setToast}/>} {modal==='compare'&&<CompareModal parts={parts} ids={compare} close={()=>setModal(null)}/>} {modal==='message'&&<MessageModal data={active} close={()=>setModal(null)} setToast={setToast}/>} {toast&&<div className="toast"><I.CheckCircle2/> {toast}</div>}
 </div>}
 
@@ -519,7 +519,7 @@ function AcademySection(){
  </section>;
 }
 
-function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat,texts={},user,onAuth=()=>{},openPhoto=()=>{},openFinder=()=>{},openMissing=()=>{},homeAds=[]}) {
+function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat,texts={},user,onAuth=()=>{},openPhoto=()=>{},openFinder=()=>{},openMissing=()=>{},onSymptomTranscript=()=>{},homeAds=[]}) {
  const featured=parts.slice(0,12);
  const categoryIcons=[I.Disc3,I.Filter,I.Zap,I.CarFront,I.Settings,I.Lightbulb];
  const categoryNames=cats.filter(x=>x!=='همه').slice(0,6);
@@ -556,6 +556,10 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
       <span><b>درخواست قطعه</b><small>پیداش نکردی؟ مشخصاتش را بفرست تا تأمینش کنیم.</small></span>
       <I.ChevronLeft/>
      </button>
+     <div className="home-symptom-tools">
+      <button type="button" className="symptom-float home-symptom-link" onClick={()=>go('symptoms')}><I.Stethoscope/><span><b>قطعه‌یابی با شرح مشکل</b><small>راهنمای انتخاب قطعه</small></span><I.ArrowLeft/></button>
+      <VoiceSymptomAssistant onTranscript={onSymptomTranscript}/>
+     </div>
     </div>
     <div className="home-reference-copy">
      <h1>استاتور؛<br/>قطعه درست،<br/><em>برای خودروی شما</em></h1>
