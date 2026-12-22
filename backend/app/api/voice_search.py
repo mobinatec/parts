@@ -50,25 +50,68 @@ def _local_interpret(text):
     years = re.findall(r"(?<!\d)(?:13|14)\d{2}(?!\d)|(?<!\d)(?:19|20)\d{2}(?!\d)", normalized)
     return {"search_terms": list(dict.fromkeys(terms))[:24], "vehicle_terms": models, "year": years[0] if years else None, "engine": "local"}
 
+_LOCAL_WHISPER_MODEL = None
+_LOCAL_WHISPER_MODEL_NAME = None
+
+
+def _get_local_whisper_model():
+    """Load and cache a CPU-only Persian-capable Whisper model; no API key required."""
+    global _LOCAL_WHISPER_MODEL, _LOCAL_WHISPER_MODEL_NAME
+    model_name = os.getenv("VOICE_LOCAL_MODEL", "small").strip() or "small"
+    if _LOCAL_WHISPER_MODEL is None or _LOCAL_WHISPER_MODEL_NAME != model_name:
+        from faster_whisper import WhisperModel
+        _LOCAL_WHISPER_MODEL = WhisperModel(
+            model_name,
+            device="cpu",
+            compute_type=os.getenv("VOICE_LOCAL_COMPUTE_TYPE", "int8"),
+            download_root=os.getenv("HF_HOME", "/app/model_cache"),
+            cpu_threads=max(1, min(8, os.cpu_count() or 2)),
+        )
+        _LOCAL_WHISPER_MODEL_NAME = model_name
+    return _LOCAL_WHISPER_MODEL
+
+
+def _transcribe_local_sync(audio_path):
+    model = _get_local_whisper_model()
+    segments, _info = model.transcribe(
+        audio_path,
+        language="fa",
+        task="transcribe",
+        beam_size=5,
+        vad_filter=True,
+        condition_on_previous_text=False,
+    )
+    return re.sub(r"\s+", " ", " ".join(segment.text.strip() for segment in segments)).strip()[:4000]
+
+
 async def _transcribe_audio(audio_path, audio_mime, db):
-    """Transcribe uploaded audio when browser speech recognition produced no text."""
+    """Use configured hosted transcription when available, then local CPU Whisper as fallback."""
     plugin_row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
     plugin_config = decrypt_config(plugin_row.encrypted_config) if plugin_row else {}
     key = str(plugin_config.get("api_key") or os.getenv("VOICE_AI_API_KEY", "")).strip()
-    if not key or not audio_path or not Path(audio_path).is_file():
+    if not audio_path or not Path(audio_path).is_file():
         return ""
-    import httpx
-    base = str(plugin_config.get("base_url") or os.getenv("VOICE_AI_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
-    model = str(plugin_config.get("transcription_model") or "whisper-1").strip()
+    if key:
+        import httpx
+        base = str(plugin_config.get("base_url") or os.getenv("VOICE_AI_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
+        model = str(plugin_config.get("transcription_model") or "whisper-1").strip()
+        try:
+            with open(audio_path, "rb") as audio_file:
+                async with httpx.AsyncClient(timeout=45) as client:
+                    response = await client.post(base + "/audio/transcriptions",
+                        headers={"Authorization": "Bearer " + key},
+                        data={"model": model, "language": "fa", "prompt": "درخواست جست‌وجوی قطعات خودرو مانند روغن موتور، فیلتر روغن و لنت ترمز."},
+                        files={"file": (Path(audio_path).name, audio_file, audio_mime or "application/octet-stream")})
+            response.raise_for_status()
+            hosted_text = re.sub(r"\s+", " ", str(response.json().get("text") or "")).strip()[:4000]
+            if hosted_text:
+                return hosted_text
+        except Exception:
+            # Local Whisper is the fallback when the hosted API is unavailable or misconfigured.
+            pass
     try:
-        with open(audio_path, "rb") as audio_file:
-            async with httpx.AsyncClient(timeout=45) as client:
-                response = await client.post(base + "/audio/transcriptions",
-                    headers={"Authorization": "Bearer " + key},
-                    data={"model": model, "language": "fa", "prompt": "درخواست جست‌وجوی قطعات خودرو مانند روغن موتور، فیلتر روغن و لنت ترمز."},
-                    files={"file": (Path(audio_path).name, audio_file, audio_mime or "application/octet-stream")})
-        response.raise_for_status()
-        return re.sub(r"\s+", " ", str(response.json().get("text") or "")).strip()[:4000]
+        import asyncio
+        return await asyncio.to_thread(_transcribe_local_sync, str(audio_path))
     except Exception:
         return ""
 
