@@ -111,6 +111,25 @@ def _out(row):
             "audio_saved": bool(row.audio_path), "audio_expires_at": row.audio_expires_at.isoformat() if row.audio_expires_at else None,
             "created_at": row.created_at.isoformat() if row.created_at else None}
 
+@router.post("/requests/transcribe")
+async def transcribe_voice_draft(audio: UploadFile = File(...), db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
+    """Transcribe a draft recording without creating a voice request."""
+    mime = (audio.content_type or "").split(";")[0].lower()
+    if mime not in ALLOWED_AUDIO:
+        raise HTTPException(415, "قالب فایل صوتی پشتیبانی نمی‌شود.")
+    payload = await audio.read(MAX_AUDIO_BYTES + 1)
+    if not payload or len(payload) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, "حجم پیام صوتی باید کمتر از ۱۲ مگابایت باشد.")
+    ext = {"audio/webm":"webm","audio/ogg":"ogg","audio/mp4":"m4a","audio/mpeg":"mp3","audio/wav":"wav","audio/x-wav":"wav"}[mime]
+    draft_path = VOICE_DIR / ("draft-" + uuid.uuid4().hex + "." + ext)
+    try:
+        draft_path.write_bytes(payload)
+        transcript = await _transcribe_audio(str(draft_path), mime, db)
+        return {"transcript": transcript, "transcribed": bool(transcript)}
+    finally:
+        draft_path.unlink(missing_ok=True)
+
+
 @router.post("/requests")
 async def create_voice_request(request: Request, transcript: str = Form(""), vehicle: str = Form(""), audio_duration_ms: int = Form(0),
                                audio: UploadFile | None = File(None), db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
