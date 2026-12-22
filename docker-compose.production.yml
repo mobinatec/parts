@@ -53,12 +53,16 @@ services:
     volumes:
       - autoparts_uploads:/app/uploads
       - autoparts_voice:/app/private_voice
+      - autoparts_whisper:/app/model_cache
     restart: unless-stopped
     env_file:
       - .env.production
     environment:
       UPLOAD_DIR: /app/uploads
       VOICE_UPLOAD_DIR: /app/private_voice
+      HF_HOME: /app/model_cache
+      VOICE_LOCAL_MODEL: small
+      VOICE_LOCAL_COMPUTE_TYPE: int8
     depends_on:
       postgres:
         condition: service_healthy
@@ -95,6 +99,7 @@ services:
 volumes:
   autoparts_uploads:
   autoparts_voice:
+  autoparts_whisper:
   autoparts_postgres_data:
   autoparts_redis_data:
   autoparts_rabbitmq_data:
