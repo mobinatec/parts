@@ -154,6 +154,7 @@ async def _interpret_request(text, db):
 def _out(row):
     return {"tracking_code": row.tracking_code, "transcript": row.transcript, "vehicle": row.vehicle,
             "status": row.status, "results": json.loads(row.result_json or "[]"),
+            "transcription_error": row.transcription_error,
             "audio_saved": bool(row.audio_path), "audio_expires_at": row.audio_expires_at.isoformat() if row.audio_expires_at else None,
             "created_at": row.created_at.isoformat() if row.created_at else None}
 
@@ -230,9 +231,9 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
         if len(text) < 3:
             row.status = "REVIEW"
             row.result_json = "[]"
+            row.transcription_error = transcription_error or "گفتار قابل تشخیصی در فایل صوتی پیدا نشد."
             await db.commit()
             payload = _out(row)
-            payload["transcription_error"] = transcription_error or "گفتار قابل تشخیصی در فایل صوتی پیدا نشد."
             response = JSONResponse(payload)
             response.set_cookie("statour_guest_id", guest_id, max_age=31536000, httponly=True, secure=not os.getenv("DEBUG","true").lower()=="true", samesite="lax")
             return response
