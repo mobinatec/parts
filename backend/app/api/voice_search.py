@@ -104,7 +104,7 @@ async def _build_voice_vocabulary(db):
     cleaned = []
     seen = set()
     for term in terms:
-        term = re.sub(r"\\s+", " ", str(term)).strip()
+        term = re.sub(r"\s+", " ", str(term)).strip()
         key = _normalize_fa(term)
         if len(key) < 2 or key in seen:
             continue
@@ -158,7 +158,7 @@ async def _transcribe_audio(audio_path, audio_mime, db):
     try:
         import asyncio
         text = await asyncio.to_thread(_transcribe_local_sync, str(audio_path), prompt)
-        return re.sub(r"\\s+", " ", str(text or "")).strip()[:4000]
+        return re.sub(r"\s+", " ", str(text or "")).strip()[:4000]
     except Exception as exc:
         logging.getLogger(__name__).exception("Local Whisper transcription failed")
         raise RuntimeError(f"Local Whisper failed ({type(exc).__name__}).") from exc
@@ -230,93 +230,93 @@ async def transcribe_voice_draft(audio: UploadFile = File(...), db: AsyncSession
 async def _execute_voice_search(row, text, db):
     vehicle = row.vehicle or ""
     try:
-    interpretation = await _interpret_request(text, db)
-    terms = interpretation["search_terms"]
-    predicates = []
-    for term in terms:
-        term = _normalize_fa(term)
-        if len(term) < 2: continue
-        pattern = f"%{term}%"
-        predicates.extend([Part.name.ilike(pattern), Part.oem.ilike(pattern), Part.brand.ilike(pattern), Part.category.ilike(pattern), Part.description.ilike(pattern), Part.technical_specs.ilike(pattern)])
-    for vehicle_term in interpretation.get("vehicle_terms", []):
-        predicates.append(Part.description.ilike(f"%{vehicle_term}%"))
-    if vehicle.strip():
-        predicates.append(Part.description.ilike(f"%{vehicle.strip()[:80]}%"))
-    found = []
-    if predicates:
-        parts = (await db.scalars(select(Part).where(Part.active == True, or_(*predicates)).order_by(Part.stock.desc(), Part.id.desc()).limit(30))).all()
-        part_ids = [p.id for p in parts]
-        offers = []
-        stores = {}
-        if part_ids:
-            rows = (await db.execute(select(MarketplaceOffer, MarketplaceStore).join(MarketplaceStore, MarketplaceStore.id == MarketplaceOffer.store_id).where(
-                MarketplaceOffer.part_id.in_(part_ids), MarketplaceOffer.is_active == True, MarketplaceOffer.stock > 0,
-                MarketplaceStore.status == "APPROVED").limit(80))).all()
-            offers = rows
-        offer_map = {}
-        for offer, store in offers:
-            offer_map.setdefault(offer.part_id, []).append({"store_name":store.name,"city":store.city,
-                "price":float(offer.price) if offer.price and float(offer.price)>0 else None,"stock":offer.stock,"warranty":offer.warranty,"delivery_days":offer.delivery_days,
-                "offer_id":offer.id,"store_slug":store.slug,"source":"marketplace"})
-        supplier_rows = (await db.scalars(select(MarketPrice).where(MarketPrice.part_id.in_(part_ids)).order_by(MarketPrice.checked_at.desc().nullslast()).limit(100))).all() if part_ids else []
-        supplier_map = {}
-        for source in supplier_rows:
-            supplier_map.setdefault(source.part_id, []).append({"store_name":source.store_name,"url":source.url,
-                "price":float(source.competitor_price) if source.competitor_price is not None else None,
-                "currency":source.currency,"availability":source.availability,"verified":source.verified,
-                "checked_at":source.checked_at.isoformat() if source.checked_at else None,"status":source.status})
-        def relevance(part):
-            name, oem, brand, category = map(_normalize_fa, (part.name, part.oem, part.brand, part.category))
-            description = _normalize_fa(part.description) + " " + _normalize_fa(part.technical_specs)
-            score = 0
-            for term in terms:
-                term = _normalize_fa(term)
-                if not term: continue
-                if term == oem: score += 15
-                elif term in oem and oem: score += 10
-                if term in name: score += 7
-                if term in brand: score += 3
-                if term in category: score += 2
-                if term in description: score += 1
-            return score
-        parts = sorted((p for p in parts if relevance(p) > 0), key=lambda p: (relevance(p), int(p.stock or 0)), reverse=True)
-        for p in parts:
-            found.append({"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"category":p.category,
-                "price":float(p.price) if p.price and float(p.price)>0 else None,"stock":p.stock,
-                "source":"statour_catalog","match_score":relevance(p),"offers":offer_map.get(p.id,[]),"supplier_sources":supplier_map.get(p.id,[])})
-    # Search approved marketplace listings directly, including products not linked to Part.
-    product_predicates = []
-    for term in terms:
-        term = _normalize_fa(term)
-        if len(term) >= 2:
+        interpretation = await _interpret_request(text, db)
+        terms = interpretation["search_terms"]
+        predicates = []
+        for term in terms:
+            term = _normalize_fa(term)
+            if len(term) < 2: continue
             pattern = f"%{term}%"
-            product_predicates.extend([MarketplaceProduct.title.ilike(pattern), MarketplaceProduct.category.ilike(pattern),
-                MarketplaceProduct.brand.ilike(pattern), MarketplaceProduct.oem.ilike(pattern),
-                MarketplaceProduct.description.ilike(pattern)])
-    if product_predicates:
-        product_rows = (await db.execute(
-            select(MarketplaceProduct, MarketplaceStore)
-            .join(MarketplaceStore, MarketplaceStore.id == MarketplaceProduct.store_id)
-            .where(MarketplaceProduct.status == "ACTIVE", MarketplaceProduct.stock > 0,
-                   MarketplaceStore.status == "APPROVED", or_(*product_predicates))
-            .order_by(MarketplaceProduct.updated_at.desc()).limit(40)
-        )).all()
-        existing = {str(x.get("name", "")).casefold() for x in found}
-        for product, store in product_rows:
-            if product.title.casefold() in existing:
-                continue
-            found.append({"part_id": -product.id, "name": product.title, "oem": product.oem,
-                "brand": product.brand, "category": product.category,
-                "price": float(product.price) if product.price and float(product.price) > 0 else None,
-                "stock": product.stock, "source": "marketplace_product", "match_score": 1,
-                "offers": [{"offer_id": product.id, "store_name": store.name, "city": store.city,
+            predicates.extend([Part.name.ilike(pattern), Part.oem.ilike(pattern), Part.brand.ilike(pattern), Part.category.ilike(pattern), Part.description.ilike(pattern), Part.technical_specs.ilike(pattern)])
+        for vehicle_term in interpretation.get("vehicle_terms", []):
+            predicates.append(Part.description.ilike(f"%{vehicle_term}%"))
+        if vehicle.strip():
+            predicates.append(Part.description.ilike(f"%{vehicle.strip()[:80]}%"))
+        found = []
+        if predicates:
+            parts = (await db.scalars(select(Part).where(Part.active == True, or_(*predicates)).order_by(Part.stock.desc(), Part.id.desc()).limit(30))).all()
+            part_ids = [p.id for p in parts]
+            offers = []
+            stores = {}
+            if part_ids:
+                rows = (await db.execute(select(MarketplaceOffer, MarketplaceStore).join(MarketplaceStore, MarketplaceStore.id == MarketplaceOffer.store_id).where(
+                    MarketplaceOffer.part_id.in_(part_ids), MarketplaceOffer.is_active == True, MarketplaceOffer.stock > 0,
+                    MarketplaceStore.status == "APPROVED").limit(80))).all()
+                offers = rows
+            offer_map = {}
+            for offer, store in offers:
+                offer_map.setdefault(offer.part_id, []).append({"store_name":store.name,"city":store.city,
+                    "price":float(offer.price) if offer.price and float(offer.price)>0 else None,"stock":offer.stock,"warranty":offer.warranty,"delivery_days":offer.delivery_days,
+                    "offer_id":offer.id,"store_slug":store.slug,"source":"marketplace"})
+            supplier_rows = (await db.scalars(select(MarketPrice).where(MarketPrice.part_id.in_(part_ids)).order_by(MarketPrice.checked_at.desc().nullslast()).limit(100))).all() if part_ids else []
+            supplier_map = {}
+            for source in supplier_rows:
+                supplier_map.setdefault(source.part_id, []).append({"store_name":source.store_name,"url":source.url,
+                    "price":float(source.competitor_price) if source.competitor_price is not None else None,
+                    "currency":source.currency,"availability":source.availability,"verified":source.verified,
+                    "checked_at":source.checked_at.isoformat() if source.checked_at else None,"status":source.status})
+            def relevance(part):
+                name, oem, brand, category = map(_normalize_fa, (part.name, part.oem, part.brand, part.category))
+                description = _normalize_fa(part.description) + " " + _normalize_fa(part.technical_specs)
+                score = 0
+                for term in terms:
+                    term = _normalize_fa(term)
+                    if not term: continue
+                    if term == oem: score += 15
+                    elif term in oem and oem: score += 10
+                    if term in name: score += 7
+                    if term in brand: score += 3
+                    if term in category: score += 2
+                    if term in description: score += 1
+                return score
+            parts = sorted((p for p in parts if relevance(p) > 0), key=lambda p: (relevance(p), int(p.stock or 0)), reverse=True)
+            for p in parts:
+                found.append({"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"category":p.category,
+                    "price":float(p.price) if p.price and float(p.price)>0 else None,"stock":p.stock,
+                    "source":"statour_catalog","match_score":relevance(p),"offers":offer_map.get(p.id,[]),"supplier_sources":supplier_map.get(p.id,[])})
+        # Search approved marketplace listings directly, including products not linked to Part.
+        product_predicates = []
+        for term in terms:
+            term = _normalize_fa(term)
+            if len(term) >= 2:
+                pattern = f"%{term}%"
+                product_predicates.extend([MarketplaceProduct.title.ilike(pattern), MarketplaceProduct.category.ilike(pattern),
+                    MarketplaceProduct.brand.ilike(pattern), MarketplaceProduct.oem.ilike(pattern),
+                    MarketplaceProduct.description.ilike(pattern)])
+        if product_predicates:
+            product_rows = (await db.execute(
+                select(MarketplaceProduct, MarketplaceStore)
+                .join(MarketplaceStore, MarketplaceStore.id == MarketplaceProduct.store_id)
+                .where(MarketplaceProduct.status == "ACTIVE", MarketplaceProduct.stock > 0,
+                       MarketplaceStore.status == "APPROVED", or_(*product_predicates))
+                .order_by(MarketplaceProduct.updated_at.desc()).limit(40)
+            )).all()
+            existing = {str(x.get("name", "")).casefold() for x in found}
+            for product, store in product_rows:
+                if product.title.casefold() in existing:
+                    continue
+                found.append({"part_id": -product.id, "name": product.title, "oem": product.oem,
+                    "brand": product.brand, "category": product.category,
                     "price": float(product.price) if product.price and float(product.price) > 0 else None,
-                    "stock": product.stock, "warranty": product.warranty, "store_slug": store.slug,
-                    "source": "marketplace_product"}], "supplier_sources": []})
-            existing.add(product.title.casefold())
-    row.result_json = json.dumps(found, ensure_ascii=False)
-    row.status = "FOUND" if found else "REFERRED"
-    await db.commit()
+                    "stock": product.stock, "source": "marketplace_product", "match_score": 1,
+                    "offers": [{"offer_id": product.id, "store_name": store.name, "city": store.city,
+                        "price": float(product.price) if product.price and float(product.price) > 0 else None,
+                        "stock": product.stock, "warranty": product.warranty, "store_slug": store.slug,
+                        "source": "marketplace_product"}], "supplier_sources": []})
+                existing.add(product.title.casefold())
+        row.result_json = json.dumps(found, ensure_ascii=False)
+        row.status = "FOUND" if found else "REFERRED"
+        await db.commit()
     except Exception as exc:
         await db.rollback()
         row = await db.get(VoicePartRequest, row.id)
@@ -332,7 +332,7 @@ async def _execute_voice_search(row, text, db):
 async def create_voice_request(request: Request, transcript: str = Form(""), vehicle: str = Form(""), audio_duration_ms: int = Form(0),
                                audio: UploadFile | None = File(None), db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
     """Create a pending voice request. Catalog search waits for explicit customer confirmation."""
-    text = re.sub(r"\\s+", " ", (transcript or "").strip())[:4000]
+    text = re.sub(r"\s+", " ", (transcript or "").strip())[:4000]
     if len(text) < 3 and audio is None:
         raise HTTPException(422, "متن درخواست یا پیام صوتی را ارسال کنید.")
     guest_id = request.cookies.get("statour_guest_id") or str(uuid.uuid4())
@@ -386,7 +386,7 @@ async def edit_voice_request(tracking_code: str, request: Request, data: dict, d
         raise HTTPException(404, "درخواست پیدا نشد.")
     if row.status != "REVIEW":
         raise HTTPException(409, "ویرایش فقط پیش از تأیید جست‌وجو امکان‌پذیر است.")
-    text = re.sub(r"\\s+", " ", str(data.get("transcript") or "").strip())[:4000]
+    text = re.sub(r"\s+", " ", str(data.get("transcript") or "").strip())[:4000]
     if len(text) < 3:
         raise HTTPException(422, "متن درخواست باید حداقل ۳ نویسه باشد.")
     row.transcript = text
@@ -402,7 +402,7 @@ async def confirm_voice_request(tracking_code: str, request: Request, data: dict
         raise HTTPException(404, "درخواست پیدا نشد.")
     if row.status != "REVIEW":
         raise HTTPException(409, "این درخواست قبلاً تأیید یا پردازش شده است.")
-    text = re.sub(r"\\s+", " ", str(data.get("transcript") or row.transcript or "").strip())[:4000]
+    text = re.sub(r"\s+", " ", str(data.get("transcript") or row.transcript or "").strip())[:4000]
     if len(text) < 3:
         raise HTTPException(422, "ابتدا متن درخواست را اصلاح کنید.")
     row.transcript = text
