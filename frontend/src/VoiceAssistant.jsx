@@ -3,54 +3,106 @@ import * as I from 'lucide-react';
 const API='/api/v1';
 async function request(path,options={}){const token=localStorage.getItem('access_token');const headers={...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})};const response=await fetch(API+path,{...options,headers});if(!response.ok){let detail='خطای سرور';try{detail=(await response.json()).detail||detail}catch{}throw new Error(detail)}return response.json()}
 export function VoicePartAssistant({go}){
- const [recording,setRecording]=useState(false),[busy,setBusy]=useState(false),[transcript,setTranscript]=useState(''),[notice,setNotice]=useState('برای شروع، میکروفن را لمس کنید.');
- const recorder=useRef(null),chunks=useRef([]),recognition=useRef(null),stream=useRef(null),startedAt=useRef(0),silenceTimer=useRef(null),transcriptRef=useRef(''),recordingRef=useRef(false),busyRef=useRef(false);
- const clearSilence=()=>{if(silenceTimer.current){clearTimeout(silenceTimer.current);silenceTimer.current=null}};
- const submitRequest=async(blob,durationMs)=>{
+ const [recording,setRecording]=useState(false),[busy,setBusy]=useState(false),[transcribing,setTranscribing]=useState(false),[searching,setSearching]=useState(false);
+ const [transcript,setTranscript]=useState(''),[notice,setNotice]=useState('برای شروع، میکروفن را لمس کنید.'),[audioUrl,setAudioUrl]=useState(''),[audioBlob,setAudioBlob]=useState(null),[previewRows,setPreviewRows]=useState([]),[previewDone,setPreviewDone]=useState(false);
+ const recorder=useRef(null),chunks=useRef([]),recognition=useRef(null),stream=useRef(null),startedAt=useRef(0),transcriptRef=useRef(''),recordingRef=useRef(false),busyRef=useRef(false),finalizingRef=useRef(false),finalizeTimer=useRef(null),durationRef=useRef(0);
+ const clearFinalize=()=>{if(finalizeTimer.current){clearTimeout(finalizeTimer.current);finalizeTimer.current=null}};
+ const setSpokenText=value=>{transcriptRef.current=value;setTranscript(value);setPreviewRows([]);setPreviewDone(false)};
+ const stopTracks=()=>{stream.current?.getTracks().forEach(track=>track.stop());stream.current=null};
+ const finishRecorder=()=>{
+  if(finalizingRef.current)return;
+  finalizingRef.current=true;clearFinalize();
+  try{if(recorder.current?.state==='recording')recorder.current.stop();else{stopTracks();setNotice('ضبط پایان یافت. متن را بررسی و جست‌وجو کنید.')}}catch{stopTracks()}
+ };
+ const transcribeDraft=async blob=>{
+  if(!blob)return;
+  setTranscribing(true);setNotice('در حال تبدیل صدای ضبط‌شده به متن…');
+  try{
+   const data=new FormData();data.append('audio',blob,'voice-request.webm');
+   const result=await request('/voice-search/requests/transcribe',{method:'POST',body:data});
+   if(result.transcript){setSpokenText(result.transcript);setNotice('متن از فایل صوتی استخراج شد. متن را بازبینی و سپس جست‌وجو کنید.')}
+   else setNotice('تبدیل خودکار متن در دسترس نبود؛ صدای ضبط‌شده را پخش کنید و متن درخواست را در کادر وارد یا اصلاح کنید.');
+  }catch(e){setNotice(e.message||'تبدیل صدا به متن انجام نشد؛ می‌توانید متن را دستی وارد کنید.')}
+  finally{setTranscribing(false)}
+ };
+ const submitRequest=async()=>{
   if(busyRef.current)return;
   const spoken=transcriptRef.current.trim();
-  if(spoken.length<3&&!blob){setNotice('گفتاری تشخیص داده نشد؛ دوباره صحبت کنید و کمی واضح‌تر بگویید.');return}
-  busyRef.current=true;setBusy(true);setNotice('درخواست شما ارسال شد؛ در حال جست‌وجوی قطعه هستیم…');
-  try{const data=new FormData();data.append('transcript',spoken);data.append('audio_duration_ms',String(durationMs||0));if(blob)data.append('audio',blob,'voice-request.webm');const result=await request('/voice-search/requests',{method:'POST',body:data});setNotice('درخواست ثبت شد؛ نتایج در حال آماده‌سازی است.');go('voice-results/'+result.tracking_code)}
-  catch(e){setNotice(e.message||'ارسال درخواست انجام نشد؛ لطفاً دوباره تلاش کنید.')}
+  if(spoken.length<3){setNotice('ابتدا متن درخواست را بررسی و تکمیل کنید؛ سپس آن را ارسال کنید.');return}
+  busyRef.current=true;setBusy(true);setNotice('درخواست در حال ثبت و جست‌وجوی نهایی است…');
+  try{
+   const data=new FormData();data.append('transcript',spoken);data.append('audio_duration_ms',String(durationRef.current||0));
+   if(audioBlob)data.append('audio',audioBlob,'voice-request.webm');
+   const result=await request('/voice-search/requests',{method:'POST',body:data});
+   go('voice-results/'+result.tracking_code);
+  }catch(e){setNotice(e.message||'ارسال درخواست انجام نشد؛ لطفاً دوباره تلاش کنید.')}
   finally{busyRef.current=false;setBusy(false)}
+ };
+ const previewSearch=async()=>{
+  const spoken=transcriptRef.current.trim();
+  if(spoken.length<2){setNotice('برای جست‌وجو ابتدا متن درخواست را وارد کنید.');return}
+  setSearching(true);setPreviewDone(false);setNotice('در حال جست‌وجوی اولیه در کاتالوگ استاتور…');
+  try{
+   const query=spoken.replace(/می\s*خواهم|می\s*خوام|میخوام|میخواهم|لطفاً|لطفا|برای|خودرو|ماشین|نیاز دارم|لازم دارم|بخرم|قطعه/g,' ').replace(/\s+/g,' ').trim()||spoken;
+   const rows=await request('/parts?q='+encodeURIComponent(query));
+   setPreviewRows(Array.isArray(rows)?rows.slice(0,8):[]);setPreviewDone(true);
+   setNotice(Array.isArray(rows)&&rows.length?'نتایج اولیه پیدا شد؛ موارد را بررسی کنید و سپس درخواست را ارسال کنید.':'در کاتالوگ فعلی نتیجه‌ای پیدا نشد؛ درخواست را می‌توانید برای بررسی کارشناسان ارسال کنید.');
+  }catch(e){setNotice(e.message||'جست‌وجوی اولیه انجام نشد.')}
+  finally{setSearching(false)}
  };
  const stop=()=>{
   if(!recordingRef.current)return;
-  recordingRef.current=false;setRecording(false);clearSilence();setNotice('صحبت تمام شد؛ درخواست شما در حال ارسال و جست‌وجو است…');
+  recordingRef.current=false;setRecording(false);setNotice('در حال نهایی‌کردن ضبط و دریافت آخرین بخش متن…');
   try{recognition.current?.stop()}catch{}
-  try{if(recorder.current?.state==='recording')recorder.current.stop();else{stream.current?.getTracks().forEach(t=>t.stop());stream.current=null}}catch{}
+  clearFinalize();finalizeTimer.current=setTimeout(finishRecorder,900);
  };
  const start=async()=>{
   if(busyRef.current||recordingRef.current)return;
-  setNotice('در حال آماده‌سازی میکروفن…');setTranscript('');transcriptRef.current='';chunks.current=[];
-  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setNotice('ضبط صدا در این مرورگر پشتیبانی نمی‌شود. لطفاً از مرورگر دیگری استفاده کنید.');return}
+  if(audioUrl)URL.revokeObjectURL(audioUrl);
+  setAudioUrl('');setAudioBlob(null);setPreviewRows([]);setPreviewDone(false);setSpokenText('');
+  chunks.current=[];finalizingRef.current=false;durationRef.current=0;
+  setNotice('در حال آماده‌سازی میکروفن…');
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setNotice('ضبط صدا در این مرورگر پشتیبانی نمی‌شود.');return}
   try{
    stream.current=await navigator.mediaDevices.getUserMedia({audio:true});
    const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported?.(x));
    recorder.current=new MediaRecorder(stream.current,mime?{mimeType:mime}:undefined);
    recorder.current.ondataavailable=e=>{if(e.data?.size)chunks.current.push(e.data)};
-   recorder.current.onstop=()=>{const blob=new Blob(chunks.current,{type:recorder.current?.mimeType||'audio/webm'});const durationMs=Math.max(0,Date.now()-startedAt.current);stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;if(blob.size)submitRequest(blob,durationMs)};
-   recorder.current.start(250);startedAt.current=Date.now();recordingRef.current=true;setRecording(true);setNotice('در حال شنیدن… پس از تمام‌شدن صحبت، ارسال خودکار انجام می‌شود.');
+   recorder.current.onstop=()=>{
+    const blob=new Blob(chunks.current,{type:recorder.current?.mimeType||'audio/webm'});
+    durationRef.current=Math.max(0,Date.now()-startedAt.current);
+    stopTracks();setRecording(false);setAudioBlob(blob);finalizingRef.current=false;
+    if(blob.size){setAudioUrl(URL.createObjectURL(blob));setNotice('ضبط آماده بازبینی است. صدا را پخش کنید، متن را بررسی کنید و نتایج جست‌وجو را ببینید.');if(transcriptRef.current.trim().length<3)transcribeDraft(blob)}
+    else setNotice('صدایی ضبط نشد؛ دوباره تلاش کنید.');
+   };
+   recorder.current.start(250);startedAt.current=Date.now();recordingRef.current=true;setRecording(true);
+   setNotice('در حال شنیدن… پس از پایان صحبت، دکمه توقف را بزنید؛ درخواست خودکار ارسال نمی‌شود.');
    const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
    if(Speech){
     const rec=new Speech();rec.lang='fa-IR';rec.continuous=true;rec.interimResults=true;
     rec.onresult=e=>{
      let finalText='',interim='';
-     for(let i=0;i<e.results.length;i++){const value=e.results[i][0]?.transcript||'';if(e.results[i].isFinal)finalText+=value+' ';else interim+=value+' '}
-     if(finalText.trim()){transcriptRef.current=(transcriptRef.current+' '+finalText).trim();setTranscript(transcriptRef.current);clearSilence();silenceTimer.current=setTimeout(()=>stop(),1900)}
-     else if(interim.trim()){setTranscript((transcriptRef.current+' '+interim).trim());clearSilence();silenceTimer.current=setTimeout(()=>stop(),3500)}
+     for(let i=e.resultIndex||0;i<e.results.length;i++){const value=e.results[i][0]?.transcript||'';if(e.results[i].isFinal)finalText+=value+' ';else interim+=value+' '}
+     if(finalText.trim()){const next=(transcriptRef.current+' '+finalText).replace(/\s+/g,' ').trim();setSpokenText(next)}
+     else if(interim.trim())setTranscript((transcriptRef.current+' '+interim).replace(/\s+/g,' ').trim());
     };
-    rec.onerror=()=>{if(recordingRef.current)setNotice('صدای شما در حال ضبط است؛ اگر مکث کنید، درخواست خودکار ارسال می‌شود.')};
+    rec.onerror=()=>{if(recordingRef.current)setNotice('صدای شما همچنان ضبط می‌شود؛ پس از توقف، تبدیل سمت سرور نیز امتحان خواهد شد.')};
+    rec.onend=()=>{if(!recordingRef.current)finishRecorder()};
     recognition.current=rec;try{rec.start()}catch{}
    }
-  }catch{recordingRef.current=false;setRecording(false);stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;setNotice('دسترسی به میکروفن ممکن نشد. مجوز میکروفن مرورگر را بررسی کنید.')}
+  }catch{
+   recordingRef.current=false;setRecording(false);stopTracks();
+   setNotice('دسترسی به میکروفن ممکن نشد. مجوز میکروفن مرورگر را بررسی کنید.');
+  }
  };
- useEffect(()=>()=>{clearSilence();try{recognition.current?.stop();if(recorder.current?.state==='recording')recorder.current.stop();stream.current?.getTracks().forEach(t=>t.stop())}catch{}},[]);
+ useEffect(()=>()=>{clearFinalize();try{recognition.current?.stop();if(recorder.current?.state==='recording')recorder.current.stop();stopTracks();if(audioUrl)URL.revokeObjectURL(audioUrl)}catch{}},[audioUrl]);
  return <section className="voice-assistant-card voice-assistant-compact" dir="rtl" aria-label="دستیار صوتی قطعه‌یابی">
-  <div className="voice-assistant-copy"><span className="voice-assistant-kicker">STATOUR VOICE FINDER</span><b>قطعه را با صدایت پیدا کن</b><small>مشکل یا مشخصات خودرو را به زبان ساده بگو.</small></div>
-  <div className="voice-assistant-controls"><button type="button" className={'voice-record-button'+(recording?' is-recording':'')} onClick={recording?stop:start} disabled={busy} aria-label={recording?'پایان ضبط و ارسال درخواست':'شروع ضبط درخواست صوتی'}>{recording?<I.Square/>:<I.Mic/>}</button><span role="status">{busy?'در حال ثبت و جست‌وجو…':notice}</span></div>
-  {transcript&&<label className="voice-transcript-label">متن تشخیص‌داده‌شده<textarea rows="1" value={transcript} onChange={e=>{transcriptRef.current=e.target.value;setTranscript(e.target.value)}} /></label>}
+  <div className="voice-assistant-copy"><span className="voice-assistant-kicker">STATOUR VOICE FINDER</span><b>قطعه را با صدایت پیدا کن</b><small>درخواستت را بگو، متن و نتیجه جست‌وجو را ببین و بعد ارسال کن.</small></div>
+  <div className="voice-assistant-controls"><button type="button" className={'voice-record-button'+(recording?' is-recording':'')} onClick={recording?stop:start} disabled={busy||transcribing} aria-label={recording?'پایان ضبط':'شروع ضبط درخواست صوتی'}>{recording?<I.Square/>:<I.Mic/>}</button><span role="status">{recording?'در حال ضبط…':busy?'در حال ثبت درخواست…':transcribing?'در حال تبدیل صدا به متن…':notice}</span></div>
+  {audioUrl&&<div className="voice-original-audio voice-draft-audio"><b><I.AudioLines/> بازبینی صدای ضبط‌شده</b><audio controls preload="metadata" src={audioUrl}/><button type="button" onClick={start} disabled={busy||recording}>ضبط دوباره</button></div>}
+  <label className="voice-transcript-label">متن درخواست (قبل از ارسال قابل ویرایش است)<textarea rows="3" value={transcript} onChange={e=>setSpokenText(e.target.value)} placeholder="متن تشخیص‌داده‌شده اینجا نمایش داده می‌شود؛ در صورت نیاز اصلاح کنید…"/></label>
+  <div className="voice-assistant-footer"><button type="button" className="primary" onClick={previewSearch} disabled={recording||busy||transcribing||searching||transcript.trim().length<2}>{searching?'در حال جست‌وجو…':'نمایش نتایج جست‌وجو'}</button><button type="button" className="primary" onClick={submitRequest} disabled={recording||busy||transcribing||transcript.trim().length<3}>تأیید و ارسال درخواست</button></div>
+  {previewDone&&<div className="voice-preview-results"><b>پیش‌نمایش نتایج کاتالوگ ({previewRows.length})</b>{previewRows.length?<div className="voice-preview-list">{previewRows.map(item=><article key={item.id}><span><strong>{item.name}</strong><small>کد OEM: {item.oem||'ثبت نشده'} · برند: {item.brand||'ثبت نشده'}</small></span><small>{item.price>0?Number(item.price).toLocaleString('fa-IR')+' تومان':'قیمت اعلام نشده'} · موجودی: {Number(item.stock||0).toLocaleString('fa-IR')}</small></article>)}</div>:<p>موردی در کاتالوگ فعلی پیدا نشد. می‌توانید درخواست را برای بررسی کارشناسان ارسال کنید.</p>}</div>}
  </section>
 }
 
@@ -63,7 +115,7 @@ export function VoiceExpertInbox(){
  const status=async(row,value)=>{try{const r=await request('/voice-search/expert/requests/'+row.id,{method:'PATCH',body:JSON.stringify({status:value})});setRows(x=>x.map(v=>v.id===row.id?{...v,status:r.status}:v))}catch(e){setNotice(e.message)}};
  const play=async row=>{try{const r=await fetch(API+'/voice-search/expert/requests/'+row.id+'/audio',{headers:{Authorization:'Bearer '+token()}});if(!r.ok)throw new Error('فایل صوتی موجود نیست یا منقضی شده است.');setAudioUrl(URL.createObjectURL(await r.blob()))}catch(e){setNotice(e.message)}};
  useEffect(()=>()=>{if(audioUrl)URL.revokeObjectURL(audioUrl)},[audioUrl]);
- return <section className="table-card voice-admin-archive" dir="rtl"><div className="dash-card-head"><h3>صف بررسی درخواست‌های صوتی</h3><span>{rows.length.toLocaleString('fa-IR')} درخواست</span></div>{audioUrl&&<audio controls autoPlay src={audioUrl} />}{notice&&<p className="panel-note">{notice}</p>}<div className="voice-admin-list">{rows.map(row=><article key={row.id}><div><b>{row.transcript||'پیام صوتی بدون متن تشخیص‌داده‌شده'}</b><small>رهگیری: {row.tracking_code} · {row.created_at?new Date(row.created_at).toLocaleString('fa-IR'):''}</small><small>وضعیت: {row.status}</small></div><div className="voice-admin-actions">{row.audio_path&&<button type="button" onClick={()=>play(row)}>شنیدن پیام</button>}<select value={row.status} onChange={e=>status(row,e.target.value)}><option value="SEARCHING">در حال بررسی</option><option value="FOUND">قطعه پیدا شد</option><option value="REFERRED">ارجاع به تأمین</option><option value="REVIEW">نیازمند بررسی</option><option value="RESOLVED">بررسی تکمیل شد</option></select></div></article>)}</div></section>
+ return <section className="table-card voice-admin-archive" dir="rtl"><div className="dash-card-head"><h3>صف بررسی درخواست‌های صوتی</h3><span>{rows.length.toLocaleString('fa-IR')} درخواست</span></div>{audioUrl&&<audio controls autoPlay src={audioUrl} />}{notice&&<p className="panel-note">{notice}</p>}<div className="voice-admin-list">{rows.map(row=><article key={row.id}><div><b>{row.transcript||'پیام صوتی بدون متن تشخیص‌داده‌شده'}</b><small>رهگیری: {row.tracking_code} · {row.created_at?new Date(row.created_at).toLocaleString('fa-IR'):''}</small><small>وضعیت: {row.status} · {row.results?.length||0} نتیجه جست‌وجو</small>{row.results?.length>0&&<small>نتایج: {row.results.slice(0,5).map(x=>x.name).join('، ')}</small>}</div><div className="voice-admin-actions">{row.audio_path&&<button type="button" onClick={()=>play(row)}>شنیدن پیام</button>}<select value={row.status} onChange={e=>status(row,e.target.value)}><option value="SEARCHING">در حال بررسی</option><option value="FOUND">قطعه پیدا شد</option><option value="REFERRED">ارجاع به تأمین</option><option value="REVIEW">نیازمند بررسی</option><option value="RESOLVED">بررسی تکمیل شد</option></select></div></article>)}</div></section>
 }
 
 export function VoiceArchiveAdmin(){
@@ -75,7 +127,7 @@ export function VoiceArchiveAdmin(){
  const status=async(row,value)=>{try{await request('/voice-search/admin/requests/'+row.id,{method:'PATCH',body:JSON.stringify({status:value})});setRows(x=>x.map(v=>v.id===row.id?{...v,status:value}:v))}catch(e){setNotice(e.message)}};
  const play=async row=>{try{const r=await fetch(API+'/voice-search/admin/requests/'+row.id+'/audio',{headers:{Authorization:'Bearer '+token()}});if(!r.ok)throw new Error('فایل صوتی موجود نیست یا منقضی شده است.');if(audioUrl)URL.revokeObjectURL(audioUrl);setAudioUrl(URL.createObjectURL(await r.blob()))}catch(e){setNotice(e.message)}};
  useEffect(()=>()=>{if(audioUrl)URL.revokeObjectURL(audioUrl)},[audioUrl]);
- return <section className="table-card voice-admin-archive" dir="rtl"><div className="dash-card-head"><h3>دستیار صوتی و آرشیو درخواست‌ها</h3><span>{rows.length.toLocaleString('fa-IR')} درخواست</span></div><form className="voice-retention-form" onSubmit={save}><label>مدت نگهداری پیام‌های صوتی (روز)<input type="number" min="1" max="3650" value={days} onChange={e=>setDays(e.target.value)}/></label><label>آدرس API سازگار با OpenAI<input type="url" value={aiBase} onChange={e=>setAiBase(e.target.value)} placeholder="https://api.openai.com/v1"/></label><label>نام مدل هوش مصنوعی متنی / تحلیل درخواست<input value={aiModel} onChange={e=>setAiModel(e.target.value)} placeholder="نام مدل ارائه‌دهنده"/></label><label>نام مدل بینایی / تحلیل تصویر<input value={visionModel} onChange={e=>setVisionModel(e.target.value)} placeholder="مدل سازگار با ورودی تصویر؛ خالی = استفاده از مدل اصلی"/></label><label>کلید API (برای جایگزینی وارد کنید)<input type="password" autoComplete="new-password" value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder={aiEnabled?'کلید ذخیره شده است؛ خالی بگذارید تا حفظ شود':'بدون کلید، موتور مستقل سایت فعال است'}/></label><small>{aiEnabled?'موتور API فعال است؛ در صورت قطع آن، موتور داخلی جایگزین می‌شود.':'موتور داخلی مستقل فعال است؛ با وارد کردن کلید و مدل متنی، تحلیل صوت و متن فعال می‌شود. برای تحلیل عکس، مدل بینایی سازگار را نیز مشخص کنید.'}</small><button className="primary" type="submit">ذخیره تنظیمات</button></form>{audioUrl&&<audio controls autoPlay src={audioUrl} />}{notice&&<p className="panel-note">{notice}</p>}<div className="voice-admin-list">{rows.map(row=><article key={row.id}><div><b>{row.transcript||'درخواست صوتی بدون متن تشخیص‌داده‌شده'}</b><small>کد: {row.tracking_code} · {row.created_at?new Date(row.created_at).toLocaleString('fa-IR'):''}</small><small>وضعیت: {row.status} · فایل صوتی: {row.audio_path?'بایگانی شده':'ندارد/منقضی شده'}</small></div><div className="voice-admin-actions">{row.audio_path&&<button type="button" onClick={()=>play(row)}>پخش صدا</button>}<select value={row.status} onChange={e=>status(row,e.target.value)}><option value="SEARCHING">در حال جست‌وجو</option><option value="FOUND">پیدا شد</option><option value="REFERRED">ارجاع به کارشناس</option><option value="REVIEW">نیازمند بررسی</option><option value="RESOLVED">بررسی تکمیل شد</option></select></div></article>)}</div></section>
+ return <section className="table-card voice-admin-archive" dir="rtl"><div className="dash-card-head"><h3>دستیار صوتی و آرشیو درخواست‌ها</h3><span>{rows.length.toLocaleString('fa-IR')} درخواست</span></div><form className="voice-retention-form" onSubmit={save}><label>مدت نگهداری پیام‌های صوتی (روز)<input type="number" min="1" max="3650" value={days} onChange={e=>setDays(e.target.value)}/></label><label>آدرس API سازگار با OpenAI<input type="url" value={aiBase} onChange={e=>setAiBase(e.target.value)} placeholder="https://api.openai.com/v1"/></label><label>نام مدل هوش مصنوعی متنی / تحلیل درخواست<input value={aiModel} onChange={e=>setAiModel(e.target.value)} placeholder="نام مدل ارائه‌دهنده"/></label><label>نام مدل بینایی / تحلیل تصویر<input value={visionModel} onChange={e=>setVisionModel(e.target.value)} placeholder="مدل سازگار با ورودی تصویر؛ خالی = استفاده از مدل اصلی"/></label><label>کلید API (برای جایگزینی وارد کنید)<input type="password" autoComplete="new-password" value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder={aiEnabled?'کلید ذخیره شده است؛ خالی بگذارید تا حفظ شود':'بدون کلید، موتور مستقل سایت فعال است'}/></label><small>{aiEnabled?'موتور API فعال است؛ در صورت قطع آن، موتور داخلی جایگزین می‌شود.':'موتور داخلی مستقل فعال است؛ با وارد کردن کلید و مدل متنی، تحلیل صوت و متن فعال می‌شود. برای تحلیل عکس، مدل بینایی سازگار را نیز مشخص کنید.'}</small><button className="primary" type="submit">ذخیره تنظیمات</button></form>{audioUrl&&<audio controls autoPlay src={audioUrl} />}{notice&&<p className="panel-note">{notice}</p>}<div className="voice-admin-list">{rows.map(row=><article key={row.id}><div><b>{row.transcript||'درخواست صوتی بدون متن تشخیص‌داده‌شده'}</b><small>کد: {row.tracking_code} · {row.created_at?new Date(row.created_at).toLocaleString('fa-IR'):''}</small><small>وضعیت: {row.status} · فایل صوتی: {row.audio_path?'بایگانی شده':'ندارد/منقضی شده'} · {row.results?.length||0} نتیجه جست‌وجو</small>{row.results?.length>0&&<small>نتایج: {row.results.slice(0,5).map(x=>x.name).join('، ')}</small>}</div><div className="voice-admin-actions">{row.audio_path&&<button type="button" onClick={()=>play(row)}>پخش صدا</button>}<select value={row.status} onChange={e=>status(row,e.target.value)}><option value="SEARCHING">در حال جست‌وجو</option><option value="FOUND">پیدا شد</option><option value="REFERRED">ارجاع به کارشناس</option><option value="REVIEW">نیازمند بررسی</option><option value="RESOLVED">بررسی تکمیل شد</option></select></div></article>)}</div></section>
 }
 
 export function VoiceSearchResultPage({trackingCode}){
