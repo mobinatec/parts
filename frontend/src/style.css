@@ -3583,7 +3583,7 @@ select.global-searchable-native{cursor:pointer}
 .home-marketplace-cta>svg:last-child{margin-right:auto;flex:none}
 .home-marketplace-cta span{display:grid;gap:4px}
 .home-marketplace-cta b{font-size:15px;line-height:1.6}
-.home-marketplace-cta small{font-size:11px;opacity:.86;line-height:1.6}
+.home-marketplace-cta small{font-size:13px;opacity:.86;line-height:1.6}
 .marketplace-apply-hero{background:linear-gradient(125deg,#102b4b,#176a83);color:#fff;border-radius:24px;padding:34px}
 .marketplace-apply-hero p{color:rgba(255,255,255,.84)}
 .marketplace-apply-form{max-width:980px;margin:24px auto}
@@ -3595,7 +3595,7 @@ select.global-searchable-native{cursor:pointer}
 .marketplace-flow li::marker{color:#168b91;font-weight:800}
 .marketplace-admin .store-admin-kpis,.marketplace-seller .store-admin-kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 @media(max-width:850px){.marketplace-plan-row{grid-template-columns:repeat(2,minmax(0,1fr))}.marketplace-plan-row .table-action{grid-column:1/-1}.marketplace-apply-hero{padding:24px}}
-@media(max-width:560px){.home-marketplace-cta{padding:14px;border-radius:14px}.home-marketplace-cta b{font-size:13px}.home-marketplace-cta small{font-size:10px}.marketplace-plan-row{grid-template-columns:1fr}.marketplace-apply-hero{padding:18px}}
+@media(max-width:560px){.home-marketplace-cta{padding:14px;border-radius:14px}.home-marketplace-cta b{font-size:13px}.home-marketplace-cta small{font-size:12px}.marketplace-plan-row{grid-template-columns:1fr}.marketplace-apply-hero{padding:18px}}
 
 
 .marketplace-browse-tools{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:22px 0}
@@ -4946,7 +4946,7 @@ select.global-searchable-native{cursor:pointer}
 /* Compact voice-first assistant: hide the manual submit form and show transcript only when recognized. */
 .voice-assistant-compact{padding:13px 15px;margin:9px 0 3px;border-radius:17px}
 .voice-assistant-compact .voice-assistant-copy>b{font-size:16px}
-.voice-assistant-compact .voice-assistant-copy>small{font-size:10px}
+.voice-assistant-compact .voice-assistant-copy>small{font-size:12px}
 .voice-assistant-compact .voice-assistant-controls{gap:10px;margin:8px 0 0;align-items:center}
 .voice-assistant-compact .voice-record-button{width:48px;height:48px;flex-basis:48px}
 .voice-assistant-compact .voice-assistant-controls>span{font-size:10px;line-height:1.7}
