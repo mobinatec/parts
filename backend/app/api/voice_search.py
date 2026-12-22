@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.deps import require_roles
 from ..core.rate_limit import check_limit
 from ..db import get_db
-from ..models import VoicePartRequest, Part, MarketplaceOffer, MarketplaceStore, MarketplaceProduct, PluginConfiguration, MarketPrice
+from ..models import VoicePartRequest, Part, Vehicle, MarketplaceOffer, MarketplaceStore, MarketplaceProduct, PluginConfiguration, MarketPrice
 from ..integrations import encrypt_config, decrypt_config
 from ..core.security import decode_access
 
@@ -72,12 +72,56 @@ def _get_local_whisper_model():
     return _LOCAL_WHISPER_MODEL
 
 
-def _transcribe_local_sync(audio_path):
+async def _build_voice_vocabulary(db):
+    """Build a compact Persian/Latin ASR hint from live catalog and vehicle records."""
+    terms = [
+        "قطعات خودرو", "روغن ترمز", "روغن موتور", "روغن گیربکس", "روغن هیدرولیک",
+        "فیلتر روغن", "فیلتر هوا", "فیلتر کابین", "فیلتر بنزین", "لنت ترمز",
+        "دیسک ترمز", "کاسه چرخ", "دیسک و صفحه", "کیت کلاچ", "بلبرینگ",
+        "کمک فنر", "فنر لول", "سیبک", "طبق", "جعبه فرمان", "پمپ هیدرولیک",
+        "واترپمپ", "ترموستات", "رادیاتور", "فن خنک کننده", "شمع موتور",
+        "کوئل", "وایر شمع", "دینام", "استارت", "تسمه تایم", "تسمه دینام",
+        "سنسور اکسیژن", "سنسور دور موتور", "چراغ جلو", "چراغ عقب",
+        "سپر", "گلگیر", "آینه بغل", "پمپ بنزین", "انژکتور", "اویل پمپ",
+        "واشر سرسیلندر", "پیستون", "میل لنگ", "میل سوپاپ", "اگزوز",
+        "ECU", "ABS", "OEM", "روغن ترمز ال نود", "تندر ۹۰", "ال ۹۰", "L90",
+        "پژو ۲۰۶", "پژو ۲۰۷", "پژو ۴۰۵", "پارس", "سمند", "دنا", "تیبا",
+        "ساینا", "کوییک", "پراید", "شاهین", "مگان", "ساندرو", "رانا",
+        "کوییک", "کاپرا", "مزدا", "تویوتا", "هیوندای", "کیا", "نیسان"
+    ]
+    try:
+        rows = (await db.execute(select(Part.name, Part.category, Part.brand, Part.oem).where(Part.active == True).limit(350))).all()
+        for row in rows:
+            terms.extend(str(value).strip() for value in row if value and str(value).strip())
+        products = (await db.execute(select(MarketplaceProduct.title, MarketplaceProduct.category, MarketplaceProduct.brand, MarketplaceProduct.oem).where(MarketplaceProduct.status == "ACTIVE").limit(200))).all()
+        for row in products:
+            terms.extend(str(value).strip() for value in row if value and str(value).strip())
+        vehicles = (await db.execute(select(Vehicle.brand, Vehicle.model, Vehicle.brand_latin, Vehicle.model_latin, Vehicle.aliases).where(Vehicle.is_active == True).limit(250))).all()
+        for row in vehicles:
+            terms.extend(str(value).strip() for value in row if value and str(value).strip())
+    except Exception:
+        logging.getLogger(__name__).exception("Could not build dynamic automotive vocabulary")
+    cleaned = []
+    seen = set()
+    for term in terms:
+        term = re.sub(r"\\s+", " ", str(term)).strip()
+        key = _normalize_fa(term)
+        if len(key) < 2 or key in seen:
+            continue
+        seen.add(key)
+        cleaned.append(term[:100])
+        if len(cleaned) >= 180:
+            break
+    return "واژگان تخصصی قطعات و خودرو: " + "، ".join(cleaned)
+
+
+def _transcribe_local_sync(audio_path, prompt=""):
     model = _get_local_whisper_model()
     segments, _info = model.transcribe(
         audio_path,
         language="fa",
         task="transcribe",
+        initial_prompt=prompt or None,
         beam_size=5,
         vad_filter=True,
         condition_on_previous_text=False,
@@ -92,6 +136,7 @@ async def _transcribe_audio(audio_path, audio_mime, db):
     key = str(plugin_config.get("api_key") or os.getenv("VOICE_AI_API_KEY", "")).strip()
     if not audio_path or not Path(audio_path).is_file():
         return ""
+    prompt = await _build_voice_vocabulary(db)
     if key:
         import httpx
         base = str(plugin_config.get("base_url") or os.getenv("VOICE_AI_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
@@ -101,7 +146,7 @@ async def _transcribe_audio(audio_path, audio_mime, db):
                 async with httpx.AsyncClient(timeout=45) as client:
                     response = await client.post(base + "/audio/transcriptions",
                         headers={"Authorization": "Bearer " + key},
-                        data={"model": model, "language": "fa", "prompt": "درخواست جست‌وجوی قطعات خودرو مانند روغن موتور، فیلتر روغن و لنت ترمز."},
+                        data={"model": model, "language": "fa", "prompt": prompt[:900]},
                         files={"file": (Path(audio_path).name, audio_file, audio_mime or "application/octet-stream")})
             response.raise_for_status()
             hosted_text = re.sub(r"\s+", " ", str(response.json().get("text") or "")).strip()[:4000]
@@ -112,7 +157,7 @@ async def _transcribe_audio(audio_path, audio_mime, db):
             pass
     try:
         import asyncio
-        text = await asyncio.to_thread(_transcribe_local_sync, str(audio_path))
+        text = await asyncio.to_thread(_transcribe_local_sync, str(audio_path), prompt)
         return re.sub(r"\\s+", " ", str(text or "")).strip()[:4000]
     except Exception as exc:
         logging.getLogger(__name__).exception("Local Whisper transcription failed")
@@ -182,10 +227,112 @@ async def transcribe_voice_draft(audio: UploadFile = File(...), db: AsyncSession
         draft_path.unlink(missing_ok=True)
 
 
+async def _execute_voice_search(row, text, db):
+    vehicle = row.vehicle or ""
+    try:
+    interpretation = await _interpret_request(text, db)
+    terms = interpretation["search_terms"]
+    predicates = []
+    for term in terms:
+        term = _normalize_fa(term)
+        if len(term) < 2: continue
+        pattern = f"%{term}%"
+        predicates.extend([Part.name.ilike(pattern), Part.oem.ilike(pattern), Part.brand.ilike(pattern), Part.category.ilike(pattern), Part.description.ilike(pattern), Part.technical_specs.ilike(pattern)])
+    for vehicle_term in interpretation.get("vehicle_terms", []):
+        predicates.append(Part.description.ilike(f"%{vehicle_term}%"))
+    if vehicle.strip():
+        predicates.append(Part.description.ilike(f"%{vehicle.strip()[:80]}%"))
+    found = []
+    if predicates:
+        parts = (await db.scalars(select(Part).where(Part.active == True, or_(*predicates)).order_by(Part.stock.desc(), Part.id.desc()).limit(30))).all()
+        part_ids = [p.id for p in parts]
+        offers = []
+        stores = {}
+        if part_ids:
+            rows = (await db.execute(select(MarketplaceOffer, MarketplaceStore).join(MarketplaceStore, MarketplaceStore.id == MarketplaceOffer.store_id).where(
+                MarketplaceOffer.part_id.in_(part_ids), MarketplaceOffer.is_active == True, MarketplaceOffer.stock > 0,
+                MarketplaceStore.status == "APPROVED").limit(80))).all()
+            offers = rows
+        offer_map = {}
+        for offer, store in offers:
+            offer_map.setdefault(offer.part_id, []).append({"store_name":store.name,"city":store.city,
+                "price":float(offer.price) if offer.price and float(offer.price)>0 else None,"stock":offer.stock,"warranty":offer.warranty,"delivery_days":offer.delivery_days,
+                "offer_id":offer.id,"store_slug":store.slug,"source":"marketplace"})
+        supplier_rows = (await db.scalars(select(MarketPrice).where(MarketPrice.part_id.in_(part_ids)).order_by(MarketPrice.checked_at.desc().nullslast()).limit(100))).all() if part_ids else []
+        supplier_map = {}
+        for source in supplier_rows:
+            supplier_map.setdefault(source.part_id, []).append({"store_name":source.store_name,"url":source.url,
+                "price":float(source.competitor_price) if source.competitor_price is not None else None,
+                "currency":source.currency,"availability":source.availability,"verified":source.verified,
+                "checked_at":source.checked_at.isoformat() if source.checked_at else None,"status":source.status})
+        def relevance(part):
+            name, oem, brand, category = map(_normalize_fa, (part.name, part.oem, part.brand, part.category))
+            description = _normalize_fa(part.description) + " " + _normalize_fa(part.technical_specs)
+            score = 0
+            for term in terms:
+                term = _normalize_fa(term)
+                if not term: continue
+                if term == oem: score += 15
+                elif term in oem and oem: score += 10
+                if term in name: score += 7
+                if term in brand: score += 3
+                if term in category: score += 2
+                if term in description: score += 1
+            return score
+        parts = sorted((p for p in parts if relevance(p) > 0), key=lambda p: (relevance(p), int(p.stock or 0)), reverse=True)
+        for p in parts:
+            found.append({"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"category":p.category,
+                "price":float(p.price) if p.price and float(p.price)>0 else None,"stock":p.stock,
+                "source":"statour_catalog","match_score":relevance(p),"offers":offer_map.get(p.id,[]),"supplier_sources":supplier_map.get(p.id,[])})
+    # Search approved marketplace listings directly, including products not linked to Part.
+    product_predicates = []
+    for term in terms:
+        term = _normalize_fa(term)
+        if len(term) >= 2:
+            pattern = f"%{term}%"
+            product_predicates.extend([MarketplaceProduct.title.ilike(pattern), MarketplaceProduct.category.ilike(pattern),
+                MarketplaceProduct.brand.ilike(pattern), MarketplaceProduct.oem.ilike(pattern),
+                MarketplaceProduct.description.ilike(pattern)])
+    if product_predicates:
+        product_rows = (await db.execute(
+            select(MarketplaceProduct, MarketplaceStore)
+            .join(MarketplaceStore, MarketplaceStore.id == MarketplaceProduct.store_id)
+            .where(MarketplaceProduct.status == "ACTIVE", MarketplaceProduct.stock > 0,
+                   MarketplaceStore.status == "APPROVED", or_(*product_predicates))
+            .order_by(MarketplaceProduct.updated_at.desc()).limit(40)
+        )).all()
+        existing = {str(x.get("name", "")).casefold() for x in found}
+        for product, store in product_rows:
+            if product.title.casefold() in existing:
+                continue
+            found.append({"part_id": -product.id, "name": product.title, "oem": product.oem,
+                "brand": product.brand, "category": product.category,
+                "price": float(product.price) if product.price and float(product.price) > 0 else None,
+                "stock": product.stock, "source": "marketplace_product", "match_score": 1,
+                "offers": [{"offer_id": product.id, "store_name": store.name, "city": store.city,
+                    "price": float(product.price) if product.price and float(product.price) > 0 else None,
+                    "stock": product.stock, "warranty": product.warranty, "store_slug": store.slug,
+                    "source": "marketplace_product"}], "supplier_sources": []})
+            existing.add(product.title.casefold())
+    row.result_json = json.dumps(found, ensure_ascii=False)
+    row.status = "FOUND" if found else "REFERRED"
+    await db.commit()
+    except Exception as exc:
+        await db.rollback()
+        row = await db.get(VoicePartRequest, row.id)
+        if row:
+            row.status = "REVIEW"
+            row.result_json = "[]"
+            row.transcription_error = f"جست‌وجوی قطعات با خطا روبه‌رو شد ({type(exc).__name__})."
+            await db.commit()
+    return row
+
+
 @router.post("/requests")
 async def create_voice_request(request: Request, transcript: str = Form(""), vehicle: str = Form(""), audio_duration_ms: int = Form(0),
                                audio: UploadFile | None = File(None), db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
-    text = re.sub(r"\s+", " ", (transcript or "").strip())[:4000]
+    """Create a pending voice request. Catalog search waits for explicit customer confirmation."""
+    text = re.sub(r"\\s+", " ", (transcript or "").strip())[:4000]
     if len(text) < 3 and audio is None:
         raise HTTPException(422, "متن درخواست یا پیام صوتی را ارسال کنید.")
     guest_id = request.cookies.get("statour_guest_id") or str(uuid.uuid4())
@@ -211,130 +358,59 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
         target.write_bytes(payload)
         audio_path, audio_mime = str(target), mime
     row = VoicePartRequest(tracking_code=tracking, guest_id=guest_id, user_id=user_id, transcript=text,
-        vehicle=vehicle.strip()[:200], status="SEARCHING", audio_path=audio_path, audio_mime=audio_mime,
+        vehicle=vehicle.strip()[:200], status="REVIEW", result_json="[]", audio_path=audio_path, audio_mime=audio_mime,
         audio_duration_ms=duration, audio_expires_at=datetime.utcnow()+timedelta(days=retention_days) if audio_path else None)
     db.add(row)
     await db.commit()
     await db.refresh(row)
-    # The request is durably stored before transcription or catalog search begins.
-    transcription_error = None
-    try:
-        if len(text) < 3 and audio_path:
-            try:
-                text = await _transcribe_audio(audio_path, audio_mime, db)
-            except Exception as exc:
-                logging.getLogger(__name__).exception("Voice request transcription failed")
-                transcription_error = f"موتور تبدیل صوت با خطا روبه‌رو شد ({type(exc).__name__})."
-            if text:
-                row.transcript = text
-                await db.commit()
-        if len(text) < 3:
-            row.status = "REVIEW"
-            row.result_json = "[]"
-            row.transcription_error = transcription_error or "گفتار قابل تشخیصی در فایل صوتی پیدا نشد."
-            await db.commit()
-            payload = _out(row)
-            response = JSONResponse(payload)
-            response.set_cookie("statour_guest_id", guest_id, max_age=31536000, httponly=True, secure=not os.getenv("DEBUG","true").lower()=="true", samesite="lax")
-            return response
-        interpretation = await _interpret_request(text, db)
-        terms = interpretation["search_terms"]
-        predicates = []
-        for term in terms:
-            term = _normalize_fa(term)
-            if len(term) < 2: continue
-            pattern = f"%{term}%"
-            predicates.extend([Part.name.ilike(pattern), Part.oem.ilike(pattern), Part.brand.ilike(pattern), Part.category.ilike(pattern), Part.description.ilike(pattern), Part.technical_specs.ilike(pattern)])
-        for vehicle_term in interpretation.get("vehicle_terms", []):
-            predicates.append(Part.description.ilike(f"%{vehicle_term}%"))
-        if vehicle.strip():
-            predicates.append(Part.description.ilike(f"%{vehicle.strip()[:80]}%"))
-        found = []
-        if predicates:
-            parts = (await db.scalars(select(Part).where(Part.active == True, or_(*predicates)).order_by(Part.stock.desc(), Part.id.desc()).limit(30))).all()
-            part_ids = [p.id for p in parts]
-            offers = []
-            stores = {}
-            if part_ids:
-                rows = (await db.execute(select(MarketplaceOffer, MarketplaceStore).join(MarketplaceStore, MarketplaceStore.id == MarketplaceOffer.store_id).where(
-                    MarketplaceOffer.part_id.in_(part_ids), MarketplaceOffer.is_active == True, MarketplaceOffer.stock > 0,
-                    MarketplaceStore.status == "APPROVED").limit(80))).all()
-                offers = rows
-            offer_map = {}
-            for offer, store in offers:
-                offer_map.setdefault(offer.part_id, []).append({"store_name":store.name,"city":store.city,
-                    "price":float(offer.price) if offer.price and float(offer.price)>0 else None,"stock":offer.stock,"warranty":offer.warranty,"delivery_days":offer.delivery_days,
-                    "offer_id":offer.id,"store_slug":store.slug,"source":"marketplace"})
-            supplier_rows = (await db.scalars(select(MarketPrice).where(MarketPrice.part_id.in_(part_ids)).order_by(MarketPrice.checked_at.desc().nullslast()).limit(100))).all() if part_ids else []
-            supplier_map = {}
-            for source in supplier_rows:
-                supplier_map.setdefault(source.part_id, []).append({"store_name":source.store_name,"url":source.url,
-                    "price":float(source.competitor_price) if source.competitor_price is not None else None,
-                    "currency":source.currency,"availability":source.availability,"verified":source.verified,
-                    "checked_at":source.checked_at.isoformat() if source.checked_at else None,"status":source.status})
-            def relevance(part):
-                name, oem, brand, category = map(_normalize_fa, (part.name, part.oem, part.brand, part.category))
-                description = _normalize_fa(part.description) + " " + _normalize_fa(part.technical_specs)
-                score = 0
-                for term in terms:
-                    term = _normalize_fa(term)
-                    if not term: continue
-                    if term == oem: score += 15
-                    elif term in oem and oem: score += 10
-                    if term in name: score += 7
-                    if term in brand: score += 3
-                    if term in category: score += 2
-                    if term in description: score += 1
-                return score
-            parts = sorted((p for p in parts if relevance(p) > 0), key=lambda p: (relevance(p), int(p.stock or 0)), reverse=True)
-            for p in parts:
-                found.append({"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"category":p.category,
-                    "price":float(p.price) if p.price and float(p.price)>0 else None,"stock":p.stock,
-                    "source":"statour_catalog","match_score":relevance(p),"offers":offer_map.get(p.id,[]),"supplier_sources":supplier_map.get(p.id,[])})
-        # Search approved marketplace listings directly, including products not linked to Part.
-        product_predicates = []
-        for term in terms:
-            term = _normalize_fa(term)
-            if len(term) >= 2:
-                pattern = f"%{term}%"
-                product_predicates.extend([MarketplaceProduct.title.ilike(pattern), MarketplaceProduct.category.ilike(pattern),
-                    MarketplaceProduct.brand.ilike(pattern), MarketplaceProduct.oem.ilike(pattern),
-                    MarketplaceProduct.description.ilike(pattern)])
-        if product_predicates:
-            product_rows = (await db.execute(
-                select(MarketplaceProduct, MarketplaceStore)
-                .join(MarketplaceStore, MarketplaceStore.id == MarketplaceProduct.store_id)
-                .where(MarketplaceProduct.status == "ACTIVE", MarketplaceProduct.stock > 0,
-                       MarketplaceStore.status == "APPROVED", or_(*product_predicates))
-                .order_by(MarketplaceProduct.updated_at.desc()).limit(40)
-            )).all()
-            existing = {str(x.get("name", "")).casefold() for x in found}
-            for product, store in product_rows:
-                if product.title.casefold() in existing:
-                    continue
-                found.append({"part_id": -product.id, "name": product.title, "oem": product.oem,
-                    "brand": product.brand, "category": product.category,
-                    "price": float(product.price) if product.price and float(product.price) > 0 else None,
-                    "stock": product.stock, "source": "marketplace_product", "match_score": 1,
-                    "offers": [{"offer_id": product.id, "store_name": store.name, "city": store.city,
-                        "price": float(product.price) if product.price and float(product.price) > 0 else None,
-                        "stock": product.stock, "warranty": product.warranty, "store_slug": store.slug,
-                        "source": "marketplace_product"}], "supplier_sources": []})
-                existing.add(product.title.casefold())
-        row.result_json = json.dumps(found, ensure_ascii=False)
-        row.status = "FOUND" if found else "REFERRED"
-        await db.commit()
-    except Exception:
-        await db.rollback()
-        row = await db.get(VoicePartRequest, row.id)
-        if row:
-            row.status = "REVIEW"
-            row.result_json = "[]"
-            await db.commit()
-    response = _out(row)
-    result = JSONResponse(response)
-    result.set_cookie("statour_guest_id", guest_id, max_age=31536000, httponly=True, secure=not os.getenv("DEBUG","true").lower()=="true", samesite="lax")
-    return result
+    if len(text) < 3 and audio_path:
+        try:
+            text = await _transcribe_audio(audio_path, audio_mime, db)
+            row.transcript = text
+            row.transcription_error = None if text else "گفتار قابل تشخیصی در فایل صوتی پیدا نشد."
+        except Exception as exc:
+            logging.getLogger(__name__).exception("Voice request transcription failed")
+            row.transcription_error = f"موتور تبدیل صوت با خطا روبه‌رو شد ({type(exc).__name__})."
+    elif len(text) >= 3:
+        row.transcription_error = None
+    await db.commit()
+    response = JSONResponse(_out(row))
+    response.set_cookie("statour_guest_id", guest_id, max_age=31536000, httponly=True, secure=not os.getenv("DEBUG","true").lower()=="true", samesite="lax")
+    return response
+
+
+@router.patch("/requests/{tracking_code}")
+async def edit_voice_request(tracking_code: str, request: Request, data: dict, db: AsyncSession = Depends(get_db)):
+    row = await db.scalar(select(VoicePartRequest).where(VoicePartRequest.tracking_code == tracking_code))
+    if not row or request.cookies.get("statour_guest_id") != row.guest_id:
+        raise HTTPException(404, "درخواست پیدا نشد.")
+    if row.status != "REVIEW":
+        raise HTTPException(409, "ویرایش فقط پیش از تأیید جست‌وجو امکان‌پذیر است.")
+    text = re.sub(r"\\s+", " ", str(data.get("transcript") or "").strip())[:4000]
+    if len(text) < 3:
+        raise HTTPException(422, "متن درخواست باید حداقل ۳ نویسه باشد.")
+    row.transcript = text
+    row.transcription_error = None
+    await db.commit()
+    return _out(row)
+
+
+@router.post("/requests/{tracking_code}/confirm")
+async def confirm_voice_request(tracking_code: str, request: Request, data: dict, db: AsyncSession = Depends(get_db)):
+    row = await db.scalar(select(VoicePartRequest).where(VoicePartRequest.tracking_code == tracking_code))
+    if not row or request.cookies.get("statour_guest_id") != row.guest_id:
+        raise HTTPException(404, "درخواست پیدا نشد.")
+    if row.status != "REVIEW":
+        raise HTTPException(409, "این درخواست قبلاً تأیید یا پردازش شده است.")
+    text = re.sub(r"\\s+", " ", str(data.get("transcript") or row.transcript or "").strip())[:4000]
+    if len(text) < 3:
+        raise HTTPException(422, "ابتدا متن درخواست را اصلاح کنید.")
+    row.transcript = text
+    row.transcription_error = None
+    row.status = "SEARCHING"
+    await db.commit()
+    row = await _execute_voice_search(row, text, db)
+    return _out(row)
 
 @router.get("/requests/{tracking_code}")
 async def get_voice_request(tracking_code: str, request: Request, db: AsyncSession = Depends(get_db)):
