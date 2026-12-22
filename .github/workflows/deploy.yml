@@ -405,10 +405,10 @@ jobs:
               exit 1
             fi
 
-            # Download the Whisper model into its persistent volume before accepting voice requests.
-echo "Preloading the local Whisper model into the persistent cache..."
-$COMPOSE exec -T backend python -c 'import os; from faster_whisper import WhisperModel; model=os.getenv("VOICE_LOCAL_MODEL", "small"); WhisperModel(model, device="cpu", compute_type=os.getenv("VOICE_LOCAL_COMPUTE_TYPE", "int8"), download_root=os.getenv("HF_HOME", "/app/model_cache"), cpu_threads=max(1, min(8, os.cpu_count() or 2))); print("Whisper model cache is ready:", model)'
+                        # Download the Whisper model into its persistent volume before accepting voice requests.
+            echo "Preloading the local Whisper model into the persistent cache..."
+            $COMPOSE exec -T backend python -c 'import os; from faster_whisper import WhisperModel; model=os.getenv("VOICE_LOCAL_MODEL", "small"); WhisperModel(model, device="cpu", compute_type=os.getenv("VOICE_LOCAL_COMPUTE_TYPE", "int8"), download_root=os.getenv("HF_HOME", "/app/model_cache"), cpu_threads=max(1, min(8, os.cpu_count() or 2))); print("Whisper model cache is ready:", model)'
 
-# Deploy the frontend only after the new API is healthy.
+            # Deploy the frontend only after the new API is healthy.
             $COMPOSE build frontend
             $COMPOSE up -d --no-deps frontend
