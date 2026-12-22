@@ -38,9 +38,8 @@ def upgrade():
             sa.Column("created_at", sa.DateTime(), server_default=sa.func.now(), nullable=False),
             sa.Column("updated_at", sa.DateTime(), server_default=sa.func.now(), nullable=False),
             sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
-            sa.UniqueConstraint("tracking_code"),
         )
-        op.create_index("ix_voice_part_requests_tracking_code", "voice_part_requests", ["tracking_code"])
+        op.create_index("ix_voice_part_requests_tracking_code", "voice_part_requests", ["tracking_code"], unique=True)
         op.create_index("ix_voice_part_requests_guest_id", "voice_part_requests", ["guest_id"])
         op.create_index("ix_voice_part_requests_user_id", "voice_part_requests", ["user_id"])
         op.create_index("ix_voice_part_requests_status", "voice_part_requests", ["status"])
