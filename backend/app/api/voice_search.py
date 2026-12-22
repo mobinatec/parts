@@ -378,6 +378,7 @@ async def delete_voice_request(request_id: int, user=Depends(require_roles(*ADMI
     row = await db.get(VoicePartRequest, request_id)
     if not row:
         raise HTTPException(404, "درخواست پیدا نشد.")
+    audio_deleted = bool(row.audio_path)
     # Only delete files inside the configured private voice directory.
     if row.audio_path:
         audio_path = Path(row.audio_path)
@@ -393,7 +394,7 @@ async def delete_voice_request(request_id: int, user=Depends(require_roles(*ADMI
             raise HTTPException(500, "حذف فایل صوتی انجام نشد؛ رکورد برای جلوگیری از حذف ناقص نگه داشته شد.")
     await db.delete(row)
     await db.commit()
-    return {"deleted": True, "id": request_id, "audio_deleted": bool(row.audio_path)}
+    return {"deleted": True, "id": request_id, "audio_deleted": audio_deleted}
 
 
 
