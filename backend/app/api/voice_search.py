@@ -116,28 +116,61 @@ async def _build_voice_vocabulary(db):
 
 
 def _transcribe_local_sync(audio_path, prompt=""):
+    """Transcribe Persian speech without letting a large catalog prompt steer recognition.
+
+    Keep VAD off for the primary pass so short phrases are not clipped at their
+    boundaries. Retry with VAD only when the first pass returns no speech.
+    """
     model = _get_local_whisper_model()
-    segments, _info = model.transcribe(
-        audio_path,
-        language="fa",
-        task="transcribe",
-        initial_prompt=prompt or None,
-        beam_size=5,
-        vad_filter=True,
-        condition_on_previous_text=False,
+
+    def run_pass(use_vad):
+        segments, info = model.transcribe(
+            audio_path,
+            language="fa",
+            task="transcribe",
+            # Catalog-derived prompts can bias recognition and cause hallucinations.
+            initial_prompt=None,
+            beam_size=5,
+            best_of=5,
+            temperature=0.0,
+            vad_filter=use_vad,
+            condition_on_previous_text=False,
+            compression_ratio_threshold=2.4,
+            log_prob_threshold=-1.0,
+            no_speech_threshold=0.6,
+        )
+        materialized = list(segments)
+        text = re.sub(
+            r"\\s+",
+            " ",
+            " ".join(segment.text.strip() for segment in materialized),
+        ).strip()[:4000]
+        return text, info, len(materialized)
+
+    text, info, segment_count = run_pass(use_vad=False)
+    if not text:
+        text, info, segment_count = run_pass(use_vad=True)
+
+    logging.getLogger(__name__).info(
+        "Local Whisper completed: language=%s probability=%.3f duration=%.2fs segments=%d text_chars=%d",
+        getattr(info, "language", "unknown"),
+        float(getattr(info, "language_probability", 0.0) or 0.0),
+        float(getattr(info, "duration", 0.0) or 0.0),
+        segment_count,
+        len(text),
     )
-    return re.sub(r"\s+", " ", " ".join(segment.text.strip() for segment in segments)).strip()[:4000]
+    return text
 
 
 async def _transcribe_audio(audio_path, audio_mime, db):
     """Use only the free local CPU Whisper model; never call a paid hosted transcription API."""
     if not audio_path or not Path(audio_path).is_file():
         return ""
-    prompt = await _build_voice_vocabulary(db)
     try:
         import asyncio
-        text = await asyncio.to_thread(_transcribe_local_sync, str(audio_path), prompt)
-        return re.sub(r"\s+", " ", str(text or "")).strip()[:4000]
+        # Catalog vocabulary belongs in search interpretation, not acoustic recognition.
+        text = await asyncio.to_thread(_transcribe_local_sync, str(audio_path))
+        return re.sub(r"\\s+", " ", str(text or "")).strip()[:4000]
     except Exception as exc:
         logging.getLogger(__name__).exception("Local Whisper transcription failed")
         raise RuntimeError(f"Local Whisper failed ({type(exc).__name__}).") from exc
