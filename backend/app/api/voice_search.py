@@ -502,7 +502,7 @@ async def expert_update_voice_request(request_id: int, data: dict, user=Depends(
     row = await db.get(VoicePartRequest, request_id)
     if not row: raise HTTPException(404, "درخواست پیدا نشد.")
     status = str(data.get("status", row.status)).upper()
-    if status not in {"SEARCHING","FOUND","REFERRED","REVIEW","RESOLVED"}:
+    if status not in {"SEARCHING","FOUND","REFERRED","REVIEW","RESOLVED","NO_RESULTS"}:
         raise HTTPException(422, "وضعیت درخواست معتبر نیست.")
     row.status = status
     await db.commit()
