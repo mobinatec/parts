@@ -373,6 +373,31 @@ async def voice_admin_requests(user=Depends(require_roles(*ADMIN)), db: AsyncSes
     rows = (await db.scalars(select(VoicePartRequest).order_by(VoicePartRequest.created_at.desc()).limit(500))).all()
     return [{"id":x.id,**_out(x),"guest_id":x.guest_id,"audio_path":bool(x.audio_path)} for x in rows]
 
+@router.delete("/admin/requests/{request_id}")
+async def delete_voice_request(request_id: int, user=Depends(require_roles(*ADMIN)), db: AsyncSession=Depends(get_db)):
+    row = await db.get(VoicePartRequest, request_id)
+    if not row:
+        raise HTTPException(404, "درخواست پیدا نشد.")
+    audio_deleted = bool(row.audio_path)
+    # Only delete files inside the configured private voice directory.
+    if row.audio_path:
+        audio_path = Path(row.audio_path)
+        try:
+            resolved_path = audio_path.resolve(strict=False)
+            voice_root = VOICE_DIR.resolve()
+            if resolved_path != voice_root and voice_root not in resolved_path.parents:
+                raise HTTPException(409, "مسیر فایل صوتی خارج از فضای مجاز بایگانی است؛ رکورد حذف نشد.")
+            resolved_path.unlink(missing_ok=True)
+        except HTTPException:
+            raise
+        except OSError:
+            raise HTTPException(500, "حذف فایل صوتی انجام نشد؛ رکورد برای جلوگیری از حذف ناقص نگه داشته شد.")
+    await db.delete(row)
+    await db.commit()
+    return {"deleted": True, "id": request_id, "audio_deleted": audio_deleted}
+
+
+
 async def cleanup_voice_audio():
     from ..db import SessionLocal
     async with SessionLocal() as db:
