@@ -5181,8 +5181,12 @@ select.global-searchable-native{cursor:pointer}
 .voice-review-error{padding:10px 12px;border-radius:10px;background:#fff4ed;color:#9a4c25;font-size:12px;line-height:1.8}
 @media(max-width:760px){.voice-review-card{padding:15px}.voice-review-actions{flex-direction:column}.voice-review-actions button{width:100%}}
 
-/* Voice-based vehicle symptom diagnosis shortcut, aligned beside the existing symptom finder. */
-.symptom-voice-float{position:fixed;left:294px;bottom:24px;z-index:75;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:min(440px,calc(100vw - 326px));min-height:64px;padding:8px 12px;border:1px solid rgba(255,255,255,.2);border-radius:16px;background:linear-gradient(110deg,rgba(31,53,57,.97),rgba(22,43,53,.97));color:#fff;box-shadow:0 12px 32px rgba(10,30,52,.24);text-align:right}
+/* Inline symptom tools sit inside the hero's left column, aligned to the cards above. */
+.home-symptom-tools{display:grid;grid-template-columns:minmax(0,.42fr) minmax(0,1fr);align-items:stretch;gap:12px;width:calc(100% - 14px);margin:0 14px 0 0;direction:rtl}
+.home-symptom-tools .symptom-float{position:static;z-index:auto;justify-content:center;min-width:0;width:100%;min-height:64px;padding:8px 10px;box-shadow:0 8px 20px rgba(10,30,52,.18)}
+.home-symptom-tools .symptom-float b{font-size:10px}
+.home-symptom-tools .symptom-float small{font-size:8px}
+.symptom-voice-float{position:relative;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;min-width:0;min-height:64px;padding:8px 12px;border:1px solid rgba(255,255,255,.2);border-radius:16px;background:linear-gradient(110deg,rgba(31,53,57,.97),rgba(22,43,53,.97));color:#fff;box-shadow:0 8px 20px rgba(10,30,52,.18);text-align:right}
 .symptom-voice-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:12px;background:rgba(217,189,152,.16);color:#e6bd8e}
 .symptom-voice-icon svg{width:21px;height:21px}
 .symptom-voice-copy{display:grid;gap:3px;min-width:0;flex:1}
@@ -5193,5 +5197,5 @@ select.global-searchable-native{cursor:pointer}
 .symptom-voice-record:disabled{opacity:.55;cursor:wait}
 .symptom-voice-record.is-recording{background:#e76f51;color:#fff;animation:symptomVoicePulse 1.2s ease-in-out infinite}
 @keyframes symptomVoicePulse{50%{box-shadow:0 0 0 9px rgba(231,111,81,.16)}}
-@media(max-width:760px){.symptom-voice-float{left:12px;right:12px;bottom:76px;width:auto;min-height:60px;padding:8px 10px;gap:9px}.symptom-voice-copy b{font-size:10px}.symptom-voice-copy small{font-size:8px}.symptom-float{bottom:12px}}
-@media(max-width:380px){.symptom-voice-float{left:10px;right:10px}.symptom-voice-icon{width:34px;height:34px;flex-basis:34px}.symptom-voice-record{width:38px;height:38px;flex-basis:38px}}
+@media(max-width:760px){.home-symptom-tools{width:100%;margin:0;grid-template-columns:minmax(0,.42fr) minmax(0,1fr);gap:8px}.home-symptom-tools .symptom-float{min-height:60px;padding:7px 8px}.symptom-voice-float{min-height:60px;padding:8px 10px;gap:9px}.symptom-voice-copy b{font-size:10px}.symptom-voice-copy small{font-size:8px}}
+@media(max-width:420px){.home-symptom-tools{grid-template-columns:minmax(0,.42fr) minmax(0,1fr);gap:6px}.home-symptom-tools .symptom-float{gap:5px;padding:6px}.home-symptom-tools .symptom-float>svg:first-child{width:18px;height:18px}.home-symptom-tools .symptom-float b{font-size:8px}.home-symptom-tools .symptom-float small{font-size:7px}.symptom-voice-icon{width:34px;height:34px;flex-basis:34px}.symptom-voice-record{width:38px;height:38px;flex-basis:38px}}
