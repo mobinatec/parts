@@ -54,6 +54,57 @@ export function VoicePartAssistant({go}){
  </section>
 }
 
+
+export function VoiceSymptomAssistant({onTranscript}){
+ const [recording,setRecording]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('برای شرح مشکل خودرو، میکروفن را لمس کنید.');
+ const recorder=useRef(null),stream=useRef(null),startedAt=useRef(0),recordingRef=useRef(false),busyRef=useRef(false),shouldSubmitRef=useRef(false);
+ const stopTracks=()=>{stream.current?.getTracks().forEach(track=>track.stop());stream.current=null};
+ const submitAudio=async(blob,durationMs)=>{
+  if(busyRef.current)return;
+  busyRef.current=true;setBusy(true);setNotice('صدا دریافت شد؛ در حال تبدیل گفتار به متن…');
+  try{
+   const data=new FormData();data.append('audio_duration_ms',String(durationMs||0));data.append('audio',blob,'vehicle-symptom.webm');
+   const result=await request('/voice-search/requests/transcribe',{method:'POST',body:data});
+   const transcript=String(result.transcript||'').trim();
+   if(!transcript)throw new Error('متنی از صدا تشخیص داده نشد؛ لطفاً واضح‌تر ضبط کنید.');
+   onTranscript?.(transcript);
+  }catch(e){setNotice(e.message||'تبدیل صدا انجام نشد؛ دوباره تلاش کنید.');busyRef.current=false;setBusy(false)}
+ };
+ const stop=()=>{
+  if(!recordingRef.current)return;
+  recordingRef.current=false;shouldSubmitRef.current=true;setRecording(false);
+  setNotice('ضبط پایان یافت؛ در حال پردازش صدا…');
+  try{if(recorder.current?.state==='recording')recorder.current.stop();else{stopTracks();shouldSubmitRef.current=false;setNotice('ضبط صدا کامل نشد؛ دوباره تلاش کنید.')}}
+  catch{stopTracks();shouldSubmitRef.current=false;setNotice('پایان ضبط با خطا روبه‌رو شد.')}
+ };
+ const start=async()=>{
+  if(busyRef.current||recordingRef.current)return;
+  shouldSubmitRef.current=false;setNotice('در حال آماده‌سازی میکروفن…');
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setNotice('ضبط صدا در این مرورگر پشتیبانی نمی‌شود.');return}
+  try{
+   stream.current=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1}}});
+   const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported?.(x));
+   recorder.current=new MediaRecorder(stream.current,mime?{mimeType:mime}:undefined);
+   const chunks=[];
+   recorder.current.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+   recorder.current.onerror=()=>{shouldSubmitRef.current=false;recordingRef.current=false;setRecording(false);stopTracks();setNotice('مرورگر هنگام ضبط صدا خطا داد؛ دوباره تلاش کنید.')};
+   recorder.current.onstop=()=>{
+    const blob=new Blob(chunks,{type:recorder.current?.mimeType||'audio/webm'}),duration=Math.max(0,Date.now()-startedAt.current);
+    stopTracks();setRecording(false);const submit=shouldSubmitRef.current;shouldSubmitRef.current=false;
+    if(submit&&blob.size>0)submitAudio(blob,duration);else if(submit)setNotice('فایل صوتی خالی است؛ لطفاً دوباره ضبط کنید.');
+   };
+   recorder.current.start(250);startedAt.current=Date.now();recordingRef.current=true;setRecording(true);
+   setNotice('در حال ضبط… مشکل خودرو را توضیح دهید و سپس توقف را بزنید.');
+  }catch(e){recordingRef.current=false;setRecording(false);stopTracks();setNotice(e?.name==='NotAllowedError'?'دسترسی میکروفن داده نشد؛ مجوز میکروفن مرورگر را فعال کنید.':'میکروفن در دسترس نیست؛ اتصال و مجوز آن را بررسی کنید.')}
+ };
+ useEffect(()=>()=>{shouldSubmitRef.current=false;recordingRef.current=false;try{if(recorder.current?.state==='recording')recorder.current.stop()}catch{}stopTracks()},[]);
+ return <section className="symptom-voice-float" dir="rtl" aria-label="عیب‌یابی صوتی خودرو">
+  <span className="symptom-voice-icon"><I.Stethoscope/></span>
+  <span className="symptom-voice-copy"><b>مشکل خودرو را صوتی توضیح بده</b><small role="status">{busy?'در حال تبدیل صدا به متن…':notice}</small></span>
+  <button type="button" className={'symptom-voice-record'+(recording?' is-recording':'')} onClick={recording?stop:start} disabled={busy} aria-label={recording?'پایان ضبط شرح مشکل':'شروع ضبط شرح مشکل'}>{recording?<I.Square/>:<I.Mic/>}</button>
+ </section>;
+}
+
 export function VoiceExpertInbox(){
  const [rows,setRows]=useState([]),[notice,setNotice]=useState(''),[audioUrl,setAudioUrl]=useState('');
  const token=()=>localStorage.getItem('access_token');
