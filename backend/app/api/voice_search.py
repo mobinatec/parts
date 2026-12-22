@@ -315,7 +315,7 @@ async def _execute_voice_search(row, text, db):
                         "source": "marketplace_product"}], "supplier_sources": []})
                 existing.add(product.title.casefold())
         row.result_json = json.dumps(found, ensure_ascii=False)
-        row.status = "FOUND" if found else "REFERRED"
+        row.status = "FOUND" if found else "NO_RESULTS"
         await db.commit()
     except Exception as exc:
         await db.rollback()
@@ -420,6 +420,18 @@ async def get_voice_request(tracking_code: str, request: Request, db: AsyncSessi
         raise HTTPException(404, "درخواست پیدا نشد.")
     return _out(row)
 
+@router.post("/requests/{tracking_code}/refer")
+async def refer_voice_request(tracking_code: str, request: Request, db: AsyncSession = Depends(get_db)):
+    row = await db.scalar(select(VoicePartRequest).where(VoicePartRequest.tracking_code == tracking_code))
+    if not row or request.cookies.get("statour_guest_id") != row.guest_id:
+        raise HTTPException(404, "درخواست پیدا نشد.")
+    if row.status != "NO_RESULTS":
+        raise HTTPException(409, "ارجاع فقط پس از جست‌وجوی بدون نتیجه امکان‌پذیر است.")
+    row.status = "REFERRED"
+    await db.commit()
+    return _out(row)
+
+
 @router.get("/requests/{tracking_code}/audio")
 async def play_voice_request(tracking_code: str, request: Request, db: AsyncSession = Depends(get_db)):
     row = await db.scalar(select(VoicePartRequest).where(VoicePartRequest.tracking_code == tracking_code))
@@ -464,7 +476,7 @@ async def update_voice_request(request_id: int, data: dict, user=Depends(require
     row = await db.get(VoicePartRequest, request_id)
     if not row: raise HTTPException(404, "درخواست پیدا نشد.")
     status = str(data.get("status", row.status)).upper()
-    if status not in {"SEARCHING","FOUND","REFERRED","REVIEW","RESOLVED"}:
+    if status not in {"SEARCHING","FOUND","REFERRED","REVIEW","RESOLVED","NO_RESULTS"}:
         raise HTTPException(422, "وضعیت درخواست معتبر نیست.")
     row.status = status
     await db.commit()
