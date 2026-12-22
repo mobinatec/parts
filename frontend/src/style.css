@@ -5166,3 +5166,17 @@ select.global-searchable-native{cursor:pointer}
 .voice-assistant-footer .primary{min-height:40px;padding:8px 14px;border-radius:10px;border:0;cursor:pointer}
 .voice-assistant-footer .primary:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:760px){.voice-preview-list article{align-items:flex-start;flex-direction:column}.voice-assistant-footer .primary{width:100%}}
+
+/* Customer confirmation step for voice part requests */
+.voice-review-card{padding:22px;margin:16px 0;border:1px solid var(--line);border-radius:18px;background:#fff}
+.voice-review-card h2{margin:0 0 8px;font-size:19px;color:var(--ink,#243b55)}
+.voice-review-card>p{font-size:13px;line-height:1.9;color:var(--muted)}
+.voice-review-label{display:grid;gap:8px;margin:16px 0;color:var(--ink,#243b55);font-size:13px;font-weight:800}
+.voice-review-label textarea{width:100%;min-height:100px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#243b55;font:inherit;line-height:1.9;resize:vertical}
+.voice-review-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.voice-review-actions button,.voice-referral-card button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:9px 16px;border:1px solid var(--line);border-radius:11px;background:#f7f6f2;color:#243b55;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.voice-review-actions button.primary,.voice-referral-card button.primary{border:0;background:#244762;color:#fff}
+.voice-review-actions button:disabled,.voice-referral-card button:disabled{opacity:.55;cursor:not-allowed}
+.voice-review-actions svg,.voice-referral-card button svg{width:17px;height:17px}
+.voice-review-error{padding:10px 12px;border-radius:10px;background:#fff4ed;color:#9a4c25;font-size:12px;line-height:1.8}
+@media(max-width:760px){.voice-review-card{padding:15px}.voice-review-actions{flex-direction:column}.voice-review-actions button{width:100%}}
