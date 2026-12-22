@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 import uuid
@@ -111,9 +112,11 @@ async def _transcribe_audio(audio_path, audio_mime, db):
             pass
     try:
         import asyncio
-        return await asyncio.to_thread(_transcribe_local_sync, str(audio_path))
-    except Exception:
-        return ""
+        text = await asyncio.to_thread(_transcribe_local_sync, str(audio_path))
+        return re.sub(r"\\s+", " ", str(text or "")).strip()[:4000]
+    except Exception as exc:
+        logging.getLogger(__name__).exception("Local Whisper transcription failed")
+        raise RuntimeError(f"Local Whisper failed ({type(exc).__name__}).") from exc
 
 
 async def _interpret_request(text, db):
@@ -167,8 +170,13 @@ async def transcribe_voice_draft(audio: UploadFile = File(...), db: AsyncSession
     draft_path = VOICE_DIR / ("draft-" + uuid.uuid4().hex + "." + ext)
     try:
         draft_path.write_bytes(payload)
-        transcript = await _transcribe_audio(str(draft_path), mime, db)
-        return {"transcript": transcript, "transcribed": bool(transcript)}
+        try:
+            transcript = await _transcribe_audio(str(draft_path), mime, db)
+        except Exception as exc:
+            logging.getLogger(__name__).exception("Voice draft transcription endpoint failed")
+            raise HTTPException(503, f"تبدیل صدا ناموفق بود: {type(exc).__name__}") from exc
+        return {"transcript": transcript, "transcribed": bool(transcript),
+                "message": None if transcript else "گفتار قابل تشخیصی در فایل پیدا نشد."}
     finally:
         draft_path.unlink(missing_ok=True)
 
@@ -208,9 +216,14 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
     await db.commit()
     await db.refresh(row)
     # The request is durably stored before transcription or catalog search begins.
+    transcription_error = None
     try:
         if len(text) < 3 and audio_path:
-            text = await _transcribe_audio(audio_path, audio_mime, db)
+            try:
+                text = await _transcribe_audio(audio_path, audio_mime, db)
+            except Exception as exc:
+                logging.getLogger(__name__).exception("Voice request transcription failed")
+                transcription_error = f"موتور تبدیل صوت با خطا روبه‌رو شد ({type(exc).__name__})."
             if text:
                 row.transcript = text
                 await db.commit()
@@ -218,7 +231,9 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
             row.status = "REVIEW"
             row.result_json = "[]"
             await db.commit()
-            response = JSONResponse(_out(row))
+            payload = _out(row)
+            payload["transcription_error"] = transcription_error or "گفتار قابل تشخیصی در فایل صوتی پیدا نشد."
+            response = JSONResponse(payload)
             response.set_cookie("statour_guest_id", guest_id, max_age=31536000, httponly=True, secure=not os.getenv("DEBUG","true").lower()=="true", samesite="lax")
             return response
         interpretation = await _interpret_request(text, db)
