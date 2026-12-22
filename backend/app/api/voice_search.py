@@ -130,31 +130,10 @@ def _transcribe_local_sync(audio_path, prompt=""):
 
 
 async def _transcribe_audio(audio_path, audio_mime, db):
-    """Use configured hosted transcription when available, then local CPU Whisper as fallback."""
-    plugin_row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
-    plugin_config = decrypt_config(plugin_row.encrypted_config) if plugin_row else {}
-    key = str(plugin_config.get("api_key") or os.getenv("VOICE_AI_API_KEY", "")).strip()
+    """Use only the free local CPU Whisper model; never call a paid hosted transcription API."""
     if not audio_path or not Path(audio_path).is_file():
         return ""
     prompt = await _build_voice_vocabulary(db)
-    if key:
-        import httpx
-        base = str(plugin_config.get("base_url") or os.getenv("VOICE_AI_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
-        model = str(plugin_config.get("transcription_model") or "whisper-1").strip()
-        try:
-            with open(audio_path, "rb") as audio_file:
-                async with httpx.AsyncClient(timeout=45) as client:
-                    response = await client.post(base + "/audio/transcriptions",
-                        headers={"Authorization": "Bearer " + key},
-                        data={"model": model, "language": "fa", "prompt": prompt[:900]},
-                        files={"file": (Path(audio_path).name, audio_file, audio_mime or "application/octet-stream")})
-            response.raise_for_status()
-            hosted_text = re.sub(r"\s+", " ", str(response.json().get("text") or "")).strip()[:4000]
-            if hosted_text:
-                return hosted_text
-        except Exception:
-            # Local Whisper is the fallback when the hosted API is unavailable or misconfigured.
-            pass
     try:
         import asyncio
         text = await asyncio.to_thread(_transcribe_local_sync, str(audio_path), prompt)
