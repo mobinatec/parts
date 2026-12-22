@@ -81,7 +81,7 @@ def _transcribe_local_sync(audio_path):
         vad_filter=True,
         condition_on_previous_text=False,
     )
-    return re.sub(r"\\s+", " ", " ".join(segment.text.strip() for segment in segments)).strip()[:4000]
+    return re.sub(r"\s+", " ", " ".join(segment.text.strip() for segment in segments)).strip()[:4000]
 
 
 async def _transcribe_audio(audio_path, audio_mime, db):
@@ -103,7 +103,7 @@ async def _transcribe_audio(audio_path, audio_mime, db):
                         data={"model": model, "language": "fa", "prompt": "درخواست جست‌وجوی قطعات خودرو مانند روغن موتور، فیلتر روغن و لنت ترمز."},
                         files={"file": (Path(audio_path).name, audio_file, audio_mime or "application/octet-stream")})
             response.raise_for_status()
-            hosted_text = re.sub(r"\\s+", " ", str(response.json().get("text") or "")).strip()[:4000]
+            hosted_text = re.sub(r"\s+", " ", str(response.json().get("text") or "")).strip()[:4000]
             if hosted_text:
                 return hosted_text
         except Exception:
