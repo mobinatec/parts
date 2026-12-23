@@ -1,3 +1,4 @@
+from datetime import datetime
 from pydantic import BaseModel, Field, ConfigDict
 class RegisterIn(BaseModel):
     phone:str=Field(min_length=10,max_length=20); full_name:str=Field(min_length=2,max_length=120); password:str=Field(min_length=8,max_length=128); role:str=Field(default='CUSTOMER')
