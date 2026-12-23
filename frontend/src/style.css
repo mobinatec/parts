@@ -5858,3 +5858,10 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 @media(max-width:600px){
  .shopkeeper-seller-workspace .seller-reference-intro{min-height:112px}
 }
+
+/* Shopkeeper overview: statistics use the service-card layout */
+.shopkeeper-seller-workspace .marketplace-stat-card{cursor:default}
+.shopkeeper-seller-workspace .marketplace-stat-card:hover{transform:none}
+.shopkeeper-seller-workspace .marketplace-stat-card>svg:last-child{margin-right:0}
+.shopkeeper-seller-workspace .marketplace-stat-card>span{flex:1;min-width:0}
+.shopkeeper-seller-workspace .marketplace-stat-card b{overflow-wrap:anywhere}
