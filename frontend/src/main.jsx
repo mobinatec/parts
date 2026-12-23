@@ -75,14 +75,17 @@ function useGlobalSearchableSelects(){
   const positionPopup=()=>{
    if(!activeSelect||!activeSelect.isConnected)return;
    const rect=activeSelect.getBoundingClientRect();
-   const width=Math.min(Math.max(rect.width,260),window.innerWidth-24);
+   const viewport=window.visualViewport;
+   const viewTop=viewport?.offsetTop||0,viewLeft=viewport?.offsetLeft||0;
+   const viewHeight=viewport?.height||window.innerHeight,viewWidth=viewport?.width||window.innerWidth;
+   const width=Math.min(Math.max(rect.width,260),viewWidth-24);
    popup.style.width=width+'px';
-   popup.style.left=Math.max(12,Math.min(rect.left,window.innerWidth-width-12))+'px';
-   const below=window.innerHeight-rect.bottom-12;
-   const above=rect.top-12;
-   const placeBelow=below>=Math.min(220,above)||below>=260;
-   popup.style.maxHeight=Math.max(120,Math.min(360,placeBelow?below:above))+'px';
-   popup.style.top=(placeBelow?rect.bottom+6:Math.max(12,rect.top-popup.offsetHeight-6))+'px';
+   popup.style.left=(viewLeft+Math.max(12,Math.min(rect.left-viewLeft,viewWidth-width-12)))+'px';
+   const below=viewTop+viewHeight-rect.bottom-12,above=rect.top-viewTop-12;
+   const placeBelow=below>=Math.min(220,above)||below>=220;
+   const available=Math.max(120,Math.min(360,placeBelow?below:above));
+   popup.style.maxHeight=available+'px';
+   popup.style.top=(placeBelow?rect.bottom+6:Math.max(viewTop+12,rect.top-Math.min(popup.offsetHeight,available)-6))+'px';
   };
   const open=select=>{
    if(!select||select.disabled||select.multiple||!select.isConnected)return;
@@ -121,11 +124,15 @@ function useGlobalSearchableSelects(){
   document.addEventListener('keydown',onKeyDown,true);
   window.addEventListener('resize',onViewportChange);
   window.addEventListener('scroll',onViewportChange,true);
+  window.visualViewport?.addEventListener('resize',onViewportChange);
+  window.visualViewport?.addEventListener('scroll',onViewportChange);
   return()=>{
    document.removeEventListener('pointerdown',onPointerDown,true);
    document.removeEventListener('keydown',onKeyDown,true);
    window.removeEventListener('resize',onViewportChange);
    window.removeEventListener('scroll',onViewportChange,true);
+   window.visualViewport?.removeEventListener('resize',onViewportChange);
+   window.visualViewport?.removeEventListener('scroll',onViewportChange);
    popup.remove();
   };
  },[]);
