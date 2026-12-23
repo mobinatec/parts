@@ -5286,3 +5286,11 @@ select.global-searchable-native{cursor:pointer}
  .store-product-grid .card-tools button{font-size:8px;gap:3px}
  .store-product-grid .card-tools button svg{width:12px;height:12px;flex-basis:12px}
 }
+
+
+/* Prevent the app canvas itself from becoming wider than a phone viewport. */
+@media(max-width:760px){
+ html,body,#root,.app{width:100%;max-width:100%;overflow-x:clip}
+ .missing-part-page,.missing-part-page>.page-hero,.missing-part-page>.missing-part-form{box-sizing:border-box;max-width:100%;min-width:0}
+ .missing-part-page .page-hero>* ,.missing-part-page .missing-part-form>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+}
