@@ -5787,3 +5787,39 @@ body:has(.shopkeeper-seller-workspace) .header .icon-btn{order:2}
  .shopkeeper-seller-workspace .store-admin-kpi b{font-size:16px}
  .shopkeeper-seller-workspace .marketplace-dashboard-search{height:46px;margin-bottom:14px}
 }
+
+
+/* Shopkeeper header/banner finishing adjustments */
+body:has(.shopkeeper-seller-workspace) .header .nav{
+ direction:rtl!important;
+ justify-content:space-between!important;
+}
+body:has(.shopkeeper-seller-workspace) .header .nav>.brand{
+ order:0!important;
+ margin-inline-start:0!important;
+ margin-inline-end:auto!important;
+}
+body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions{
+ order:2!important;
+ margin-inline-start:0!important;
+ margin-inline-end:0!important;
+}
+body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl}
+.shopkeeper-seller-workspace .seller-reference-intro{
+ direction:rtl!important;
+ text-align:right!important;
+ background:linear-gradient(115deg,var(--card),var(--soft))!important;
+ border:1px solid var(--line)!important;
+ color:var(--ink)!important;
+ box-shadow:var(--shadow)!important;
+}
+.shopkeeper-seller-workspace .seller-reference-intro-copy{direction:rtl!important;text-align:right!important}
+.shopkeeper-seller-workspace .seller-reference-intro small{color:var(--brand)!important;letter-spacing:0!important}
+.shopkeeper-seller-workspace .seller-reference-intro h2{color:var(--ink)!important}
+.shopkeeper-seller-workspace .seller-reference-intro p{color:var(--muted)!important}
+.shopkeeper-seller-workspace .seller-reference-status{background:var(--soft)!important;color:var(--brand2)!important}
+.shopkeeper-seller-workspace .seller-reference-status i{background:var(--green)!important}
+@media(max-width:760px){
+ body:has(.shopkeeper-seller-workspace) .header .nav>.brand{order:0!important}
+ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions{order:2!important;margin-inline-start:0!important}
+}
