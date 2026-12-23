@@ -5418,3 +5418,31 @@ select.global-searchable-native{cursor:pointer}
 @media (hover:hover) and (pointer:fine){
  .user-menu:not(.open):hover .user-pop{display:block!important}
 }
+
+
+/* Shopkeeper panel layout inspired by the supplied storefront reference */
+.shopkeeper-seller-workspace .role-sticky-sections{margin-bottom:14px}
+.shopkeeper-seller-workspace .role-hero{display:flex;align-items:center;gap:16px;min-height:132px;padding:24px 28px;margin:0 0 14px;background:linear-gradient(115deg,#102d4d,#1b456c);border-radius:24px;color:#fff;box-shadow:0 14px 32px rgba(13,39,66,.14)}
+.shopkeeper-seller-workspace .role-hero .role-icon{width:58px;height:58px;flex:0 0 58px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff}
+.shopkeeper-seller-workspace .role-hero .eyebrow{color:#f09a38;font-weight:800;letter-spacing:.08em}
+.shopkeeper-seller-workspace .role-hero h1{color:#fff;margin:6px 0;font-size:25px}
+.shopkeeper-seller-workspace .role-hero p{color:rgba(255,255,255,.78);margin:0;font-size:13px}
+.shopkeeper-seller-workspace .role-chip{margin-inline-start:auto;white-space:nowrap;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:7px 10px;font-size:10px}
+.shopkeeper-seller-workspace .workspace-toolbar{display:flex;justify-content:flex-start;gap:9px;margin:0 0 14px}
+.shopkeeper-seller-workspace .role-layout{display:flex;flex-direction:column;gap:14px}
+.shopkeeper-seller-workspace .role-layout>aside{width:100%;display:flex;flex-direction:row;align-items:center;gap:9px;padding:8px;overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:18px;scrollbar-width:thin}
+.shopkeeper-seller-workspace .role-layout>aside>a{display:flex;align-items:center;justify-content:center;gap:8px;flex:0 0 auto;min-height:44px;padding:10px 16px;border:1px solid transparent;border-radius:12px;white-space:nowrap}
+.shopkeeper-seller-workspace .role-layout>aside>a>svg:last-child{display:none}
+.shopkeeper-seller-workspace .role-layout>aside>a.selected{background:#fff3e8;border-color:#f6d8bc;color:#d97722;font-weight:800}
+.shopkeeper-seller-workspace .role-content{width:100%;padding:0;min-width:0}
+.shopkeeper-seller-workspace .role-content>.role-top{display:none}
+@media(max-width:760px){
+ .shopkeeper-seller-workspace .role-hero{min-height:116px;padding:18px;gap:12px;border-radius:19px}
+ .shopkeeper-seller-workspace .role-hero .role-icon{width:46px;height:46px;flex-basis:46px}
+ .shopkeeper-seller-workspace .role-hero h1{font-size:20px}
+ .shopkeeper-seller-workspace .role-hero p{font-size:11px;line-height:1.8}
+ .shopkeeper-seller-workspace .role-chip{display:none}
+ .shopkeeper-seller-workspace .role-layout>aside{gap:6px;padding:6px}
+ .shopkeeper-seller-workspace .role-layout>aside>a{min-height:40px;padding:8px 12px;font-size:12px}
+ .shopkeeper-seller-workspace .workspace-toolbar .toolbar-btn{font-size:12px;padding:9px 12px}
+}

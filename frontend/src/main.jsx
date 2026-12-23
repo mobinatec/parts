@@ -1054,7 +1054,7 @@ function RolePanel({role,go,page,shopkeeperWorkspace=false,storeWorkspace=false}
    try{const creating=kind==='user'&&!row.id;const updated=await api(creating?'/admin/users':(path+row.id),{method:creating?'POST':'PUT',body:JSON.stringify(values)});setData(current=>creating?[updated,...current]:current.map(item=>item.id===row.id?{...item,...updated}:item));setEditor(null)}
    catch(e){setEditError(e.message||'ذخیره تغییرات انجام نشد')}finally{setSaving(false)}
   };
- return <main className={`container page role-panel ${prefix==='admin'?'role-panel-admin':''} ${isShopkeeperAdminArea?'shopkeeper-management-workspace':''} ${isStoreAdminArea?'store-management-workspace':''} ${editor?'is-editing':''}`}>
+ return <main className={`container page role-panel ${prefix==='admin'?'role-panel-admin':''} ${isShopkeeper?'shopkeeper-seller-workspace':''} ${isShopkeeperAdminArea?'shopkeeper-management-workspace':''} ${isStoreAdminArea?'store-management-workspace':''} ${editor?'is-editing':''}`}>
    <div className="role-sticky-sections">
    {role!=='SUPER_ADMIN'&&<div className="role-hero">
     <div className={'role-icon '+m.color}><m.icon/></div>
