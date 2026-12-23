@@ -229,7 +229,6 @@ export function MarketplaceSellerPanel(){
  const statusLabel={PENDING:'در انتظار تأیید',ACTIVE:'منتشرشده',REJECTED:'ردشده',ARCHIVED:'بایگانی'};
  const nav=[['overview',I.LayoutDashboard,'داشبورد'],['products',I.Package,'محصولات'],['offers',I.Tags,'پیشنهادهای کاتالوگ'],['orders',I.ClipboardList,'سفارش‌ها'],['finance',I.Wallet,'امور مالی و تسویه']];
  return <div className="store-admin-workspace marketplace-seller" dir="rtl">
-  <div className="dash-card-head"><div><span className="eyebrow">SELLER STOREFRONT</span><h3>پنل مدیریت فروشگاه</h3><p className="panel-note">تمام ابزارهای مغازه در بخش‌های مستقل و منظم قرار گرفته‌اند.</p></div><I.Store/></div>
   {notice&&<p className="store-admin-notice" role="status">{notice}</p>}
   <nav className="marketplace-seller-nav" aria-label="منوی پنل مغازه‌دار">{nav.map(([key,Icon,label])=><button type="button" key={key} className={activeSection===key?'active':''} aria-current={activeSection===key?'page':undefined} onClick={()=>setActiveSection(key)}><Icon size={17}/>{label}</button>)}</nav>
   {!summary&&<div className="panel-loading">در حال دریافت اطلاعات فروشگاه…</div>}
