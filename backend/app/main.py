@@ -16,6 +16,7 @@ from .config import settings
 market_search_task = None
 market_store_task = None
 voice_cleanup_task = None
+voice_warmup_task = None
 
 app = FastAPI(
     title="Auto Parts Platform API",
@@ -104,7 +105,7 @@ async def ensure_content_tables():
     # Idempotent showcase data makes every major section explorable on fresh installs.
     from .seed_showcase import seed_showcase_data
     await seed_showcase_data()
-    global market_search_task, market_store_task, voice_cleanup_task
+    global market_search_task, market_store_task, voice_cleanup_task, voice_warmup_task
     market_search_task = asyncio.create_task(market_search_scheduler())
     market_store_task = asyncio.create_task(market_store_scheduler())
     async def voice_retention_scheduler():
@@ -115,10 +116,13 @@ async def ensure_content_tables():
                 pass
             await asyncio.sleep(6 * 60 * 60)
     voice_cleanup_task = asyncio.create_task(voice_retention_scheduler())
+    # Load Whisper in the background so model download/loading does not block the first transcription request.
+    from .api.voice_search import warmup_voice_model
+    voice_warmup_task = asyncio.create_task(asyncio.to_thread(warmup_voice_model))
 
 @app.on_event('shutdown')
 async def stop_market_search_scheduler():
-    for task in (market_search_task, market_store_task, voice_cleanup_task):
+    for task in (market_search_task, market_store_task, voice_cleanup_task, voice_warmup_task):
         if task:
             task.cancel()
             try:
