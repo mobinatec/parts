@@ -18,3 +18,11 @@ async def read(notification_id:int,user=Depends(current_user),db:AsyncSession=De
     n=await db.get(Notification,notification_id)
     if n and n.user_id==user.id:n.is_read=True;await db.commit()
     return {'ok':True}
+
+@router.post('/read-all')
+async def read_all(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    rows=(await db.scalars(select(Notification).where(Notification.user_id==user.id,Notification.is_read.is_(False)))).all()
+    for row in rows:
+        row.is_read=True
+    await db.commit()
+    return {'ok':True}

@@ -88,8 +88,13 @@ async def public_stores(db:AsyncSession=Depends(get_db)):
  offer_counts=dict((await db.execute(select(MarketplaceOffer.store_id,func.count(MarketplaceOffer.id)).where(MarketplaceOffer.is_active.is_(True),MarketplaceOffer.stock>0).group_by(MarketplaceOffer.store_id))).all())
  categories_by_store={}
  for store_id,category in (await db.execute(select(MarketplaceProduct.store_id,MarketplaceProduct.category).where(MarketplaceProduct.status=="ACTIVE",MarketplaceProduct.category!="").distinct())).all():
-  categories_by_store.setdefault(store_id,[]).append(category)
- return [{"id":x.id,"name":x.name,"slug":x.slug,"city":x.city,"description":x.description,"logo_url":x.logo_url or "","phone":x.phone,"created_at":x.created_at.isoformat() if x.created_at else None,"product_count":int(product_counts.get(x.id,0)),"offer_count":int(offer_counts.get(x.id,0)),"categories":sorted(categories_by_store.get(x.id,[]))} for x in rows]
+  categories_by_store.setdefault(store_id,set()).add(category.strip())
+ # Include categories from active catalog offers for stores using the legacy offer model.
+ for store_id,category in (await db.execute(select(MarketplaceOffer.store_id,Part.category).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceOffer.is_active.is_(True),MarketplaceOffer.stock>0,Part.active.is_(True),Part.category!="").distinct())).all():
+  categories_by_store.setdefault(store_id,set()).add(category.strip())
+ owner_ids=[s.owner_user_id for s in rows]
+ owner_cities={u.id:u.city for u in (await db.scalars(select(User).where(User.id.in_(owner_ids)))).all()} if owner_ids else {}
+ return [{"id":x.id,"name":x.name,"slug":x.slug,"city":(x.city or owner_cities.get(x.owner_user_id) or ""),"description":x.description,"logo_url":x.logo_url or "","phone":x.phone,"created_at":x.created_at.isoformat() if x.created_at else None,"product_count":int(product_counts.get(x.id,0)),"offer_count":int(offer_counts.get(x.id,0)),"categories":sorted(categories_by_store.get(x.id,set()))} for x in rows]
 
 @router.put("/seller/store-profile")
 async def update_seller_store_profile(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
