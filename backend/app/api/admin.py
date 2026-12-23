@@ -127,8 +127,30 @@ async def update_user(user_id: int, data: dict, user=Depends(require_roles('ADMI
         if role == 'SUPER_ADMIN' and user.role != 'SUPER_ADMIN':
             raise HTTPException(status_code=403, detail='تغییر نقش مدیر ارشد فقط برای مدیر ارشد مجاز است')
         row.role = role
-    if 'is_active' in data:
+    if 'account_status' in data:
+        status = str(data['account_status'] or '').upper()
+        if status not in {'ACTIVE','INACTIVE','SUSPENDED'}:
+            raise HTTPException(status_code=422, detail='وضعیت حساب معتبر نیست')
+        row.account_status = status
+        row.is_active = status == 'ACTIVE'
+        row.status_reason = str(data.get('status_reason') or '').strip()[:2000]
+        row.status_updated_at = datetime.utcnow()
+    elif 'is_active' in data:
         row.is_active = bool(data['is_active'])
+        row.account_status = 'ACTIVE' if row.is_active else 'INACTIVE'
+        row.status_reason = str(data.get('status_reason') or row.status_reason or '').strip()[:2000]
+        row.status_updated_at = datetime.utcnow()
+    elif 'status_reason' in data:
+        row.status_reason = str(data.get('status_reason') or '').strip()[:2000]
+    if 'password' in data and str(data.get('password') or ''):
+        new_password = str(data['password'])
+        if len(new_password) < 8:
+            raise HTTPException(status_code=422, detail='رمز عبور باید حداقل ۸ نویسه باشد')
+        if row.role == 'SUPER_ADMIN' and user.role != 'SUPER_ADMIN':
+            raise HTTPException(status_code=403, detail='تغییر رمز مدیر ارشد فقط برای مدیر ارشد مجاز است')
+        row.password_hash = hash_password(new_password)
+        db.add(AuditLog(user_id=user.id, action='ADMIN_PASSWORD_CHANGED', resource=f'USER:{row.id}'))
+    db.add(AuditLog(user_id=user.id, action='ADMIN_USER_UPDATED', resource=f'USER:{row.id}'))
     await db.commit()
     await db.refresh(row)
     return {'id':row.id,'full_name':row.full_name,'phone':row.phone,'email':row.email,

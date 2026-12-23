@@ -90,7 +90,7 @@ async def public_stores(db:AsyncSession=Depends(get_db)):
  for store_id,category in (await db.execute(select(MarketplaceProduct.store_id,MarketplaceProduct.category).where(MarketplaceProduct.status=="ACTIVE",MarketplaceProduct.category!="").distinct())).all():
   categories_by_store.setdefault(store_id,set()).add(category.strip())
  # Include categories from active catalog offers for stores using the legacy offer model.
- for store_id,category in (await db.execute(select(MarketplaceOffer.store_id,Part.category).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceOffer.is_active.is_(True),MarketplaceOffer.stock>0,Part.active.is_(True),Part.category!="").distinct())).all():
+ for store_id,category in (await db.execute(select(MarketplaceOffer.store_id,Part.category).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceOffer.is_active.is_(True),Part.category!="").distinct())).all():
   categories_by_store.setdefault(store_id,set()).add(category.strip())
  owner_ids=[s.owner_user_id for s in rows]
  owner_cities={u.id:u.city for u in (await db.scalars(select(User).where(User.id.in_(owner_ids)))).all()} if owner_ids else {}
