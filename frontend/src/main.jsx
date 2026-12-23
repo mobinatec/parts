@@ -1078,13 +1078,31 @@ function RolePanel({role,go,page,shopkeeperWorkspace=false,storeWorkspace=false}
    </section>
   </div>
   {editor&&<Modal close={()=>!saving&&setEditor(null)}><div className="simple-modal" dir="rtl"><h2>{editor.kind==='user'?(editor.row.id?'پرونده و ویرایش کاربر':'ایجاد کاربر جدید'):editor.kind==='supplier'?'مدیریت تأمین‌کننده':editor.kind==='rfq'?'مدیریت استعلام':'مدیریت سفارش'} #{editor.row.id}</h2>
-   {Object.entries(editor.values).map(([key,value])=><label key={key}>{({full_name:'نام و نام خانوادگی',phone:'نام کاربری / شماره موبایل',password:'رمز عبور جدید (خالی = بدون تغییر)',email:'ایمیل',company_name:'نام شرکت / مجموعه',city:'شهر',address:'نشانی کامل',postal_code:'کد پستی',notes:'یادداشت مدیر',role:'نقش کاربری',is_active:'وضعیت حساب',account_status:'وضعیت دسترسی',status_reason:'علت تعلیق / غیرفعال‌سازی',password:'رمز عبور اولیه',name:'نام شرکت',city:'شهر',phone:'تلفن',verified:'وضعیت احراز',owner_user_id:'شناسه حساب تأمین‌کننده (User ID)',rating:'امتیاز',delivery_days:'زمان تحویل (روز)',description:'توضیحات',status:'وضعیت',payment_status:'وضعیت پرداخت'})[key]||key}
-    {['address','notes'].includes(key)?<textarea value={value??''} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}/>:typeof value==='boolean'?<select value={String(value)} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value==='true'}}))}><option value="true">فعال / بله</option><option value="false">غیرفعال / خیر</option></select>
-     :key==='owner_user_id'?<select value={value??''} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value===''?'':Number(e.target.value),is_active:e.target.value===''?false:(supplierUsers.find(a=>a.id===Number(e.target.value))?.is_active??false)}}))}><option value="">اتصال حساب کاربری تأمین‌کننده</option>{supplierUsers.map(a=><option key={a.id} value={a.id}>#{a.id} · {a.full_name||'بدون نام'} · {a.phone} · {a.is_active?'فعال':'غیرفعال'}</option>)}</select>:key==='account_status'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value,is_active:e.target.value==='ACTIVE'}}))}><option value="ACTIVE">فعال</option><option value="INACTIVE">غیرفعال</option><option value="SUSPENDED">تعلیق‌شده</option></select>:key==='role'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{['CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN',...(role==='SUPER_ADMIN'?['SUPER_ADMIN']:[])].map(x=><option key={x}>{x}</option>)}</select>
-     :key==='status'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{(editor.kind==='rfq'?['OPEN','IN_PROGRESS','QUOTED','CLOSED','CANCELLED','REJECTED']:['PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED','CANCELLED','COMPLETED']).map(x=><option key={x}>{x}</option>)}</select>
-     :key==='payment_status'?<select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:e.target.value}}))}>{['UNPAID','PENDING','PAID','FAILED','REFUNDED'].map(x=><option key={x}>{x}</option>)}</select>
-     :<input type={key==='password'?'password':['rating','delivery_days'].includes(key)?'number':'text'} autoComplete={key==='password'?'new-password':undefined} value={value??''} onChange={e=>setEditor(v=>({...v,values:{...v.values,[key]:['rating','delivery_days'].includes(key)?Number(e.target.value):e.target.value}}))}/>
-   </label>)}
+   {Object.entries(editor.values).map(([key,value]) => {
+     const fieldLabels = {full_name:'نام و نام خانوادگی',phone:'نام کاربری / شماره موبایل',password:'رمز عبور جدید (خالی = بدون تغییر)',email:'ایمیل',company_name:'نام شرکت / مجموعه',city:'شهر',address:'نشانی کامل',postal_code:'کد پستی',notes:'یادداشت مدیر',role:'نقش کاربری',is_active:'وضعیت حساب',account_status:'وضعیت دسترسی',status_reason:'علت تعلیق / غیرفعال‌سازی',name:'نام شرکت',verified:'وضعیت احراز',owner_user_id:'شناسه حساب تأمین‌کننده (User ID)',rating:'امتیاز',delivery_days:'زمان تحویل (روز)',description:'توضیحات',status:'وضعیت',payment_status:'وضعیت پرداخت'};
+     const updateValue = next => setEditor(v => ({...v, values:{...v.values,[key]:next}}));
+     let control;
+     if (key === 'role') {
+       const roles = ['CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN',...(role === 'SUPER_ADMIN' ? ['SUPER_ADMIN'] : [])];
+       control = <select value={value} onChange={e=>updateValue(e.target.value)}>{roles.map(x=><option key={x} value={x}>{x}</option>)}</select>;
+     } else if (key === 'account_status') {
+       control = <select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,account_status:e.target.value,is_active:e.target.value==='ACTIVE'}}))}><option value="ACTIVE">فعال</option><option value="INACTIVE">غیرفعال</option><option value="SUSPENDED">تعلیق‌شده</option></select>;
+     } else if (key === 'status') {
+       const statuses = editor.kind === 'rfq' ? ['OPEN','IN_PROGRESS','QUOTED','CLOSED','CANCELLED','REJECTED'] : ['PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED','CANCELLED','COMPLETED'];
+       control = <select value={value} onChange={e=>updateValue(e.target.value)}>{statuses.map(x=><option key={x}>{x}</option>)}</select>;
+     } else if (key === 'payment_status') {
+       control = <select value={value} onChange={e=>updateValue(e.target.value)}>{['UNPAID','PENDING','PAID','FAILED','REFUNDED'].map(x=><option key={x}>{x}</option>)}</select>;
+     } else if (key === 'owner_user_id') {
+       control = <select value={value??''} onChange={e=>setEditor(v=>({...v,values:{...v.values,owner_user_id:e.target.value===''?'':Number(e.target.value),is_active:e.target.value===''?false:(supplierUsers.find(a=>a.id===Number(e.target.value))?.is_active??false)}}))}><option value="">اتصال حساب کاربری تأمین‌کننده</option>{supplierUsers.map(a=><option key={a.id} value={a.id}>#{a.id} · {a.full_name||'بدون نام'} · {a.phone}</option>)}</select>;
+     } else if (typeof value === 'boolean') {
+       control = <select value={String(value)} onChange={e=>updateValue(e.target.value==='true')}><option value="true">فعال / بله</option><option value="false">غیرفعال / خیر</option></select>;
+     } else if (['address','notes'].includes(key)) {
+       control = <textarea value={value??''} onChange={e=>updateValue(e.target.value)}/>;
+     } else {
+       control = <input type={key==='password'?'password':['rating','delivery_days'].includes(key)?'number':'text'} autoComplete={key==='password'?'new-password':undefined} value={value??''} onChange={e=>updateValue(['rating','delivery_days'].includes(key)?Number(e.target.value):e.target.value)}/>;
+     }
+     return <label key={key}>{fieldLabels[key]||key}{control}</label>;
+   })}
    {editError&&<div className="error-box">{editError}</div>}
    {passwordReset&&<div className="panel-note"><b>رمز موقت جدید (فقط همین بار در دسترس قرار می‌گیرد):</b><code dir="ltr">{passwordReset}</code><button type="button" className="table-action" onClick={()=>navigator.clipboard?.writeText(passwordReset)}>کپی رمز</button><small>این رمز را امن به کاربر تحویل دهید و از او بخواهید پس از ورود آن را تغییر دهد.</small></div>}
    <div className="modal-actions">{editor.kind==='user'&&editor.row.id>0&&<button type="button" onClick={resetPassword} disabled={saving}>بازنشانی رمز عبور</button>}<button onClick={()=>setEditor(null)} disabled={saving}>بستن</button><button className="primary" onClick={saveEditor} disabled={saving}>{saving?'در حال ذخیره...':'ذخیره تغییرات'}</button></div>
