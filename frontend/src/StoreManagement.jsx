@@ -230,7 +230,7 @@ export function MarketplaceSellerPanel(){
  const nav=[['overview',I.LayoutDashboard,'داشبورد'],['products',I.Package,'محصولات'],['offers',I.Tags,'پیشنهادهای کاتالوگ'],['orders',I.ClipboardList,'سفارش‌ها'],['finance',I.Wallet,'امور مالی و تسویه']];
  return <div className="store-admin-workspace marketplace-seller" dir="rtl">
   <section className="seller-reference-intro">
-   <div className="seller-reference-intro-copy"><small>پنل اختصاصی فروشگاه</small><h2>مدیریت خدمات و فروشگاه من</h2><p>دسترسی سریع به محصولات، سفارش‌ها، پیشنهادها و امور مالی</p></div>
+   <div className="seller-reference-intro-copy"><small>پنل اختصاصی مغازه</small><h2>مدیریت خدمات و مغازه من</h2><p>دسترسی سریع به محصولات، سفارش‌ها، پیشنهادها و امور مالی</p></div>
    <span className="seller-reference-status"><i/> اتصال فعال</span>
   </section>
   {notice&&<p className="store-admin-notice" role="status">{notice}</p>}
