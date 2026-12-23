@@ -145,11 +145,10 @@ def _transcribe_local_sync(audio_path, prompt=""):
     import time
 
     model = _get_local_whisper_model()
-    beam_size = max(1, min(5, int(os.getenv("VOICE_LOCAL_BEAM_SIZE", "5"))))
+    beam_size = max(1, min(5, int(os.getenv("VOICE_LOCAL_BEAM_SIZE", "3"))))
     initial_prompt = (
         "گفتار فارسی محاوره‌ای درباره خرید قطعات خودرو و لوازم یدکی. "
-        "نام قطعات: لنت ترمز، دیسک و صفحه، دیسک و کلاچ، صفحه کلاچ، کیت کلاچ، "
-        "دیسک صفحه، روغن موتور، روغن ترمز، "
+        "نام قطعات: لنت ترمز، دیسک و صفحه، روغن موتور، روغن ترمز، "
         "فیلتر روغن، فیلتر هوا، واترپمپ، ترموستات، دینام، استارت، "
         "کمک فنر، تسمه تایم، شمع، کوئل، سنسور اکسیژن. "
         "نام خودروها: پژو ۲۰۶، پژو ۲۰۷، پژو ۴۰۵، پراید، سمند، دنا، "
@@ -185,15 +184,14 @@ def _transcribe_local_sync(audio_path, prompt=""):
         return text, info, len(materialized)
 
     started = time.perf_counter()
-    # Short Persian requests often begin/end with low-energy consonants or
-    # clipped colloquial syllables. Decode the original audio first: VAD can
-    # trim exactly those cues and make short phrases such as "دیسک و صفحه"
-    # much less recognizable. Use VAD only as an empty-result fallback.
-    text, info, segment_count = run_pass(use_vad=False)
-    used_vad = False
+    # Voice recordings commonly contain leading/trailing silence. VAD-first
+    # reduces the amount of audio decoded on CPU while retaining speech padding.
+    text, info, segment_count = run_pass(use_vad=True)
+    used_vad = True
     if not text:
-        text, info, segment_count = run_pass(use_vad=True)
-        used_vad = True
+        # Very short Persian utterances can be missed by VAD; retry without it.
+        text, info, segment_count = run_pass(use_vad=False)
+        used_vad = False
 
     elapsed = time.perf_counter() - started
     logging.getLogger(__name__).info(
