@@ -3697,7 +3697,7 @@ select.global-searchable-native{cursor:pointer}
 .marketplace-directory-reset{height:44px;padding:0 14px;border:1px solid #dce4ec;border-radius:10px;background:#f7f9fb;color:#526174;white-space:nowrap;cursor:pointer}
 .marketplace-directory-resultline{display:flex;justify-content:space-between;align-items:center;margin:24px 2px 14px;color:#25364a}
 .marketplace-directory-resultline span{font-size:12px;color:#718096}
-.marketplace-store-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.marketplace-store-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
 .marketplace-store-card{overflow:hidden;border:1px solid #e5eaf0;border-radius:17px;background:#fff;box-shadow:0 5px 20px rgba(20,40,60,.045);transition:transform .18s ease,box-shadow .18s ease}
 .marketplace-store-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(20,40,60,.09)}
 .marketplace-store-card-image{height:174px;position:relative;background:#edf2f6;overflow:hidden}
