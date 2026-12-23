@@ -230,14 +230,22 @@ export function MarketplaceSellerPanel(){
  const nav=[['overview',I.LayoutDashboard,'داشبورد'],['products',I.Package,'محصولات'],['offers',I.Tags,'پیشنهادهای کاتالوگ'],['orders',I.ClipboardList,'سفارش‌ها'],['finance',I.Wallet,'امور مالی و تسویه']];
  return <div className="store-admin-workspace marketplace-seller" dir="rtl">
   <section className="seller-reference-intro">
-   <div className="seller-reference-intro-icon"><I.Store size={27}/></div>
-   <div><small>SELLER STOREFRONT</small><h2>مدیریت فروشگاه مجازی قطعات من</h2><p>مدیریت محصولات، سفارش‌ها و وضعیت فروشگاه شما</p></div>
+   <div className="seller-reference-intro-copy"><small>پنل اختصاصی فروشگاه</small><h2>مدیریت خدمات و فروشگاه من</h2><p>دسترسی سریع به محصولات، سفارش‌ها، پیشنهادها و امور مالی</p></div>
+   <span className="seller-reference-status"><i/> اتصال فعال</span>
   </section>
   {notice&&<p className="store-admin-notice" role="status">{notice}</p>}
-  <nav className="marketplace-seller-nav" aria-label="منوی پنل مغازه‌دار">{nav.map(([key,Icon,label])=><button type="button" key={key} className={activeSection===key?'active':''} aria-current={activeSection===key?'page':undefined} onClick={()=>setActiveSection(key)}><Icon size={17}/>{label}</button>)}</nav>
+  <aside className="marketplace-seller-nav" aria-label="منوی پنل مغازه‌دار">
+   <div className="marketplace-seller-nav-head">خدمات فروشگاه</div>
+   {nav.map(([key,Icon,label])=><button type="button" key={key} className={activeSection===key?'active':''} aria-current={activeSection===key?'page':undefined} onClick={()=>setActiveSection(key)}><Icon size={19}/><span>{label}</span><I.ChevronLeft size={16}/></button>)}
+   <div className="marketplace-seller-nav-foot">نسخه پنل فروشندگان</div>
+  </aside>
   {!summary&&<div className="panel-loading">در حال دریافت اطلاعات فروشگاه…</div>}
   {summary?.store&&<>
    {activeSection==='overview'&&<>
+    <div className="marketplace-service-grid">
+     {nav.slice(1).map(([key,Icon,label])=><button type="button" className="marketplace-service-card" key={key} onClick={()=>setActiveSection(key)}><Icon size={24}/><span><b>{label}</b><small>ورود به خدمت</small></span><I.ChevronLeft size={18}/></button>)}
+    </div>
+    <div className="marketplace-dashboard-search"><I.Search size={19}/><span>جستجوی خدمات و بخش‌های فروشگاه...</span></div>
     <div className="store-admin-kpis">{[['وضعیت فروشگاه',summary.store.status],['محصولات اختصاصی',products.length],['در انتظار تأیید',products.filter(p=>p.status==='PENDING').length],['تعداد سفارش‌ها',uniqueOrders.length],['سفارش‌های در جریان',openOrders],['فروش ثبت‌شده',money(grossSales)],['تعداد قطعات فروخته‌شده',totalUnits],['در انتظار تحویل مالی',money(summary.held_balance)],['قابل تسویه',money(summary.withdrawable)]].map(([t,v])=><div className="store-admin-kpi" key={t}><small>{t}</small><b>{v}</b></div>)}</div>
     <div className="table-card marketplace-trial-card"><h3>وضعیت اشتراک فروشگاه</h3><p><b>{summary.store.trial_active?('دوره آزمایشی رایگان · '+summary.store.trial_days_remaining+' روز باقی‌مانده'):'دوره آزمایشی به پایان رسیده است'}</b></p><p>سقف دوره رایگان: ۲۰ قطعه مستقل</p><p className="panel-note">برای امکانات حرفه‌ای شامل پیامک، کد رهگیری، صدور فاکتور و ارسال ایمیلی فاکتور، طرح اشتراکی را فعال کنید.</p><button type="button" className="primary" onClick={()=>setNotice('بخش خرید اشتراک و پرداخت آنلاین هنوز به درگاه متصل نشده است؛ فعلاً امکان ثبت سفارش اشتراک وجود ندارد.')}>مشاهده و ارتقای اشتراک</button></div>
     <StoreProfileEditor store={summary.store} onSaved={load}/>
