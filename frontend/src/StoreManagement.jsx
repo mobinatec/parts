@@ -242,13 +242,21 @@ export function MarketplaceSellerPanel(){
   {!summary&&<div className="panel-loading">در حال دریافت اطلاعات فروشگاه…</div>}
   {summary?.store&&<>
    {activeSection==='overview'&&<>
-    <div className="marketplace-service-grid">
-     {nav.slice(1).map(([key,Icon,label])=><button type="button" className="marketplace-service-card" key={key} onClick={()=>setActiveSection(key)}><Icon size={24}/><span><b>{label}</b><small>ورود به خدمت</small></span><I.ChevronLeft size={18}/></button>)}
+    <div className="marketplace-service-grid marketplace-stats-grid">
+     {[
+      ['وضعیت فروشگاه',statusFa[summary.store.status]||summary.store.status,I.Store],
+      ['محصولات اختصاصی',products.length,I.Package],
+      ['در انتظار تأیید',products.filter(p=>p.status==='PENDING').length,I.Clock3],
+      ['تعداد سفارش‌ها',uniqueOrders.length,I.ClipboardList],
+      ['سفارش‌های در جریان',openOrders,I.Activity],
+      ['فروش ثبت‌شده',money(grossSales),I.Wallet],
+      ['تعداد قطعات فروخته‌شده',totalUnits,I.Boxes],
+      ['در انتظار تحویل مالی',money(summary.held_balance),I.Hourglass],
+      ['قابل تسویه',money(summary.withdrawable),I.WalletCards]
+     ].map(([label,value,Icon])=><div className="marketplace-service-card marketplace-stat-card" key={label}><Icon size={24}/><span><b>{value}</b><small>{label}</small></span></div>)}
     </div>
-    <div className="store-admin-kpis">{[['وضعیت فروشگاه',statusFa[summary.store.status]||summary.store.status],['محصولات اختصاصی',products.length],['در انتظار تأیید',products.filter(p=>p.status==='PENDING').length],['تعداد سفارش‌ها',uniqueOrders.length],['سفارش‌های در جریان',openOrders],['فروش ثبت‌شده',money(grossSales)],['تعداد قطعات فروخته‌شده',totalUnits],['در انتظار تحویل مالی',money(summary.held_balance)],['قابل تسویه',money(summary.withdrawable)]].map(([t,v])=><div className="store-admin-kpi" key={t}><small>{t}</small><b>{v}</b></div>)}</div>
     <div className="table-card marketplace-trial-card"><h3>وضعیت اشتراک فروشگاه</h3><p><b>{summary.store.trial_active?('دوره آزمایشی رایگان · '+summary.store.trial_days_remaining+' روز باقی‌مانده'):'دوره آزمایشی به پایان رسیده است'}</b></p><p>سقف دوره رایگان: ۲۰ قطعه مستقل</p><p className="panel-note">برای امکانات حرفه‌ای شامل پیامک، کد رهگیری، صدور فاکتور و ارسال ایمیلی فاکتور، طرح اشتراکی را فعال کنید.</p><button type="button" className="primary" onClick={()=>setNotice('بخش خرید اشتراک و پرداخت آنلاین هنوز به درگاه متصل نشده است؛ فعلاً امکان ثبت سفارش اشتراک وجود ندارد.')}>مشاهده و ارتقای اشتراک</button></div>
     <StoreProfileEditor store={summary.store} onSaved={load}/>
-    <div className="table-card"><h3>دسترسی سریع</h3><div className="admin-row-actions">{nav.slice(1).map(([key,Icon,label])=><button type="button" className="table-action" key={key} onClick={()=>setActiveSection(key)}><Icon size={15}/>{label}</button>)}</div></div>
    </>}
    {activeSection==='products'&&summary.store.status==='APPROVED'&&<>
     <form className="table-card store-admin-form-grid" onSubmit={saveProduct}><h3>{editing?'ویرایش محصول فروشگاه':'افزودن محصول مستقل به فروشگاه'}</h3>
