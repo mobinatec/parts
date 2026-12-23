@@ -115,8 +115,9 @@ async def marketplace_directory_filters(db:AsyncSession=Depends(get_db)):
     category_rows=(await db.scalars(select(Category.name).where(Category.is_active.is_(True)))).all()
     part_categories=(await db.execute(select(Part.category).where(func.trim(Part.category)!="").distinct())).all()
     product_categories=(await db.execute(select(MarketplaceProduct.category).where(func.trim(MarketplaceProduct.category)!="").distinct())).all()
-    store_activity_rows=(await db.execute(select(MarketplaceStore.activity_type).where(func.coalesce(func.trim(MarketplaceStore.activity_type),"")!="").distinct())).all()
- categories=sorted({str(x).strip() for x in category_rows if x}|{str(row[0]).strip() for row in part_categories if row[0]}|{str(row[0]).strip() for row in product_categories if row[0]}|{str(row[0]).strip() for row in store_activity_rows if row[0]},key=lambda x:x)
+    store_activity_rows=(await db.scalars(select(MarketplaceStore.activity_type).where(func.coalesce(func.trim(MarketplaceStore.activity_type),"")!="").distinct())).all()
+    store_activities={activity for value in store_activity_rows for activity in store_activity_list(value)}
+    categories=sorted({str(x).strip() for x in category_rows if x}|{str(row[0]).strip() for row in part_categories if row[0]}|{str(row[0]).strip() for row in product_categories if row[0]}|store_activities,key=lambda x:x)
     return {"cities":cities,"categories":categories}
 
 @router.get("/stores")
