@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, MarketplaceProduct, Part, User, Order, OrderItem, AuditLog
+from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, MarketplaceProduct, Part, User, Category, Order, OrderItem, AuditLog
 from ..core.security import hash_password, make_access, make_refresh
 from ..core.rate_limit import check_limit
 from ..core.deps import current_user, require_roles
@@ -80,6 +80,29 @@ async def apply_store(data:dict,user=Depends(current_user),db:AsyncSession=Depen
  if user.role=="CUSTOMER": user.role="SHOPKEEPER"
  await db.commit();await db.refresh(row)
  return {"success":True,"store":store_out(row),"message":"فروشگاه شما ساخته شد؛ دوره آزمایشی ۳۰ روزه فعال است."}
+
+IRAN_DIRECTORY_CITIES = [
+ "آبادان","آباده","آمل","اردبیل","اراک","ارومیه","اصفهان","اشتهارد","اندیمشک","اهواز","ایلام",
+ "بابل","بابلسر","بندرعباس","بندر انزلی","بروجرد","بم","بهبهان","بوکان","بوشهر",
+ "تاکستان","تبریز","تربت حیدریه","تهران","جاجرود","جیرفت","چابهار","خرم‌آباد","خرمشهر","خمینی‌شهر",
+ "دامغان","دزفول","رامسر","رفسنجان","رشت","زابل","زاهدان","زرند","زنجان","ساری","ساوه",
+ "سبزوار","سمنان","سنندج","سیرجان","شاهرود","شهرکرد","شیراز","فلاورجان","فومن","قائم‌شهر",
+ "قزوین","قم","کاشان","کازرون","کرج","کرمان","کرمانشاه","کیش","گرگان","لار","لاهیجان",
+ "ماهشهر","مراغه","مرند","مشهد","ملایر","نیشابور","همدان","یاسوج","یزد"
+]
+
+@router.get("/directory-filters")
+async def marketplace_directory_filters(db:AsyncSession=Depends(get_db)):
+    # Directory filters are global: include cities and categories even when no approved store currently uses them.
+    city_rows=(await db.execute(select(MarketplaceStore.city).where(func.trim(MarketplaceStore.city)!="").union(
+        select(User.city).where(func.trim(User.city)!="")
+    ))).all()
+    cities=sorted(set(IRAN_DIRECTORY_CITIES)|{str(row[0]).strip() for row in city_rows if row[0]},key=lambda x:x)
+    category_rows=(await db.scalars(select(Category.name).where(Category.is_active.is_(True)))).all()
+    part_categories=(await db.execute(select(Part.category).where(func.trim(Part.category)!="").distinct())).all()
+    product_categories=(await db.execute(select(MarketplaceProduct.category).where(func.trim(MarketplaceProduct.category)!="").distinct())).all()
+    categories=sorted({str(x).strip() for x in category_rows if x}|{str(row[0]).strip() for row in part_categories if row[0]}|{str(row[0]).strip() for row in product_categories if row[0]},key=lambda x:x)
+    return {"cities":cities,"categories":categories}
 
 @router.get("/stores")
 async def public_stores(db:AsyncSession=Depends(get_db)):
