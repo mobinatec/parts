@@ -600,7 +600,7 @@ class MarketplaceStore(Base):
     description: Mapped[str]=mapped_column(Text, default='')
     logo_url: Mapped[str]=mapped_column(Text, default='')
     phone: Mapped[str]=mapped_column(String(24), default='')
-    city: Mapped[str]=mapped_column(String(100), default='')
+    city: Mapped[str]=mapped_column(Text, default='')
     address: Mapped[str]=mapped_column(Text, default='')
     activity_type: Mapped[str]=mapped_column(Text, default='')
     national_id: Mapped[str]=mapped_column(String(32), default='')
