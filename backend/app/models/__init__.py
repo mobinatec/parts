@@ -697,3 +697,13 @@ class VoicePartRequest(Base):
     transcription_error: Mapped[str|None]=mapped_column(Text,nullable=True)
     created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now(),index=True)
     updated_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now(),onupdate=func.now())
+
+
+class PageView(Base):
+    __tablename__='page_views'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    user_id: Mapped[int|None]=mapped_column(ForeignKey('users.id'), nullable=True, index=True)
+    session_id: Mapped[str]=mapped_column(String(80), default='', index=True)
+    path: Mapped[str]=mapped_column(String(300), index=True)
+    title: Mapped[str]=mapped_column(String(180), default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), index=True)
