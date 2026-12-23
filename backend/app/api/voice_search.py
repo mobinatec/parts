@@ -598,3 +598,12 @@ async def cleanup_voice_audio():
             except OSError: continue
             row.audio_path = ""
         await db.commit()
+
+
+
+def warmup_voice_model():
+    """Compatibility hook used by the application startup scheduler."""
+    try:
+        _get_local_whisper_model()
+    except Exception:
+        logging.getLogger(__name__).exception("Whisper background warmup failed")
