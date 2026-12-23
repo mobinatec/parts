@@ -5335,3 +5335,52 @@ select.global-searchable-native{cursor:pointer}
   grid-template-columns:minmax(0,1fr)!important;
  }
 }
+
+
+/* Final mobile viewport constraints for the actual .container.page feature layout. */
+@media screen and (max-width: 760px) {
+  html, body, #root, .app {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+  }
+  .container.page.feature-page.missing-part-page {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    min-width: 0 !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  .container.page.feature-page.missing-part-page > .page-hero,
+  .container.page.feature-page.missing-part-page > .feature-form.missing-part-form {
+    box-sizing: border-box !important;
+    display: grid;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+  .container.page.feature-page.missing-part-page > .feature-form.missing-part-form {
+    grid-template-columns: minmax(0, 1fr) !important;
+    padding: 16px !important;
+  }
+  .container.page.feature-page.missing-part-page *,
+  .container.page.feature-page.missing-part-page *::before,
+  .container.page.feature-page.missing-part-page *::after {
+    box-sizing: border-box;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .container.page.feature-page.missing-part-page input,
+  .container.page.feature-page.missing-part-page textarea,
+  .container.page.feature-page.missing-part-page select {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
