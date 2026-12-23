@@ -5496,3 +5496,58 @@ body:has(.shopkeeper-seller-workspace) .header .icon-btn{order:2}
  .shopkeeper-seller-workspace .marketplace-seller-nav button{font-size:11px;padding:8px 11px;min-height:42px}
  .shopkeeper-seller-workspace .store-admin-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Shopkeeper dashboard — reference-inspired service workspace */
+.shopkeeper-seller-workspace .role-hero,
+.shopkeeper-seller-workspace .workspace-toolbar,
+.shopkeeper-seller-workspace .role-layout>aside{display:none!important}
+.shopkeeper-seller-workspace .role-layout{display:block!important;margin:0!important}
+.shopkeeper-seller-workspace .role-content{width:100%;min-width:0}
+.shopkeeper-seller-workspace .marketplace-seller{position:relative;min-height:640px;padding:0 326px 28px 0;direction:rtl}
+.shopkeeper-seller-workspace .seller-reference-intro{min-height:112px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:22px 26px;margin:0 0 18px;border:1px solid #e5e9e7;border-radius:18px;background:#fff;box-shadow:0 8px 26px rgba(27,48,42,.045);color:#183d35}
+.shopkeeper-seller-workspace .seller-reference-intro-copy small{display:block;margin-bottom:8px;color:#178b58;font-size:12px;font-weight:800}
+.shopkeeper-seller-workspace .seller-reference-intro h2{margin:0 0 6px;color:#203b35;font-size:22px}
+.shopkeeper-seller-workspace .seller-reference-intro p{margin:0;color:#77827e;font-size:13px}
+.shopkeeper-seller-workspace .seller-reference-status{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:30px;background:#eaf6ef;color:#218354;font-size:12px;font-weight:800;white-space:nowrap}
+.shopkeeper-seller-workspace .seller-reference-status i{width:7px;height:7px;border-radius:50%;background:#20a66b}
+.shopkeeper-seller-workspace .marketplace-seller-nav{position:absolute;top:0;right:0;width:306px;display:flex;flex-direction:column;gap:9px;padding:16px;background:#f0f7f3;border:1px solid #e1ece5;border-radius:20px;box-shadow:0 8px 24px rgba(27,48,42,.045)}
+.shopkeeper-seller-workspace .marketplace-seller-nav-head{padding:3px 8px 9px;color:#315b4a;font-size:14px;font-weight:850}
+.shopkeeper-seller-workspace .marketplace-seller-nav button{width:100%;min-height:58px;display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #e8eeea;border-radius:13px;background:#fff;color:#344b43;text-align:right;font-size:13px;font-weight:750;transition:background .18s,border-color .18s,transform .18s}
+.shopkeeper-seller-workspace .marketplace-seller-nav button svg:first-child{color:#168b5a;flex:0 0 auto}
+.shopkeeper-seller-workspace .marketplace-seller-nav button svg:last-child{margin-right:auto;color:#87968e}
+.shopkeeper-seller-workspace .marketplace-seller-nav button:hover,
+.shopkeeper-seller-workspace .marketplace-seller-nav button.active{border-color:#b9dfc9;background:#e4f4e9;color:#13794d}
+.shopkeeper-seller-workspace .marketplace-seller-nav button.active{box-shadow:inset -3px 0 #19945d}
+.shopkeeper-seller-workspace .marketplace-seller-nav-foot{padding:10px 8px 2px;border-top:1px solid #dce8df;color:#89968f;font-size:10px}
+.shopkeeper-seller-workspace .marketplace-dashboard-search{height:52px;display:flex;align-items:center;gap:12px;margin:0 0 20px;padding:0 18px;border:1px solid #e6ebe8;border-radius:13px;background:#fff;color:#7b8982;font-size:13px}
+.shopkeeper-seller-workspace .marketplace-dashboard-search svg{color:#688077}
+.shopkeeper-seller-workspace .marketplace-service-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0 0 20px}
+.shopkeeper-seller-workspace .marketplace-service-card{min-height:112px;display:flex;align-items:center;gap:14px;padding:20px;border:1px solid #e7ece9;border-radius:17px;background:#fff;color:#263f36;text-align:right;box-shadow:0 7px 22px rgba(28,48,39,.04);transition:transform .18s,border-color .18s,box-shadow .18s}
+.shopkeeper-seller-workspace .marketplace-service-card:hover{transform:translateY(-2px);border-color:#b8ddc8;box-shadow:0 12px 28px rgba(28,87,57,.09)}
+.shopkeeper-seller-workspace .marketplace-service-card>svg:first-child{flex:0 0 auto;color:#e18b2d}
+.shopkeeper-seller-workspace .marketplace-service-card>span{display:grid;gap:7px}
+.shopkeeper-seller-workspace .marketplace-service-card b{font-size:15px}
+.shopkeeper-seller-workspace .marketplace-service-card small{color:#8a9690;font-size:12px}
+.shopkeeper-seller-workspace .marketplace-service-card>svg:last-child{margin-right:auto;color:#84938b}
+.shopkeeper-seller-workspace .store-admin-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.shopkeeper-seller-workspace .store-admin-kpi{border:1px solid #e7ece9;border-radius:14px;box-shadow:0 5px 18px rgba(28,48,39,.035)}
+.shopkeeper-seller-workspace .marketplace-seller>.table-card,
+.shopkeeper-seller-workspace .marketplace-seller>.store-admin-form-grid{border:1px solid #e7ece9;border-radius:17px;box-shadow:0 7px 22px rgba(28,48,39,.04)}
+@media(max-width:900px){
+ .shopkeeper-seller-workspace .marketplace-seller{padding:0}
+ .shopkeeper-seller-workspace .marketplace-seller-nav{position:static;width:100%;margin:0 0 16px;display:flex;flex-direction:row;overflow-x:auto;gap:8px;padding:10px;border-radius:14px}
+ .shopkeeper-seller-workspace .marketplace-seller-nav-head,.shopkeeper-seller-workspace .marketplace-seller-nav-foot{display:none}
+ .shopkeeper-seller-workspace .marketplace-seller-nav button{width:auto;min-width:max-content;min-height:46px;padding:10px 13px}
+ .shopkeeper-seller-workspace .marketplace-seller-nav button svg:last-child{display:none}
+}
+@media(max-width:600px){
+ .shopkeeper-seller-workspace .seller-reference-intro{min-height:0;padding:17px;align-items:flex-start}
+ .shopkeeper-seller-workspace .seller-reference-intro h2{font-size:18px}
+ .shopkeeper-seller-workspace .seller-reference-intro p{font-size:11px}
+ .shopkeeper-seller-workspace .seller-reference-status{padding:7px 9px;font-size:10px}
+ .shopkeeper-seller-workspace .marketplace-service-grid{grid-template-columns:1fr;gap:10px}
+ .shopkeeper-seller-workspace .marketplace-service-card{min-height:84px;padding:15px}
+ .shopkeeper-seller-workspace .store-admin-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .shopkeeper-seller-workspace .marketplace-dashboard-search{height:46px;margin-bottom:14px}
+}
