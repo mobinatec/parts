@@ -253,10 +253,10 @@ async def record_page_view(data: dict, request: Request, db: AsyncSession = Depe
     token_user=None
     try:
         from ..core.deps import current_user
-        from ..core.security import decode_access_token
+        from ..core.security import decode_access
         authorization=request.headers.get('authorization','')
         if authorization.lower().startswith('bearer '):
-            payload=decode_access_token(authorization.split(' ',1)[1])
+            payload=decode_access(authorization.split(' ',1)[1])
             token_user=await db.get(User,int(payload.get('sub'))) if payload.get('sub') else None
     except Exception:
         token_user=None
