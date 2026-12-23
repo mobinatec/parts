@@ -5410,3 +5410,11 @@ select.global-searchable-native{cursor:pointer}
  .user-menu.open .user-pop{display:block}
  .user-btn{touch-action:manipulation}
 }
+
+
+/* Final visibility rule: menu state is controlled by React, not sticky touch hover. */
+.user-menu .user-pop{display:none!important}
+.user-menu.open .user-pop{display:block!important}
+@media (hover:hover) and (pointer:fine){
+ .user-menu:not(.open):hover .user-pop{display:block!important}
+}
