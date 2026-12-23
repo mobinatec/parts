@@ -5384,3 +5384,67 @@ select.global-searchable-native{cursor:pointer}
     max-width: 100% !important;
   }
 }
+
+
+/* Hard-stop horizontal page scrolling on phones. */
+@media screen and (max-width: 760px) {
+  html {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: clip !important;
+  }
+  body {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    overflow-x: clip !important;
+  }
+  #root, .app {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: clip !important;
+  }
+  .container.page.feature-page.missing-part-page {
+    display: block !important;
+    position: relative !important;
+    left: auto !important;
+    right: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 auto !important;
+    padding: 18px 12px 40px !important;
+    box-sizing: border-box !important;
+    overflow-x: clip !important;
+  }
+  .missing-part-page > .page-hero,
+  .missing-part-page > .missing-part-form {
+    float: none !important;
+    position: relative !important;
+    inset-inline: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin-inline: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .missing-part-page .missing-part-form {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .missing-part-page * {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .missing-part-page input,
+  .missing-part-page textarea,
+  .missing-part-page select,
+  .missing-part-page button {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
