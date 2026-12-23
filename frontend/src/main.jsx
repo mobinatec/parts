@@ -1075,7 +1075,7 @@ function RolePanel({role,go,page,shopkeeperWorkspace=false,storeWorkspace=false}
     {items.map(([t,Icon,target])=><a href={"#/"+routeFor(target)} onClick={target==="overview"?()=>window.scrollTo({top:0,behavior:"smooth"}):undefined} className={active===target?'selected':''} key={t}><Icon/>{t}<I.ChevronLeft/></a>)}
    </aside>
    <section className="role-content">
-    <div className="role-top"><div><span className="eyebrow">{prefix.toUpperCase()} / WORKSPACE</span><h2>{title}</h2></div><span className="live-pill"><i/> LIVE</span></div>
+    {!isShopkeeper&&<div className="role-top"><div><span className="eyebrow">{prefix.toUpperCase()} / WORKSPACE</span><h2>{title}</h2></div><span className="live-pill"><i/> LIVE</span></div>}
     {error&&<div className="panel-warning"><I.Info/> بارگذاری اطلاعات با مشکل مواجه شد.</div>}
     {loading&&<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال بارگذاری...</div>}
     {!loading&&isShopkeeper&&active==='overview'&&<MarketplaceSellerPanel/>}
