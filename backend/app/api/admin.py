@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 import secrets
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
-from datetime import datetime
+from datetime import datetime, timedelta
 from ..db import get_db
-from ..models import User, Part, Supplier, RFQ, Order, AuditLog
+from ..models import User, Part, Supplier, RFQ, Order, AuditLog, MarketplaceStore, PaymentTransaction, PageView
 from ..core.deps import require_roles
 from ..core.security import hash_password
 
@@ -240,3 +240,79 @@ async def update_order(order_id: int, data: dict, user=Depends(require_roles('AD
     await db.commit()
     await db.refresh(row)
     return {'id':row.id,'status':row.status,'payment_status':row.payment_status}
+
+
+@router.post('/analytics/pageview')
+async def record_page_view(data: dict, request: Request, db: AsyncSession = Depends(get_db)):
+    path=str(data.get('path') or '').strip()[:300]
+    if not path or not path.startswith('/') or path.startswith('//'):
+        raise HTTPException(status_code=422, detail='مسیر صفحه معتبر نیست')
+    # Ignore API, auth callback and static asset requests.
+    if path.startswith(('/api/', '/uploads/', '/assets/')):
+        return {'ok': True, 'ignored': True}
+    token_user=None
+    try:
+        from ..core.deps import current_user
+        from ..core.security import decode_access_token
+        authorization=request.headers.get('authorization','')
+        if authorization.lower().startswith('bearer '):
+            payload=decode_access_token(authorization.split(' ',1)[1])
+            token_user=await db.get(User,int(payload.get('sub'))) if payload.get('sub') else None
+    except Exception:
+        token_user=None
+    session_id=str(data.get('session_id') or '')[:80]
+    row=PageView(user_id=token_user.id if token_user else None,session_id=session_id,path=path,
+                 title=str(data.get('title') or '')[:180])
+    db.add(row)
+    await db.commit()
+    return {'ok': True}
+
+
+@router.get('/analytics')
+async def admin_analytics(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
+    now=datetime.utcnow()
+    since_30=now-timedelta(days=30)
+    since_14=now-timedelta(days=13)
+    async def count(model, *conditions):
+        query=select(func.count()).select_from(model)
+        if conditions: query=query.where(*conditions)
+        return int(await db.scalar(query) or 0)
+    users_total=await count(User)
+    shopkeeper_accounts=await count(User,User.role=='SHOPKEEPER')
+    active_shopkeeper_accounts=await count(User,User.role=='SHOPKEEPER',User.is_active.is_(True))
+    stores_total=await count(MarketplaceStore)
+    stores_active=await count(MarketplaceStore,MarketplaceStore.status=='APPROVED')
+    stores_pending=await count(MarketplaceStore,MarketplaceStore.status=='PENDING')
+    orders_total=await count(Order)
+    orders_final=await count(Order,Order.status.in_(['DELIVERED','COMPLETED']))
+    orders_cancelled=await count(Order,Order.status.in_(['CANCELLED','REJECTED','REFUNDED']))
+    orders_in_progress=await count(Order,Order.status.notin_(['DELIVERED','COMPLETED','CANCELLED','REJECTED','REFUNDED']))
+    paid_statuses=['PAID','SUCCESS','VERIFIED','COMPLETED']
+    paid_sales=float(await db.scalar(select(func.coalesce(func.sum(Order.total),0)).where(Order.payment_status.in_(paid_statuses))) or 0)
+    all_order_value=float(await db.scalar(select(func.coalesce(func.sum(Order.total),0))) or 0)
+    paid_orders=await count(Order,Order.payment_status.in_(paid_statuses))
+    status_rows=(await db.execute(select(Order.status,func.count(Order.id)).group_by(Order.status))).all()
+    order_statuses=[{'status':str(status or 'UNKNOWN'),'count':int(total)} for status,total in status_rows]
+    views_total=await count(PageView)
+    views_30=await count(PageView,PageView.created_at>=since_30)
+    views_7=await count(PageView,PageView.created_at>=now-timedelta(days=7))
+    unique_sessions_30=int(await db.scalar(select(func.count(func.distinct(PageView.session_id))).where(PageView.created_at>=since_30,PageView.session_id!='')) or 0)
+    top_rows=(await db.execute(select(PageView.path,PageView.title,func.count(PageView.id).label('views')).where(PageView.created_at>=since_30).group_by(PageView.path,PageView.title).order_by(func.count(PageView.id).desc()).limit(12))).all()
+    top_pages=[{'path':path,'title':title or path,'views':int(views)} for path,title,views in top_rows]
+    daily_views_rows=(await db.execute(select(func.date(PageView.created_at),func.count(PageView.id)).where(PageView.created_at>=since_14).group_by(func.date(PageView.created_at)).order_by(func.date(PageView.created_at)))).all()
+    daily_orders_rows=(await db.execute(select(func.date(Order.created_at),func.count(Order.id),func.coalesce(func.sum(Order.total),0)).where(Order.created_at>=since_14).group_by(func.date(Order.created_at)).order_by(func.date(Order.created_at)))).all()
+    daily_views={str(day):int(total) for day,total in daily_views_rows}
+    daily_orders={str(day):{'orders':int(total),'value':float(value or 0)} for day,total,value in daily_orders_rows}
+    daily=[]
+    for offset in range(14):
+        day=(since_14+timedelta(days=offset)).date().isoformat()
+        daily.append({'date':day,'views':daily_views.get(day,0),'orders':daily_orders.get(day,{}).get('orders',0),'order_value':daily_orders.get(day,{}).get('value',0)})
+    return {
+        'generated_at':now.isoformat()+'Z',
+        'users':{'total':users_total,'shopkeepers':shopkeeper_accounts,'active_shopkeepers':active_shopkeeper_accounts},
+        'stores':{'total':stores_total,'active':stores_active,'pending':stores_pending},
+        'orders':{'total':orders_total,'final':orders_final,'in_progress':orders_in_progress,'cancelled':orders_cancelled,'paid':paid_orders,'by_status':order_statuses},
+        'sales':{'paid_total':paid_sales,'all_order_value':all_order_value},
+        'traffic':{'all_time_views':views_total,'last_30_days':views_30,'last_7_days':views_7,'unique_sessions_30_days':unique_sessions_30,'top_pages':top_pages},
+        'daily':daily
+    }
