@@ -189,13 +189,37 @@ def _transcribe_local_sync(audio_path, prompt=""):
 
 
 async def _transcribe_audio(audio_path, audio_mime, db):
-    """Use only the free local CPU Whisper model; never call a paid hosted transcription API."""
+    """Prefer the previously configured hosted Persian transcription; retain local Whisper as fallback."""
     if not audio_path or not Path(audio_path).is_file():
         return ""
+    plugin_row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
+    plugin_config = decrypt_config(plugin_row.encrypted_config) if plugin_row else {}
+    key = str(plugin_config.get("api_key") or os.getenv("VOICE_AI_API_KEY", "")).strip()
+    prompt = await _build_voice_vocabulary(db)
+    if key:
+        import httpx
+        base = str(plugin_config.get("base_url") or os.getenv("VOICE_AI_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
+        model = str(plugin_config.get("transcription_model") or "whisper-1").strip()
+        try:
+            with open(audio_path, "rb") as audio_file:
+                async with httpx.AsyncClient(timeout=45) as client:
+                    response = await client.post(
+                        base + "/audio/transcriptions",
+                        headers={"Authorization": "Bearer " + key},
+                        data={"model": model, "language": "fa", "prompt": prompt[:900]},
+                        files={"file": (Path(audio_path).name, audio_file, audio_mime or "application/octet-stream")},
+                    )
+            response.raise_for_status()
+            hosted_text = re.sub(r"\s+", " ", str(response.json().get("text") or "")).strip()[:4000]
+            if hosted_text:
+                logging.getLogger(__name__).info("Hosted Persian transcription succeeded: model=%s text_chars=%d", model, len(hosted_text))
+                return hosted_text
+            logging.getLogger(__name__).warning("Hosted Persian transcription returned empty text; falling back to local Whisper")
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Hosted Persian transcription failed (%s); falling back to local Whisper", type(exc).__name__)
     try:
         import asyncio
-        # Catalog vocabulary belongs in search interpretation, not acoustic recognition.
-        text = await asyncio.to_thread(_transcribe_local_sync, str(audio_path))
+        text = await asyncio.to_thread(_transcribe_local_sync, str(audio_path), prompt)
         return re.sub(r"\s+", " ", str(text or "")).strip()[:4000]
     except Exception as exc:
         logging.getLogger(__name__).exception("Local Whisper transcription failed")
