@@ -77,7 +77,13 @@ def _get_local_whisper_model():
         _LOCAL_WHISPER_MODEL = WhisperModel(
             model_name, device=device, compute_type=compute_type,
             download_root=os.getenv("HF_HOME", "/app/model_cache"),
-            cpu_threads=max(1, min(8, int(os.getenv("VOICE_LOCAL_CPU_THREADS", str(min(8, os.cpu_count() or 2))))),
+            cpu_threads=max(
+                1,
+                min(
+                    8,
+                    int(os.getenv("VOICE_LOCAL_CPU_THREADS", str(min(8, os.cpu_count() or 2)))),
+                ),
+            ),
         )
         _LOCAL_WHISPER_MODEL_NAME = model_name
         logging.getLogger(__name__).info("Loaded Whisper model=%s device=%s compute_type=%s", model_name, device, compute_type)
