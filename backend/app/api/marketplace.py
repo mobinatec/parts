@@ -25,7 +25,7 @@ def trial_info(s):
  return {"plan_code":"TRIAL" if remaining>0 else "EXPIRED","trial_started_at":start.isoformat(),"trial_ends_at":(start+timedelta(days=30)).isoformat(),"trial_days_remaining":remaining,"trial_active":remaining>0,"product_limit":20}
 
 def store_out(s):
- return {"id":s.id,"owner_user_id":s.owner_user_id,"name":s.name,"slug":s.slug,"description":s.description,"logo_url":s.logo_url or "","phone":s.phone,"city":s.city,"address":s.address,"national_id":s.national_id,"registration_no":s.registration_no,"payout_iban":s.payout_iban,"payout_name":s.payout_name,"plan_code":s.plan_code,"status":s.status,"commission_rate":float(s.commission_rate or 0),"created_at":s.created_at.isoformat() if s.created_at else None,"approved_at":s.approved_at.isoformat() if s.approved_at else None,**trial_info(s)}
+ return {"id":s.id,"owner_user_id":s.owner_user_id,"name":s.name,"slug":s.slug,"description":s.description,"logo_url":s.logo_url or "","phone":s.phone,"city":s.city,"address":s.address,"national_id":s.national_id,"registration_no":s.registration_no,"payout_iban":s.payout_iban,"payout_name":s.payout_name,"plan_code":s.plan_code,"status":s.status,"commission_rate":float(s.commission_rate or 0),"created_at":s.created_at.isoformat() if s.created_at else None,"approved_at":s.approved_at.isoformat() if s.approved_at else None,"activity_type":s.activity_type or "",**trial_info(s)}
 
 def slugify(value):
  value=re.sub(r"[^\w\u0600-\u06FF-]+","-",str(value or "").strip().lower()).strip("-")
@@ -51,6 +51,8 @@ async def register_store(data:dict,request:Request,db:AsyncSession=Depends(get_d
  password=str(data.get("password") or "")
  name=str(data.get("name") or "").strip()[:180]
  city=str(data.get("city") or "").strip()[:100]
+ activity_type=str(data.get("activity_type") or "").strip()[:100]
+ if not activity_type: raise HTTPException(422,"زمینه فعالیت فروشگاه را انتخاب کنید")
  if not re.fullmatch(r"09\d{9}",phone): raise HTTPException(422,"شماره موبایل باید به شکل 09xxxxxxxxx وارد شود")
  if len(password)<8: raise HTTPException(422,"رمز عبور باید حداقل ۸ نویسه باشد")
  if len(name)<2: raise HTTPException(422,"نام فروشگاه حداقل ۲ نویسه باشد")
@@ -58,7 +60,7 @@ async def register_store(data:dict,request:Request,db:AsyncSession=Depends(get_d
  if await db.scalar(select(User).where(User.phone==phone)): raise HTTPException(409,"این شماره موبایل قبلاً در استاتور ثبت شده است؛ برای ساخت حساب مغازه‌دار از شماره دیگری استفاده کنید.")
  user=User(phone=phone,full_name=name,password_hash=hash_password(password),role="SHOPKEEPER",city=city,address=str(data.get("address") or "")[:2000])
  db.add(user);await db.flush()
- store=MarketplaceStore(owner_user_id=user.id,name=name,slug=slugify(name)+"-"+str(user.id),description=str(data.get("description") or "")[:3000],logo_url=str(data.get("logo_url") or "")[:2800000],phone=phone,city=city,address=str(data.get("address") or "")[:2000],plan_code="TRIAL",commission_rate=10,status="APPROVED",approved_at=datetime.utcnow())
+ store=MarketplaceStore(owner_user_id=user.id,name=name,slug=slugify(name)+"-"+str(user.id),description=str(data.get("description") or "")[:3000],logo_url=str(data.get("logo_url") or "")[:2800000],phone=phone,city=city,address=str(data.get("address") or "")[:2000],activity_type=activity_type,plan_code="TRIAL",commission_rate=10,status="APPROVED",approved_at=datetime.utcnow())
  db.add(store)
  db.add(AuditLog(user_id=user.id,action="REGISTER_SHOPKEEPER",resource="MARKETPLACE_STORE",ip=request.client.host if request.client else "",user_agent=request.headers.get("user-agent","")))
  await db.commit();await db.refresh(store)
@@ -101,7 +103,8 @@ async def marketplace_directory_filters(db:AsyncSession=Depends(get_db)):
     category_rows=(await db.scalars(select(Category.name).where(Category.is_active.is_(True)))).all()
     part_categories=(await db.execute(select(Part.category).where(func.trim(Part.category)!="").distinct())).all()
     product_categories=(await db.execute(select(MarketplaceProduct.category).where(func.trim(MarketplaceProduct.category)!="").distinct())).all()
-    categories=sorted({str(x).strip() for x in category_rows if x}|{str(row[0]).strip() for row in part_categories if row[0]}|{str(row[0]).strip() for row in product_categories if row[0]},key=lambda x:x)
+    store_activity_rows=(await db.execute(select(MarketplaceStore.activity_type).where(func.coalesce(func.trim(MarketplaceStore.activity_type),"")!="").distinct())).all()
+ categories=sorted({str(x).strip() for x in category_rows if x}|{str(row[0]).strip() for row in part_categories if row[0]}|{str(row[0]).strip() for row in product_categories if row[0]}|{str(row[0]).strip() for row in store_activity_rows if row[0]},key=lambda x:x)
     return {"cities":cities,"categories":categories}
 
 @router.get("/stores")
@@ -110,6 +113,8 @@ async def public_stores(db:AsyncSession=Depends(get_db)):
  product_counts=dict((await db.execute(select(MarketplaceProduct.store_id,func.count(MarketplaceProduct.id)).where(MarketplaceProduct.status=="ACTIVE").group_by(MarketplaceProduct.store_id))).all())
  offer_counts=dict((await db.execute(select(MarketplaceOffer.store_id,func.count(MarketplaceOffer.id)).where(MarketplaceOffer.is_active.is_(True),MarketplaceOffer.stock>0).group_by(MarketplaceOffer.store_id))).all())
  categories_by_store={}
+ for store in rows:
+  if store.activity_type: categories_by_store.setdefault(store.id,set()).add(store.activity_type)
  for store_id,category in (await db.execute(select(MarketplaceProduct.store_id,MarketplaceProduct.category).where(MarketplaceProduct.status.in_(("ACTIVE","PENDING")),func.coalesce(func.trim(MarketplaceProduct.category),"")!="").distinct())).all():
   clean=str(category or "").strip()
   if clean: categories_by_store.setdefault(store_id,set()).add(clean)
