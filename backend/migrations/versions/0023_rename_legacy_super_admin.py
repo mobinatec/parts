@@ -15,14 +15,11 @@ def upgrade():
     # specifically named legacy SUPER_ADMIN account; never touch other users.
     bind.execute(sa.text("""
         UPDATE users
-        SET phone = CASE WHEN lower(phone) = 'mobina' THEN 'stator' ELSE phone END,
+        SET phone = CASE WHEN lower(phone) = 'mobina' AND NOT EXISTS (SELECT 1 FROM users AS existing WHERE existing.phone = 'stator') THEN 'stator' ELSE phone END,
             full_name = 'stator'
         WHERE role = 'SUPER_ADMIN'
           AND (lower(phone) = 'mobina' OR lower(full_name) = 'mobina')
-          AND (
-            lower(phone) <> 'mobina'
-            OR NOT EXISTS (SELECT 1 FROM users AS existing WHERE existing.phone = 'stator')
-          )
+
     """))
 
 
@@ -33,9 +30,6 @@ def downgrade():
         SET phone = CASE WHEN lower(phone) = 'stator' THEN 'mobina' ELSE phone END,
             full_name = 'mobina'
         WHERE role = 'SUPER_ADMIN'
-          AND (lower(phone) = 'stator' OR lower(full_name) = 'stator')
-          AND (
-            lower(phone) <> 'stator'
-            OR NOT EXISTS (SELECT 1 FROM users AS existing WHERE existing.phone = 'mobina')
-          )
+          AND lower(phone) = 'stator'
+          AND NOT EXISTS (SELECT 1 FROM users AS existing WHERE existing.phone = 'mobina')
     """))
