@@ -196,7 +196,7 @@ async def _transcribe_audio(audio_path, audio_mime, db):
         import asyncio
         # Catalog vocabulary belongs in search interpretation, not acoustic recognition.
         text = await asyncio.to_thread(_transcribe_local_sync, str(audio_path))
-        return re.sub(r"\\s+", " ", str(text or "")).strip()[:4000]
+        return re.sub(r"\s+", " ", str(text or "")).strip()[:4000]
     except Exception as exc:
         logging.getLogger(__name__).exception("Local Whisper transcription failed")
         raise RuntimeError(f"Local Whisper failed ({type(exc).__name__}).") from exc
