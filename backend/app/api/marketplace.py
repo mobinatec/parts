@@ -187,14 +187,14 @@ async def update_seller_store_profile(data:dict,user=Depends(current_user),db:As
 @router.get("/offers")
 async def public_offers(db:AsyncSession=Depends(get_db)):
  rows=(await db.execute(select(MarketplaceOffer,MarketplaceStore,Part).join(MarketplaceStore,MarketplaceStore.id==MarketplaceOffer.store_id).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceStore.status=="APPROVED",MarketplaceOffer.is_active.is_(True),MarketplaceOffer.stock>0,Part.active.is_(True)).order_by(MarketplaceOffer.id.desc()).limit(500))).all()
- return [{"offer_id":o.id,"store_id":s.id,"store_name":s.name,"store_slug":s.slug,"city":s.city,"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"image_url":p.image_url,"price":float(o.price or 0),"stock":o.stock,"warranty":o.warranty,"delivery_days":o.delivery_days} for o,s,p in rows]
+ return [{"offer_id":o.id,"store_id":s.id,"store_name":s.name,"store_slug":s.slug,"city":(store_city_list(s.city)[0] if store_city_list(s.city) else ""),"cities":store_city_list(s.city),"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"image_url":p.image_url,"price":float(o.price or 0),"stock":o.stock,"warranty":o.warranty,"delivery_days":o.delivery_days} for o,s,p in rows]
 
 @router.get("/stores/{slug}/offers")
 async def public_store_offers(slug:str,db:AsyncSession=Depends(get_db)):
  store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.slug==slug,MarketplaceStore.status=="APPROVED"))
  if not store: raise HTTPException(404,"فروشگاه پیدا نشد")
  rows=(await db.execute(select(MarketplaceOffer,Part).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceOffer.store_id==store.id,MarketplaceOffer.is_active.is_(True),Part.active.is_(True)).order_by(MarketplaceOffer.id.desc()))).all()
- return {"store":{"name":store.name,"slug":store.slug,"city":store.city,"description":store.description},"offers":[{"id":o.id,"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"image_url":p.image_url,"price":float(o.price or 0),"stock":o.stock,"warranty":o.warranty,"delivery_days":o.delivery_days} for o,p in rows]}
+ return {"store":{"name":store.name,"slug":store.slug,"city":(store_city_list(store.city)[0] if store_city_list(store.city) else ""),"cities":store_city_list(store.city),"description":store.description},"offers":[{"id":o.id,"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"image_url":p.image_url,"price":float(o.price or 0),"stock":o.stock,"warranty":o.warranty,"delivery_days":o.delivery_days} for o,p in rows]}
 
 @router.get("/seller/me")
 async def seller_me(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
