@@ -77,7 +77,7 @@ def _get_local_whisper_model():
         _LOCAL_WHISPER_MODEL = WhisperModel(
             model_name, device=device, compute_type=compute_type,
             download_root=os.getenv("HF_HOME", "/app/model_cache"),
-            cpu_threads=max(1, min(8, os.cpu_count() or 2)),
+            cpu_threads=max(1, min(8, int(os.getenv("VOICE_LOCAL_CPU_THREADS", str(min(8, os.cpu_count() or 2))))),
         )
         _LOCAL_WHISPER_MODEL_NAME = model_name
         logging.getLogger(__name__).info("Loaded Whisper model=%s device=%s compute_type=%s", model_name, device, compute_type)
@@ -135,36 +135,40 @@ async def _build_voice_vocabulary(db):
 
 
 def _transcribe_local_sync(audio_path, prompt=""):
-    """Transcribe Persian speech without letting a large catalog prompt steer recognition.
+    """Transcribe Persian automotive speech; VAD-first avoids wasting CPU on silence."""
+    import time
 
-    Keep VAD off for the primary pass so short phrases are not clipped at their
-    boundaries. Retry with VAD only when the first pass returns no speech.
-    """
     model = _get_local_whisper_model()
+    beam_size = max(1, min(5, int(os.getenv("VOICE_LOCAL_BEAM_SIZE", "3"))))
+    initial_prompt = (
+        "گفتار فارسی محاوره‌ای درباره خرید قطعات خودرو و لوازم یدکی. "
+        "نام قطعات: لنت ترمز، دیسک و صفحه، روغن موتور، روغن ترمز، "
+        "فیلتر روغن، فیلتر هوا، واترپمپ، ترموستات، دینام، استارت، "
+        "کمک فنر، تسمه تایم، شمع، کوئل، سنسور اکسیژن. "
+        "نام خودروها: پژو ۲۰۶، پژو ۲۰۷، پژو ۴۰۵، پراید، سمند، دنا، "
+        "تیبا، ساینا، کوییک، ال نود، تندر ۹۰، مگان و ساندرو."
+    )
 
     def run_pass(use_vad):
-        segments, info = model.transcribe(
-            audio_path,
-            language="fa",
-            task="transcribe",
-            # Catalog-derived prompts can bias recognition and cause hallucinations.
-            initial_prompt=(
-                "گفتار فارسی درباره قطعات خودرو و لوازم یدکی است. "
-                "نام قطعات: لنت ترمز، دیسک و صفحه، روغن موتور، روغن ترمز، "
-                "فیلتر روغن، فیلتر هوا، واترپمپ، ترموستات، دینام، استارت، "
-                "کمک فنر، تسمه تایم، شمع، کوئل، سنسور اکسیژن. "
-                "نام خودروها: پژو ۲۰۶، پژو ۲۰۷، پژو ۴۰۵، پراید، سمند، دنا، "
-                "تیبا، ساینا، کوییک، ال نود، تندر ۹۰، مگان و ساندرو."
-            ),
-            beam_size=3,
-            best_of=1,
-            temperature=0.0,
-            vad_filter=use_vad,
-            condition_on_previous_text=False,
-            compression_ratio_threshold=2.4,
-            log_prob_threshold=-1.0,
-            no_speech_threshold=0.6,
-        )
+        options = {
+            "language": "fa",
+            "task": "transcribe",
+            "initial_prompt": initial_prompt,
+            "beam_size": beam_size,
+            "best_of": 1,
+            "temperature": 0.0,
+            "vad_filter": use_vad,
+            "condition_on_previous_text": False,
+            "compression_ratio_threshold": 2.4,
+            "log_prob_threshold": -1.0,
+            "no_speech_threshold": 0.6,
+        }
+        if use_vad:
+            options["vad_parameters"] = {
+                "min_silence_duration_ms": 500,
+                "speech_pad_ms": 350,
+            }
+        segments, info = model.transcribe(audio_path, **options)
         materialized = list(segments)
         text = re.sub(
             r"\s+",
@@ -173,17 +177,30 @@ def _transcribe_local_sync(audio_path, prompt=""):
         ).strip()[:4000]
         return text, info, len(materialized)
 
-    text, info, segment_count = run_pass(use_vad=False)
+    started = time.perf_counter()
+    # Voice recordings commonly contain leading/trailing silence. VAD-first
+    # reduces the amount of audio decoded on CPU while retaining speech padding.
+    text, info, segment_count = run_pass(use_vad=True)
+    used_vad = True
     if not text:
-        text, info, segment_count = run_pass(use_vad=True)
+        # Very short Persian utterances can be missed by VAD; retry without it.
+        text, info, segment_count = run_pass(use_vad=False)
+        used_vad = False
 
+    elapsed = time.perf_counter() - started
     logging.getLogger(__name__).info(
-        "Local Whisper completed: language=%s probability=%.3f duration=%.2fs segments=%d text_chars=%d",
+        "Local Whisper completed: model=%s language=%s probability=%.3f audio_duration=%.2fs "
+        "elapsed=%.2fs realtime_factor=%.2f segments=%d text_chars=%d vad=%s beam=%d",
+        os.getenv("VOICE_LOCAL_MODEL", "small"),
         getattr(info, "language", "unknown"),
         float(getattr(info, "language_probability", 0.0) or 0.0),
         float(getattr(info, "duration", 0.0) or 0.0),
+        elapsed,
+        elapsed / max(float(getattr(info, "duration", 0.0) or 0.0), 0.01),
         segment_count,
         len(text),
+        used_vad,
+        beam_size,
     )
     return text
 
