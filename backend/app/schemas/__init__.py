@@ -4,7 +4,23 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel): phone:str; password:str
 class RefreshIn(BaseModel): refresh_token:str
 class TokenOut(BaseModel): access_token:str; refresh_token:str; token_type:str='bearer'
-class UserOut(BaseModel): model_config=ConfigDict(from_attributes=True); id:int; phone:str; full_name:str; role:str; is_active:bool
+class UserOut(BaseModel):
+    model_config=ConfigDict(from_attributes=True)
+    id:int
+    phone:str
+    full_name:str
+    role:str
+    is_active:bool
+    email:str|None=None
+    company_name:str=''
+    city:str=''
+    address:str=''
+    postal_code:str=''
+    notes:str=''
+    account_status:str='ACTIVE'
+    status_reason:str=''
+    status_updated_at:datetime|None=None
+    created_at:datetime|None=None
 class PartOut(BaseModel): model_config=ConfigDict(from_attributes=True); id:int; name:str; oem:str; category:str; brand:str; price:float; price_on_request:bool=False; stock:int; warranty:str; description:str; image_url:str=''; manufacturer_country:str=''; authenticity_status:str='UNKNOWN'; technical_specs:str=''; price_mode:str='FIXED'; compare_at_price:float|None=None; pricing_group:str=''; wholesale_price:float|None=None; wholesale_min_qty:int=1; sales_mode:str='BOTH'; cart_enabled:bool=True; cart_disabled_reason:str=''; custom_attributes:str='{}'
 class VehicleOut(BaseModel):
     model_config=ConfigDict(from_attributes=True)
