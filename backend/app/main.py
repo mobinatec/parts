@@ -70,6 +70,7 @@ async def ensure_content_tables():
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS address TEXT NOT NULL DEFAULT ''"))
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS postal_code VARCHAR(20) NOT NULL DEFAULT ''"))
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT ''"))
+        await conn.execute(text("ALTER TABLE marketplace_stores ADD COLUMN IF NOT EXISTS activity_type VARCHAR(100) NOT NULL DEFAULT ''"))
         await conn.execute(text("ALTER TABLE missing_part_requests ADD COLUMN IF NOT EXISTS tracking_code VARCHAR(24)"))
         await conn.execute(text("ALTER TABLE missing_part_requests ADD COLUMN IF NOT EXISTS guest_id VARCHAR(36) NOT NULL DEFAULT ''"))
         await conn.execute(text("ALTER TABLE missing_part_requests ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id)"))
