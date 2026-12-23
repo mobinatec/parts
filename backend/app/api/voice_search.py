@@ -56,40 +56,21 @@ _LOCAL_WHISPER_MODEL_NAME = None
 
 
 def _get_local_whisper_model():
-    """Load and cache a Persian-capable Whisper model, preferring CUDA when available."""
+    """Load and cache a CPU-only Persian-capable Whisper model; no API key required."""
     global _LOCAL_WHISPER_MODEL, _LOCAL_WHISPER_MODEL_NAME
     model_name = os.getenv("VOICE_LOCAL_MODEL", "small").strip() or "small"
     if _LOCAL_WHISPER_MODEL is None or _LOCAL_WHISPER_MODEL_NAME != model_name:
         from faster_whisper import WhisperModel
-        requested_device = os.getenv("VOICE_LOCAL_DEVICE", "auto").strip().lower()
-        device, compute_type = "cpu", os.getenv("VOICE_LOCAL_COMPUTE_TYPE", "int8")
-        if requested_device in {"auto", "cuda"}:
-            try:
-                import ctranslate2
-                if ctranslate2.get_cuda_device_count() > 0:
-                    device = "cuda"
-                    compute_type = os.getenv("VOICE_LOCAL_CUDA_COMPUTE_TYPE", "float16")
-            except Exception:
-                if requested_device == "cuda":
-                    raise
-        if requested_device == "cpu":
-            device = "cpu"
         _LOCAL_WHISPER_MODEL = WhisperModel(
-            model_name, device=device, compute_type=compute_type,
+            model_name,
+            device="cpu",
+            compute_type=os.getenv("VOICE_LOCAL_COMPUTE_TYPE", "int8"),
             download_root=os.getenv("HF_HOME", "/app/model_cache"),
             cpu_threads=max(1, min(8, os.cpu_count() or 2)),
         )
         _LOCAL_WHISPER_MODEL_NAME = model_name
-        logging.getLogger(__name__).info("Loaded Whisper model=%s device=%s compute_type=%s", model_name, device, compute_type)
     return _LOCAL_WHISPER_MODEL
 
-
-def warmup_voice_model():
-    """Load Whisper in the background to avoid model-download latency on the first request."""
-    try:
-        _get_local_whisper_model()
-    except Exception:
-        logging.getLogger(__name__).exception("Whisper background warmup failed")
 
 async def _build_voice_vocabulary(db):
     """Build a compact Persian/Latin ASR hint from live catalog and vehicle records."""
@@ -135,66 +116,26 @@ async def _build_voice_vocabulary(db):
 
 
 def _transcribe_local_sync(audio_path, prompt=""):
-    """Transcribe Persian speech without letting a large catalog prompt steer recognition.
-
-    Keep VAD off for the primary pass so short phrases are not clipped at their
-    boundaries. Retry with VAD only when the first pass returns no speech.
-    """
     model = _get_local_whisper_model()
-
-    def run_pass(use_vad):
-        segments, info = model.transcribe(
-            audio_path,
-            language="fa",
-            task="transcribe",
-            # Catalog-derived prompts can bias recognition and cause hallucinations.
-            initial_prompt=(
-                "گفتار فارسی درباره قطعات خودرو و لوازم یدکی است. "
-                "نام قطعات: لنت ترمز، دیسک و صفحه، روغن موتور، روغن ترمز، "
-                "فیلتر روغن، فیلتر هوا، واترپمپ، ترموستات، دینام، استارت، "
-                "کمک فنر، تسمه تایم، شمع، کوئل، سنسور اکسیژن. "
-                "نام خودروها: پژو ۲۰۶، پژو ۲۰۷، پژو ۴۰۵، پراید، سمند، دنا، "
-                "تیبا، ساینا، کوییک، ال نود، تندر ۹۰، مگان و ساندرو."
-            ),
-            beam_size=3,
-            best_of=1,
-            temperature=0.0,
-            vad_filter=use_vad,
-            condition_on_previous_text=False,
-            compression_ratio_threshold=2.4,
-            log_prob_threshold=-1.0,
-            no_speech_threshold=0.6,
-        )
-        materialized = list(segments)
-        text = re.sub(
-            r"\s+",
-            " ",
-            " ".join(segment.text.strip() for segment in materialized),
-        ).strip()[:4000]
-        return text, info, len(materialized)
-
-    text, info, segment_count = run_pass(use_vad=False)
-    if not text:
-        text, info, segment_count = run_pass(use_vad=True)
-
-    logging.getLogger(__name__).info(
-        "Local Whisper completed: language=%s probability=%.3f duration=%.2fs segments=%d text_chars=%d",
-        getattr(info, "language", "unknown"),
-        float(getattr(info, "language_probability", 0.0) or 0.0),
-        float(getattr(info, "duration", 0.0) or 0.0),
-        segment_count,
-        len(text),
+    segments, _info = model.transcribe(
+        audio_path,
+        language="fa",
+        task="transcribe",
+        initial_prompt=prompt or None,
+        beam_size=5,
+        vad_filter=True,
+        condition_on_previous_text=False,
     )
-    return text
+    return re.sub(r"\s+", " ", " ".join(segment.text.strip() for segment in segments)).strip()[:4000]
 
 
 async def _transcribe_audio(audio_path, audio_mime, db):
-    """Prefer the previously configured hosted Persian transcription; retain local Whisper as fallback."""
-    if not audio_path or not Path(audio_path).is_file():
-        return ""
+    """Use configured hosted transcription when available, then local CPU Whisper as fallback."""
     plugin_row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
     plugin_config = decrypt_config(plugin_row.encrypted_config) if plugin_row else {}
     key = str(plugin_config.get("api_key") or os.getenv("VOICE_AI_API_KEY", "")).strip()
+    if not audio_path or not Path(audio_path).is_file():
+        return ""
     prompt = await _build_voice_vocabulary(db)
     if key:
         import httpx
@@ -203,20 +144,17 @@ async def _transcribe_audio(audio_path, audio_mime, db):
         try:
             with open(audio_path, "rb") as audio_file:
                 async with httpx.AsyncClient(timeout=45) as client:
-                    response = await client.post(
-                        base + "/audio/transcriptions",
+                    response = await client.post(base + "/audio/transcriptions",
                         headers={"Authorization": "Bearer " + key},
                         data={"model": model, "language": "fa", "prompt": prompt[:900]},
-                        files={"file": (Path(audio_path).name, audio_file, audio_mime or "application/octet-stream")},
-                    )
+                        files={"file": (Path(audio_path).name, audio_file, audio_mime or "application/octet-stream")})
             response.raise_for_status()
             hosted_text = re.sub(r"\s+", " ", str(response.json().get("text") or "")).strip()[:4000]
             if hosted_text:
-                logging.getLogger(__name__).info("Hosted Persian transcription succeeded: model=%s text_chars=%d", model, len(hosted_text))
                 return hosted_text
-            logging.getLogger(__name__).warning("Hosted Persian transcription returned empty text; falling back to local Whisper")
-        except Exception as exc:
-            logging.getLogger(__name__).warning("Hosted Persian transcription failed (%s); falling back to local Whisper", type(exc).__name__)
+        except Exception:
+            # Local Whisper is the fallback when the hosted API is unavailable or misconfigured.
+            pass
     try:
         import asyncio
         text = await asyncio.to_thread(_transcribe_local_sync, str(audio_path), prompt)
