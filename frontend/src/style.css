@@ -5865,3 +5865,6 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 .shopkeeper-seller-workspace .marketplace-stat-card>svg:last-child{margin-right:0}
 .shopkeeper-seller-workspace .marketplace-stat-card>span{flex:1;min-width:0}
 .shopkeeper-seller-workspace .marketplace-stat-card b{overflow-wrap:anywhere}
+
+/* Multi-select store activity dropdown */
+.store-activity-multiselect{display:flex;flex-direction:column;gap:7px;min-width:0}.store-activity-multiselect>span{font-weight:600}.store-activity-multiselect details{position:relative}.store-activity-multiselect summary{cursor:pointer;list-style:none;border:1px solid var(--border,#d8dee8);border-radius:10px;padding:11px 14px;background:var(--surface,#fff);color:inherit}.store-activity-multiselect summary::-webkit-details-marker{display:none}.store-activity-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:230px;overflow:auto;padding:12px;border:1px solid var(--border,#d8dee8);border-radius:10px;background:var(--surface,#fff);margin-top:6px}.store-activity-options label{display:flex;align-items:center;gap:8px;font-weight:400}.store-activity-options input{width:auto}@media(max-width:620px){.store-activity-options{grid-template-columns:1fr}}
