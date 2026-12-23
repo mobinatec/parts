@@ -289,6 +289,7 @@ async def admin_analytics(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db
     orders_in_progress=await count(Order,Order.status.notin_(['DELIVERED','COMPLETED','CANCELLED','REJECTED','REFUNDED']))
     paid_statuses=['PAID','SUCCESS','VERIFIED','COMPLETED']
     paid_sales=float(await db.scalar(select(func.coalesce(func.sum(Order.total),0)).where(Order.payment_status.in_(paid_statuses))) or 0)
+    paid_sales_30=float(await db.scalar(select(func.coalesce(func.sum(Order.total),0)).where(Order.payment_status.in_(paid_statuses),Order.created_at>=since_30)) or 0)
     all_order_value=float(await db.scalar(select(func.coalesce(func.sum(Order.total),0))) or 0)
     paid_orders=await count(Order,Order.payment_status.in_(paid_statuses))
     status_rows=(await db.execute(select(Order.status,func.count(Order.id)).group_by(Order.status))).all()
@@ -312,7 +313,7 @@ async def admin_analytics(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db
         'users':{'total':users_total,'shopkeepers':shopkeeper_accounts,'active_shopkeepers':active_shopkeeper_accounts},
         'stores':{'total':stores_total,'active':stores_active,'pending':stores_pending},
         'orders':{'total':orders_total,'final':orders_final,'in_progress':orders_in_progress,'cancelled':orders_cancelled,'paid':paid_orders,'by_status':order_statuses},
-        'sales':{'paid_total':paid_sales,'all_order_value':all_order_value},
+        'sales':{'paid_total':paid_sales,'paid_last_30_days':paid_sales_30,'all_order_value':all_order_value},
         'traffic':{'all_time_views':views_total,'last_30_days':views_30,'last_7_days':views_7,'unique_sessions_30_days':unique_sessions_30,'top_pages':top_pages},
         'daily':daily
     }
