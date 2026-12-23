@@ -18,3 +18,4 @@ async def read(notification_id:int,user=Depends(current_user),db:AsyncSession=De
     n=await db.get(Notification,notification_id)
     if n and n.user_id==user.id:n.is_read=True;await db.commit()
     return {'ok':True}
+\n@router.post('/read-all')\nasync def read_all(user=Depends(current_user),db:AsyncSession=Depends(get_db)):\n    await db.execute(\n        __import__('sqlalchemy').update(Notification)\n        .where(Notification.user_id==user.id,Notification.is_read.is_(False))\n        .values(is_read=True)\n    )\n    await db.commit()\n    return {'ok':True}\n
