@@ -5252,3 +5252,26 @@ select.global-searchable-native{cursor:pointer}
  .missing-part-page .missing-part-form input,.missing-part-page .missing-part-form textarea{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
  .missing-part-page .missing-part-form .missing-part-note,.missing-part-page .missing-part-form>button,.missing-part-page .missing-part-form>.error-box,.missing-part-page .missing-part-form>.feature-result{grid-column:1/-1}
 }
+
+
+/* Prevent the app canvas itself from becoming wider than a phone viewport. */
+@media(max-width:760px){
+ html,body,#root,.app{
+  width:100%;
+  max-width:100%;
+  overflow-x:clip;
+ }
+ .missing-part-page,
+ .missing-part-page>.page-hero,
+ .missing-part-page>.missing-part-form{
+  box-sizing:border-box;
+  max-width:100%;
+  min-width:0;
+ }
+ .missing-part-page .page-hero>*,
+ .missing-part-page .missing-part-form>*{
+  min-width:0;
+  max-width:100%;
+  overflow-wrap:anywhere;
+ }
+}
