@@ -171,7 +171,7 @@ def _transcribe_local_sync(audio_path, prompt=""):
         segments, info = model.transcribe(audio_path, **options)
         materialized = list(segments)
         text = re.sub(
-            r"\\s+",
+            r"\s+",
             " ",
             " ".join(segment.text.strip() for segment in materialized),
         ).strip()[:4000]
