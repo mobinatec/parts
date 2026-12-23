@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from ..db import get_db
@@ -7,6 +8,15 @@ from ..schemas import RegisterIn, LoginIn, RefreshIn, TokenOut, UserOut, RoleReg
 from ..core.security import hash_password, verify_password, make_access, make_refresh, decode_refresh
 from ..core.rate_limit import check_limit
 from ..core.deps import current_user
+
+class ProfileUpdateIn(BaseModel):
+    full_name: str|None = Field(default=None,min_length=2,max_length=120)
+    email: str|None = Field(default=None,max_length=254)
+    company_name: str|None = Field(default=None,max_length=180)
+    city: str|None = Field(default=None,max_length=100)
+    address: str|None = Field(default=None,max_length=2000)
+    postal_code: str|None = Field(default=None,max_length=20)
+    notes: str|None = Field(default=None,max_length=2000)
 router=APIRouter(prefix='/auth',tags=['Authentication'])
 ROLES={'CUSTOMER':'مشتری','SHOPKEEPER':'مغازه‌دار','SUPPLIER':'تأمین‌کننده','SUPPLIER_ADMIN':'مدیر تأمین‌کننده','STAFF':'کارشناس','ADMIN':'مدیر سیستم','SUPER_ADMIN':'مدیر ارشد'}
 @router.get('/roles',response_model=list[RoleRegisterOut])
@@ -42,5 +52,24 @@ async def refresh(data:RefreshIn,db:AsyncSession=Depends(get_db)):
     return TokenOut(access_token=make_access(str(u.id),u.role),refresh_token=make_refresh(str(u.id)))
 @router.get('/me',response_model=UserOut)
 async def me(user=Depends(current_user)):return user
+@router.put('/me',response_model=UserOut)
+async def update_me(data:ProfileUpdateIn,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    changes=data.model_dump(exclude_unset=True)
+    if not changes:
+        return user
+    for field,value in changes.items():
+        if isinstance(value,str): value=value.strip()
+        if field=='full_name' and (not value or len(value)<2): raise HTTPException(422,'نام و نام خانوادگی باید حداقل دو نویسه داشته باشد')
+        if field=='email':
+            value=value or None
+            if value and ('@' not in value or value.startswith('@') or value.endswith('@')): raise HTTPException(422,'آدرس ایمیل معتبر نیست')
+            if value:
+                existing=await db.scalar(select(User).where(User.email==value,User.id!=user.id))
+                if existing: raise HTTPException(409,'این ایمیل قبلاً برای حساب دیگری ثبت شده است')
+        setattr(user,field,value)
+    await db.commit()
+    await db.refresh(user)
+    return user
+
 @router.post('/logout')
 async def logout():return {'ok':True,'message':'خروج انجام شد'}
