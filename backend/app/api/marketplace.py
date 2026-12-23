@@ -85,7 +85,7 @@ async def register_store(data:dict,request:Request,db:AsyncSession=Depends(get_d
  if await db.scalar(select(User).where(User.phone==phone)): raise HTTPException(409,"این شماره موبایل قبلاً در استاتور ثبت شده است؛ برای ساخت حساب مغازه‌دار از شماره دیگری استفاده کنید.")
  user=User(phone=phone,full_name=name,password_hash=hash_password(password),role="SHOPKEEPER",city=city,address=str(data.get("address") or "")[:2000])
  db.add(user);await db.flush()
- store=MarketplaceStore(owner_user_id=user.id,name=name,slug=slugify(name)+"-"+str(user.id),description=str(data.get("description") or "")[:3000],logo_url=str(data.get("logo_url") or "")[:2800000],phone=phone,city=city,address=str(data.get("address") or "")[:2000],activity_type=activity_type,plan_code="TRIAL",commission_rate=10,status="APPROVED",approved_at=datetime.utcnow())
+ store=MarketplaceStore(owner_user_id=user.id,name=name,slug=slugify(name)+"-"+str(user.id),description=str(data.get("description") or "")[:3000],logo_url=str(data.get("logo_url") or "")[:2800000],phone=phone,city=json.dumps(cities,ensure_ascii=False),address=str(data.get("address") or "")[:2000],activity_type=activity_type,plan_code="TRIAL",commission_rate=10,status="APPROVED",approved_at=datetime.utcnow())
  db.add(store)
  db.add(AuditLog(user_id=user.id,action="REGISTER_SHOPKEEPER",resource="MARKETPLACE_STORE",ip=request.client.host if request.client else "",user_agent=request.headers.get("user-agent","")))
  await db.commit();await db.refresh(store)
@@ -102,7 +102,7 @@ async def apply_store(data:dict,user=Depends(current_user),db:AsyncSession=Depen
  else:
   row=MarketplaceStore(owner_user_id=user.id,name=name,slug=slugify(name)+"-"+str(user.id))
   db.add(row)
- row.name=name;row.activity_type=json.dumps(data.get("activity_types") or ([data.get("activity_type")] if data.get("activity_type") else store_activity_list(row.activity_type)),ensure_ascii=False);row.description=str(data.get("description") or "")[:3000];row.logo_url=str(data.get("logo_url") or row.logo_url or "")[:2800000];row.phone=str(data.get("phone") or user.phone or "")[:24];row.city_values=data.get("city") or data.get("cities") or ([user.city] if user.city else [])
+ row.name=name;row.activity_type=json.dumps(data.get("activity_types") or ([data.get("activity_type")] if data.get("activity_type") else store_activity_list(row.activity_type)),ensure_ascii=False);row.description=str(data.get("description") or "")[:3000];row.logo_url=str(data.get("logo_url") or row.logo_url or "")[:2800000];row.phone=str(data.get("phone") or user.phone or "")[:24];city_values=data.get("city") or data.get("cities") or ([user.city] if user.city else [])
  if isinstance(city_values,str): city_values=[city_values]
  city_values=list(dict.fromkeys(str(x).strip()[:100] for x in city_values if str(x).strip()))
  row.city=json.dumps(city_values,ensure_ascii=False) if city_values else ""
