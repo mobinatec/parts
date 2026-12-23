@@ -235,7 +235,7 @@ export function MarketplaceSellerPanel(){
   </section>
   {notice&&<p className="store-admin-notice" role="status">{notice}</p>}
   <aside className="marketplace-seller-nav" aria-label="منوی پنل مغازه‌دار">
-   <div className="marketplace-seller-nav-head">خدمات فروشگاه</div>
+   <div className="marketplace-seller-nav-head">خدمات مغازه</div>
    {nav.map(([key,Icon,label])=><button type="button" key={key} className={activeSection===key?'active':''} aria-current={activeSection===key?'page':undefined} onClick={()=>setActiveSection(key)}><Icon size={19}/><span>{label}</span><I.ChevronLeft size={16}/></button>)}
    <div className="marketplace-seller-nav-foot">نسخه پنل فروشندگان</div>
   </aside>
