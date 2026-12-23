@@ -602,6 +602,7 @@ class MarketplaceStore(Base):
     phone: Mapped[str]=mapped_column(String(24), default='')
     city: Mapped[str]=mapped_column(String(100), default='')
     address: Mapped[str]=mapped_column(Text, default='')
+    activity_type: Mapped[str]=mapped_column(String(100), default='')
     national_id: Mapped[str]=mapped_column(String(32), default='')
     registration_no: Mapped[str]=mapped_column(String(80), default='')
     payout_iban: Mapped[str]=mapped_column(String(34), default='')
