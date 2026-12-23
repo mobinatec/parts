@@ -178,8 +178,8 @@ export function MarketplaceAdmin({section='marketplace_overview'}){
 }
 
 export function MarketplaceStoresDirectory({go=()=>{}}){
- const [stores,setStores]=useState([]),[query,setQuery]=useState(''),[city,setCity]=useState(''),[category,setCategory]=useState(''),[inventory,setInventory]=useState('all'),[sort,setSort]=useState('products'),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true);
- const load=()=>{setLoading(true);setNotice('');storeApi('/marketplace/stores').then(rows=>setStores(Array.isArray(rows)?rows:[])).catch(e=>setNotice(e.message||'بارگذاری مغازه‌ها انجام نشد')).finally(()=>setLoading(false))};
+ const [stores,setStores]=useState([]),[directoryCities,setDirectoryCities]=useState([]),[directoryCategories,setDirectoryCategories]=useState([]),[query,setQuery]=useState(''),[city,setCity]=useState(''),[category,setCategory]=useState(''),[inventory,setInventory]=useState('all'),[sort,setSort]=useState('products'),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true);
+ const load=()=>{setLoading(true);setNotice('');Promise.all([storeApi('/marketplace/stores'),storeApi('/marketplace/directory-filters')]).then(([rows,filters])=>{setStores(Array.isArray(rows)?rows:[]);setDirectoryCities(Array.isArray(filters?.cities)?filters.cities:[]);setDirectoryCategories(Array.isArray(filters?.categories)?filters.categories:[])}).catch(e=>setNotice(e.message||'بارگذاری مغازه‌ها انجام نشد')).finally(()=>setLoading(false))};
  useEffect(()=>{load()},[]);
  const cities=[...new Set(stores.map(s=>s.city).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa'));
  const categories=[...new Set(stores.flatMap(s=>s.categories||[]))].sort((a,b)=>a.localeCompare(b,'fa'));
