@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, MarketplaceProduct, Part, User, Order, OrderItem, AuditLog
+from ..models import MarketplaceStore, MarketplaceOffer, MarketplaceLedger, MarketplacePayout, MarketplaceSetting, MarketplaceProduct, Part, User, Category, Order, OrderItem, AuditLog
 from ..core.security import hash_password, make_access, make_refresh
 from ..core.rate_limit import check_limit
 from ..core.deps import current_user, require_roles
@@ -81,16 +81,40 @@ async def apply_store(data:dict,user=Depends(current_user),db:AsyncSession=Depen
  await db.commit();await db.refresh(row)
  return {"success":True,"store":store_out(row),"message":"فروشگاه شما ساخته شد؛ دوره آزمایشی ۳۰ روزه فعال است."}
 
+IRAN_DIRECTORY_CITIES = [
+ "آبادان","آباده","آمل","اردبیل","اراک","ارومیه","اصفهان","اشتهارد","اندیمشک","اهواز","ایلام",
+ "بابل","بابلسر","بندرعباس","بندر انزلی","بروجرد","بم","بهبهان","بوکان","بوشهر",
+ "تاکستان","تبریز","تربت حیدریه","تهران","جاجرود","جیرفت","چابهار","خرم‌آباد","خرمشهر","خمینی‌شهر",
+ "دامغان","دزفول","رامسر","رفسنجان","رشت","زابل","زاهدان","زرند","زنجان","ساری","ساوه",
+ "سبزوار","سمنان","سنندج","سیرجان","شاهرود","شهرکرد","شیراز","فلاورجان","فومن","قائم‌شهر",
+ "قزوین","قم","کاشان","کازرون","کرج","کرمان","کرمانشاه","کیش","گرگان","لار","لاهیجان",
+ "ماهشهر","مراغه","مرند","مشهد","ملایر","نیشابور","همدان","یاسوج","یزد"
+]
+
+@router.get("/directory-filters")
+async def marketplace_directory_filters(db:AsyncSession=Depends(get_db)):
+    # Directory filters are global: do not derive their options only from cities/categories
+    # currently represented by approved stores.
+    city_rows=(await db.execute(select(MarketplaceStore.city).where(func.trim(MarketplaceStore.city)!="").union(
+        select(User.city).where(func.trim(User.city)!="")
+    ))).all()
+    cities=sorted(set(IRAN_DIRECTORY_CITIES)|{str(row[0]).strip() for row in city_rows if row[0]},key=lambda x:x)
+    category_rows=(await db.scalars(select(Category.name).where(Category.is_active.is_(True)))).all()
+    part_categories=(await db.execute(select(Part.category).where(func.trim(Part.category)!="").distinct())).all()
+    product_categories=(await db.execute(select(MarketplaceProduct.category).where(func.trim(MarketplaceProduct.category)!="").distinct())).all()
+    categories=sorted({str(x).strip() for x in category_rows if x}|{str(row[0]).strip() for row in part_categories if row[0]}|{str(row[0]).strip() for row in product_categories if row[0]},key=lambda x:x)
+    return {"cities":cities,"categories":categories}
+
 @router.get("/stores")
 async def public_stores(db:AsyncSession=Depends(get_db)):
  rows=(await db.scalars(select(MarketplaceStore).where(MarketplaceStore.status=="APPROVED").order_by(MarketplaceStore.name))).all()
  product_counts=dict((await db.execute(select(MarketplaceProduct.store_id,func.count(MarketplaceProduct.id)).where(MarketplaceProduct.status=="ACTIVE").group_by(MarketplaceProduct.store_id))).all())
  offer_counts=dict((await db.execute(select(MarketplaceOffer.store_id,func.count(MarketplaceOffer.id)).where(MarketplaceOffer.is_active.is_(True),MarketplaceOffer.stock>0).group_by(MarketplaceOffer.store_id))).all())
  categories_by_store={}
- for store_id,category in (await db.execute(select(MarketplaceProduct.store_id,MarketplaceProduct.category).where(MarketplaceProduct.status=="ACTIVE",MarketplaceProduct.category!="").distinct())).all():
+ for store_id,category in (await db.execute(select(MarketplaceProduct.store_id,MarketplaceProduct.category).where(MarketplaceProduct.status=="ACTIVE",func.trim(MarketplaceProduct.category)!="").distinct())).all():
   categories_by_store.setdefault(store_id,set()).add(category.strip())
  # Include categories from active catalog offers for stores using the legacy offer model.
- for store_id,category in (await db.execute(select(MarketplaceOffer.store_id,Part.category).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceOffer.is_active.is_(True),Part.category!="").distinct())).all():
+ for store_id,category in (await db.execute(select(MarketplaceOffer.store_id,Part.category).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceOffer.is_active.is_(True),func.trim(Part.category)!="").distinct())).all():
   categories_by_store.setdefault(store_id,set()).add(category.strip())
  owner_ids=[s.owner_user_id for s in rows]
  owner_cities={u.id:u.city for u in (await db.scalars(select(User).where(User.id.in_(owner_ids)))).all()} if owner_ids else {}
