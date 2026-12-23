@@ -56,21 +56,40 @@ _LOCAL_WHISPER_MODEL_NAME = None
 
 
 def _get_local_whisper_model():
-    """Load and cache a CPU-only Persian-capable Whisper model; no API key required."""
+    """Load and cache a Persian-capable Whisper model, preferring CUDA when available."""
     global _LOCAL_WHISPER_MODEL, _LOCAL_WHISPER_MODEL_NAME
     model_name = os.getenv("VOICE_LOCAL_MODEL", "small").strip() or "small"
     if _LOCAL_WHISPER_MODEL is None or _LOCAL_WHISPER_MODEL_NAME != model_name:
         from faster_whisper import WhisperModel
+        requested_device = os.getenv("VOICE_LOCAL_DEVICE", "auto").strip().lower()
+        device, compute_type = "cpu", os.getenv("VOICE_LOCAL_COMPUTE_TYPE", "int8")
+        if requested_device in {"auto", "cuda"}:
+            try:
+                import ctranslate2
+                if ctranslate2.get_cuda_device_count() > 0:
+                    device = "cuda"
+                    compute_type = os.getenv("VOICE_LOCAL_CUDA_COMPUTE_TYPE", "float16")
+            except Exception:
+                if requested_device == "cuda":
+                    raise
+        if requested_device == "cpu":
+            device = "cpu"
         _LOCAL_WHISPER_MODEL = WhisperModel(
-            model_name,
-            device="cpu",
-            compute_type=os.getenv("VOICE_LOCAL_COMPUTE_TYPE", "int8"),
+            model_name, device=device, compute_type=compute_type,
             download_root=os.getenv("HF_HOME", "/app/model_cache"),
             cpu_threads=max(1, min(8, os.cpu_count() or 2)),
         )
         _LOCAL_WHISPER_MODEL_NAME = model_name
+        logging.getLogger(__name__).info("Loaded Whisper model=%s device=%s compute_type=%s", model_name, device, compute_type)
     return _LOCAL_WHISPER_MODEL
 
+
+def warmup_voice_model():
+    """Load Whisper in the background to avoid model-download latency on the first request."""
+    try:
+        _get_local_whisper_model()
+    except Exception:
+        logging.getLogger(__name__).exception("Whisper background warmup failed")
 
 async def _build_voice_vocabulary(db):
     """Build a compact Persian/Latin ASR hint from live catalog and vehicle records."""
@@ -129,9 +148,16 @@ def _transcribe_local_sync(audio_path, prompt=""):
             language="fa",
             task="transcribe",
             # Catalog-derived prompts can bias recognition and cause hallucinations.
-            initial_prompt=None,
-            beam_size=5,
-            best_of=5,
+            initial_prompt=(
+                "گفتار فارسی درباره قطعات خودرو و لوازم یدکی است. "
+                "نام قطعات: لنت ترمز، دیسک و صفحه، روغن موتور، روغن ترمز، "
+                "فیلتر روغن، فیلتر هوا، واترپمپ، ترموستات، دینام، استارت، "
+                "کمک فنر، تسمه تایم، شمع، کوئل، سنسور اکسیژن. "
+                "نام خودروها: پژو ۲۰۶، پژو ۲۰۷، پژو ۴۰۵، پراید، سمند، دنا، "
+                "تیبا، ساینا، کوییک، ال نود، تندر ۹۰، مگان و ساندرو."
+            ),
+            beam_size=3,
+            best_of=1,
             temperature=0.0,
             vad_filter=use_vad,
             condition_on_previous_text=False,
@@ -141,7 +167,7 @@ def _transcribe_local_sync(audio_path, prompt=""):
         )
         materialized = list(segments)
         text = re.sub(
-            r"\\s+",
+            r"\s+",
             " ",
             " ".join(segment.text.strip() for segment in materialized),
         ).strip()[:4000]
