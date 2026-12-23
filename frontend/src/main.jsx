@@ -193,7 +193,7 @@ return <div className={'app'+(page.startsWith('product/')?' product-detail-route
 {page==='marketplace-stores'&&<MarketplaceStoresDirectory go={go}/ >}{page==='marketplace'&&<MarketplaceBrowsePage addToCart={addMarketplaceOffer} go={go}/ >}{page.startsWith('marketplace-shop/')&&<MarketplaceShopPage slug={page.slice('marketplace-shop/'.length)} go={go}/ >}{page==='catalog'&&<Catalog texts={siteTexts} addToCart={addToCart} vehicles={vehicles} parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} user={user} onAuth={()=>setModal('auth')} open={p=>{setActive(p);go('product/'+p.id)}}/>}
 {page.startsWith('product/')&&<PartModal part={(active&&String(active.id)===page.slice(8)?active:null)||parts.find(p=>String(p.id)===page.slice(8))} texts={siteTexts} close={()=>go('catalog')} addToCart={addToCart} onRfq={()=>{if(!user){setModal('auth')}else setModal('rfq')}}/>}
 {page==='suppliers'&&<Suppliers texts={siteTexts} suppliers={suppliers} send={sendNewMessage}/>}
-{page==='personal-profile'&&<PersonalUserProfile user={user} go={go}/ >}
+{page==='personal-profile'&&<PersonalUserProfile user={user} go={go}/>}
 {page==='dashboard'&&<Dashboard texts={siteTexts} user={user} data={dashboard} go={go} setModal={setModal} unread={unread} nUnread={nUnread}/>}
 {page==='messages'&&<Messages messages={messages} setMessages={setMessages} user={user} setToast={setToast}/>}
 {page==='notifications'&&<Notifications data={notifications} setNotifications={setNotifications} setUnread={setNUnread} go={go}/ >}
