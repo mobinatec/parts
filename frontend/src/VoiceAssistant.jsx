@@ -2,17 +2,28 @@ import React,{useEffect,useRef,useState} from 'react';
 import * as I from 'lucide-react';
 const API='/api/v1';
 async function request(path,options={}){const token=localStorage.getItem('access_token');const headers={...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})};const response=await fetch(API+path,{...options,headers});if(!response.ok){let detail='خطای سرور';try{detail=(await response.json()).detail||detail}catch{}throw new Error(detail)}return response.json()}
+function createPersianSpeechRecognition(onUpdate){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognition)return null;
+ const recognition=new SpeechRecognition();recognition.lang='fa-IR';recognition.continuous=true;recognition.interimResults=true;
+ let finalText='';
+ recognition.onresult=event=>{let interim='';for(let i=event.resultIndex;i<event.results.length;i++){const value=event.results[i][0]?.transcript||'';if(event.results[i].isFinal)finalText+=' '+value;else interim+=' '+value}onUpdate?.((finalText+' '+interim).trim(),finalText.trim())};
+ return {recognition,getText:()=>finalText.trim()};
+}
+function waitForSpeechEnd(promise){return Promise.race([promise||Promise.resolve(''),new Promise(resolve=>setTimeout(()=>resolve(''),1800))])}
+
 export function VoicePartAssistant({go}){
  const [recording,setRecording]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('برای شروع، میکروفن را لمس کنید.');
- const recorder=useRef(null),stream=useRef(null),startedAt=useRef(0),recordingRef=useRef(false),busyRef=useRef(false),shouldSubmitRef=useRef(false);
+ const recorder=useRef(null),stream=useRef(null),startedAt=useRef(0),recordingRef=useRef(false),busyRef=useRef(false),shouldSubmitRef=useRef(false),speechRef=useRef(null),speechEndRef=useRef(null);
  const stopTracks=()=>{stream.current?.getTracks().forEach(track=>track.stop());stream.current=null};
- const submitRequest=async(blob,durationMs)=>{
+ const submitRequest=async(blob,durationMs,transcript='')=>{
   if(busyRef.current)return;
-  busyRef.current=true;setBusy(true);setNotice('صدا دریافت شد؛ در حال تبدیل گفتار به متن…');
+  busyRef.current=true;setBusy(true);setNotice(transcript?'متن زنده آماده شد؛ در حال ثبت درخواست…':'صدا دریافت شد؛ در حال تبدیل گفتار به متن…');
   try{
    const data=new FormData();
    data.append('audio_duration_ms',String(durationMs||0));
    data.append('audio',blob,'voice-request.webm');
+   if(transcript.trim().length>=3)data.append('transcript',transcript.trim());
    const result=await request('/voice-search/requests',{method:'POST',body:data});
    go('voice-results/'+result.tracking_code);
   }catch(e){setNotice(e.message||'ارسال یا پردازش صدا انجام نشد؛ لطفاً دوباره تلاش کنید.');busyRef.current=false;setBusy(false)}
@@ -20,8 +31,8 @@ export function VoicePartAssistant({go}){
  const stop=()=>{
   if(!recordingRef.current)return;
   recordingRef.current=false;shouldSubmitRef.current=true;setRecording(false);
-  setNotice('ضبط پایان یافت؛ در حال ارسال فایل برای تبدیل گفتار به متن…');
-  try{if(recorder.current?.state==='recording')recorder.current.stop();else{stopTracks();shouldSubmitRef.current=false;setNotice('ضبط صدا کامل نشد؛ دوباره تلاش کنید.')}}
+  setNotice('ضبط پایان یافت؛ در حال تکمیل متن گفتار…');
+  try{speechRef.current?.recognition.stop();if(recorder.current?.state==='recording')recorder.current.stop();else{stopTracks();shouldSubmitRef.current=false;setNotice('ضبط صدا کامل نشد؛ دوباره تلاش کنید.')}}
   catch{stopTracks();shouldSubmitRef.current=false;setNotice('پایان ضبط با خطا روبه‌رو شد.')}
  };
  const start=async()=>{
@@ -35,16 +46,19 @@ export function VoicePartAssistant({go}){
    const chunks=[];
    recorder.current.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
    recorder.current.onerror=()=>{shouldSubmitRef.current=false;recordingRef.current=false;setRecording(false);stopTracks();setNotice('مرورگر هنگام ضبط صدا خطا داد؛ دوباره تلاش کنید.')};
-   recorder.current.onstop=()=>{
+   recorder.current.onstop=async()=>{
     const blob=new Blob(chunks,{type:recorder.current?.mimeType||'audio/webm'}),duration=Math.max(0,Date.now()-startedAt.current);
+    const transcript=speechRef.current?await waitForSpeechEnd(speechEndRef.current):'';
     stopTracks();setRecording(false);const submit=shouldSubmitRef.current;shouldSubmitRef.current=false;
-    if(submit&&blob.size>0)submitRequest(blob,duration);else if(submit)setNotice('فایل صوتی خالی است؛ لطفاً دوباره ضبط کنید.');
+    if(submit&&blob.size>0)submitRequest(blob,duration,transcript);else if(submit)setNotice('فایل صوتی خالی است؛ لطفاً دوباره ضبط کنید.');
    };
    recorder.current.start(250);startedAt.current=Date.now();recordingRef.current=true;setRecording(true);
-   setNotice('در حال ضبط… واضح صحبت کنید و پس از پایان، دکمه توقف را بزنید.');
+   speechRef.current=createPersianSpeechRecognition((live,final)=>setNotice(final?'متن زنده: '+final:'در حال تشخیص گفتار فارسی… '+live));
+   if(speechRef.current){speechEndRef.current=new Promise(resolve=>{speechRef.current.recognition.onend=()=>resolve(speechRef.current?.getText()||'')});try{speechRef.current.recognition.start()}catch{speechRef.current=null;speechEndRef.current=null}}
+   setNotice(speechRef.current?'تشخیص زنده فارسی فعال است؛ صحبت کنید و توقف را بزنید.':'در حال ضبط… پس از پایان، فایل برای تبدیل به متن ارسال می‌شود.');
   }catch(e){recordingRef.current=false;setRecording(false);stopTracks();setNotice(e?.name==='NotAllowedError'?'دسترسی میکروفن داده نشد؛ مجوز میکروفن مرورگر را فعال کنید.':'میکروفن در دسترس نیست؛ اتصال و مجوز آن را بررسی کنید.')}
  };
- useEffect(()=>()=>{shouldSubmitRef.current=false;recordingRef.current=false;try{if(recorder.current?.state==='recording')recorder.current.stop()}catch{}stopTracks()},[]);
+ useEffect(()=>()=>{shouldSubmitRef.current=false;recordingRef.current=false;try{speechRef.current?.recognition.stop();if(recorder.current?.state==='recording')recorder.current.stop()}catch{}stopTracks()},[]);
  return <section className="voice-assistant-card voice-assistant-compact" dir="rtl" aria-label="دستیار صوتی قطعه‌یابی">
   <div className="voice-assistant-copy"><span className="voice-assistant-kicker">STATOUR VOICE FINDER</span><b>قطعه را با صدایت پیدا کن</b><small>ابتدا درخواستت را ضبط کن؛ متن را بازبینی و تأیید می‌کنی و بعد جست‌وجو انجام می‌شود.</small></div>
   <div className="voice-assistant-controls">
@@ -57,7 +71,7 @@ export function VoicePartAssistant({go}){
 
 export function VoiceSymptomAssistant({onTranscript}){
  const [recording,setRecording]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('برای شرح مشکل خودرو، میکروفن را لمس کنید.');
- const recorder=useRef(null),stream=useRef(null),startedAt=useRef(0),recordingRef=useRef(false),busyRef=useRef(false),shouldSubmitRef=useRef(false);
+ const recorder=useRef(null),stream=useRef(null),startedAt=useRef(0),recordingRef=useRef(false),busyRef=useRef(false),shouldSubmitRef=useRef(false),speechRef=useRef(null),speechEndRef=useRef(null);
  const stopTracks=()=>{stream.current?.getTracks().forEach(track=>track.stop());stream.current=null};
  const submitAudio=async(blob,durationMs)=>{
   if(busyRef.current)return;
@@ -73,8 +87,8 @@ export function VoiceSymptomAssistant({onTranscript}){
  const stop=()=>{
   if(!recordingRef.current)return;
   recordingRef.current=false;shouldSubmitRef.current=true;setRecording(false);
-  setNotice('ضبط پایان یافت؛ در حال پردازش صدا…');
-  try{if(recorder.current?.state==='recording')recorder.current.stop();else{stopTracks();shouldSubmitRef.current=false;setNotice('ضبط صدا کامل نشد؛ دوباره تلاش کنید.')}}
+  setNotice('ضبط پایان یافت؛ در حال تکمیل متن گفتار…');
+  try{speechRef.current?.recognition.stop();if(recorder.current?.state==='recording')recorder.current.stop();else{stopTracks();shouldSubmitRef.current=false;setNotice('ضبط صدا کامل نشد؛ دوباره تلاش کنید.')}}
   catch{stopTracks();shouldSubmitRef.current=false;setNotice('پایان ضبط با خطا روبه‌رو شد.')}
  };
  const start=async()=>{
@@ -88,16 +102,21 @@ export function VoiceSymptomAssistant({onTranscript}){
    const chunks=[];
    recorder.current.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
    recorder.current.onerror=()=>{shouldSubmitRef.current=false;recordingRef.current=false;setRecording(false);stopTracks();setNotice('مرورگر هنگام ضبط صدا خطا داد؛ دوباره تلاش کنید.')};
-   recorder.current.onstop=()=>{
+   recorder.current.onstop=async()=>{
     const blob=new Blob(chunks,{type:recorder.current?.mimeType||'audio/webm'}),duration=Math.max(0,Date.now()-startedAt.current);
+    const transcript=speechRef.current?await waitForSpeechEnd(speechEndRef.current):'';
     stopTracks();setRecording(false);const submit=shouldSubmitRef.current;shouldSubmitRef.current=false;
-    if(submit&&blob.size>0)submitAudio(blob,duration);else if(submit)setNotice('فایل صوتی خالی است؛ لطفاً دوباره ضبط کنید.');
+    if(submit&&transcript.trim().length>=3){onTranscript?.(transcript.trim());setNotice('متن زنده آماده شد.');}
+    else if(submit&&blob.size>0)submitAudio(blob,duration);
+    else if(submit)setNotice('فایل صوتی خالی است؛ لطفاً دوباره ضبط کنید.');
    };
    recorder.current.start(250);startedAt.current=Date.now();recordingRef.current=true;setRecording(true);
-   setNotice('در حال ضبط… مشکل خودرو را توضیح دهید و سپس توقف را بزنید.');
+   speechRef.current=createPersianSpeechRecognition((live,final)=>setNotice(final?'متن زنده: '+final:'در حال تشخیص گفتار فارسی… '+live));
+   if(speechRef.current){speechEndRef.current=new Promise(resolve=>{speechRef.current.recognition.onend=()=>resolve(speechRef.current?.getText()||'')});try{speechRef.current.recognition.start()}catch{speechRef.current=null;speechEndRef.current=null}}
+   setNotice(speechRef.current?'تشخیص زنده فارسی فعال است؛ مشکل خودرو را توضیح دهید.':'در حال ضبط… پس از پایان، صدا برای تبدیل به متن ارسال می‌شود.');
   }catch(e){recordingRef.current=false;setRecording(false);stopTracks();setNotice(e?.name==='NotAllowedError'?'دسترسی میکروفن داده نشد؛ مجوز میکروفن مرورگر را فعال کنید.':'میکروفن در دسترس نیست؛ اتصال و مجوز آن را بررسی کنید.')}
  };
- useEffect(()=>()=>{shouldSubmitRef.current=false;recordingRef.current=false;try{if(recorder.current?.state==='recording')recorder.current.stop()}catch{}stopTracks()},[]);
+ useEffect(()=>()=>{shouldSubmitRef.current=false;recordingRef.current=false;try{speechRef.current?.recognition.stop();if(recorder.current?.state==='recording')recorder.current.stop()}catch{}stopTracks()},[]);
  return <section className="symptom-voice-float" dir="rtl" aria-label="عیب‌یابی صوتی خودرو">
   <span className="symptom-voice-icon"><I.Stethoscope/></span>
   <span className="symptom-voice-copy"><b>مشکل خودرو را صوتی توضیح بده</b><small role="status">{busy?'در حال تبدیل صدا به متن…':notice}</small></span>
