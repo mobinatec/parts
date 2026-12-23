@@ -200,8 +200,8 @@ async def register_warranty(data:dict,user=Depends(require_roles('SUPPLIER','SUP
 
 @router.post('/orders/{order_id}/returns',status_code=201)
 async def request_return(order_id:int,data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
-    order=await db.get(Order,order_id)
-    if not order or order.user_id!=user.id:raise HTTPException(404,'سفارش پیدا نشد')
+    order=await db.scalar(select(Order).where(Order.id==order_id,Order.user_id==user.id))
+    if not order:raise HTTPException(404,'برای ثبت مرجوعی، سفارش معتبری در حساب شما پیدا نشد')
     try:quantity=int(data.get('quantity',1))
     except (TypeError,ValueError):raise HTTPException(422,'تعداد معتبر نیست')
     if quantity<1 or quantity>10000:raise HTTPException(422,'تعداد مرجوعی معتبر نیست')
