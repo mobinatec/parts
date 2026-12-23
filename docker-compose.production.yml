@@ -61,7 +61,7 @@ services:
       UPLOAD_DIR: /app/uploads
       VOICE_UPLOAD_DIR: /app/private_voice
       HF_HOME: /app/model_cache
-      VOICE_LOCAL_MODEL: SadeghK/whisper-large-v3-turbo-ct2
+      VOICE_LOCAL_MODEL: small
       VOICE_LOCAL_COMPUTE_TYPE: int8
     depends_on:
       postgres:
