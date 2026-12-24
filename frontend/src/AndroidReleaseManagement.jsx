@@ -77,7 +77,7 @@ export default function AndroidReleaseManagement() {
       <div className="dash-card-head"><div><h3>انتشار نسخه جدید اندروید</h3><p className="panel-note">فایل APK را بارگذاری کنید؛ سپس از فهرست نسخه‌ها آن را برای کاربران فعال کنید.</p></div><Smartphone/></div>
       <form onSubmit={upload}>
         <div className="android-release-fields">
-          <label>شماره نسخه<input required pattern="[0-9]+\\.[0-9]+\\.[0-9]+([+-][A-Za-z0-9.-]+)?" placeholder="مثلاً 1.0.1" value={version} onChange={e=>setVersion(e.target.value)}/></label>
+          <label>شماره نسخه<input required pattern="[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.-]+)?" placeholder="مثلاً 1.0.1" value={version} onChange={e=>setVersion(e.target.value)}/></label>
           <label>کد نسخه (Version Code)<input required type="number" min="1" value={versionCode} onChange={e=>setVersionCode(e.target.value)} placeholder="مثلاً 2"/></label>
           <label className="wide">توضیحات انتشار<textarea rows="2" maxLength="4000" value={notes} onChange={e=>setNotes(e.target.value)} placeholder="تغییرات و اصلاحات این نسخه..."/></label>
           <label className="wide">فایل APK<input required type="file" accept=".apk,application/vnd.android.package-archive" onChange={e=>setFile(e.target.files?.[0] || null)}/><small>حداکثر حجم ۱۵۰ مگابایت؛ فقط فایل APK</small></label>
