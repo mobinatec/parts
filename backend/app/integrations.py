@@ -93,6 +93,33 @@ async def send_sms(db,to:str,message:str):
             response=await client.post('https://rest.payamak-panel.com/api/SendSMS/SendSMS',json={'username':c.get('username',''),'password':c.get('password',''),'to':to,'from':c.get('sender',''),'text':message,'isFlash':False})
             response.raise_for_status()
             body=response.json()
-            if str(body.get('RetStatus','')) not in {'1','2'}: raise RuntimeError('ملی‌پیامک ارسال پیامک را تأیید نکرد')
+            ret_status=str(body.get('RetStatus','')).strip()
+            if ret_status!='1':
+                code=str(body.get('Value') or ret_status or 'نامشخص')
+                detail=str(body.get('StrRetStatus') or '').strip()
+                reasons={
+                    '0':'نام کاربری یا رمز عبور وب‌سرویس صحیح نیست',
+                    '2':'اعتبار پنل ملی‌پیامک کافی نیست',
+                    '3':'محدودیت ارسال روزانه تکمیل شده است',
+                    '5':'شماره فرستنده معتبر نیست',
+                    '6':'ارسال از این خط مجاز نیست یا سامانه در حال به‌روزرسانی است',
+                    '7':'متن پیامک شامل کلمه فیلترشده است',
+                    '9':'ارسال از خطوط عمومی از طریق وب‌سرویس مجاز نیست',
+                    '10':'حساب ملی‌پیامک فعال نیست',
+                    '11':'ارسال پیامک انجام نشد',
+                    '12':'مدارک حساب ملی‌پیامک کامل نیست',
+                    '14':'ارسال متن دارای لینک مجاز نیست',
+                    '16':'شماره گیرنده معتبر یا قابل شناسایی نیست',
+                    '18':'شماره موبایل گیرنده نامعتبر است',
+                    '19':'سقف ارسال روزانه API تکمیل شده است',
+                    '-108':'دسترسی API به دلیل تلاش ناموفق مسدود شده است',
+                    '-109':'IP سرور در پنل برای استفاده از API مجاز نشده است',
+                    '-110':'استفاده از API Key به‌جای رمز عبور الزامی است',
+                    '-111':'IP درخواست‌کننده مجاز نیست',
+                    '-112':'دسترسی وب‌سرویس برای حساب غیرفعال است',
+                }
+                reason=reasons.get(code,detail or 'ملی‌پیامک درخواست ارسال را نپذیرفت')
+                suffix=f'؛ توضیح سرویس: {detail}' if detail and detail!=reason else ''
+                raise RuntimeError(f'ارسال پیامک ناموفق بود (کد {code}): {reason}{suffix}')
             return body
     raise RuntimeError('ارائه‌دهنده پیامک معتبر نیست')
