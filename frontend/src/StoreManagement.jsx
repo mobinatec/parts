@@ -133,8 +133,8 @@ export function PluginManager(){
  const secretInput=(name,key,label,placeholder='')=><Field label={label}><input type="password" autoComplete="new-password" placeholder={plugin(name)?.masked?.[key]||placeholder} value={forms[name]?.config?.[key]||''} onChange={e=>setField(name,key,e.target.value)}/></Field>;
  const activeSmsSaved=plugin('sms_active')?.enabled&&String(plugin('sms_active')?.config?.provider||'').toLowerCase()===activeSms;
   const selectedSmsPlugin=plugin(activeSms);
-  const smsReady=!!activeSmsSaved&&!!selectedSmsPlugin?.enabled&&/^09\\d{9}$/.test(phone.trim());
-  const smsTestReason=!/^09\\d{9}$/.test(phone.trim())?'شماره مقصد را با قالب 09xxxxxxxxx وارد کنید.':!selectedSmsPlugin?.enabled?'ابتدا تنظیمات '+(activeSms==='melipayamak'?'ملی‌پیامک':'کاوه‌نگار')+' را فعال و ذخیره کنید.':!activeSmsSaved?'سرویس انتخاب‌شده را با دکمه «ذخیره سرویس پیامکی پیش‌فرض» ثبت کنید.':'';
+  const smsReady=!!activeSmsSaved&&!!selectedSmsPlugin?.enabled&&/^09\d{9}$/.test(phone.trim());
+  const smsTestReason=!/^09\d{9}$/.test(phone.trim())?'شماره مقصد را با قالب 09xxxxxxxxx وارد کنید.':!selectedSmsPlugin?.enabled?'ابتدا تنظیمات '+(activeSms==='melipayamak'?'ملی‌پیامک':'کاوه‌نگار')+' را فعال و ذخیره کنید.':!activeSmsSaved?'سرویس انتخاب‌شده را با دکمه «ذخیره سرویس پیامکی پیش‌فرض» ثبت کنید.':'';
  const status=name=><span className={plugin(name)?.enabled?'ready':'not-ready'}>{plugin(name)?.enabled?'فعال':'غیرفعال'}</span>;
  return <div className="store-admin-workspace" dir="rtl">
   <div className="dash-card-head"><div><h3>مدیریت پلاگین‌ها، درگاه پرداخت و کلیدهای API</h3><p className="panel-note">از همین صفحه سرویس‌ها را فعال یا غیرفعال کنید و شناسه پذیرنده، نام کاربری، رمز عبور و کلید API را ثبت کنید. مقادیر محرمانه رمزنگاری می‌شوند و پس از ذخیره فقط به‌صورت ماسک‌شده مشاهده داده می‌شوند.</p></div><I.Plug/></div>
