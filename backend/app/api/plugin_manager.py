@@ -28,7 +28,7 @@ async def list_plugins(user=admin,db:AsyncSession=Depends(get_db)):
         if name=='sms_active':
             safe_config={'provider':config.get('provider') or 'melipayamak'}
         elif name in {'melipayamak','kavenegar'}:
-            safe_config={'templates':config.get('templates') or {}}
+            safe_config={'templates':config.get('templates') or {},'sender':config.get('sender') or ''}
         result.append({'name':name,'enabled':bool(row.enabled) if row else False,'configured':bool(config),'config':safe_config,'fields':{k:bool(v) for k,v in config.items() if k in FIELDS[name] and k!='templates' and v},'masked':{k:('••••••'+str(v)[-4:] if len(str(v))>4 else '••••') for k,v in config.items() if k in FIELDS[name] and k!='templates' and v}})
     return result
 
