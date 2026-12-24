@@ -77,13 +77,13 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
           mkdir -p ../../dist-apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.2.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.3.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Statour-Android-v1.0.2
-          path: dist-apk/Statour-Android-v1.0.2.apk
+          name: Statour-Android-v1.0.3
+          path: dist-apk/Statour-Android-v1.0.3.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -91,11 +91,11 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.0.2
+          tag_name: android-v1.0.3
           name: استاتور اندروید نسخه ۱.۰.۱
           body: |
             نسخهٔ بهبود‌یافتهٔ اندروید استاتور؛ خوانایی درخواست صوتی و وضوح میکروفن اصلاح شده است.
-          files: dist-apk/Statour-Android-v1.0.2.apk
+          files: dist-apk/Statour-Android-v1.0.3.apk
           overwrite_files: true
           fail_on_unmatched_files: true
 
@@ -108,7 +108,7 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT }}
           fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
-          source: "dist-apk/Statour-Android-v1.0.2.apk"
+          source: "dist-apk/Statour-Android-v1.0.3.apk"
           target: "/tmp/"
           strip_components: 1
 
@@ -135,9 +135,9 @@ jobs:
               sleep 5
             done
             test -n "$BACKEND_CID"
-            test -s /tmp/Statour-Android-v1.0.2.apk
+            test -s /tmp/Statour-Android-v1.0.3.apk
             docker exec "$BACKEND_CID" mkdir -p /app/uploads/android-releases
-            docker cp /tmp/Statour-Android-v1.0.2.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.2.apk"
+            docker cp /tmp/Statour-Android-v1.0.3.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.3.apk"
             docker exec -i "$BACKEND_CID" python - <<'PY'
             import asyncio, hashlib, uuid
             from pathlib import Path
@@ -145,11 +145,11 @@ jobs:
             from app.db import SessionLocal
 
             async def main():
-                path = Path("/app/uploads/android-releases/statour-1.0.2.apk")
+                path = Path("/app/uploads/android-releases/statour-1.0.3.apk")
                 data = path.read_bytes()
                 if len(data) < 4 or data[:2] != b"PK":
                     raise RuntimeError("Uploaded APK failed ZIP signature validation")
-                values = dict(id=str(uuid.uuid4()), version="1.0.2", version_code=3,
+                values = dict(id=str(uuid.uuid4()), version="1.0.3", version_code=4,
                     release_notes="ورود پیامکی با ملی‌پیامک، روش‌های ورود جایگزین و اصلاح دانلود آخرین نسخه اپلیکیشن.",
                     filename=path.name, size=len(data),
                     sha256=hashlib.sha256(data).hexdigest())
@@ -169,8 +169,8 @@ jobs:
                             active = TRUE
                     """), values)
                     await db.commit()
-                print("Registered and activated Android release 1.0.2 in PostgreSQL")
+                print("Registered and activated Android release 1.0.3 in PostgreSQL")
             asyncio.run(main())
             PY
-            rm -f /tmp/Statour-Android-v1.0.2.apk
-            echo "APK persisted in /app/uploads/android-releases and version 1.0.2 is active."
+            rm -f /tmp/Statour-Android-v1.0.3.apk
+            echo "APK persisted in /app/uploads/android-releases and version 1.0.3 is active."
