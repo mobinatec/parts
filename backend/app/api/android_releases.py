@@ -49,7 +49,7 @@ async def latest_android_release(db: AsyncSession = Depends(get_db)):
     return {
         "available": True,
         **_public_row(active),
-        "download_url": f"/api/v1/android-releases/{active.id}/download",
+        "download_url": "/api/v1/android-releases/latest/download",
     }
 
 
@@ -169,6 +169,30 @@ async def delete_android_release(
     await db.commit()
     path.unlink(missing_ok=True)
     return {"ok": True, "deleted_id": release_id}
+
+
+@router.get("/android-releases/latest/download")
+async def download_latest_android_release(db: AsyncSession = Depends(get_db)):
+    result = await db.execute(
+        select(AndroidRelease)
+        .where(AndroidRelease.active.is_(True))
+        .order_by(AndroidRelease.version_code.desc())
+        .limit(1)
+    )
+    row = result.scalar_one_or_none()
+    if not row:
+        raise HTTPException(404, "نسخه فعالی برای دانلود ثبت نشده است")
+    if Path(row.filename).name != row.filename:
+        raise HTTPException(404, "فایل نسخه معتبر نیست")
+    path = UPLOAD_ROOT / row.filename
+    if not path.is_file():
+        raise HTTPException(404, "فایل نسخه روی سرور موجود نیست")
+    return FileResponse(
+        path,
+        media_type="application/vnd.android.package-archive",
+        filename=f"Statour-Android-v{row.version}.apk",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.get("/android-releases/{release_id}/download")
