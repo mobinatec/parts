@@ -2,6 +2,21 @@ import React,{useEffect,useRef,useState} from 'react';
 import * as I from 'lucide-react';
 const API='/api/v1';
 async function request(path,options={}){const token=localStorage.getItem('access_token');const headers={...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})};const response=await fetch(API+path,{...options,headers});if(!response.ok){let detail='خطای سرور';try{detail=(await response.json()).detail||detail}catch{}throw new Error(detail)}return response.json()}
+async function queuedTranscription(blob,filename){
+ const data=new FormData();data.append('audio',blob,filename);
+ const job=await request('/voice-search/requests/transcribe',{method:'POST',body:data});
+ for(let attempt=0;attempt<90;attempt++){
+  await new Promise(resolve=>setTimeout(resolve,2000));
+  const result=await request('/voice-search/requests/'+encodeURIComponent(job.tracking_code));
+  if(result.status==='REVIEW'){
+   if(result.transcript)return result;
+   throw new Error(result.transcription_error||'متنی از صدا تشخیص داده نشد؛ لطفاً دوباره ضبط کنید.');
+  }
+  if(!['QUEUED','TRANSCRIBING'].includes(result.status))throw new Error('پردازش صوت با وضعیت غیرمنتظره متوقف شد.');
+ }
+ throw new Error('تبدیل صدا بیش از زمان مجاز طول کشید؛ درخواست در آرشیو باقی مانده است.');
+}
+
 export function VoicePartAssistant({go}){
  const [recording,setRecording]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('برای شروع، میکروفن را لمس کنید.');
  const recorder=useRef(null),stream=useRef(null),startedAt=useRef(0),recordingRef=useRef(false),busyRef=useRef(false),shouldSubmitRef=useRef(false);
@@ -63,8 +78,7 @@ export function VoiceSymptomAssistant({onTranscript}){
   if(busyRef.current)return;
   busyRef.current=true;setBusy(true);setNotice('صدا دریافت شد؛ در حال تبدیل گفتار به متن…');
   try{
-   const data=new FormData();data.append('audio_duration_ms',String(durationMs||0));data.append('audio',blob,'vehicle-symptom.webm');
-   const result=await request('/voice-search/requests/transcribe',{method:'POST',body:data});
+   const result=await queuedTranscription(blob,'vehicle-symptom.webm');
    const transcript=String(result.transcript||'').trim();
    if(!transcript)throw new Error('متنی از صدا تشخیص داده نشد؛ لطفاً واضح‌تر ضبط کنید.');
    onTranscript?.(transcript);
@@ -159,7 +173,7 @@ export function VoiceSearchResultPage({trackingCode}){
     const blob=new Blob(chunks,{type:recorder.current?.mimeType||'audio/webm'});stopTracks();recordingRef.current=false;setRecording(false);
     if(!blob.size){setNotice('فایل صوتی خالی است؛ دوباره ضبط کنید.');return}
     setBusy(true);setNotice('صدای جدید در حال تبدیل به متن است…');
-    try{const data=new FormData();data.append('audio',blob,'voice-retry.webm');const r=await request('/voice-search/requests/transcribe',{method:'POST',body:data});if(r.transcript){await saveText(r.transcript);setNotice('متن جدید آماده بازبینی است. صدای اصلی درخواست نیز در آرشیو حفظ شده است.')}else setNotice(r.message||'گفتار قابل تشخیصی پیدا نشد؛ دوباره ضبط کنید.')}catch(e){setNotice(e.message)}finally{setBusy(false)}
+    try{const r=await queuedTranscription(blob,'voice-retry.webm');if(r.transcript){await saveText(r.transcript);setNotice('متن جدید آماده بازبینی است. صدای اصلی درخواست نیز در آرشیو حفظ شده است.')}else setNotice('گفتار قابل تشخیصی پیدا نشد؛ دوباره ضبط کنید.')}catch(e){setNotice(e.message)}finally{setBusy(false)}
    };
    recorder.current.start(250);recordingRef.current=true;setRecording(true);setNotice('در حال ضبط دوباره… پس از پایان، توقف را بزنید.');
   }catch(e){stopTracks();recordingRef.current=false;setRecording(false);setNotice(e?.name==='NotAllowedError'?'دسترسی میکروفن داده نشد.':'میکروفن در دسترس نیست.')}
