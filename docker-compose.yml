@@ -29,6 +29,11 @@ services:
       JWT_REFRESH_SECRET: replace-with-another-long-random-secret
       CORS_ORIGINS: http://localhost:5173
       DEBUG: "true"
+      VOICE_UPLOAD_DIR: /app/private_voice
+      HF_HOME: /app/model_cache
+    volumes:
+      - voice_data:/app/private_voice
+      - whisper_data:/app/model_cache
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -60,3 +65,5 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  voice_data:
+  whisper_data:
