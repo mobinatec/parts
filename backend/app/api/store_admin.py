@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..models import Order, OrderItem, User, Part, PaymentTransaction, StoreCoupon, OrderTrackingEvent, MarketplaceLedger, MarketplaceOffer
 from ..core.deps import require_roles
-from ..integrations import zarinpal_merchant
+from ..integrations import zarinpal_merchant, send_sms_event
 
 router=APIRouter(prefix='/admin/store',tags=['Store administration'])
 admin=Depends(require_roles('ADMIN','SUPER_ADMIN'))
@@ -93,6 +93,13 @@ async def update_order(order_id:int,payload:dict,user=admin,db:AsyncSession=Depe
         title={'PENDING':'در انتظار بررسی','CONFIRMED':'سفارش تأیید شد','PROCESSING':'در حال آماده‌سازی','PACKED':'بسته‌بندی شد','SHIPPED':'تحویل به حامل ارسال','DELIVERED':'تحویل مشتری شد','COMPLETED':'سفارش تکمیل شد','CANCELLED':'سفارش لغو شد'}.get(o.status,'به‌روزرسانی سفارش')
         db.add(OrderTrackingEvent(order_id=o.id,status=o.status,title=title,description=str(payload.get('note') or '')[:1000],carrier=o.shipping_carrier,tracking_code=o.tracking_code))
     await db.commit()
+    if o.status!=old_status and o.shipping_phone:
+        try:
+            event='order_ready' if o.status=='PACKED' else 'order_status'
+            title={'PENDING':'در انتظار بررسی','CONFIRMED':'تأییدشده','PROCESSING':'در حال آماده‌سازی','PACKED':'آماده ارسال','SHIPPED':'ارسال‌شده','DELIVERED':'تحویل‌شده','COMPLETED':'تکمیل‌شده','CANCELLED':'لغوشده'}.get(o.status,o.status)
+            await send_sms_event(db,o.shipping_phone,event,{'name':o.shipping_name or 'کاربر','order_id':o.id,'status':title},f'وضعیت سفارش {o.id} در استاتور به {title} تغییر کرد.')
+        except Exception:
+            pass
     return {'success':True,'id':o.id,'status':o.status,'payment_status':o.payment_status,'tracking_code':o.tracking_code}
 
 @router.post('/orders/{order_id}/manual-payment')
@@ -115,6 +122,10 @@ async def confirm_manual_payment(order_id:int,payload:dict,user=admin,db:AsyncSe
     db.add(tx)
     db.add(OrderTrackingEvent(order_id=o.id,status=o.status,title='وصول وجه تأیید شد',description=tx.message))
     await db.commit()
+    try:
+        await send_sms_event(db,o.shipping_phone or '', 'payment_confirmed',{'name':o.shipping_name or 'کاربر','order_id':o.id,'amount':int(money(o.total))},f'پرداخت سفارش {o.id} در استاتور تأیید شد.')
+    except Exception:
+        pass
     return {'success':True,'order_id':o.id,'payment_status':o.payment_status,'transaction_id':tx.id}
 
 @router.get('/payments')
