@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import {createPortal} from 'react-dom';
 import * as I from 'lucide-react';
 
 const API='/api/v1';
@@ -103,7 +104,7 @@ export default function SiteSettings(){
    </section>})}
    {error&&<div className="error-box">{error}</div>}
    {notice&&<div className="panel-note site-settings-notice"><I.CheckCircle2/>{notice}</div>}
-   <div className="site-settings-actions"><span>پس از ذخیره، نسخه عمومی تنظیمات از مسیر سایت بارگذاری می‌شود.</span><button type="button" className="primary" onClick={save} disabled={busy||!changedCount}>{busy?<><I.LoaderCircle className="spin"/> در حال ذخیره...</>:<><I.Save/> ذخیره همه تغییرات</>}</button></div>
+   {createPortal(<div className="site-settings-actions site-settings-floating-save"><button type="button" className="primary" onClick={save} disabled={busy||!changedCount} aria-label="ذخیره همه تغییرات تنظیمات سایت">{busy?<><I.LoaderCircle className="spin"/> در حال ذخیره...</>:<><I.Save/> ذخیره همه تغییرات</>}</button></div>,document.body)}
   </>}
  </div>;
 }
