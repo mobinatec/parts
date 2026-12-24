@@ -92,7 +92,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v1.0.3
-          name: استاتور اندروید نسخه ۱.۰.۱
+          name: استاتور اندروید نسخه ۱.۰.۳
           body: |
             نسخهٔ بهبود‌یافتهٔ اندروید استاتور؛ خوانایی درخواست صوتی و وضوح میکروفن اصلاح شده است.
           files: dist-apk/Statour-Android-v1.0.3.apk
