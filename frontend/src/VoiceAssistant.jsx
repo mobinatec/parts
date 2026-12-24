@@ -136,6 +136,15 @@ export function VoiceSearchResultPage({trackingCode}){
  const stopTracks=()=>{stream.current?.getTracks().forEach(track=>track.stop());stream.current=null};
  const load=async()=>{const value=await request('/voice-search/requests/'+encodeURIComponent(trackingCode));setResult(value);setTranscript(value.transcript||'')};
  useEffect(()=>{let alive=true;request('/voice-search/requests/'+encodeURIComponent(trackingCode)).then(x=>{if(alive){setResult(x);setTranscript(x.transcript||'')}}).catch(e=>{if(alive)setError(e.message)});return()=>{alive=false;recordingRef.current=false;try{if(recorder.current?.state==='recording')recorder.current.stop()}catch{}stopTracks()}},[trackingCode]);
+ useEffect(()=>{
+  if(!result||!['QUEUED','TRANSCRIBING'].includes(result.status))return;
+  let active=true;
+  const timer=setInterval(async()=>{
+   try{const value=await request('/voice-search/requests/'+encodeURIComponent(trackingCode));if(active){setResult(value);setTranscript(value.transcript||'');}}
+   catch(e){if(active)setError(e.message)}
+  },2000);
+  return()=>{active=false;clearInterval(timer)};
+ },[result?.status,trackingCode]);
  const saveText=async value=>{const r=await request('/voice-search/requests/'+encodeURIComponent(trackingCode),{method:'PATCH',body:JSON.stringify({transcript:value})});setResult(r);setTranscript(r.transcript||'');return r};
  const confirm=async()=>{if(transcript.trim().length<3){setNotice('لطفاً متن درخواست را کامل کنید.');return}setBusy(true);setNotice('متن تأیید شد؛ در حال جست‌وجو در کاتالوگ و فروشگاه‌ها…');try{const r=await request('/voice-search/requests/'+encodeURIComponent(trackingCode)+'/confirm',{method:'POST',body:JSON.stringify({transcript:transcript.trim()})});setResult(r);setTranscript(r.transcript||'');setNotice(r.status==='FOUND'?'جست‌وجو کامل شد.':r.status==='NO_RESULTS'?'جست‌وجو انجام شد؛ موردی مطابق درخواست پیدا نشد.':'جست‌وجو با خطا روبه‌رو شد؛ می‌توانید متن را اصلاح کنید و دوباره تلاش کنید.')}catch(e){setNotice(e.message)}finally{setBusy(false)}};
  const startRetake=async()=>{
@@ -160,10 +169,12 @@ export function VoiceSearchResultPage({trackingCode}){
  if(error)return <main className="container page" dir="rtl"><h1>نمایش درخواست ممکن نیست</h1><p>{error}</p></main>;
  if(!result)return <main className="container page" dir="rtl"><p>در حال دریافت درخواست...</p></main>;
  const pending=result.status==='REVIEW';
+ const queued=['QUEUED','TRANSCRIBING'].includes(result.status);
  const noResults=result.status==='NO_RESULTS';
  return <main className="container page voice-result-page" dir="rtl">
   <div className="page-hero"><span className="eyebrow">VOICE SEARCH REVIEW</span><h1>{pending?'بازبینی درخواست صوتی':result.status==='FOUND'?'نتایج جست‌وجوی قطعه':noResults?'نتیجه جست‌وجوی قطعه':'درخواست برای بررسی کارشناس ثبت شد'}</h1><p>کد رهگیری: <b dir="ltr">{result.tracking_code}</b></p></div>
   {result.audio_saved&&<div className="voice-original-audio"><b><I.AudioLines/> صدای اصلی درخواست</b><audio controls preload="none" src={API+'/voice-search/requests/'+encodeURIComponent(trackingCode)+'/audio'}/><small>فایل صوتی اصلی طبق مدت بایگانی تعیین‌شده نگهداری می‌شود.</small></div>}
+  {queued&&<section className="table-card voice-review-card"><h2>{result.status==='QUEUED'?'در صف تبدیل گفتار به متن':'در حال تبدیل گفتار به متن'}</h2><p>فایل صوتی دریافت و ذخیره شده است. پردازش در سرویس پس‌زمینه انجام می‌شود؛ این صفحه به‌صورت خودکار وضعیت را به‌روزرسانی می‌کند.</p></section>}
   {pending&&<section className="table-card voice-review-card">
    <h2>متن تشخیص‌داده‌شده</h2><p>لطفاً بررسی کنید آیا متن زیر همان قطعه‌ای است که درخواست کرده‌اید؟ جست‌وجو فقط پس از تأیید شما انجام می‌شود.</p>
    <label className="voice-review-label">متن درخواست را در صورت نیاز اصلاح کنید<textarea value={transcript} onChange={e=>setTranscript(e.target.value)} rows={3} maxLength={4000} placeholder="مثلاً: روغن ترمز ال نود می‌خواهم"/></label>
