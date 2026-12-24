@@ -5871,3 +5871,12 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 
 /* Searchable multi-select lists for store cities and activity categories */
 .store-list-search{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border,#e5e7eb);background:var(--surface,#fff);position:sticky;top:0;z-index:1}.store-list-search svg{width:16px;height:16px;flex:none;color:var(--muted,#64748b)}.store-list-search input{width:100%;min-width:0;border:0!important;outline:0!important;background:transparent!important;padding:5px!important;box-shadow:none!important}.store-activity-multiselect details{position:relative}.store-activity-multiselect details[open] .store-activity-options{max-height:260px;overflow:auto}.store-activity-multiselect .store-activity-options label{cursor:pointer}.directory-filter-list{min-width:0}.directory-filter-list details{background:var(--surface,#fff);border:1px solid var(--border,#dbe2ea);border-radius:10px}.directory-filter-list summary{padding:10px 12px;cursor:pointer;list-style:none}.directory-filter-list summary::-webkit-details-marker{display:none}.directory-filter-list .store-activity-options{padding:8px;max-height:240px;overflow:auto}.directory-filter-list>details>button{margin:8px}
+
+/* SMS provider template editor */
+.sms-template-settings{display:flex;flex-direction:column;gap:12px;margin:18px 0;padding:14px;border:1px solid var(--border,#dbe2ea);border-radius:12px;background:var(--surface-soft,#f8fafc)}
+.sms-template-settings h4{margin:0;font-size:15px}
+.sms-template-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:10px;border-top:1px solid var(--border,#e5e7eb)}
+.sms-template-row>b{grid-column:1/-1}
+.sms-template-row .store-admin-field{min-width:0}
+.sms-template-row input{width:100%;min-width:0}
+@media(max-width:620px){.sms-template-row{grid-template-columns:1fr}.sms-template-row>b{grid-column:auto}}
