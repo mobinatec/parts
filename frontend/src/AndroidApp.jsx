@@ -5,10 +5,10 @@ const money=value=>new Intl.NumberFormat('fa-IR').format(Number(value)||0)+' ت�
 export function AndroidTopBar({user,cartCount,onAuth,onCart,onProfile}) {
  return <header className="android-topbar" dir="rtl"><div className="android-brand"><span className="android-brand-mark"><img src="/images/statour-mark.svg" alt=""/></span><span><b>استاتور</b><small>شبکه تأمین قطعات خودرو</small></span></div><div className="android-top-actions"><button type="button" className="android-icon-button" onClick={onCart} aria-label="سبد خرید"><I.ShoppingBag/><i>{cartCount||0}</i></button><button type="button" className="android-avatar" onClick={user?onProfile:onAuth} aria-label="حساب کاربری">{user?.full_name?.trim()?.slice(0,1)||<I.UserRound/>}</button></div></header>;
 }
-export function AndroidBottomNav({page,go,user,onAuth}) {
+export function AndroidBottomNav({page,go,user,onAuth,accountTarget='dashboard'}) {
  const active=page==='catalog'?'catalog':page==='cart'?'cart':page==='dashboard'||page==='personal-profile'?'account':'home';
  const items=[['home','خانه',I.Home],['catalog','جستجو',I.Search],['cart','سبد',I.ShoppingBag],['account','حساب',I.UserRound]];
- return <nav className="android-bottom-nav" dir="rtl" aria-label="پیمایش اصلی">{items.map(([id,label,Icon])=><button type="button" key={id} className={active===id?'active':''} onClick={()=>id==='account'&&!user?onAuth():go(id==='account'?'dashboard':id)}><Icon/><span>{label}</span></button>)}</nav>;
+ return <nav className="android-bottom-nav" dir="rtl" aria-label="پیمایش اصلی">{items.map(([id,label,Icon])=><button type="button" key={id} className={active===id?'active':''} onClick={()=>id==='account'&&!user?onAuth():go(id==='account'?accountTarget:id)}><Icon/><span>{label}</span></button>)}</nav>;
 }
 export function AndroidHome({go,parts=[],cats=[],q,setQ,cat,setCat,open,user,openPhoto,openMissing}) {
  const [term,setTerm]=useState(q||'');
