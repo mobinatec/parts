@@ -77,13 +77,13 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
           mkdir -p ../../dist-apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.1.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Statour-Android-v1.0.0
-          path: dist-apk/Statour-Android-v1.0.0.apk
+          name: Statour-Android-v1.0.1
+          path: dist-apk/Statour-Android-v1.0.1.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -91,12 +91,81 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.0.0
-          name: استاتور اندروید نسخه ۱.۰.۰
+          tag_name: android-v1.0.1
+          name: استاتور اندروید نسخه ۱.۰.۱
           body: |
-            نسخهٔ اولیهٔ اندروید استاتور.
-
-            این نسخه برنامهٔ وب استاتور را در پوستهٔ اندرویدی اجرا می‌کند و برای استفاده به اینترنت نیاز دارد.
-          files: dist-apk/Statour-Android-v1.0.0.apk
+            نسخهٔ بهبود‌یافتهٔ اندروید استاتور؛ خوانایی درخواست صوتی و وضوح میکروفن اصلاح شده است.
+          files: dist-apk/Statour-Android-v1.0.1.apk
           overwrite_files: true
           fail_on_unmatched_files: true
+
+      - name: Copy APK to persistent production storage
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
+          source: "dist-apk/Statour-Android-v1.0.1.apk"
+          target: "/tmp/"
+          strip_components: 1
+
+      - name: Register APK in production database and activate it
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
+          command_timeout: 10m
+          script: |
+            set -eu
+            cd /srv/auto-parts/app
+            COMPOSE="docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml"
+            BACKEND_CID=""
+            for attempt in $(seq 1 60); do
+              BACKEND_CID=$($COMPOSE ps -q backend)
+              if [ -n "$BACKEND_CID" ] && [ "$(docker inspect -f '{{.State.Health.Status}}' "$BACKEND_CID" 2>/dev/null || true)" = "healthy" ]; then
+                break
+              fi
+              sleep 5
+            done
+            test -n "$BACKEND_CID"
+            test -s /tmp/Statour-Android-v1.0.1.apk
+            docker exec "$BACKEND_CID" mkdir -p /app/uploads/android-releases
+            docker cp /tmp/Statour-Android-v1.0.1.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.1.apk"
+            docker exec -i "$BACKEND_CID" python - <<'PY'
+            import asyncio, hashlib, uuid
+            from pathlib import Path
+            from sqlalchemy import select, update
+            from app.db import SessionLocal
+            from app.models import AndroidRelease
+
+            async def main():
+                path = Path("/app/uploads/android-releases/statour-1.0.1.apk")
+                data = path.read_bytes()
+                if len(data) < 4 or data[:2] != b"PK":
+                    raise RuntimeError("Uploaded APK failed ZIP signature validation")
+                async with SessionLocal() as db:
+                    result = await db.execute(select(AndroidRelease).where(AndroidRelease.version_code == 2))
+                    row = result.scalar_one_or_none()
+                    await db.execute(update(AndroidRelease).values(active=False))
+                    values = dict(version="1.0.1", version_code=2,
+                        release_notes="بهبود خوانایی بخش درخواست صوتی، اصلاح عنوان فارسی و افزایش وضوح آیکن میکروفن.",
+                        filename=path.name, size=len(data),
+                        sha256=hashlib.sha256(data).hexdigest(), active=True)
+                    if row:
+                        for key, value in values.items():
+                            setattr(row, key, value)
+                    else:
+                        db.add(AndroidRelease(id=str(uuid.uuid4()), **values))
+                    await db.commit()
+                print("Registered and activated Android release 1.0.1 in PostgreSQL")
+            asyncio.run(main())
+            PY
+            rm -f /tmp/Statour-Android-v1.0.1.apk
+            echo "APK persisted in /app/uploads/android-releases and version 1.0.1 is active."
