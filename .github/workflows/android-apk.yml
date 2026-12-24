@@ -141,28 +141,33 @@ jobs:
             docker exec -i "$BACKEND_CID" python - <<'PY'
             import asyncio, hashlib, uuid
             from pathlib import Path
-            from sqlalchemy import select, update
+            from sqlalchemy import text
             from app.db import SessionLocal
-            from app.models import AndroidRelease
 
             async def main():
                 path = Path("/app/uploads/android-releases/statour-1.0.1.apk")
                 data = path.read_bytes()
                 if len(data) < 4 or data[:2] != b"PK":
                     raise RuntimeError("Uploaded APK failed ZIP signature validation")
+                values = dict(id=str(uuid.uuid4()), version="1.0.1", version_code=2,
+                    release_notes="بهبود خوانایی بخش درخواست صوتی، اصلاح عنوان فارسی و افزایش وضوح آیکن میکروفن.",
+                    filename=path.name, size=len(data),
+                    sha256=hashlib.sha256(data).hexdigest())
                 async with SessionLocal() as db:
-                    result = await db.execute(select(AndroidRelease).where(AndroidRelease.version_code == 2))
-                    row = result.scalar_one_or_none()
-                    await db.execute(update(AndroidRelease).values(active=False))
-                    values = dict(version="1.0.1", version_code=2,
-                        release_notes="بهبود خوانایی بخش درخواست صوتی، اصلاح عنوان فارسی و افزایش وضوح آیکن میکروفن.",
-                        filename=path.name, size=len(data),
-                        sha256=hashlib.sha256(data).hexdigest(), active=True)
-                    if row:
-                        for key, value in values.items():
-                            setattr(row, key, value)
-                    else:
-                        db.add(AndroidRelease(id=str(uuid.uuid4()), **values))
+                    await db.execute(text("UPDATE android_releases SET active = FALSE"))
+                    await db.execute(text("""
+                        INSERT INTO android_releases
+                            (id, version, version_code, release_notes, filename, size, sha256, active, created_at)
+                        VALUES
+                            (:id, :version, :version_code, :release_notes, :filename, :size, :sha256, TRUE, NOW())
+                        ON CONFLICT (version_code) DO UPDATE SET
+                            version = EXCLUDED.version,
+                            release_notes = EXCLUDED.release_notes,
+                            filename = EXCLUDED.filename,
+                            size = EXCLUDED.size,
+                            sha256 = EXCLUDED.sha256,
+                            active = TRUE
+                    """), values)
                     await db.commit()
                 print("Registered and activated Android release 1.0.1 in PostgreSQL")
             asyncio.run(main())
