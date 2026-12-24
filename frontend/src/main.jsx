@@ -13,6 +13,7 @@ import './style.css';
 import {VoicePartAssistant,VoiceSymptomAssistant,VoiceSearchResultPage,VoiceArchiveAdmin,VoiceExpertInbox} from './VoiceAssistant.jsx';
 import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager,CatalogCommerceAdmin,MarketplaceApplyPage,MarketplaceAdmin,MarketplaceSellerPanel,MarketplaceShopPage,MarketplaceStoresDirectory} from './StoreManagement.jsx';
 const API='/api/v1';
+const timeLabel=seconds=>`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
 const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان';
 const cartIsDisabled=part=>part?.cart_enabled===false&&!!String(part.cart_disabled_reason||'').trim();
 const cartCanUseWholesale=part=>Number(part?.wholesale_price)>0&&(part?.sales_mode==='WHOLESALE_ONLY'||part?.sales_mode==='BOTH');
