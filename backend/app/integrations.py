@@ -41,7 +41,7 @@ async def send_sms_event(db,to:str,event:str,values:dict|None=None,fallback_mess
     config=plugin['config']
     template=(config.get('templates') or {}).get(event) or {}
     template_id=str(template.get('template_id') or '').strip()
-    if provider=='smsir' and config.get('sandbox_mode'):
+    if provider=='smsir' and config.get('sandbox_mode',True):
         if not plugin['enabled']: raise RuntimeError('درگاه SMS.ir فعال نیست')
         sandbox_key=str(config.get('sandbox_api_key') or '').strip()
         if not sandbox_key: raise RuntimeError('کلید API مخصوص Sandbox در SMS.ir ثبت نشده است')
@@ -121,7 +121,7 @@ async def send_sms(db,to:str,message:str):
             if int((body.get('return') or {}).get('status') or 0)!=200: raise RuntimeError('کاوه‌نگار ارسال پیامک را تأیید نکرد')
             return body
         if provider=='smsir':
-            if c.get('sandbox_mode'):
+            if c.get('sandbox_mode',True):
                 sandbox_key=str(c.get('sandbox_api_key') or '').strip()
                 if not sandbox_key: raise RuntimeError('کلید API مخصوص Sandbox در SMS.ir ثبت نشده است')
                 # SMS.ir Sandbox exposes only its built-in Verify template (123456 / CODE).
