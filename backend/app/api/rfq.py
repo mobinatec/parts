@@ -2,7 +2,8 @@ from fastapi import APIRouter,Depends,HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from ..db import get_db
-from ..models import RFQ,Part,Vehicle,VehiclePartFitment,Quote,Supplier
+from ..models import RFQ,Part,Vehicle,VehiclePartFitment,Quote,Supplier,User
+from ..integrations import send_sms_event
 from ..schemas import RFQIn,RFQOut
 from ..core.deps import current_user, require_roles
 
@@ -76,4 +77,10 @@ async def submit_quote(rfq_id:int,data:dict,user=Depends(require_roles('SUPPLIER
     rfq.status='QUOTED'
     await db.commit()
     await db.refresh(quote)
+    customer=await db.get(User,rfq.user_id)
+    if customer and customer.phone:
+        try:
+            await send_sms_event(db,customer.phone,'rfq_quote',{'name':customer.full_name or 'کاربر','rfq_id':rfq.id},f'پاسخ استعلام شماره {rfq.id} در استاتور آماده مشاهده است.')
+        except Exception:
+            pass
     return {'ok':True,'quote_id':quote.id,'status':quote.status,'unit_price':float(quote.unit_price),'delivery_days':quote.delivery_days}
