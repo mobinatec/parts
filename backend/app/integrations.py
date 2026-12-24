@@ -36,7 +36,7 @@ async def send_sms_event(db,to:str,event:str,values:dict|None=None,fallback_mess
     """Send a configured transactional pattern when available; otherwise preserve legacy text delivery."""
     active=await get_plugin(db,'sms_active')
     national=await get_plugin(db,'melipayamak')
-    provider='melipayamak' if national['enabled'] else (str(active['config'].get('provider') or '').lower() if active['enabled'] else 'melipayamak')
+    provider=(str(active['config'].get('provider') or '').lower() if active['enabled'] else ('melipayamak' if national['enabled'] else 'melipayamak'))
     plugin=await get_plugin(db,provider)
     config=plugin['config']
     template=(config.get('templates') or {}).get(event) or {}
