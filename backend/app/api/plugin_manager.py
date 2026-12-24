@@ -105,7 +105,7 @@ async def melipayamak_delivery(payload:dict,user=admin,db:AsyncSession=Depends(g
     except Exception as exc:
         raise HTTPException(502,'استعلام وضعیت از ملی‌پیامک ناموفق بود: '+(str(exc) or 'خطای ارتباط')) from exc
     value=str(body.get('Value') or '').strip()
-    code=value if value.lstrip('-').isdigit() else str(body.get('RetStatus') or '').strip()
+    code=value if value.lstrip('-').isdigit() else ''
     statuses={
         '0':'به مخابرات ارسال شده؛ تحویل به گوشی هنوز تأیید نشده است',
         '1':'تحویل به گوشی تأیید شده است',
