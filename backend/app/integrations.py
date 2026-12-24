@@ -41,6 +41,18 @@ async def send_sms_event(db,to:str,event:str,values:dict|None=None,fallback_mess
     config=plugin['config']
     template=(config.get('templates') or {}).get(event) or {}
     template_id=str(template.get('template_id') or '').strip()
+    if provider=='smsir' and config.get('sandbox_mode',True):
+        if not plugin['enabled']: raise RuntimeError('درگاه SMS.ir فعال نیست')
+        sandbox_key=str(config.get('sandbox_api_key') or '').strip()
+        if not sandbox_key: raise RuntimeError('کلید API مخصوص Sandbox در SMS.ir ثبت نشده است')
+        code=str((values or {}).get('code') or '123456').strip()[:25] or '123456'
+        import httpx
+        async with httpx.AsyncClient(timeout=20) as client:
+            response=await client.post('https://api.sms.ir/v1/send/verify',headers={'X-API-KEY':sandbox_key},json={'mobile':to,'templateId':123456,'parameters':[{'name':'CODE','value':code}]})
+            response.raise_for_status()
+            result=response.json()
+        if int(result.get('status') or 0)!=1: raise RuntimeError('ارسال آزمایشی Sandbox در SMS.ir ناموفق بود: '+str(result.get('message') or result.get('status')))
+        return result
     if provider=='smsir' and template_id:
         if not plugin['enabled']: raise RuntimeError('درگاه SMS.ir فعال نیست')
         try: template_id_int=int(template_id)
@@ -109,11 +121,17 @@ async def send_sms(db,to:str,message:str):
             if int((body.get('return') or {}).get('status') or 0)!=200: raise RuntimeError('کاوه‌نگار ارسال پیامک را تأیید نکرد')
             return body
         if provider=='smsir':
-            api_key=str(c.get('api_key') or '').strip()
-            try: line_number=int(str(c.get('sender') or '').strip())
-            except (TypeError,ValueError): raise RuntimeError('شماره خط SMS.ir باید عددی و از خطوط پنل باشد')
-            if not api_key: raise RuntimeError('کلید API سرویس SMS.ir ثبت نشده است')
-            response=await client.post('https://api.sms.ir/v1/send/bulk',headers={'X-API-KEY':api_key},json={'lineNumber':line_number,'messageText':message,'mobiles':[to],'sendDateTime':None})
+            if c.get('sandbox_mode',True):
+                sandbox_key=str(c.get('sandbox_api_key') or '').strip()
+                if not sandbox_key: raise RuntimeError('کلید API مخصوص Sandbox در SMS.ir ثبت نشده است')
+                # SMS.ir Sandbox exposes only its built-in Verify template (123456 / CODE).
+                response=await client.post('https://api.sms.ir/v1/send/verify',headers={'X-API-KEY':sandbox_key},json={'mobile':to,'templateId':123456,'parameters':[{'name':'CODE','value':str(message).strip()[:25] or '123456'}]})
+            else:
+                api_key=str(c.get('api_key') or '').strip()
+                try: line_number=int(str(c.get('sender') or '').strip())
+                except (TypeError,ValueError): raise RuntimeError('شماره خط SMS.ir باید عددی و از خطوط پنل باشد')
+                if not api_key: raise RuntimeError('کلید API سرویس SMS.ir ثبت نشده است')
+                response=await client.post('https://api.sms.ir/v1/send/bulk',headers={'X-API-KEY':api_key},json={'lineNumber':line_number,'messageText':message,'mobiles':[to],'sendDateTime':None})
             response.raise_for_status()
             body=response.json()
             if int(body.get('status') or 0)!=1: raise RuntimeError('SMS.ir ارسال پیامک را نپذیرفت: '+str(body.get('message') or body.get('status')))
