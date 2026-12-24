@@ -30,6 +30,24 @@ const groups=[
   ['site.social.aparat','آپارات','url','https://aparat.com/'],
   ['site.social.x','ایکس (توییتر سابق)','url','https://x.com/']
  ]},
+ {title:'عنوان تب‌ها و منوهای سایت',icon:I.PanelTop,fields:[
+  ['site.tabs.nav.home','عنوان منوی خانه','text','خانه'],
+  ['site.tabs.nav.catalog','عنوان منوی کاتالوگ','text','کاتالوگ'],
+  ['site.tabs.nav.store','عنوان منوی فروشگاه','text','فروشگاه'],
+  ['site.tabs.nav.marketplace','عنوان منوی فروشگاه‌های مغازه‌داران','text','فروشگاه‌های مغازه‌داران'],
+  ['site.tabs.nav.suppliers','عنوان منوی تأمین‌کنندگان','text','تأمین‌کنندگان'],
+  ['site.tabs.nav.hunter','عنوان منوی شکارچی بهترین پیشنهاد','text','شکارچی بهترین پیشنهاد'],
+  ['site.tabs.nav.missing','عنوان منوی درخواست قطعات ناموجود','text','درخواست قطعات ناموجود'],
+  ['site.tabs.nav.rfqs','عنوان منوی استعلام‌ها','text','استعلام‌ها'],
+  ['site.tabs.nav.warranty','عنوان منوی اصالت و ضمانت','text','اصالت و ضمانت'],
+  ['site.tabs.nav.messages','عنوان منوی پیام‌ها','text','پیام‌ها'],
+  ['site.tabs.title.home','عنوان تب مرورگر صفحه اصلی','text','استاتور | مرجع جستجو و تأمین قطعات خودرو'],
+  ['site.tabs.title.catalog','عنوان تب مرورگر کاتالوگ','text','کاتالوگ قطعات خودرو و جستجوی کد OEM | استاتور'],
+  ['site.tabs.title.hunter','عنوان تب مرورگر شکار پیشنهاد','text','شکار بهترین پیشنهاد قطعات خودرو | استاتور'],
+  ['site.tabs.title.suppliers','عنوان تب مرورگر تأمین‌کنندگان','text','شبکه تأمین‌کنندگان قطعات خودرو | استاتور'],
+  ['site.tabs.title.contact','عنوان تب مرورگر تماس با ما','text','تماس با ما و پشتیبانی استاتور'],
+  ['site.tabs.title.warranty','عنوان تب مرورگر اصالت و ضمانت','text','اصالت و ضمانت | استاتور']
+ ]},
  {title:'اطلاعات حقوقی و تکمیلی',icon:I.FileText,fields:[
   ['site.legal.company_name','نام حقوقی شرکت','text',''],
   ['site.legal.registration_number','شماره ثبت','text',''],
