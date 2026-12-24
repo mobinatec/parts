@@ -103,7 +103,7 @@ export default function SiteSettings(){
     <div className="site-settings-fields">{group.fields.map(([key,label,type,placeholder])=><label className={type==='textarea'?'site-settings-wide':''} key={key}><span>{label}</span>{type==='textarea'?<textarea rows={3} value={values[key]??''} onChange={e=>change(key,e.target.value)} placeholder={placeholder}/>:type==='upload'?<div className="site-settings-upload"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>uploadAsset(key,e)}/><small>PNG، JPG، WEBP یا GIF · حداکثر ۸ مگابایت</small>{values[key]&&<div className="site-settings-preview"><img src={values[key]} alt={'پیش‌نمایش '+label}/><span>پیش‌نمایش {label}</span></div>}</div>:<input type={type} dir={['url','email','tel'].includes(type)?'ltr':'auto'} value={values[key]??''} onChange={e=>change(key,e.target.value)} placeholder={placeholder}/>}<small>{key}</small></label>)}</div>
    </section>})}
    {error&&<div className="error-box">{error}</div>}
-   {notice&&<div className="panel-note site-settings-notice"><I.CheckCircle2/>{notice}</div>}
+   {notice&&<div className="panel-note site-settings-notice site-settings-toast" role="status" aria-live="polite"><I.CheckCircle2/>{notice}</div>}
    {createPortal(<div className="site-settings-actions site-settings-floating-save"><button type="button" className="primary" onClick={save} disabled={busy||!changedCount} aria-label="ذخیره همه تغییرات تنظیمات سایت">{busy?<><I.LoaderCircle className="spin"/> در حال ذخیره...</>:<><I.Save/> ذخیره همه تغییرات</>}</button></div>,document.body)}
   </>}
  </div>;
