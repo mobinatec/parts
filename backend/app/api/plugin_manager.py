@@ -50,7 +50,7 @@ async def save_plugin(name:str,payload:dict,user=admin,db:AsyncSession=Depends(g
                     raise HTTPException(422,'رویداد یا ساختار الگوی پیامکی معتبر نیست')
                 template_id=str(entry.get('template_id') or '').strip()
                 tokens=str(entry.get('tokens') or '').strip()
-                templates[event]={'template_id':template_id,'tokens':tokens}
+                body=str(entry.get('body') or '').strip()\n                if len(body)>2000: raise HTTPException(422,'متن الگوی پیامکی بیش از حد طولانی است')\n                templates[event]={'template_id':template_id,'tokens':tokens,'body':body}
             current['templates']=templates
         elif value is not None and str(value).strip():
             current[key]=str(value).strip()
