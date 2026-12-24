@@ -61,7 +61,7 @@ export function VoicePartAssistant({go}){
  };
  useEffect(()=>()=>{shouldSubmitRef.current=false;recordingRef.current=false;try{if(recorder.current?.state==='recording')recorder.current.stop()}catch{}stopTracks()},[]);
  return <section className="voice-assistant-card voice-assistant-compact" dir="rtl" aria-label="دستیار صوتی قطعه‌یابی">
-  <div className="voice-assistant-copy"><span className="voice-assistant-kicker">STATOUR VOICE FINDER</span><b>قطعه را با صدایت پیدا کن</b><small>ابتدا درخواستت را ضبط کن؛ متن را بازبینی و تأیید می‌کنی و بعد جست‌وجو انجام می‌شود.</small></div>
+  <div className="voice-assistant-copy"><span className="voice-assistant-kicker">درخواست صوتی قطعه</span><b>قطعه را با صدایت پیدا کن</b><small>ابتدا درخواستت را ضبط کن؛ متن را بازبینی و تأیید می‌کنی و بعد جست‌وجو انجام می‌شود.</small></div>
   <div className="voice-assistant-controls">
    <button type="button" className={'voice-record-button'+(recording?' is-recording':'')} onClick={recording?stop:start} disabled={busy} aria-label={recording?'پایان ضبط':'شروع ضبط درخواست صوتی'}>{recording?<I.Square/>:<I.Mic/>}</button>
    <span role="status">{busy?'در حال تبدیل صدا به متن…':notice}</span>
