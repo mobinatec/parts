@@ -196,6 +196,27 @@ async def _interpret_request(text, db):
         return local
 
 
+
+async def _publish_voice_transcription(tracking_code: str):
+    """Publish a durable transcription task; the API never runs Whisper inline."""
+    import aio_pika
+    broker_url = os.getenv("RABBITMQ_URL", "").strip()
+    if not broker_url:
+        raise RuntimeError("RABBITMQ_URL is not configured")
+    connection = await aio_pika.connect_robust(broker_url, timeout=5)
+    try:
+        channel = await connection.channel(publisher_confirms=True)
+        queue = await channel.declare_queue("voice.transcription", durable=True)
+        message = aio_pika.Message(
+            body=tracking_code.encode("ascii"),
+            delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+            content_type="text/plain",
+            message_id=tracking_code,
+        )
+        await channel.default_exchange.publish(message, routing_key=queue.name, mandatory=True)
+    finally:
+        await connection.close()
+
 def _out(row):
     return {"tracking_code": row.tracking_code, "transcript": row.transcript, "vehicle": row.vehicle,
             "status": row.status, "results": json.loads(row.result_json or "[]"),
@@ -204,8 +225,8 @@ def _out(row):
             "created_at": row.created_at.isoformat() if row.created_at else None}
 
 @router.post("/requests/transcribe")
-async def transcribe_voice_draft(audio: UploadFile = File(...), db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
-    """Transcribe a draft recording without creating a voice request."""
+async def transcribe_voice_draft(request: Request, audio: UploadFile = File(...), db: AsyncSession = Depends(get_db), _limit=Depends(check_limit)):
+    """Queue a voice-only draft and return immediately with a tracking code."""
     mime = (audio.content_type or "").split(";")[0].lower()
     if mime not in ALLOWED_AUDIO:
         raise HTTPException(415, "قالب فایل صوتی پشتیبانی نمی‌شود.")
@@ -213,18 +234,32 @@ async def transcribe_voice_draft(audio: UploadFile = File(...), db: AsyncSession
     if not payload or len(payload) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "حجم پیام صوتی باید کمتر از ۱۲ مگابایت باشد.")
     ext = {"audio/webm":"webm","audio/ogg":"ogg","audio/mp4":"m4a","audio/mpeg":"mp3","audio/wav":"wav","audio/x-wav":"wav"}[mime]
-    draft_path = VOICE_DIR / ("draft-" + uuid.uuid4().hex + "." + ext)
+    guest_id = request.cookies.get("statour_guest_id") or str(uuid.uuid4())
+    tracking = str(uuid.uuid4())
+    draft_path = VOICE_DIR / (tracking + "." + ext)
+    draft_path.write_bytes(payload)
+    retention_row = await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name == "voice_assistant"))
+    retention_config = decrypt_config(retention_row.encrypted_config) if retention_row else {}
+    retention_days = max(1, min(3650, int(retention_config.get("retention_days", 30))))
+    row = VoicePartRequest(
+        tracking_code=tracking, guest_id=guest_id, transcript="", vehicle="", status="QUEUED",
+        result_json="[]", audio_path=str(draft_path), audio_mime=mime,
+        audio_expires_at=datetime.utcnow() + timedelta(days=retention_days),
+    )
+    db.add(row)
+    await db.commit()
     try:
-        draft_path.write_bytes(payload)
-        try:
-            transcript = await _transcribe_audio(str(draft_path), mime, db)
-        except Exception as exc:
-            logging.getLogger(__name__).exception("Voice draft transcription endpoint failed")
-            raise HTTPException(503, f"تبدیل صدا ناموفق بود: {type(exc).__name__}") from exc
-        return {"transcript": transcript, "transcribed": bool(transcript),
-                "message": None if transcript else "گفتار قابل تشخیصی در فایل پیدا نشد."}
-    finally:
-        draft_path.unlink(missing_ok=True)
+        await _publish_voice_transcription(tracking)
+    except Exception as exc:
+        logging.getLogger(__name__).exception("Could not enqueue voice draft transcription")
+        row.status = "REVIEW"
+        row.transcription_error = "صف پردازش صوت در دسترس نیست؛ لطفاً کمی بعد دوباره تلاش کنید."
+        await db.commit()
+        raise HTTPException(503, "صف پردازش صوت موقتاً در دسترس نیست.") from exc
+    response = JSONResponse({"tracking_code": tracking, "status": "QUEUED"}, status_code=202)
+    response.set_cookie("statour_guest_id", guest_id, max_age=31536000, httponly=True,
+                        secure=not os.getenv("DEBUG", "true").lower() == "true", samesite="lax")
+    return response
 
 
 def _search_term_groups(text):
@@ -401,24 +436,23 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
         target = VOICE_DIR / f"{tracking}.{ext}"
         target.write_bytes(payload)
         audio_path, audio_mime = str(target), mime
+    initial_status = "QUEUED" if len(text) < 3 and audio_path else "REVIEW"
     row = VoicePartRequest(tracking_code=tracking, guest_id=guest_id, user_id=user_id, transcript=text,
-        vehicle=vehicle.strip()[:200], status="REVIEW", result_json="[]", audio_path=audio_path, audio_mime=audio_mime,
+        vehicle=vehicle.strip()[:200], status=initial_status, result_json="[]", audio_path=audio_path, audio_mime=audio_mime,
         audio_duration_ms=duration, audio_expires_at=datetime.utcnow()+timedelta(days=retention_days) if audio_path else None)
     db.add(row)
     await db.commit()
     await db.refresh(row)
-    if len(text) < 3 and audio_path:
+    if initial_status == "QUEUED":
         try:
-            text = await _transcribe_audio(audio_path, audio_mime, db)
-            row.transcript = text
-            row.transcription_error = None if text else "گفتار قابل تشخیصی در فایل صوتی پیدا نشد."
+            await _publish_voice_transcription(tracking)
         except Exception as exc:
-            logging.getLogger(__name__).exception("Voice request transcription failed")
-            row.transcription_error = f"موتور تبدیل صوت با خطا روبه‌رو شد ({type(exc).__name__})."
-    elif len(text) >= 3:
-        row.transcription_error = None
-    await db.commit()
-    response = JSONResponse(_out(row))
+            logging.getLogger(__name__).exception("Could not enqueue voice transcription")
+            row.status = "REVIEW"
+            row.transcription_error = "صف پردازش صوت در دسترس نیست؛ لطفاً کمی بعد دوباره تلاش کنید."
+            await db.commit()
+            raise HTTPException(503, "صف پردازش صوت موقتاً در دسترس نیست.") from exc
+    response = JSONResponse(_out(row), status_code=202 if initial_status == "QUEUED" else 200)
     response.set_cookie("statour_guest_id", guest_id, max_age=31536000, httponly=True, secure=not os.getenv("DEBUG","true").lower()=="true", samesite="lax")
     return response
 

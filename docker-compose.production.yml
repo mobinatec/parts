@@ -84,6 +84,29 @@ services:
       - app
       - data
 
+  voice-worker:
+    build: ./backend
+    command: ["python", "-m", "app.voice_worker"]
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      VOICE_UPLOAD_DIR: /app/private_voice
+      HF_HOME: /app/model_cache
+      VOICE_LOCAL_MODEL: small
+      VOICE_LOCAL_COMPUTE_TYPE: int8
+    volumes:
+      - autoparts_voice:/app/private_voice
+      - autoparts_whisper:/app/model_cache
+    depends_on:
+      backend:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - app
+      - data
+
   frontend:
     build: ./frontend
     restart: unless-stopped
