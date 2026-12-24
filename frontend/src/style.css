@@ -5880,3 +5880,19 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 .sms-template-row .store-admin-field{min-width:0}
 .sms-template-row input{width:100%;min-width:0}
 @media(max-width:620px){.sms-template-row{grid-template-columns:1fr}.sms-template-row>b{grid-column:auto}}
+
+
+/* SMS gateway cards stay collapsed until hovered; summary remains keyboard/touch accessible */
+.store-plugin-card{min-width:0;align-self:start}
+.store-plugin-card>.store-plugin-summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:44px}
+.store-plugin-card>.store-plugin-summary::-webkit-details-marker{display:none}
+.store-plugin-card>.store-plugin-summary h3{display:flex;align-items:center;gap:8px;margin:0}
+.store-plugin-card>.store-plugin-summary .store-plugin-chevron{margin-inline-start:auto;flex:0 0 auto;transition:transform .18s}
+.store-plugin-card[open]>.store-plugin-summary .store-plugin-chevron{transform:rotate(180deg)}
+.store-plugin-body{display:grid;gap:12px;padding-top:14px}
+.store-plugin-card:not([open])>.store-plugin-body{display:none}
+@media (hover:hover) and (pointer:fine){
+ .store-plugin-card:not([open]):hover>.store-plugin-body,
+ .store-plugin-card:not([open]):focus-within>.store-plugin-body{display:grid}
+ .store-plugin-card:not([open]):hover>.store-plugin-summary .store-plugin-chevron{transform:rotate(180deg)}
+}
