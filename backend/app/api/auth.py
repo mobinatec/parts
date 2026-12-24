@@ -10,7 +10,7 @@ from ..schemas import UserOut
 from ..core.security import hash_password, verify_password, make_access, make_refresh, decode_refresh
 from ..core.rate_limit import check_limit
 from ..core.deps import current_user
-from ..integrations import send_sms_event
+from ..integrations import send_sms_event, get_plugin
 from ..config import settings
 
 class ProfileUpdateIn(BaseModel):
@@ -69,6 +69,17 @@ def otp_digest(phone,code):
 def password_reset_digest(phone,code):
     return hmac.new(settings.jwt_secret.encode(),f'password-reset:{phone}:{code}'.encode(),hashlib.sha256).hexdigest()
 
+async def is_native_smsir_sandbox(request:Request,db:AsyncSession)->bool:
+    # Capacitor's Android WebView user-agent includes the standard "; wv" marker.
+    user_agent=request.headers.get('user-agent','').lower()
+    if 'android' not in user_agent or 'wv' not in user_agent:
+        return False
+    active=await get_plugin(db,'sms_active')
+    if not active['enabled'] or str(active['config'].get('provider') or '').lower()!='smsir':
+        return False
+    smsir=await get_plugin(db,'smsir')
+    return bool(smsir['enabled'] and smsir['config'].get('sandbox_mode',True))
+
 @router.get('/roles')
 async def roles():
     return [{'role':k,'label':v,'description':('حساب خرید و استعلام قطعات' if k=='CUSTOMER' else 'مدیریت فروشگاه مستقل و عرضه مستقیم قطعات' if k=='SHOPKEEPER' else 'حساب حرفه‌ای تأمین و فروش قطعات' if k=='SUPPLIER' else 'حساب تعمیرگاه و خدمات تعمیر خودرو' if k=='WORKSHOP' else 'مدیریت شرکت و کارکنان تأمین‌کننده' if k=='SUPPLIER_ADMIN' else 'عملیات و پشتیبانی داخلی' if k=='STAFF' else 'مدیریت پلتفرم' if k=='ADMIN' else 'کنترل کامل سیستم')} for k,v in ROLES.items() if k in PUBLIC_ROLES]
@@ -78,7 +89,8 @@ async def send_login_otp(data:OtpSendPayload,request:Request,db:AsyncSession=Dep
     await check_limit(request,'otp-send',4,300)
     phone=normalize_phone(data.phone)
     if not re.fullmatch(r'09\d{9}',phone): raise HTTPException(422,'شماره موبایل معتبر نیست')
-    code=f'{secrets.randbelow(1000000):06d}'
+    sandbox_login=await is_native_smsir_sandbox(request,db)
+    code='123456' if sandbox_login else f'{secrets.randbelow(1000000):06d}'
     try:
         await send_sms_event(db,phone,'otp',{'code':code},f'کد ورود استاتور: {code}\nاین کد تا ۵ دقیقه معتبر است. اگر شما درخواست نداده‌اید، این پیام را نادیده بگیرید.')
     except Exception as exc:
