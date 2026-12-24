@@ -11,10 +11,11 @@ admin=Depends(require_roles('ADMIN','SUPER_ADMIN'))
 ALLOWED={'zarinpal','melipayamak','kavenegar','sms_active'}
 FIELDS={
  'zarinpal':{'merchant_id'},
- 'melipayamak':{'username','password','sender'},
- 'kavenegar':{'api_key','sender'},
+ 'melipayamak':{'username','password','sender','templates'},
+ 'kavenegar':{'api_key','sender','templates'},
  'sms_active':{'provider'}
 }
+SMS_TEMPLATE_EVENTS={'otp','order_created','order_status','password_reset','custom'}
 
 @router.get('')
 async def list_plugins(user=admin,db:AsyncSession=Depends(get_db)):
@@ -23,7 +24,12 @@ async def list_plugins(user=admin,db:AsyncSession=Depends(get_db)):
     result=[]
     for name in sorted(ALLOWED):
         row=saved.get(name);config=decrypt_config(row.encrypted_config) if row else {}
-        result.append({'name':name,'enabled':bool(row.enabled) if row else False,'configured':bool(config),'config':({'provider':config.get('provider') or 'melipayamak'} if name=='sms_active' else {}),'fields':{k:bool(v) for k,v in config.items() if k in FIELDS[name] and v},'masked':{k:('••••••'+str(v)[-4:] if len(str(v))>4 else '••••') for k,v in config.items() if k in FIELDS[name] and v}})
+        safe_config={}
+        if name=='sms_active':
+            safe_config={'provider':config.get('provider') or 'melipayamak'}
+        elif name in {'melipayamak','kavenegar'}:
+            safe_config={'templates':config.get('templates') or {}}
+        result.append({'name':name,'enabled':bool(row.enabled) if row else False,'configured':bool(config),'config':safe_config,'fields':{k:bool(v) for k,v in config.items() if k in FIELDS[name] and k!='templates' and v},'masked':{k:('••••••'+str(v)[-4:] if len(str(v))>4 else '••••') for k,v in config.items() if k in FIELDS[name] and k!='templates' and v}})
     return result
 
 @router.put('/{name}')
@@ -35,11 +41,23 @@ async def save_plugin(name:str,payload:dict,user=admin,db:AsyncSession=Depends(g
     current=decrypt_config(row.encrypted_config) if row else {}
     for key,value in incoming.items():
         if key not in FIELDS[name]: raise HTTPException(422,'فیلد تنظیمات معتبر نیست')
-        if value is not None and str(value).strip(): current[key]=str(value).strip()
+        if key=='templates':
+            if name not in {'melipayamak','kavenegar'} or not isinstance(value,dict):
+                raise HTTPException(422,'ساختار الگوهای پیامکی معتبر نیست')
+            templates=current.get('templates') or {}
+            for event,entry in value.items():
+                if event not in SMS_TEMPLATE_EVENTS or not isinstance(entry,dict):
+                    raise HTTPException(422,'رویداد یا ساختار الگوی پیامکی معتبر نیست')
+                template_id=str(entry.get('template_id') or '').strip()
+                tokens=str(entry.get('tokens') or '').strip()
+                templates[event]={'template_id':template_id,'tokens':tokens}
+            current['templates']=templates
+        elif value is not None and str(value).strip():
+            current[key]=str(value).strip()
     if name=='sms_active' and current.get('provider') not in {'melipayamak','kavenegar'}:
         raise HTTPException(422,'یک سامانه پیامکی معتبر انتخاب کنید')
     if enabled:
-        required={'kavenegar':{'api_key'}}.get(name,FIELDS[name])
+        required={'kavenegar':{'api_key'},'melipayamak':{'username','password','sender'}}.get(name,FIELDS[name])
         missing=[x for x in required if not current.get(x)]
         if missing: raise HTTPException(422,'برای فعال‌سازی، همه اطلاعات ضروری را وارد کنید')
     if row:
