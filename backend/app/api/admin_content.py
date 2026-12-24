@@ -184,10 +184,9 @@ async def hide_vehicle(item_id:int,user=admin,db:AsyncSession=Depends(get_db)):
 
 @router.get("/texts")
 async def texts(user=admin,db:AsyncSession=Depends(get_db)):
-    # Keep the public contact number editable from the site-content manager.
     phone=await db.scalar(select(SiteContent).where(SiteContent.content_key=="footer.contact_phone"))
-    if phone is None:
-        db.add(SiteContent(content_key="footer.contact_phone",value="09330121231"))
+    if phone is not None and str(phone.value or "").replace(" ","")=="09330121231":
+        phone.value=""
     price_label=await db.scalar(select(SiteContent).where(SiteContent.content_key=="pricing.unannounced_label"))
     if price_label is None:
         db.add(SiteContent(content_key="pricing.unannounced_label",value="قیمت اعلام نشده"))
