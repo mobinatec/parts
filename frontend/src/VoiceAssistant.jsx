@@ -186,7 +186,7 @@ export function VoiceSearchResultPage({trackingCode}){
  const queued=['QUEUED','TRANSCRIBING'].includes(result.status);
  const noResults=result.status==='NO_RESULTS';
  return <main className="container page voice-result-page" dir="rtl">
-  <div className="page-hero"><span className="eyebrow">VOICE SEARCH REVIEW</span><h1>{pending?'بازبینی درخواست صوتی':result.status==='FOUND'?'نتایج جست‌وجوی قطعه':noResults?'نتیجه جست‌وجوی قطعه':'درخواست برای بررسی کارشناس ثبت شد'}</h1><p>کد رهگیری: <b dir="ltr">{result.tracking_code}</b></p></div>
+  <div className="page-hero"><span className="eyebrow">VOICE SEARCH REVIEW</span><h1>{queued?'پردازش درخواست صوتی':pending?'بازبینی درخواست صوتی':result.status==='FOUND'?'نتایج جست‌وجوی قطعه':noResults?'نتیجه جست‌وجوی قطعه':result.status==='REFERRED'?'درخواست برای بررسی کارشناس ثبت شد':'وضعیت درخواست صوتی'}</h1><p>کد رهگیری: <b dir="ltr">{result.tracking_code}</b></p></div>
   {result.audio_saved&&<div className="voice-original-audio"><b><I.AudioLines/> صدای اصلی درخواست</b><audio controls preload="none" src={API+'/voice-search/requests/'+encodeURIComponent(trackingCode)+'/audio'}/><small>فایل صوتی اصلی طبق مدت بایگانی تعیین‌شده نگهداری می‌شود.</small></div>}
   {queued&&<section className="table-card voice-review-card"><h2>{result.status==='QUEUED'?'در صف تبدیل گفتار به متن':'در حال تبدیل گفتار به متن'}</h2><p>فایل صوتی دریافت و ذخیره شده است. پردازش در سرویس پس‌زمینه انجام می‌شود؛ این صفحه به‌صورت خودکار وضعیت را به‌روزرسانی می‌کند.</p></section>}
   {pending&&<section className="table-card voice-review-card">
