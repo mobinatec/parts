@@ -13,7 +13,7 @@ FIELDS={
  'zarinpal':{'merchant_id'},
  'melipayamak':{'username','password','sender','templates'},
  'kavenegar':{'api_key','sender','templates'},
- 'smsir':{'api_key','sender','templates'},
+ 'smsir':{'api_key','sender','templates','sandbox_api_key','sandbox_mode'},
  'sms_active':{'provider'}
 }
 SMS_TEMPLATE_EVENTS={'otp','order_created','order_status','password_reset','payment_confirmed','missing_part','rfq_quote','order_ready','custom'}
@@ -30,6 +30,7 @@ async def list_plugins(user=admin,db:AsyncSession=Depends(get_db)):
             safe_config={'provider':config.get('provider') or 'melipayamak'}
         elif name in {'melipayamak','kavenegar','smsir'}:
             safe_config={'templates':config.get('templates') or {},'sender':config.get('sender') or ''}
+            if name=='smsir': safe_config['sandbox_mode']=bool(config.get('sandbox_mode',False))
         result.append({'name':name,'enabled':bool(row.enabled) if row else False,'configured':bool(config),'config':safe_config,'fields':{k:bool(v) for k,v in config.items() if k in FIELDS[name] and k!='templates' and v},'masked':{k:('••••••'+str(v)[-4:] if len(str(v))>4 else '••••') for k,v in config.items() if k in FIELDS[name] and k!='templates' and v}})
     return result
 
@@ -58,12 +59,14 @@ async def save_plugin(name:str,payload:dict,user=admin,db:AsyncSession=Depends(g
         elif key=='sender':
             # Keep the sender line as an explicit, persistent provider setting.
             current[key]=str(value or '').strip()
+        elif key=='sandbox_mode' and name=='smsir':
+            current[key]=bool(value)
         elif value is not None and str(value).strip():
             current[key]=str(value).strip()
     if name=='sms_active' and current.get('provider') not in {'melipayamak','kavenegar','smsir'}:
         raise HTTPException(422,'یک سامانه پیامکی معتبر انتخاب کنید')
     if enabled:
-        required={'kavenegar':{'api_key'},'melipayamak':{'username','password','sender'},'smsir':{'api_key','sender'}}.get(name,FIELDS[name])
+        required={'kavenegar':{'api_key'},'melipayamak':{'username','password','sender'},'smsir':({'sandbox_api_key'} if current.get('sandbox_mode') else {'api_key','sender'})}.get(name,FIELDS[name])
         missing=[x for x in required if not current.get(x)]
         if missing: raise HTTPException(422,'برای فعال‌سازی، همه اطلاعات ضروری را وارد کنید')
     if row:
@@ -80,11 +83,17 @@ async def test_sms(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     if not phone: raise HTTPException(422,'شماره موبایل مقصد را وارد کنید')
     if not message.strip(): raise HTTPException(422,'متن پیامک خالی است؛ قبل از ارسال متن آزمایشی وارد کنید')
     try:
-        result=await send_sms(db,phone,message)
+        # In SMS.ir Sandbox, only the built-in Verify pattern is supported; this is a simulation, not a real SMS.
+        active=await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name=='sms_active'))
+        smsir=await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name=='smsir'))
+        smsir_config=decrypt_config(smsir.encrypted_config) if smsir else {}
+        active_config=decrypt_config(active.encrypted_config) if active else {}
+        is_smsir_sandbox=bool(active and active.enabled and active_config.get('provider')=='smsir' and smsir_config.get('sandbox_mode'))
+        result=await send_sms(db,phone,'123456' if is_smsir_sandbox else message)
     except Exception as exc:
         raise HTTPException(502,str(exc) or 'ارسال پیامک بررسی اتصال ناموفق بود')
     data=(result or {}).get('data') or {} if isinstance(result,dict) else {}
-    return {'sent':True,'message_id':data.get('messageId') or data.get('messageID')}
+    return {'sent':True,'mode':'sandbox' if is_smsir_sandbox else 'production','message_id':data.get('messageId') or data.get('messageID')}
 
 
 @router.post('/smsir/delivery')
@@ -96,6 +105,8 @@ async def smsir_delivery(payload:dict,user=admin,db:AsyncSession=Depends(get_db)
     config=decrypt_config(plugin.encrypted_config) if plugin else {}
     if not plugin or not plugin.enabled or not config.get('api_key'):
         raise HTTPException(400,'تنظیمات فعال SMS.ir و کلید API ذخیره‌شده در دسترس نیست')
+    if config.get('sandbox_mode'):
+        raise HTTPException(400,'در حالت Sandbox گزارش تحویل ثبت نمی‌شود؛ برای استعلام، حالت عملیاتی را فعال کنید.')
     import httpx
     try:
         async with httpx.AsyncClient(timeout=20) as client:
