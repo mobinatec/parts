@@ -708,3 +708,16 @@ class PageView(Base):
     path: Mapped[str]=mapped_column(String(300), index=True)
     title: Mapped[str]=mapped_column(String(180), default='')
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), index=True)
+
+
+class AndroidRelease(Base):
+    __tablename__ = "android_releases"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    version: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    version_code: Mapped[int] = mapped_column(Integer, nullable=False, unique=True)
+    release_notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    filename: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
