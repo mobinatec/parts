@@ -13,6 +13,7 @@ class UserOut(BaseModel):
     role:str
     is_active:bool
     email:str|None=None
+    username:str|None=None
     company_name:str=''
     city:str=''
     address:str=''
