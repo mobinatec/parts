@@ -569,7 +569,6 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
   return()=>timers.forEach(clearInterval);
  },[offers.length,featured.length]);
  return <>
-  <AndroidInstallBanner/>
   <section className="hero hero-new home-reference-hero">
    <div className="container home-reference-inner">
     <div className="home-reference-left">
@@ -608,6 +607,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
     </div>
    </div>
   </section>
+  <div className="container" style={{marginTop:12}}><AndroidInstallBanner/></div>
   {homeAds.length>0&&<section className="container home-managed-ads">{homeAds.map(ad=><a key={ad.id} href={ad.target_url||'#/catalog'} className="home-managed-ad" style={ad.image_url?{backgroundImage:'linear-gradient(90deg,rgba(5,18,34,.86),rgba(5,18,34,.18)),url('+ad.image_url+')'}:{}}><span><b>{ad.title}</b>{ad.subtitle&&<small>{ad.subtitle}</small>}{ad.offer_code&&<em>کد آفر: {ad.offer_code}</em>}</span><I.ArrowLeft/></a>)}</section>}
   <section className="home-reference-actions container">
    <section className="home-special-offers" aria-labelledby="home-special-title">
