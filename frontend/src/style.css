@@ -5930,7 +5930,9 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 
 /* Floating save action for central site settings */
 .site-settings-page{padding-bottom:92px}
-.site-settings-actions{position:fixed;z-index:80;right:28px;bottom:24px;padding:0;pointer-events:none}
+.site-settings-actions{position:fixed;z-index:120;right:300px;bottom:24px;padding:0;pointer-events:none}
+@media(min-width:681px) and (max-width:1100px){.site-settings-actions{right:270px}}
+@media(min-width:681px) and (max-width:760px){.site-settings-actions{right:16px;bottom:82px}}
 .site-settings-actions>span{display:none}
 .site-settings-actions button{pointer-events:auto;min-height:52px;padding:14px 22px;border-radius:999px;box-shadow:0 12px 32px rgba(20,43,60,.28);font-size:14px}
 .site-settings-actions button:disabled{opacity:.55;cursor:not-allowed}
