@@ -41,6 +41,23 @@ async def send_sms_event(db,to:str,event:str,values:dict|None=None,fallback_mess
     config=plugin['config']
     template=(config.get('templates') or {}).get(event) or {}
     template_id=str(template.get('template_id') or '').strip()
+    if provider=='smsir' and template_id:
+        if not plugin['enabled']: raise RuntimeError('درگاه SMS.ir فعال نیست')
+        try: template_id_int=int(template_id)
+        except (TypeError,ValueError): raise RuntimeError(f'شناسه الگوی {event} باید عددی باشد')
+        token_names=[x.strip() for x in str(template.get('tokens') or '').replace('،',',').split(',') if x.strip()]
+        values=values or {}
+        if not token_names: raise RuntimeError(f'توکن‌های الگوی {event} تنظیم نشده‌اند')
+        missing=[name for name in token_names if values.get(name) is None]
+        if missing: raise RuntimeError('مقادیر توکن الگو موجود نیست: '+', '.join(missing))
+        import httpx
+        params=[{'name':name,'value':str(values[name]).strip()} for name in token_names]
+        async with httpx.AsyncClient(timeout=20) as client:
+            response=await client.post('https://api.sms.ir/v1/send/verify',headers={'X-API-KEY':str(config.get('api_key') or '').strip()},json={'mobile':to,'templateId':template_id_int,'parameters':params})
+            response.raise_for_status()
+            result=response.json()
+        if int(result.get('status') or 0)!=1: raise RuntimeError('ارسال الگوی SMS.ir ناموفق بود: '+str(result.get('message') or result.get('status')))
+        return result
     if provider=='melipayamak' and template_id:
         if not plugin['enabled']:
             raise RuntimeError('درگاه ملی‌پیامک فعال نیست')
@@ -90,6 +107,16 @@ async def send_sms(db,to:str,message:str):
             response.raise_for_status()
             body=response.json()
             if int((body.get('return') or {}).get('status') or 0)!=200: raise RuntimeError('کاوه‌نگار ارسال پیامک را تأیید نکرد')
+            return body
+        if provider=='smsir':
+            api_key=str(c.get('api_key') or '').strip()
+            try: line_number=int(str(c.get('sender') or '').strip())
+            except (TypeError,ValueError): raise RuntimeError('شماره خط SMS.ir باید عددی و از خطوط پنل باشد')
+            if not api_key: raise RuntimeError('کلید API سرویس SMS.ir ثبت نشده است')
+            response=await client.post('https://api.sms.ir/v1/send/bulk',headers={'X-API-KEY':api_key},json={'lineNumber':line_number,'messageText':message,'mobiles':[to],'sendDateTime':None})
+            response.raise_for_status()
+            body=response.json()
+            if int(body.get('status') or 0)!=1: raise RuntimeError('SMS.ir ارسال پیامک را نپذیرفت: '+str(body.get('message') or body.get('status')))
             return body
         if provider=='melipayamak':
             response=await client.post('https://rest.payamak-panel.com/api/SendSMS/SendSMS',json={'username':c.get('username',''),'password':c.get('password',''),'to':to,'from':c.get('sender',''),'text':message,'isFlash':False})
