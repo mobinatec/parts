@@ -1,0 +1,102 @@
+name: Android APK
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/android-apk.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Statour Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install frontend and Capacitor dependencies
+        working-directory: frontend
+        run: npm install --no-audit --no-fund
+
+      - name: Build web assets
+        working-directory: frontend
+        run: npm run build
+
+      - name: Generate Android project
+        working-directory: frontend
+        run: npx cap add android
+
+      - name: Declare Android permissions
+        working-directory: frontend
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          xml = path.read_text()
+          marker = '<manifest'
+          end = xml.index('>', xml.index(marker)) + 1
+          permissions = '''
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />'''
+          if "android.permission.RECORD_AUDIO" not in xml:
+              xml = xml[:end] + permissions + xml[end:]
+          path.write_text(xml)
+          PY
+
+      - name: Sync Capacitor
+        working-directory: frontend
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          mkdir -p ../../dist-apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.0.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Statour-Android-v1.0.0
+          path: dist-apk/Statour-Android-v1.0.0.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish APK release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v1.0.0
+          name: استاتور اندروید نسخه ۱.۰.۰
+          body: |
+            نسخهٔ اولیهٔ اندروید استاتور.
+
+            این نسخه برنامهٔ وب استاتور را در پوستهٔ اندرویدی اجرا می‌کند و برای استفاده به اینترنت نیاز دارد.
+          files: dist-apk/Statour-Android-v1.0.0.apk
+          overwrite_files: true
+          fail_on_unmatched_files: true
