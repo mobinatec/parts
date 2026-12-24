@@ -35,8 +35,9 @@ async def zarinpal_merchant(db):
 async def send_sms(db,to:str,message:str):
     import httpx
     active=await get_plugin(db,'sms_active')
-    provider=str(active['config'].get('provider') or '').lower() if active['enabled'] else 'melipayamak'
-    if not provider: raise RuntimeError('سامانه پیامکی فعال نشده است')
+    national=await get_plugin(db,'melipayamak')
+    # ملی‌پیامک اولویت اصلی است؛ در صورت فعال بودن، حتی تنظیم قدیمی درگاه دیگر جایگزین آن نمی‌شود.
+    provider='melipayamak' if national['enabled'] else (str(active['config'].get('provider') or '').lower() if active['enabled'] else 'melipayamak')
     plugin=await get_plugin(db,provider)
     if not plugin['enabled']: raise RuntimeError('تنظیمات سامانه پیامکی انتخاب‌شده فعال نیست')
     c=plugin['config']
