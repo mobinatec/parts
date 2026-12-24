@@ -196,6 +196,27 @@ async def _interpret_request(text, db):
         return local
 
 
+
+async def _publish_voice_transcription(tracking_code: str):
+    """Publish a durable transcription task; the API never runs Whisper inline."""
+    import aio_pika
+    broker_url = os.getenv("RABBITMQ_URL", "").strip()
+    if not broker_url:
+        raise RuntimeError("RABBITMQ_URL is not configured")
+    connection = await aio_pika.connect_robust(broker_url, timeout=5)
+    try:
+        channel = await connection.channel(publisher_confirms=True)
+        queue = await channel.declare_queue("voice.transcription", durable=True)
+        message = aio_pika.Message(
+            body=tracking_code.encode("ascii"),
+            delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+            content_type="text/plain",
+            message_id=tracking_code,
+        )
+        await channel.default_exchange.publish(message, routing_key=queue.name, mandatory=True)
+    finally:
+        await connection.close()
+
 def _out(row):
     return {"tracking_code": row.tracking_code, "transcript": row.transcript, "vehicle": row.vehicle,
             "status": row.status, "results": json.loads(row.result_json or "[]"),
@@ -401,24 +422,23 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
         target = VOICE_DIR / f"{tracking}.{ext}"
         target.write_bytes(payload)
         audio_path, audio_mime = str(target), mime
+    initial_status = "QUEUED" if len(text) < 3 and audio_path else "REVIEW"
     row = VoicePartRequest(tracking_code=tracking, guest_id=guest_id, user_id=user_id, transcript=text,
-        vehicle=vehicle.strip()[:200], status="REVIEW", result_json="[]", audio_path=audio_path, audio_mime=audio_mime,
+        vehicle=vehicle.strip()[:200], status=initial_status, result_json="[]", audio_path=audio_path, audio_mime=audio_mime,
         audio_duration_ms=duration, audio_expires_at=datetime.utcnow()+timedelta(days=retention_days) if audio_path else None)
     db.add(row)
     await db.commit()
     await db.refresh(row)
-    if len(text) < 3 and audio_path:
+    if initial_status == "QUEUED":
         try:
-            text = await _transcribe_audio(audio_path, audio_mime, db)
-            row.transcript = text
-            row.transcription_error = None if text else "گفتار قابل تشخیصی در فایل صوتی پیدا نشد."
+            await _publish_voice_transcription(tracking)
         except Exception as exc:
-            logging.getLogger(__name__).exception("Voice request transcription failed")
-            row.transcription_error = f"موتور تبدیل صوت با خطا روبه‌رو شد ({type(exc).__name__})."
-    elif len(text) >= 3:
-        row.transcription_error = None
-    await db.commit()
-    response = JSONResponse(_out(row))
+            logging.getLogger(__name__).exception("Could not enqueue voice transcription")
+            row.status = "REVIEW"
+            row.transcription_error = "صف پردازش صوت در دسترس نیست؛ لطفاً کمی بعد دوباره تلاش کنید."
+            await db.commit()
+            raise HTTPException(503, "صف پردازش صوت موقتاً در دسترس نیست.") from exc
+    response = JSONResponse(_out(row), status_code=202 if initial_status == "QUEUED" else 200)
     response.set_cookie("statour_guest_id", guest_id, max_age=31536000, httponly=True, secure=not os.getenv("DEBUG","true").lower()=="true", samesite="lax")
     return response
 
