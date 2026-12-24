@@ -10,7 +10,7 @@ from ..schemas import UserOut
 from ..core.security import hash_password, verify_password, make_access, make_refresh, decode_refresh
 from ..core.rate_limit import check_limit
 from ..core.deps import current_user
-from ..integrations import send_sms
+from ..integrations import send_sms_event
 from ..config import settings
 
 class ProfileUpdateIn(BaseModel):
@@ -69,7 +69,7 @@ async def send_login_otp(data:OtpSendPayload,request:Request,db:AsyncSession=Dep
     if not re.fullmatch(r'09\d{9}',phone): raise HTTPException(422,'شماره موبایل معتبر نیست')
     code=f'{secrets.randbelow(1000000):06d}'
     try:
-        await send_sms(db,phone,f'کد ورود استاتور: {code}\nاین کد تا ۵ دقیقه معتبر است. اگر شما درخواست نداده‌اید، این پیام را نادیده بگیرید.')
+        await send_sms_event(db,phone,'otp',{'code':code},f'کد ورود استاتور: {code}\nاین کد تا ۵ دقیقه معتبر است. اگر شما درخواست نداده‌اید، این پیام را نادیده بگیرید.')
     except Exception as exc:
         raise HTTPException(502,str(exc) or 'ارسال پیامک انجام نشد')
     await db.execute(text("""
