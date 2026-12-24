@@ -1071,6 +1071,7 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
   };
  return <main className={`container page role-panel ${prefix==='admin'?'role-panel-admin':''} ${isShopkeeper?'shopkeeper-seller-workspace':''} ${isShopkeeperAdminArea?'shopkeeper-management-workspace':''} ${isStoreAdminArea?'store-management-workspace':''} ${editor?'is-editing':''}`}>
    <div className="role-sticky-sections">
+   {logout&&<div className="workspace-toolbar"><button type="button" className="toolbar-btn danger" onClick={logout}><I.LogOut/> خروج از حساب</button></div>}
    {role!=='SUPER_ADMIN'&&!isShopkeeper&&<div className="role-hero">
     <div className={'role-icon '+m.color}><m.icon/></div>
     <div><span className="eyebrow">{isShopkeeper?'SHOPKEEPER CONTROL CENTER':isSup?'SUPPLIER CONTROL CENTER':isStaff?'OPERATIONS CONTROL CENTER':'ADMIN CONTROL CENTER'}</span><h1>{m.label}</h1><p>{isShopkeeper?'مدیریت مستقل فروشگاه، محصولات، سفارش‌ها و تسویه‌های مغازه‌دار.':isSup?'پنل مستقل تأمین‌کننده برای کاتالوگ، موجودی، ضمانت و استعلام‌ها.':'پنل اختصاصی این نقش؛ دسترسی‌ها در Backend نیز با RBAC کنترل می‌شوند.'}</p></div>
