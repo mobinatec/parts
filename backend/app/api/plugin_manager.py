@@ -54,6 +54,9 @@ async def save_plugin(name:str,payload:dict,user=admin,db:AsyncSession=Depends(g
                 if len(body)>2000: raise HTTPException(422,'متن الگوی پیامکی بیش از حد طولانی است')
                 templates[event]={'template_id':template_id,'tokens':tokens,'body':body}
             current['templates']=templates
+        elif key=='sender':
+            # Keep the sender line as an explicit, persistent provider setting.
+            current[key]=str(value or '').strip()
         elif value is not None and str(value).strip():
             current[key]=str(value).strip()
     if name=='sms_active' and current.get('provider') not in {'melipayamak','kavenegar'}:
