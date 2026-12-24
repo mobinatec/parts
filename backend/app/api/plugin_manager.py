@@ -30,7 +30,7 @@ async def list_plugins(user=admin,db:AsyncSession=Depends(get_db)):
             safe_config={'provider':config.get('provider') or 'melipayamak'}
         elif name in {'melipayamak','kavenegar','smsir'}:
             safe_config={'templates':config.get('templates') or {},'sender':config.get('sender') or ''}
-            if name=='smsir': safe_config['sandbox_mode']=bool(config.get('sandbox_mode',False))
+            if name=='smsir': safe_config['sandbox_mode']=bool(config.get('sandbox_mode',True))
         result.append({'name':name,'enabled':bool(row.enabled) if row else False,'configured':bool(config),'config':safe_config,'fields':{k:bool(v) for k,v in config.items() if k in FIELDS[name] and k!='templates' and v},'masked':{k:('••••••'+str(v)[-4:] if len(str(v))>4 else '••••') for k,v in config.items() if k in FIELDS[name] and k!='templates' and v}})
     return result
 
@@ -41,6 +41,7 @@ async def save_plugin(name:str,payload:dict,user=admin,db:AsyncSession=Depends(g
     if not isinstance(incoming,dict): raise HTTPException(422,'ساختار تنظیمات معتبر نیست')
     row=await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name==name))
     current=decrypt_config(row.encrypted_config) if row else {}
+    if name=='smsir': current.setdefault('sandbox_mode',True)
     for key,value in incoming.items():
         if key not in FIELDS[name]: raise HTTPException(422,'فیلد تنظیمات معتبر نیست')
         if key=='templates':
@@ -105,7 +106,7 @@ async def smsir_delivery(payload:dict,user=admin,db:AsyncSession=Depends(get_db)
     config=decrypt_config(plugin.encrypted_config) if plugin else {}
     if not plugin or not plugin.enabled or not config.get('api_key'):
         raise HTTPException(400,'تنظیمات فعال SMS.ir و کلید API ذخیره‌شده در دسترس نیست')
-    if config.get('sandbox_mode'):
+    if config.get('sandbox_mode',True):
         raise HTTPException(400,'در حالت Sandbox گزارش تحویل ثبت نمی‌شود؛ برای استعلام، حالت عملیاتی را فعال کنید.')
     import httpx
     try:
