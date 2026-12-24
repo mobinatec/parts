@@ -8,7 +8,8 @@ const groups=[
   ['site.identity.tagline','شعار یا توضیح کوتاه','text','شبکه تأمین قطعات خودرو'],
   ['site.identity.about','معرفی کوتاه سایت','textarea',''],
   ['site.identity.website','آدرس وب‌سایت','url','https://partstator.ir'],
-  ['site.identity.logo','آدرس لوگو (اختیاری)','text','/images/statour-mark.svg']
+  ['site.identity.logo','لوگوی سایت','upload',''],
+  ['site.identity.favicon','فاوآیکون سایت (آیکون تب مرورگر)','upload','']
  ]},
  {title:'اطلاعات تماس',icon:I.Phone,fields:[
   ['site.contact.phone','شماره تماس اصلی','tel',''],
@@ -64,6 +65,7 @@ export default function SiteSettings(){
  };
  useEffect(()=>{load()},[]);
  const change=(key,value)=>setValues(current=>({...current,[key]:value}));
+ const uploadAsset=async(key,event)=>{const file=event.target.files?.[0];if(!file)return;if(file.size>8*1024*1024){setError('حجم تصویر باید کمتر از ۸ مگابایت باشد');return}const data=new FormData();data.append('file',file);try{setError('');setNotice('در حال بارگذاری تصویر...');const token=localStorage.getItem('access_token');const response=await fetch(API+'/admin/content/media',{method:'POST',headers:token?{Authorization:'Bearer '+token}:{},body:data});const result=await response.json();if(!response.ok)throw new Error(result.detail||'بارگذاری تصویر انجام نشد');change(key,result.url);setNotice('تصویر بارگذاری شد؛ برای ثبت نهایی، ذخیره تنظیمات را بزنید.')}catch(e){setError(e.message||'بارگذاری تصویر انجام نشد');setNotice('')}};
  const save=async()=>{
   setBusy(true);setNotice('');setError('');
   try{
@@ -79,7 +81,7 @@ export default function SiteSettings(){
   {loading?<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال دریافت تنظیمات...</div>:<>
    {groups.map(group=>{const Icon=group.icon;return <section className="table-card site-settings-group" key={group.title}>
     <div className="dash-card-head"><div className="site-settings-group-title"><span><Icon/></span><div><h3>{group.title}</h3><small>اطلاعات این بخش در پایگاه داده مرکزی سایت ذخیره می‌شود.</small></div></div></div>
-    <div className="site-settings-fields">{group.fields.map(([key,label,type,placeholder])=><label className={type==='textarea'?'site-settings-wide':''} key={key}><span>{label}</span>{type==='textarea'?<textarea rows={3} value={values[key]??''} onChange={e=>change(key,e.target.value)} placeholder={placeholder}/>:<input type={type} dir={['url','email','tel'].includes(type)?'ltr':'auto'} value={values[key]??''} onChange={e=>change(key,e.target.value)} placeholder={placeholder}/>}<small>{key}</small></label>)}</div>
+    <div className="site-settings-fields">{group.fields.map(([key,label,type,placeholder])=><label className={type==='textarea'?'site-settings-wide':''} key={key}><span>{label}</span>{type==='textarea'?<textarea rows={3} value={values[key]??''} onChange={e=>change(key,e.target.value)} placeholder={placeholder}/>:type==='upload'?<div className="site-settings-upload"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>uploadAsset(key,e)}/><small>PNG، JPG، WEBP یا GIF · حداکثر ۸ مگابایت</small>{values[key]&&<div className="site-settings-preview"><img src={values[key]} alt={'پیش‌نمایش '+label}/><span>پیش‌نمایش {label}</span></div>}</div>:<input type={type} dir={['url','email','tel'].includes(type)?'ltr':'auto'} value={values[key]??''} onChange={e=>change(key,e.target.value)} placeholder={placeholder}/>}<small>{key}</small></label>)}</div>
    </section>})}
    {error&&<div className="error-box">{error}</div>}
    {notice&&<div className="panel-note site-settings-notice"><I.CheckCircle2/>{notice}</div>}
