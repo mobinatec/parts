@@ -6,6 +6,7 @@ from sqlalchemy import select, or_, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..models import User, AuditLog, Supplier
+from ..schemas import UserOut
 from ..core.security import hash_password, verify_password, make_access, make_refresh, decode_refresh
 from ..core.rate_limit import check_limit
 from ..core.deps import current_user
@@ -147,10 +148,10 @@ async def refresh(data:dict,db:AsyncSession=Depends(get_db)):
     if not u:raise HTTPException(401,'کاربر فعال نیست')
     return {'access_token':make_access(str(u.id),u.role),'refresh_token':make_refresh(str(u.id)),'token_type':'bearer'}
 
-@router.get('/me')
+@router.get('/me',response_model=UserOut)
 async def me(user=Depends(current_user)):return user
 
-@router.put('/me')
+@router.put('/me',response_model=UserOut)
 async def update_me(data:ProfileUpdateIn,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
     changes=data.model_dump(exclude_unset=True)
     if not changes:return user
