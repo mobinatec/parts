@@ -81,3 +81,47 @@ async def test_sms(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     except Exception as exc:
         raise HTTPException(502,str(exc) or 'ارسال پیامک بررسی اتصال ناموفق بود')
     return {'sent':True}
+
+
+@router.post('/melipayamak/delivery')
+async def melipayamak_delivery(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
+    """Query a MeliPayamak delivery report without exposing stored credentials."""
+    rec_id=str(payload.get('rec_id') or '').strip()
+    if not rec_id.isdigit() or len(rec_id)>20:
+        raise HTTPException(422,'شناسه رکورد پیامک (RecID) باید فقط شامل رقم باشد')
+    plugin=await db.scalar(select(PluginConfiguration).where(PluginConfiguration.name=='melipayamak'))
+    config=decrypt_config(plugin.encrypted_config) if plugin else {}
+    if not plugin or not plugin.enabled or not config.get('username') or not config.get('password'):
+        raise HTTPException(400,'تنظیمات فعال ملی‌پیامک و اطلاعات API ذخیره‌شده در دسترس نیست')
+    import httpx
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response=await client.post(
+                'https://rest.payamak-panel.com/api/SendSMS/GetDeliveries2',
+                data={'UserName':config['username'],'PassWord':config['password'],'recID':rec_id}
+            )
+            response.raise_for_status()
+            body=response.json()
+    except Exception as exc:
+        raise HTTPException(502,'استعلام وضعیت از ملی‌پیامک ناموفق بود: '+(str(exc) or 'خطای ارتباط')) from exc
+    value=str(body.get('Value') or '').strip()
+    code=value if value.lstrip('-').isdigit() else str(body.get('RetStatus') or '').strip()
+    statuses={
+        '0':'به مخابرات ارسال شده؛ تحویل به گوشی هنوز تأیید نشده است',
+        '1':'تحویل به گوشی تأیید شده است',
+        '2':'به گوشی تحویل نشده است',
+        '3':'خطای مخابرات در تحویل پیامک',
+        '5':'وضعیت نامشخص است',
+        '8':'به مخابرات ارسال شده؛ گزارش نهایی تحویل موجود نیست',
+        '16':'به مخابرات ارسال نشده است',
+        '35':'شماره گیرنده در لیست سیاه قرار دارد',
+        '100':'وضعیت نامشخص است',
+        '200':'ارسال‌شده (گزارش تحویل نهایی در دسترس نیست)',
+        '300':'پیامک توسط فیلتر سامانه رد شده است',
+        '400':'پیامک در صف ارسال است',
+        '500':'پیامک رد شده است'
+    }
+    if code not in statuses:
+        detail=str(body.get('StrRetStatus') or body.get('Value') or 'گزارش تحویل برای این شناسه در دسترس نیست')
+        return {'rec_id':rec_id,'status_code':code or None,'status_text':detail,'delivered':None}
+    return {'rec_id':rec_id,'status_code':code,'status_text':statuses[code],'delivered':code=='1'}
