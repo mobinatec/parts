@@ -15,3 +15,50 @@
 .native-app .page{padding-top:25px}.native-app .page h1{font-size:23px}.native-app .page-hero,.native-app .page-title{align-items:flex-start}.native-app .container{width:calc(100% - 28px)}.native-app .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.native-app .dash-grid,.native-app .kpi-grid{grid-template-columns:1fr 1fr}.native-app .page-title p,.native-app .page-hero p{font-size:11px}
 @media(min-width:700px){.android-home-content{padding-left:24px;padding-right:24px}.android-quick-actions>button{padding:15px}.android-product-card{flex-basis:190px}.android-bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(100%,520px);border:1px solid #E2DED5;border-bottom:0;border-radius:18px 18px 0 0}}
 @media(max-width:370px){.android-welcome-art{opacity:.55;left:-22px}.android-quick-actions{gap:6px}.android-quick-actions b{font-size:9px}.android-quick-actions small{font-size:7px}.android-quick-actions>button{padding-left:2px;padding-right:2px}}
+
+
+/* Improve voice request readability in the native Android home screen */
+.native-app .android-voice-wrap .voice-assistant-card{
+  background:#fff!important;
+  border:1px solid #D9D7D0!important;
+  color:#263640!important;
+}
+.native-app .android-voice-wrap .voice-assistant-kicker{
+  color:#9A7449!important;
+  font-size:11px!important;
+  letter-spacing:.7px!important;
+  font-weight:900!important;
+}
+.native-app .android-voice-wrap .voice-assistant-copy>b{
+  color:#263640!important;
+  font-size:17px!important;
+  font-weight:900!important;
+  line-height:1.8!important;
+}
+.native-app .android-voice-wrap .voice-assistant-copy>small,
+.native-app .android-voice-wrap .voice-assistant-controls>span{
+  color:#59666D!important;
+  font-size:12px!important;
+  line-height:2!important;
+  opacity:1!important;
+}
+.native-app .android-voice-wrap .voice-record-button{
+  background:#344B5A!important;
+  color:#fff!important;
+  border:2px solid #D2B18A!important;
+  box-shadow:0 0 0 6px rgba(210,177,138,.18)!important;
+  width:62px!important;
+  height:62px!important;
+  flex-basis:62px!important;
+}
+.native-app .android-voice-wrap .voice-record-button svg{
+  color:#fff!important;
+  stroke:#fff!important;
+  width:28px!important;
+  height:28px!important;
+  stroke-width:2.5!important;
+}
+.native-app .android-voice-wrap .voice-record-button.is-recording{
+  background:#B83238!important;
+  border-color:#F0C9C4!important;
+}
