@@ -34,6 +34,25 @@ services:
       redis: {condition: service_healthy}
       rabbitmq: {condition: service_healthy}
     ports: ["8000:8000"]
+  voice-worker:
+    build: ./backend
+    command: ["python", "-m", "app.voice_worker"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/auto_parts
+      SYNC_DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/auto_parts
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://app:app@rabbitmq:5672/
+      VOICE_UPLOAD_DIR: /app/private_voice
+      HF_HOME: /app/model_cache
+      VOICE_LOCAL_MODEL: small
+      VOICE_LOCAL_COMPUTE_TYPE: int8
+    volumes:
+      - voice_data:/app/private_voice
+      - whisper_data:/app/model_cache
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    restart: unless-stopped
   frontend:
     build: ./frontend
     depends_on: [backend]
