@@ -93,8 +93,11 @@ async def verify_login_otp(data:OtpVerifyPayload,request:Request,db:AsyncSession
         await db.execute(text('UPDATE auth_otp_codes SET attempts=attempts+1 WHERE phone=:phone'),{'phone':phone});await db.commit()
         raise HTTPException(400,'کد تأیید صحیح نیست')
     user=await db.scalar(select(User).where(User.phone==phone))
+    is_new=user is None
     if not user:
-        if not data.full_name or len(data.full_name.strip())<2: raise HTTPException(422,'برای تکمیل ثبت‌نام نام و نام خانوادگی را وارد کنید')
+        if not data.full_name:
+            return {'verified':True,'needs_registration':True}
+        if len(data.full_name.strip())<2: raise HTTPException(422,'برای تکمیل ثبت‌نام نام و نام خانوادگی را وارد کنید')
         role=data.role if data.role in PUBLIC_ROLES else 'CUSTOMER'
         user=User(phone=phone,full_name=data.full_name.strip(),password_hash=hash_password(secrets.token_urlsafe(32)),role=role)
         db.add(user);await db.flush()
@@ -107,7 +110,7 @@ async def verify_login_otp(data:OtpVerifyPayload,request:Request,db:AsyncSession
         raise HTTPException(403,'حساب کاربری شما غیرفعال یا تعلیق شده است؛ با پشتیبانی تماس بگیرید')
     await db.execute(text('DELETE FROM auth_otp_codes WHERE phone=:phone'),{'phone':phone})
     await db.commit()
-    return {'access_token':make_access(str(user.id),user.role),'refresh_token':make_refresh(str(user.id)),'token_type':'bearer','is_new':not bool(user.created_at)}
+    return {'access_token':make_access(str(user.id),user.role),'refresh_token':make_refresh(str(user.id)),'token_type':'bearer','is_new':is_new}
 
 @router.post('/register')
 async def register(data:RegisterPayload,request:Request,db:AsyncSession=Depends(get_db)):
