@@ -73,7 +73,7 @@ async def upload_android_release(
     db: AsyncSession = Depends(get_db),
 ):
     version = version.strip()
-    if not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?", version):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?", version):
         raise HTTPException(422, "شماره نسخه معتبر نیست؛ نمونه: 1.0.1")
     if version_code < 1:
         raise HTTPException(422, "کد نسخه باید عددی مثبت باشد")
