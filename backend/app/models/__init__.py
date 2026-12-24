@@ -10,6 +10,7 @@ class User(Base):
     phone: Mapped[str]=mapped_column(String(20), unique=True, index=True)
     full_name: Mapped[str]=mapped_column(String(120))
     email: Mapped[str | None]=mapped_column(String(254), nullable=True, index=True)
+    username: Mapped[str | None]=mapped_column(String(40), nullable=True, unique=True, index=True)
     company_name: Mapped[str]=mapped_column(String(180), default='')
     city: Mapped[str]=mapped_column(String(100), default='')
     address: Mapped[str]=mapped_column(Text, default='')
