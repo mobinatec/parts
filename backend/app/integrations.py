@@ -72,6 +72,8 @@ async def send_sms_event(db,to:str,event:str,values:dict|None=None,fallback_mess
 
 
 async def send_sms(db,to:str,message:str):
+    if not isinstance(message,str) or not message.strip():
+        raise RuntimeError('متن پیامک خالی است؛ ارسال انجام نشد')
     import httpx
     active=await get_plugin(db,'sms_active')
     national=await get_plugin(db,'melipayamak')
