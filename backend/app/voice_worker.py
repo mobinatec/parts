@@ -48,7 +48,7 @@ async def main():
     log.info("Voice worker ready; queue=%s prefetch=1", queue.name)
     async with queue.iterator() as messages:
         async for message in messages:
-            async with message.process(requeue=False):
+            async with message.process(requeue=True):
                 await process_message(message)
 
 
