@@ -37,6 +37,48 @@ jobs:
             fi
             echo "Deploying $target (currently $current)"
             git reset --hard origin/main
-            docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml build backend frontend
-            docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml up -d backend frontend
+            COMPOSE="docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml"
+
+            # Keep the scheduled deployment aligned with the primary CI/CD workflow.
+            $COMPOSE config --services
+            $COMPOSE build backend
+            $COMPOSE up -d --no-deps backend
+
+            BACKEND_CID=""
+            BACKEND_HEALTH=missing
+            for attempt in $(seq 1 60); do
+              BACKEND_CID=$($COMPOSE ps -q backend)
+              if [ -z "$BACKEND_CID" ]; then
+                BACKEND_HEALTH=missing
+                break
+              fi
+              BACKEND_HEALTH=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$BACKEND_CID" 2>/dev/null || echo missing)
+              if [ "$BACKEND_HEALTH" = "healthy" ]; then
+                break
+              fi
+              if [ "$BACKEND_HEALTH" = "unhealthy" ] || [ "$BACKEND_HEALTH" = "missing" ] || [ "$BACKEND_HEALTH" = "none" ]; then
+                break
+              fi
+              sleep 5
+            done
+            if [ "$BACKEND_HEALTH" != "healthy" ]; then
+              echo "Backend is not healthy after scheduled deployment: $BACKEND_HEALTH"
+              $COMPOSE logs --tail=100 backend || true
+              exit 1
+            fi
+
+            # Build, preload and start the voice worker so scheduled deployments cannot leave it stale.
+            $COMPOSE build voice-worker
+            $COMPOSE run --rm --no-deps voice-worker python -c 'import os; import requests; from faster_whisper import WhisperModel; model=os.getenv("VOICE_LOCAL_MODEL", "small"); WhisperModel(model, device="cpu", compute_type=os.getenv("VOICE_LOCAL_COMPUTE_TYPE", "int8"), download_root=os.getenv("HF_HOME", "/app/model_cache"), cpu_threads=max(1, min(8, os.cpu_count() or 2))); print("Whisper model cache is ready:", model)'
+            $COMPOSE up -d --no-deps voice-worker
+            WORKER_CID=$($COMPOSE ps -q voice-worker)
+            WORKER_STATE=$(docker inspect -f '{{.State.Status}}' "$WORKER_CID" 2>/dev/null || echo missing)
+            if [ "$WORKER_STATE" != "running" ]; then
+              echo "Voice worker failed to start (status: $WORKER_STATE)."
+              $COMPOSE logs --tail=100 voice-worker || true
+              exit 1
+            fi
+
+            $COMPOSE build frontend
+            $COMPOSE up -d --no-deps frontend
             test "$(git rev-parse HEAD)" = "$target"
