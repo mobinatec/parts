@@ -32,6 +32,45 @@ async def zarinpal_merchant(db):
     import os
     return os.getenv('ZARINPAL_MERCHANT_ID','').strip()
 
+async def send_sms_event(db,to:str,event:str,values:dict|None=None,fallback_message:str=''):
+    """Send a configured transactional pattern when available; otherwise preserve legacy text delivery."""
+    active=await get_plugin(db,'sms_active')
+    national=await get_plugin(db,'melipayamak')
+    provider='melipayamak' if national['enabled'] else (str(active['config'].get('provider') or '').lower() if active['enabled'] else 'melipayamak')
+    plugin=await get_plugin(db,provider)
+    config=plugin['config']
+    template=(config.get('templates') or {}).get(event) or {}
+    template_id=str(template.get('template_id') or '').strip()
+    if provider=='melipayamak' and template_id:
+        if not plugin['enabled']:
+            raise RuntimeError('درگاه ملی‌پیامک فعال نیست')
+        try:
+            body_id=int(template_id)
+        except (TypeError,ValueError):
+            raise RuntimeError(f'شناسه الگوی {event} باید عددی باشد')
+        token_names=[x.strip() for x in str(template.get('tokens') or '').replace('،',',').split(',') if x.strip()]
+        values=values or {}
+        if not token_names:
+            raise RuntimeError(f'توکن‌های الگوی {event} تنظیم نشده‌اند')
+        missing=[name for name in token_names if values.get(name) is None]
+        if missing:
+            raise RuntimeError('مقادیر توکن الگو موجود نیست: '+', '.join(missing))
+        text=','.join(str(values[name]).replace(',', ' ').replace('،',' ').strip() for name in token_names)
+        import httpx
+        async with httpx.AsyncClient(timeout=20) as client:
+            response=await client.post('https://rest.payamak-panel.com/api/SendSMS/BaseServiceNumber',
+                json={'username':config.get('username',''),'password':config.get('password',''),'to':to,'text':text,'bodyId':body_id})
+            response.raise_for_status()
+            result=response.json()
+        if int(result.get('RetStatus') or 0)!=1:
+            code=str(result.get('Value') or result.get('StrRetStatus') or result.get('RetStatus'))
+            raise RuntimeError(f'ارسال الگوی ملی‌پیامک ناموفق بود (کد {code})')
+        return result
+    if not fallback_message:
+        raise RuntimeError(f'برای رویداد پیامکی {event} الگوی تأییدشده تنظیم نشده است')
+    return await send_sms(db,to,fallback_message)
+
+
 async def send_sms(db,to:str,message:str):
     import httpx
     active=await get_plugin(db,'sms_active')

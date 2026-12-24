@@ -20,6 +20,7 @@ from ..core.security import decode_access
 from ..core.rate_limit import check_limit
 from ..db import get_db
 from ..models import MarketPrice, MarketPriceHistory, MissingPartRequest, Part, PluginConfiguration, User
+from ..integrations import send_sms_event
 from ..db import SessionLocal
 from ..integrations import encrypt_config, decrypt_config
 
@@ -538,6 +539,11 @@ async def create_missing(request: Request, db: AsyncSession = Depends(get_db), _
     db.add(row)
     await db.commit()
     await db.refresh(row)
+    try:
+        await send_sms_event(db,phone,'missing_part',{'name':contact,'part_name':name,'request_id':row.id},
+            f'درخواست تأمین قطعه {name} با کد پیگیری {row.tracking_code} در استاتور ثبت شد.')
+    except Exception:
+        pass
     response = JSONResponse({"ok": True, "id": row.id, "tracking_code": row.tracking_code,
         "message": "درخواست شما ثبت شد. کد رهگیری را برای پیگیری نگه دارید."})
     response.set_cookie("statour_guest_id", guest_id, max_age=31536000, httponly=True,

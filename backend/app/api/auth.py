@@ -10,7 +10,7 @@ from ..schemas import UserOut
 from ..core.security import hash_password, verify_password, make_access, make_refresh, decode_refresh
 from ..core.rate_limit import check_limit
 from ..core.deps import current_user
-from ..integrations import send_sms
+from ..integrations import send_sms_event
 from ..config import settings
 
 class ProfileUpdateIn(BaseModel):
@@ -43,6 +43,14 @@ class OtpVerifyPayload(BaseModel):
     full_name: str|None = Field(default=None,min_length=2,max_length=120)
     role: str = 'CUSTOMER'
 
+class PasswordResetRequestPayload(BaseModel):
+    phone: str = Field(min_length=10,max_length=20)
+
+class PasswordResetConfirmPayload(BaseModel):
+    phone: str = Field(min_length=10,max_length=20)
+    code: str = Field(min_length=6,max_length=6)
+    new_password: str = Field(min_length=8,max_length=128)
+
 router=APIRouter(prefix='/auth',tags=['Authentication'])
 ROLES={'CUSTOMER':'مشتری','SHOPKEEPER':'مغازه‌دار','SUPPLIER':'تأمین‌کننده','WORKSHOP':'تعمیرکار','SUPPLIER_ADMIN':'مدیر تأمین‌کننده','STAFF':'کارشناس','ADMIN':'مدیر سیستم','SUPER_ADMIN':'مدیر ارشد'}
 PUBLIC_ROLES={'CUSTOMER','SUPPLIER','SHOPKEEPER','WORKSHOP'}
@@ -58,6 +66,9 @@ def normalize_phone(value:str)->str:
 def otp_digest(phone,code):
     return hmac.new(settings.jwt_secret.encode(),f'{phone}:{code}'.encode(),hashlib.sha256).hexdigest()
 
+def password_reset_digest(phone,code):
+    return hmac.new(settings.jwt_secret.encode(),f'password-reset:{phone}:{code}'.encode(),hashlib.sha256).hexdigest()
+
 @router.get('/roles')
 async def roles():
     return [{'role':k,'label':v,'description':('حساب خرید و استعلام قطعات' if k=='CUSTOMER' else 'مدیریت فروشگاه مستقل و عرضه مستقیم قطعات' if k=='SHOPKEEPER' else 'حساب حرفه‌ای تأمین و فروش قطعات' if k=='SUPPLIER' else 'حساب تعمیرگاه و خدمات تعمیر خودرو' if k=='WORKSHOP' else 'مدیریت شرکت و کارکنان تأمین‌کننده' if k=='SUPPLIER_ADMIN' else 'عملیات و پشتیبانی داخلی' if k=='STAFF' else 'مدیریت پلتفرم' if k=='ADMIN' else 'کنترل کامل سیستم')} for k,v in ROLES.items() if k in PUBLIC_ROLES]
@@ -69,7 +80,7 @@ async def send_login_otp(data:OtpSendPayload,request:Request,db:AsyncSession=Dep
     if not re.fullmatch(r'09\d{9}',phone): raise HTTPException(422,'شماره موبایل معتبر نیست')
     code=f'{secrets.randbelow(1000000):06d}'
     try:
-        await send_sms(db,phone,f'کد ورود استاتور: {code}\nاین کد تا ۵ دقیقه معتبر است. اگر شما درخواست نداده‌اید، این پیام را نادیده بگیرید.')
+        await send_sms_event(db,phone,'otp',{'code':code},f'کد ورود استاتور: {code}\nاین کد تا ۵ دقیقه معتبر است. اگر شما درخواست نداده‌اید، این پیام را نادیده بگیرید.')
     except Exception as exc:
         raise HTTPException(502,str(exc) or 'ارسال پیامک انجام نشد')
     await db.execute(text("""
@@ -139,6 +150,49 @@ async def login(data:LoginPayload,request:Request,db:AsyncSession=Depends(get_db
     if not user or not verify_password(data.password,user.password_hash): raise HTTPException(401,'شماره موبایل، ایمیل، نام کاربری یا رمز عبور صحیح نیست')
     if not user.is_active or getattr(user,'account_status','ACTIVE')!='ACTIVE': raise HTTPException(403,'حساب کاربری شما غیرفعال یا تعلیق شده است؛ با پشتیبانی تماس بگیرید')
     return {'access_token':make_access(str(user.id),user.role),'refresh_token':make_refresh(str(user.id)),'token_type':'bearer'}
+
+@router.post('/password-reset/request')
+async def request_password_reset(data:PasswordResetRequestPayload,request:Request,db:AsyncSession=Depends(get_db)):
+    await check_limit(request,'password-reset-request',4,300)
+    phone=normalize_phone(data.phone)
+    if not re.fullmatch(r'09\\d{9}',phone): raise HTTPException(422,'شماره موبایل معتبر نیست')
+    user=await db.scalar(select(User).where(User.phone==phone,User.is_active.is_(True)))
+    # Do not disclose whether a phone number belongs to an account.
+    if user and getattr(user,'account_status','ACTIVE')=='ACTIVE':
+        code=f'{secrets.randbelow(1000000):06d}'
+        try:
+            await send_sms_event(db,phone,'password_reset',{'code':code},
+                f'کد بازیابی رمز عبور استاتور: {code}؛ این کد تا ۵ دقیقه معتبر است.')
+        except Exception as exc:
+            raise HTTPException(502,str(exc) or 'ارسال پیامک بازیابی انجام نشد')
+        await db.execute(text("""
+            INSERT INTO auth_otp_codes(phone,code_hash,expires_at,attempts,created_at)
+            VALUES(:phone,:digest,:expires,0,NOW())
+            ON CONFLICT(phone) DO UPDATE SET code_hash=EXCLUDED.code_hash,expires_at=EXCLUDED.expires_at,attempts=0,created_at=NOW()
+        """),{'phone':phone,'digest':password_reset_digest(phone,code),'expires':datetime.now(timezone.utc)+timedelta(minutes=5)})
+        await db.commit()
+    return {'sent':True,'message':'اگر این شماره در استاتور ثبت شده باشد، کد بازیابی ارسال می‌شود.','expires_in':300}
+
+@router.post('/password-reset/confirm')
+async def confirm_password_reset(data:PasswordResetConfirmPayload,request:Request,db:AsyncSession=Depends(get_db)):
+    await check_limit(request,'password-reset-confirm',8,300)
+    phone=normalize_phone(data.phone)
+    row=(await db.execute(text('SELECT code_hash,expires_at,attempts FROM auth_otp_codes WHERE phone=:phone'),{'phone':phone})).mappings().first()
+    if not row: raise HTTPException(400,'ابتدا درخواست کد بازیابی کنید')
+    if int(row['attempts'] or 0)>=5: raise HTTPException(429,'تعداد تلاش بیش از حد مجاز است؛ کد جدید درخواست کنید')
+    if row['expires_at']<datetime.now(timezone.utc):
+        await db.execute(text('DELETE FROM auth_otp_codes WHERE phone=:phone'),{'phone':phone});await db.commit()
+        raise HTTPException(400,'کد بازیابی منقضی شده است')
+    if not hmac.compare_digest(str(row['code_hash']),password_reset_digest(phone,data.code)):
+        await db.execute(text('UPDATE auth_otp_codes SET attempts=attempts+1 WHERE phone=:phone'),{'phone':phone});await db.commit()
+        raise HTTPException(400,'کد بازیابی صحیح نیست')
+    user=await db.scalar(select(User).where(User.phone==phone,User.is_active.is_(True)))
+    if not user or getattr(user,'account_status','ACTIVE')!='ACTIVE':
+        raise HTTPException(400,'حساب کاربری فعال پیدا نشد')
+    user.password_hash=hash_password(data.new_password)
+    await db.execute(text('DELETE FROM auth_otp_codes WHERE phone=:phone'),{'phone':phone})
+    await db.commit()
+    return {'success':True,'message':'رمز عبور با موفقیت تغییر کرد.'}
 
 @router.post('/refresh')
 async def refresh(data:dict,db:AsyncSession=Depends(get_db)):

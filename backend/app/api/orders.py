@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..models import Order, OrderItem, Part, SupplierInventory, User, PaymentTransaction, StoreCoupon, OrderTrackingEvent, MarketplaceOffer, MarketplaceStore, MarketplaceLedger
 from ..core.deps import current_user
-from ..integrations import zarinpal_merchant, send_sms
+from ..integrations import zarinpal_merchant, send_sms_event
 from ..cart import cart_available
 
 router=APIRouter(prefix='/orders',tags=['Orders'])
@@ -148,7 +148,7 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
     if coupon: coupon.used_count+=1
     db.add(OrderTrackingEvent(order_id=o.id,status='PENDING',title='سفارش ثبت شد',description='سفارش با موفقیت در استاتور ثبت شد.'))
     await db.commit();await db.refresh(o)
-    try: await send_sms(db,phone,f'سفارش شما در استاتور ثبت شد. شماره سفارش: {o.id}')
+    try: await send_sms_event(db,phone,'order_created',{'name':name,'order_id':o.id,'amount':int(total)},f'سفارش شما در استاتور ثبت شد. شماره سفارش: {o.id}')
     except Exception: pass
     return order_out(o,[{'part_id':p.id,'name':p.name,'oem':p.oem,'quantity':q,'unit_price':float(price),'line_total':float(price*q)} for p,q,price,market_offer,market_store,commission,seller_net in lines])
 
@@ -222,7 +222,7 @@ async def payment_callback(Authority:str='',Status:str='',db:AsyncSession=Depend
         order.payment_status='PAID';order.status='CONFIRMED'
         db.add(OrderTrackingEvent(order_id=order.id,status='CONFIRMED',title='پرداخت تأیید شد',description='پرداخت سفارش با موفقیت از درگاه زرین‌پال تأیید شد.'))
         await db.commit()
-        try: await send_sms(db,order.shipping_phone or '',f'پرداخت سفارش {order.id} در استاتور با موفقیت تأیید شد.')
+        try: await send_sms_event(db,order.shipping_phone or '', 'payment_confirmed',{'name':order.shipping_name or 'کاربر','order_id':order.id,'amount':int(dec(order.total))},f'پرداخت سفارش {order.id} در استاتور با موفقیت تأیید شد.')
         except Exception: pass
         return RedirectResponse(base+f'/#/payment-result?status=success&order_id={order.id}')
     tx.status='FAILED';tx.message=str((body.get('errors') or {}).get('message') or block.get('message') or 'تراکنش تأیید نشد')

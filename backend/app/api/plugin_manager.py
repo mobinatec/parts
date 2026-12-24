@@ -15,7 +15,7 @@ FIELDS={
  'kavenegar':{'api_key','sender','templates'},
  'sms_active':{'provider'}
 }
-SMS_TEMPLATE_EVENTS={'otp','order_created','order_status','password_reset','custom'}
+SMS_TEMPLATE_EVENTS={'otp','order_created','order_status','password_reset','payment_confirmed','missing_part','rfq_quote','order_ready','custom'}
 
 @router.get('')
 async def list_plugins(user=admin,db:AsyncSession=Depends(get_db)):
