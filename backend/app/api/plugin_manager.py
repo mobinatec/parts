@@ -75,9 +75,11 @@ async def save_plugin(name:str,payload:dict,user=admin,db:AsyncSession=Depends(g
 @router.post('/test-sms')
 async def test_sms(payload:dict,user=admin,db:AsyncSession=Depends(get_db)):
     phone=str(payload.get('phone') or '').strip()
+    message=str(payload.get('message') or '')
     if not phone: raise HTTPException(422,'شماره موبایل مقصد را وارد کنید')
+    if not message.strip(): raise HTTPException(422,'متن پیامک خالی است؛ قبل از ارسال متن آزمایشی وارد کنید')
     try:
-        await send_sms(db,phone,'پیام بررسی اتصال سامانه استاتور؛ اتصال سرویس پیامکی با موفقیت برقرار شد.')
+        await send_sms(db,phone,message)
     except Exception as exc:
         raise HTTPException(502,str(exc) or 'ارسال پیامک بررسی اتصال ناموفق بود')
     return {'sent':True}
