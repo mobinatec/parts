@@ -1,0 +1,89 @@
+import React,{useEffect,useState} from 'react';
+import * as I from 'lucide-react';
+
+const API='/api/v1';
+const groups=[
+ {title:'هویت و معرفی سایت',icon:I.Globe,fields:[
+  ['site.identity.name','نام سایت','text','استاتور'],
+  ['site.identity.tagline','شعار یا توضیح کوتاه','text','شبکه تأمین قطعات خودرو'],
+  ['site.identity.about','معرفی کوتاه سایت','textarea',''],
+  ['site.identity.website','آدرس وب‌سایت','url','https://partstator.ir'],
+  ['site.identity.logo','آدرس لوگو (اختیاری)','text','/images/statour-mark.svg']
+ ]},
+ {title:'اطلاعات تماس',icon:I.Phone,fields:[
+  ['site.contact.phone','شماره تماس اصلی','tel',''],
+  ['site.contact.support_phone','شماره پشتیبانی','tel',''],
+  ['site.contact.email','ایمیل عمومی','email',''],
+  ['site.contact.support_email','ایمیل پشتیبانی','email',''],
+  ['site.contact.address','نشانی دفتر','textarea',''],
+  ['site.contact.city','شهر','text',''],
+  ['site.contact.postal_code','کد پستی','text',''],
+  ['site.contact.working_hours','ساعات پاسخ‌گویی','text','']
+ ]},
+ {title:'شبکه‌های اجتماعی',icon:I.Share2,fields:[
+  ['site.social.instagram','اینستاگرام','url','https://instagram.com/'],
+  ['site.social.telegram','تلگرام','url','https://t.me/'],
+  ['site.social.whatsapp','واتساپ','url','https://wa.me/'],
+  ['site.social.linkedin','لینکدین','url','https://linkedin.com/'],
+  ['site.social.youtube','یوتیوب','url','https://youtube.com/'],
+  ['site.social.aparat','آپارات','url','https://aparat.com/'],
+  ['site.social.x','ایکس (توییتر سابق)','url','https://x.com/']
+ ]},
+ {title:'اطلاعات حقوقی و تکمیلی',icon:I.FileText,fields:[
+  ['site.legal.company_name','نام حقوقی شرکت','text',''],
+  ['site.legal.registration_number','شماره ثبت','text',''],
+  ['site.legal.national_id','شناسه ملی','text',''],
+  ['site.legal.terms_url','پیوند شرایط استفاده','url',''],
+  ['site.legal.privacy_url','پیوند حریم خصوصی','url',''],
+  ['site.footer.copyright','متن کپی‌رایت پایین سایت','text','']
+ ]}
+];
+
+async function request(path,options={}){
+ const token=localStorage.getItem('access_token');
+ const response=await fetch(API+path,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})}});
+ if(!response.ok){let message='خطا در ارتباط با سرور';try{message=(await response.json()).detail||message}catch{}throw new Error(message)}
+ return response.status===204?null:response.json();
+}
+
+export default function SiteSettings(){
+ const [values,setValues]=useState({});
+ const [original,setOriginal]=useState({});
+ const [busy,setBusy]=useState(false);
+ const [loading,setLoading]=useState(true);
+ const [notice,setNotice]=useState('');
+ const [error,setError]=useState('');
+ const load=async()=>{
+  setLoading(true);setError('');
+  try{
+   const rows=await request('/admin/content/texts');
+   const next=Object.fromEntries((rows||[]).map(row=>[row.key,row.value??'']));
+   setValues(next);setOriginal(next);
+  }catch(e){setError(e.message||'بارگذاری تنظیمات انجام نشد')}
+  finally{setLoading(false)}
+ };
+ useEffect(()=>{load()},[]);
+ const change=(key,value)=>setValues(current=>({...current,[key]:value}));
+ const save=async()=>{
+  setBusy(true);setNotice('');setError('');
+  try{
+   const changed=groups.flatMap(group=>group.fields).filter(([key])=>(values[key]??'')!==(original[key]??''));
+   for(const [key] of changed) await request('/admin/content/texts',{method:'PUT',body:JSON.stringify({key,value:values[key]??''})});
+   setOriginal({...values});setNotice(changed.length?'تنظیمات سایت با موفقیت ذخیره شد.':'تغییری برای ذخیره وجود ندارد.');
+  }catch(e){setError(e.message||'ذخیره تنظیمات انجام نشد')}
+  finally{setBusy(false)}
+ };
+ const changedCount=groups.flatMap(group=>group.fields).filter(([key])=>(values[key]??'')!==(original[key]??'')).length;
+ return <div className="site-settings-page" dir="rtl">
+  <div className="site-settings-intro"><div><span className="eyebrow">GLOBAL SITE CONFIGURATION</span><h2>تنظیمات مرکزی سایت</h2><p>اطلاعات تماس، هویت و شبکه‌های اجتماعی را یک‌بار در این بخش ثبت کنید تا قسمت‌های متصل سایت از همین مقادیر استفاده کنند.</p></div><div className="site-settings-status"><I.RefreshCw/><span>{changedCount?changedCount+' تغییر ذخیره‌نشده':'همه تغییرات ذخیره شده‌اند'}</span></div></div>
+  {loading?<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال دریافت تنظیمات...</div>:<>
+   {groups.map(group=>{const Icon=group.icon;return <section className="table-card site-settings-group" key={group.title}>
+    <div className="dash-card-head"><div className="site-settings-group-title"><span><Icon/></span><div><h3>{group.title}</h3><small>اطلاعات این بخش در پایگاه داده مرکزی سایت ذخیره می‌شود.</small></div></div></div>
+    <div className="site-settings-fields">{group.fields.map(([key,label,type,placeholder])=><label className={type==='textarea'?'site-settings-wide':''} key={key}><span>{label}</span>{type==='textarea'?<textarea rows={3} value={values[key]??''} onChange={e=>change(key,e.target.value)} placeholder={placeholder}/>:<input type={type} dir={['url','email','tel'].includes(type)?'ltr':'auto'} value={values[key]??''} onChange={e=>change(key,e.target.value)} placeholder={placeholder}/>}<small>{key}</small></label>)}</div>
+   </section>})}
+   {error&&<div className="error-box">{error}</div>}
+   {notice&&<div className="panel-note site-settings-notice"><I.CheckCircle2/>{notice}</div>}
+   <div className="site-settings-actions"><span>پس از ذخیره، نسخه عمومی تنظیمات از مسیر سایت بارگذاری می‌شود.</span><button type="button" className="primary" onClick={save} disabled={busy||!changedCount}>{busy?<><I.LoaderCircle className="spin"/> در حال ذخیره...</>:<><I.Save/> ذخیره همه تغییرات</>}</button></div>
+  </>}
+ </div>;
+}
