@@ -2,6 +2,11 @@
   "appId": "ir.partstator.mobile",
   "appName": "استاتور",
   "webDir": "dist",
+  "server": {
+    "url": "https://partstator.ir",
+    "cleartext": false,
+    "allowNavigation": ["partstator.ir", "www.partstator.ir"]
+  },
   "android": {
     "allowMixedContent": false,
     "backgroundColor": "#071d3b"
