@@ -1,7 +1,8 @@
+import {Capacitor} from '@capacitor/core';
 import React,{useEffect,useState} from 'react';
 import {Activity,Server,Database,RefreshCw,CheckCircle2,AlertTriangle,Code2,Clock3,ShieldCheck,TerminalSquare} from 'lucide-react';
 
-const api=async path=>{const token=localStorage.getItem('access_token');const r=await fetch('/api/v1'+path,{headers:token?{Authorization:'Bearer '+token}:{}});if(!r.ok)throw new Error(r.status===403?'دسترسی توسعه‌دهنده مجاز نیست.':'ارتباط با سرویس برقرار نشد.');return r.json()};
+const api=async path=>{const token=localStorage.getItem('access_token');const r=await fetch((Capacitor.isNativePlatform()?'https://partstator.ir/api/v1':'/api/v1')+path,{headers:token?{Authorization:'Bearer '+token}:{}});if(!r.ok)throw new Error(r.status===403?'دسترسی توسعه‌دهنده مجاز نیست.':'ارتباط با سرویس برقرار نشد.');return r.json()};
 const date=x=>x?new Date(x).toLocaleString('fa-IR'):'—';
 export function DeveloperDiagnostics(){
  const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');

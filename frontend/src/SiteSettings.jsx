@@ -1,8 +1,9 @@
+import {Capacitor} from '@capacitor/core';
 import React,{useEffect,useState} from 'react';
 import {createPortal} from 'react-dom';
 import * as I from 'lucide-react';
 
-const API='/api/v1';
+const API=Capacitor.isNativePlatform()?'https://partstator.ir/api/v1':'/api/v1';
 const groups=[
  {title:'هویت و معرفی سایت',icon:I.Globe,fields:[
   ['site.identity.name','نام سایت','text','استاتور'],
