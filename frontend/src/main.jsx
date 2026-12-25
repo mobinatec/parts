@@ -34,36 +34,8 @@ class RouteErrorBoundary extends React.Component {
 }
 function NativePreloader(){
  return <div className="native-session-guard native-preloader milad-preloader" role="status" aria-live="polite" dir="rtl">
-  <div className="milad-backdrop" aria-hidden="true">
-   <svg viewBox="0 0 900 1200" preserveAspectRatio="xMidYMid slice">
-    <defs>
-     <linearGradient id="tehran-sky" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#07172c"/><stop offset=".48" stopColor="#173a5a"/><stop offset="1" stopColor="#d08a67"/></linearGradient>
-     <linearGradient id="tehran-road" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#29394a"/><stop offset="1" stopColor="#080f1c"/></linearGradient>
-     <linearGradient id="tehran-glow" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#43baff" stopOpacity="0"/><stop offset=".5" stopColor="#77d5ff" stopOpacity=".8"/><stop offset="1" stopColor="#43baff" stopOpacity="0"/></linearGradient>
-    </defs>
-    <rect width="900" height="1200" fill="url(#tehran-sky)"/>
-    <circle cx="690" cy="210" r="105" fill="#e9b18b" opacity=".18"/>
-    <path d="M0 520 L110 410 190 470 290 350 390 475 490 370 590 480 710 350 900 490 V760 H0Z" fill="#172c43"/>
-    <path d="M0 600 L140 490 245 565 370 445 500 580 650 465 780 560 900 490 V800 H0Z" fill="#203c55"/>
-    <g fill="#10273d" opacity=".96"><path d="M0 570h70v190H0zM85 530h60v230H85zM160 590h85v170h-85zM260 545h52v215h-52zM330 585h90v175h-90zM445 530h70v230h-70zM535 590h95v170h-95zM650 540h65v220h-65zM735 575h80v185h-80zM830 525h70v235h-70z"/></g>
-    <g fill="#f3bd83" opacity=".55"><path d="M22 610h5v9h-5zM42 610h5v9h-5zM103 570h5v9h-5zM123 570h5v9h-5zM185 625h5v9h-5zM205 625h5v9h-5zM280 580h5v9h-5zM365 620h5v9h-5zM390 620h5v9h-5zM465 565h5v9h-5zM490 565h5v9h-5zM560 625h5v9h-5zM590 625h5v9h-5zM680 575h5v9h-5zM760 610h5v9h-5zM785 610h5v9h-5zM850 560h5v9h-5z"/></g>
-    <g transform="translate(590 245)" fill="#d5e4ef" stroke="#d5e4ef" strokeWidth="3">
-     <path d="M-19 330 L-10 115 Q0 95 10 115 L19 330Z"/>
-     <path d="M-10 115 L-4 62 0 0 4 62 10 115Z"/>
-     <path d="M-25 145 Q0 125 25 145 L20 165 Q0 178 -20 165Z"/>
-     <path d="M-34 330 L-29 305 29 305 34 330Z"/>
-     <path d="M-55 330 H55" fill="none" strokeWidth="8"/>
-     <path d="M-3 0 H3" strokeWidth="5"/>
-    </g>
-    <path d="M0 770 Q450 700 900 770 V1200 H0Z" fill="url(#tehran-road)"/>
-    <path d="M430 790 L470 790 560 1200 H340Z" fill="#f4b77a" opacity=".09"/>
-    <path d="M448 820 L452 820 470 930 430 930Z M440 980 L460 980 495 1100 405 1100Z" fill="#e7c89b" opacity=".72"/>
-    <path d="M0 835 Q220 795 390 840 M900 835 Q680 795 510 840" stroke="url(#tehran-glow)" strokeWidth="9" fill="none" opacity=".85"/>
-   </svg>
-  </div>
-  <div className="milad-brand"><img src="/images/statour-mark.svg" alt="نشان استاتور"/><b>استاتور</b><span>شبکه هوشمند تأمین قطعات خودرو</span></div>
-  <div className="milad-status"><b>در حال ورود به استاتور</b><span>لطفاً چند لحظه صبر کنید…</span></div>
-  <div className="milad-loader"><i/></div>
+  <img className="milad-preloader-art" src="/images/splash/statour-milad-preloader.jpg" alt="استاتور؛ نمای شب تهران، برج میلاد و بزرگراه" />
+  <span className="milad-preloader-progress" aria-hidden="true"><i/></span>
  </div>;
 }
 function routeFromHash(){if(typeof window==='undefined')return 'home';let h=window.location.hash.slice(1);if(h.startsWith('/'))h=h.slice(1);h=h.split('?')[0];return h==='admin'?'admin:overview':(h||'home')}
