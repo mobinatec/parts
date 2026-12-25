@@ -34,39 +34,37 @@ class RouteErrorBoundary extends React.Component {
 }
 function NativePreloader(){
  return <div className="native-session-guard native-preloader" role="status" aria-live="polite" dir="rtl">
-  <div className="native-preload-orb native-preload-orb-one"/><div className="native-preload-orb native-preload-orb-two"/>
-  <div className="native-preload-panel">
-   <div className="native-preload-brand"><img src="/images/statour-mark.svg" alt="نشان استاتور"/><span><b>استاتور</b><small>شبکه هوشمند تأمین قطعات خودرو</small></span></div>
-   <div className="native-preload-scene">
-    <div className="native-preload-road"><i/><i/><i/><i/></div>
-    <svg className="native-preload-car" viewBox="0 0 320 180" aria-hidden="true">
-     <defs>
-      <linearGradient id="preload-body" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#526b72"/><stop offset="1" stopColor="#243e48"/></linearGradient>
-      <linearGradient id="preload-glass" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#e9f4f8"/><stop offset="1" stopColor="#a9c1ca"/></linearGradient>
-      <radialGradient id="preload-beam"><stop stopColor="#fff8d5" stopOpacity=".95"/><stop offset="1" stopColor="#e9b86c" stopOpacity="0"/></radialGradient>
-     </defs>
-     <ellipse cx="160" cy="151" rx="98" ry="12" fill="#243e48" opacity=".12"/>
-     <g>
-      <path d="M88 126 98 72 Q104 43 130 37 L190 37 Q216 43 222 72 L232 126 221 143 Q216 150 205 150 L115 150 Q104 150 99 143Z" fill="url(#preload-body)" stroke="#1f3943" strokeWidth="4"/>
-      <path d="M113 72 Q119 49 137 47 L183 47 Q201 49 207 72 L211 91 109 91Z" fill="url(#preload-glass)" stroke="#d7e5e9" strokeWidth="3"/>
-      <path d="M108 98 Q160 109 212 98 L218 124 102 124Z" fill="#3c5962" opacity=".9"/>
-      <path d="M105 128 H215 L207 140 H113Z" fill="#172f38"/>
-      <path d="M141 117 H179 L184 137 H136Z" fill="#152a32" stroke="#8299a0" strokeWidth="2"/>
-      <path d="M145 123 H175 M143 129 H177 M145 135 H175" stroke="#9eb1b5" strokeWidth="2" strokeLinecap="round"/>
-      <path d="M89 91 103 87 108 108 94 114Z M231 91 217 87 212 108 226 114Z" fill="#172b33"/>
-      <path className="native-car-light" d="M99 96 Q112 88 126 96 L123 112 Q109 117 96 110Z" fill="#fff1b7" stroke="#f0c77d" strokeWidth="2"/>
-      <path className="native-car-light" d="M221 96 Q208 88 194 96 L197 112 Q211 117 224 110Z" fill="#fff1b7" stroke="#f0c77d" strokeWidth="2"/>
-      <ellipse cx="111" cy="103" rx="40" ry="28" fill="url(#preload-beam)" className="native-car-beam"/>
-      <ellipse cx="209" cy="103" rx="40" ry="28" fill="url(#preload-beam)" className="native-car-beam"/>
-      <path d="M125 145 Q160 154 195 145" fill="none" stroke="#d6a77a" strokeWidth="3" strokeLinecap="round"/>
-     </g>
-    </svg>
-    <div className="native-preload-road-glow"/>
-   </div>
-   <div className="native-preload-copy"><b>در حال آماده‌سازی استاتور</b><span>قطعه‌ای که می‌خواستی، اینجاست!</span></div>
-   <div className="native-preload-progress"><i/></div>
-   <small className="native-preload-foot">لطفاً چند لحظه صبر کنید…</small>
+  <div className="night-city-stars" aria-hidden="true"/>
+  <div className="night-city-horizon" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div>
+  <div className="night-city-brand"><img src="/images/statour-mark.svg" alt="نشان استاتور"/><b>استاتور</b><span>شبکه هوشمند تأمین قطعات خودرو</span></div>
+  <div className="night-city-scene" aria-hidden="true">
+   <div className="night-city-buildings"><i/><i/><i/><i/><i/><i/><i/><i/></div>
+   <div className="night-city-light-trails"><i/><i/><i/></div>
+   <svg className="night-city-car" viewBox="0 0 520 190">
+    <defs>
+     <linearGradient id="night-car-body" x1="0" y1="0" x2="0.2" y2="1"><stop stopColor="#9eb8cc"/><stop offset=".28" stopColor="#355b7b"/><stop offset=".72" stopColor="#102d49"/><stop offset="1" stopColor="#07192c"/></linearGradient>
+     <linearGradient id="night-car-glass" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#b9d8ec"/><stop offset=".5" stopColor="#315b7a"/><stop offset="1" stopColor="#0b2138"/></linearGradient>
+     <linearGradient id="night-car-metal"><stop stopColor="#d8e6ef"/><stop offset=".5" stopColor="#52718b"/><stop offset="1" stopColor="#d8e6ef"/></linearGradient>
+     <filter id="night-blue-glow"><feGaussianBlur stdDeviation="7"/></filter>
+    </defs>
+    <ellipse cx="260" cy="158" rx="190" ry="15" fill="#168bff" opacity=".28" filter="url(#night-blue-glow)"/>
+    <path d="M47 132 L65 111 Q81 101 117 96 L164 49 Q178 34 210 30 L326 30 Q351 31 374 54 L419 101 Q452 108 468 124 L475 143 Q470 153 452 154 L67 154 Q48 151 47 132Z" fill="url(#night-car-body)" stroke="#9bbbd3" strokeWidth="3"/>
+    <path d="M178 51 Q188 39 211 37 L324 37 Q345 39 363 59 L396 97 L139 97Z" fill="url(#night-car-glass)" stroke="#9bbbd3" strokeWidth="2"/>
+    <path d="M267 38 L267 97 M366 61 L350 97" stroke="#91b5d0" strokeWidth="2" opacity=".75"/>
+    <path d="M77 113 Q150 103 237 105 Q350 104 441 117" fill="none" stroke="#c6d9e7" strokeWidth="2" opacity=".75"/>
+    <path d="M54 128 Q77 119 103 123 L99 139 L57 140Z M419 119 Q450 118 466 132 L462 141 L424 139Z" fill="#d9f3ff"/>
+    <path d="M55 129 Q78 122 101 126 L96 137 L57 137Z M421 126 Q447 122 463 134 L459 139 L425 137Z" fill="#54baff" opacity=".95"/>
+    <path d="M115 144 H410" stroke="url(#night-car-metal)" strokeWidth="3"/>
+    <path d="M150 154 A31 31 0 0 0 212 154 M333 154 A31 31 0 0 0 395 154" fill="#061321" stroke="#90aabe" strokeWidth="5"/>
+    <circle cx="181" cy="154" r="19" fill="#0b1c2b" stroke="#9fb8ca" strokeWidth="3"/><circle cx="181" cy="154" r="8" fill="#7394ac"/>
+    <circle cx="364" cy="154" r="19" fill="#0b1c2b" stroke="#9fb8ca" strokeWidth="3"/><circle cx="364" cy="154" r="8" fill="#7394ac"/>
+    <path d="M230 116 H286" stroke="#d4e5ef" strokeWidth="2" opacity=".65"/>
+   </svg>
+   <div className="night-city-road"><i/><i/><i/><i/></div>
   </div>
+  <div className="night-city-status"><b>در حال ورود به استاتور</b><span>تجربه‌ای هوشمند برای تأمین قطعات خودرو</span></div>
+  <div className="night-city-loader"><i/></div>
+  <small className="night-city-foot">لطفاً چند لحظه صبر کنید…</small>
  </div>;
 }
 function routeFromHash(){if(typeof window==='undefined')return 'home';let h=window.location.hash.slice(1);if(h.startsWith('/'))h=h.slice(1);h=h.split('?')[0];return h==='admin'?'admin:overview':(h||'home')}
