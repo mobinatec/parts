@@ -6,6 +6,7 @@ import {AndroidTopBar,AndroidBottomNav,AndroidHome} from './AndroidApp.jsx';
 import AndroidReleaseManagement from './AndroidReleaseManagement.jsx';
 import SiteSettings from './SiteSettings.jsx';
 import AdminMonitoringCenter from './AdminMonitoringCenter.jsx';
+import {DeveloperDiagnostics,DeveloperRuntime} from './DeveloperTools.jsx';
 import AndroidInstallBanner from './AndroidInstallBanner.jsx';
 import './android-app.css';
 import './android-releases.css';
