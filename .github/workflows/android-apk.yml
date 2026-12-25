@@ -79,16 +79,7 @@ jobs:
           res = Path("android/app/src/main/res")
           drawable = res / "drawable"
           drawable.mkdir(parents=True, exist_ok=True)
-          icon = """<vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="240dp" android:height="240dp"
-              android:viewportWidth="120" android:viewportHeight="120">
-              <path android:fillColor="#29434B" android:pathData="M25,82 L31,54 C34,41 42,34 54,32 L66,32 C78,34 86,41 89,54 L95,82 L91,96 Q89,101 82,101 L38,101 Q31,101 29,96 Z"/>
-              <path android:fillColor="#DCE9ED" android:pathData="M39,53 Q43,40 55,40 L65,40 Q77,40 81,53 L84,65 L36,65 Z"/>
-              <path android:fillColor="#D2A27A" android:pathData="M31,70 Q40,65 48,72 L46,84 Q38,88 29,82 Z M89,70 Q80,65 72,72 L74,84 Q82,88 91,82 Z"/>
-              <path android:fillColor="#172F38" android:pathData="M48,82 L72,82 L75,94 L45,94 Z"/>
-              <path android:fillColor="#9FB4B8" android:pathData="M51,85 L69,85 L69,88 L51,88 Z M51,91 L69,91 L69,93 L51,93 Z"/>
-              <path android:fillColor="#F0C77D" android:pathData="M31,72 Q39,68 45,74 L43,81 Q37,84 31,80 Z M89,72 Q81,68 75,74 L77,81 Q83,84 89,80 Z"/>
-          </vector>"""
+          icon = """<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="240dp" android:height="240dp" android:viewportWidth="120" android:viewportHeight="120"><path android:fillColor="#173A5A" android:pathData="M60,8 A52,52 0,1 0,60 112 A52,52 0,1 0,60 8"/><path android:fillColor="#FFFFFF" android:pathData="M60,28 L67,48 88,48 71,61 77,83 60,70 43,83 49,61 32,48 53,48 Z"/></vector>"""
           (drawable / "statour_splash_icon.xml").write_text(icon)
           colors = res / "values" / "colors.xml"
           colors.parent.mkdir(parents=True, exist_ok=True)
@@ -138,15 +129,15 @@ jobs:
           for index, line in enumerate(lines):
               stripped = line.strip()
               if stripped.startswith("versionCode "):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 15"
+                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 16"
                   code_count += 1
               elif stripped.startswith('versionName "'):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.14"'
+                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.15"'
                   name_count += 1
           if code_count != 1 or name_count != 1:
               raise RuntimeError(f"Expected one Gradle versionCode and versionName; found {code_count} and {name_count}")
           path.write_text("\n".join(lines) + "\n")
-          print("APK metadata set: versionName=1.0.14 versionCode=15")
+          print("APK metadata set: versionName=1.0.15 versionCode=16")
           PY
 
       - name: Declare Android permissions
