@@ -74,16 +74,8 @@
 @media(max-width:600px){.native-account-actions{display:grid;grid-template-columns:1fr;width:100%}.native-account-actions>button{width:100%;min-height:52px}}
 
 /* Tehran night skyline with Milad Tower native startup */
-.native-session-guard.native-preloader.milad-preloader{position:fixed;inset:0;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(10vh + env(safe-area-inset-top)) 24px calc(9vh + env(safe-area-inset-bottom));background:#07172c;color:#fff;text-align:center}
-.milad-backdrop{position:absolute;inset:0;z-index:-1;background:#07172c}
-.milad-backdrop:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,13,28,.32),rgba(4,13,28,.08) 40%,rgba(4,13,28,.7) 78%,#06101e 100%)}
-.milad-backdrop svg{width:100%;height:100%;display:block}
-.milad-brand{display:flex;flex-direction:column;align-items:center;gap:8px;text-shadow:0 2px 18px #06101e}
-.milad-brand img{width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 3px 14px rgba(80,180,255,.45))}
-.milad-brand b{font-size:27px;font-weight:900;letter-spacing:-.5px}
-.milad-brand span{font-size:11px;color:#d4e4f2}
-.milad-status{margin-top:auto;margin-bottom:18px;display:flex;flex-direction:column;gap:7px;text-shadow:0 2px 12px #06101e}
-.milad-status b{font-size:16px;font-weight:900}.milad-status span{font-size:11px;color:#d4e4f2}
-.milad-loader{width:min(230px,72vw);height:4px;border-radius:8px;background:rgba(255,255,255,.22);overflow:hidden}
-.milad-loader i{display:block;width:38%;height:100%;border-radius:8px;background:#8bd7ff;box-shadow:0 0 14px #55bfff;animation:milad-loading 1.35s ease-in-out infinite alternate}
-@keyframes milad-loading{from{transform:translateX(165%)}to{transform:translateX(-15%)}}
+.native-session-guard.native-preloader.milad-preloader{position:fixed;inset:0;overflow:hidden;isolation:isolate;display:flex;align-items:center;justify-content:center;padding:0;background:#061329}
+.milad-preloader-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.milad-preloader-progress{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(42vw,220px);height:3px;border-radius:8px;overflow:hidden;background:rgba(255,255,255,.24);box-shadow:0 1px 8px rgba(0,0,0,.45)}
+.milad-preloader-progress i{display:block;width:36%;height:100%;border-radius:8px;background:#48c5ff;box-shadow:0 0 12px #48c5ff;animation:milad-loading 1.35s ease-in-out infinite alternate}
+@keyframes milad-loading{from{transform:translateX(175%)}to{transform:translateX(-10%)}}
