@@ -45,6 +45,26 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Verify bundled Android startup and API routing
+        working-directory: frontend
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("capacitor.config.json").read_text())
+          assert config.get("webDir") == "dist", "Capacitor webDir must be dist"
+          assert not config.get("server", {}).get("url"), "Android must start from bundled assets, not remote website DNS"
+          assert Path("dist/index.html").is_file(), "Bundled index.html is missing"
+          assets = list(Path("dist/assets").glob("*"))
+          assert assets, "Bundled JavaScript/CSS assets are missing"
+          for name in ["main.jsx", "StoreManagement.jsx", "VoiceAssistant.jsx"]:
+              source = Path("src") / name
+              text = source.read_text()
+              if "/api/v1" in text:
+                  assert "https://partstator.ir/api/v1" in text, f"Native API base missing in {name}"
+          print(f"Verified local app shell with {len(assets)} bundled assets")
+          PY
+
       - name: Generate Android project
         working-directory: frontend
         run: npx cap add android
@@ -61,15 +81,15 @@ jobs:
           for index, line in enumerate(lines):
               stripped = line.strip()
               if stripped.startswith("versionCode "):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 11"
+                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 12"
                   code_count += 1
               elif stripped.startswith('versionName "'):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.10"'
+                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.11"'
                   name_count += 1
           if code_count != 1 or name_count != 1:
               raise RuntimeError(f"Expected one Gradle versionCode and versionName; found {code_count} and {name_count}")
           path.write_text("\n".join(lines) + "\n")
-          print("APK metadata set: versionName=1.0.10 versionCode=11")
+          print("APK metadata set: versionName=1.0.11 versionCode=11")
           PY
 
       - name: Declare Android permissions
@@ -263,13 +283,13 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
           mkdir -p ../../dist-apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.10.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.11.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Statour-Android-v1.0.10
-          path: dist-apk/Statour-Android-v1.0.10.apk
+          name: Statour-Android-v1.0.11
+          path: dist-apk/Statour-Android-v1.0.11.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -277,11 +297,11 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.0.10
-          name: استاتور اندروید نسخه ۱.۰.۹
+          tag_name: android-v1.0.11
+          name: استاتور اندروید نسخه ۱.۰.۱۱
           body: |
-            بازگشت به روش پایدار بارگذاری سایت در اندروید و حفظ اصلاحات نشست و ورود.
-          files: dist-apk/Statour-Android-v1.0.10.apk
+            بارگذاری محلی رابط اندروید برای رفع صفحه آبی و حفظ اصلاحات ورود و نشست.
+          files: dist-apk/Statour-Android-v1.0.11.apk
           overwrite_files: true
           fail_on_unmatched_files: true
 
@@ -294,7 +314,7 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT }}
           fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
-          source: "dist-apk/Statour-Android-v1.0.10.apk"
+          source: "dist-apk/Statour-Android-v1.0.11.apk"
           target: "/tmp/"
           strip_components: 1
 
@@ -321,9 +341,9 @@ jobs:
               sleep 5
             done
             test -n "$BACKEND_CID"
-            test -s /tmp/Statour-Android-v1.0.10.apk
+            test -s /tmp/Statour-Android-v1.0.11.apk
             docker exec "$BACKEND_CID" mkdir -p /app/uploads/android-releases
-            docker cp /tmp/Statour-Android-v1.0.10.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.10.apk"
+            docker cp /tmp/Statour-Android-v1.0.11.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.11.apk"
             docker exec -i "$BACKEND_CID" python - <<'PY'
             import asyncio, hashlib, uuid
             from pathlib import Path
@@ -331,11 +351,11 @@ jobs:
             from app.db import SessionLocal
 
             async def main():
-                path = Path("/app/uploads/android-releases/statour-1.0.10.apk")
+                path = Path("/app/uploads/android-releases/statour-1.0.11.apk")
                 data = path.read_bytes()
                 if len(data) < 4 or data[:2] != b"PK":
                     raise RuntimeError("Uploaded APK failed ZIP signature validation")
-                values = dict(id=str(uuid.uuid4()), version="1.0.10", version_code=11,
+                values = dict(id=str(uuid.uuid4()), version="1.0.11", version_code=11,
                     release_notes="رفع خطای نمایش صفحه کد یکبارمصرف و بهبودهای ورود اندروید.",
                     filename=path.name, size=len(data),
                     sha256=hashlib.sha256(data).hexdigest())
@@ -355,8 +375,8 @@ jobs:
                             active = TRUE
                     """), values)
                     await db.commit()
-                print("Registered and activated Android release 1.0.10 in PostgreSQL")
+                print("Registered and activated Android release 1.0.11 in PostgreSQL")
             asyncio.run(main())
             PY
-            rm -f /tmp/Statour-Android-v1.0.10.apk
-            echo "APK persisted in /app/uploads/android-releases and version 1.0.10 is active."
+            rm -f /tmp/Statour-Android-v1.0.11.apk
+            echo "APK persisted in /app/uploads/android-releases and version 1.0.11 is active."
