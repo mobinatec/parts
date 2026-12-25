@@ -45,6 +45,21 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Verify bundled Android web assets and local startup configuration
+        working-directory: frontend
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("capacitor.config.json").read_text())
+          assert config.get("webDir") == "dist", "Capacitor webDir must be dist"
+          assert not config.get("server", {}).get("url"), "Release APK must not depend on remote server.url"
+          assert Path("dist/index.html").is_file(), "Built local index.html is missing"
+          assets = list(Path("dist").glob("assets/*"))
+          assert assets, "Built local frontend assets are missing"
+          print(f"Verified bundled startup with {len(assets)} local assets")
+          PY
+
       - name: Generate Android project
         working-directory: frontend
         run: npx cap add android
@@ -240,13 +255,13 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
           mkdir -p ../../dist-apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.7.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.8.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Statour-Android-v1.0.7
-          path: dist-apk/Statour-Android-v1.0.7.apk
+          name: Statour-Android-v1.0.8
+          path: dist-apk/Statour-Android-v1.0.8.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -254,11 +269,11 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.0.7
+          tag_name: android-v1.0.8
           name: استاتور اندروید نسخه ۱.۰.۷
           body: |
             رفع مشکل حفظ نشست اندروید، بازیابی اتصال و تکمیل ورود با اجازه کاربر برای خواندن کد پیامک.
-          files: dist-apk/Statour-Android-v1.0.7.apk
+          files: dist-apk/Statour-Android-v1.0.8.apk
           overwrite_files: true
           fail_on_unmatched_files: true
 
@@ -271,7 +286,7 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT }}
           fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
-          source: "dist-apk/Statour-Android-v1.0.7.apk"
+          source: "dist-apk/Statour-Android-v1.0.8.apk"
           target: "/tmp/"
           strip_components: 1
 
@@ -298,9 +313,9 @@ jobs:
               sleep 5
             done
             test -n "$BACKEND_CID"
-            test -s /tmp/Statour-Android-v1.0.7.apk
+            test -s /tmp/Statour-Android-v1.0.8.apk
             docker exec "$BACKEND_CID" mkdir -p /app/uploads/android-releases
-            docker cp /tmp/Statour-Android-v1.0.7.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.7.apk"
+            docker cp /tmp/Statour-Android-v1.0.8.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.8.apk"
             docker exec -i "$BACKEND_CID" python - <<'PY'
             import asyncio, hashlib, uuid
             from pathlib import Path
@@ -308,11 +323,11 @@ jobs:
             from app.db import SessionLocal
 
             async def main():
-                path = Path("/app/uploads/android-releases/statour-1.0.7.apk")
+                path = Path("/app/uploads/android-releases/statour-1.0.8.apk")
                 data = path.read_bytes()
                 if len(data) < 4 or data[:2] != b"PK":
                     raise RuntimeError("Uploaded APK failed ZIP signature validation")
-                values = dict(id=str(uuid.uuid4()), version="1.0.7", version_code=8,
+                values = dict(id=str(uuid.uuid4()), version="1.0.8", version_code=9,
                     release_notes="رفع خطای نمایش صفحه کد یکبارمصرف و بهبودهای ورود اندروید.",
                     filename=path.name, size=len(data),
                     sha256=hashlib.sha256(data).hexdigest())
@@ -332,8 +347,8 @@ jobs:
                             active = TRUE
                     """), values)
                     await db.commit()
-                print("Registered and activated Android release 1.0.7 in PostgreSQL")
+                print("Registered and activated Android release 1.0.8 in PostgreSQL")
             asyncio.run(main())
             PY
-            rm -f /tmp/Statour-Android-v1.0.7.apk
-            echo "APK persisted in /app/uploads/android-releases and version 1.0.7 is active."
+            rm -f /tmp/Statour-Android-v1.0.8.apk
+            echo "APK persisted in /app/uploads/android-releases and version 1.0.8 is active."
