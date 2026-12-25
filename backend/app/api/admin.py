@@ -95,10 +95,23 @@ async def orders(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSe
              'payment_status': x.payment_status, 'created_at': x.created_at.isoformat() if x.created_at else None} for x in rows]
 
 @router.get('/audit')
-async def audit(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
-    rows = (await db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(200))).all()
-    return [{'id': x.id, 'user_id': x.user_id, 'action': x.action, 'resource': x.resource,
-             'ip': x.ip, 'user_agent': x.user_agent, 'created_at': x.created_at.isoformat() if x.created_at else None} for x in rows]
+async def audit(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db),
+                q: str = '', severity: str = '', method: str = '', limit: int = 500, offset: int = 0):
+    query = select(AuditLog).order_by(AuditLog.id.desc())
+    if severity.upper() in {'INFO','WARNING','ERROR'}:
+        query = query.where(AuditLog.severity == severity.upper())
+    if method.upper() in {'GET','POST','PUT','PATCH','DELETE'}:
+        query = query.where(AuditLog.method == method.upper())
+    if q.strip():
+        term = '%' + q.strip()[:100] + '%'
+        query = query.where((AuditLog.actor_name.ilike(term)) | (AuditLog.path.ilike(term)) |
+                            (AuditLog.action.ilike(term)) | (AuditLog.ip.ilike(term)))
+    rows = (await db.scalars(query.offset(max(0, offset)).limit(min(max(limit, 1), 1000)))).all()
+    return [{'id': x.id, 'user_id': x.user_id, 'actor_name': x.actor_name or (f'کاربر #{x.user_id}' if x.user_id else 'کاربر ناشناس'),
+             'actor_role': x.actor_role, 'action': x.action, 'resource': x.resource, 'path': x.path or x.resource,
+             'method': x.method, 'status_code': x.status_code, 'duration_ms': x.duration_ms,
+             'severity': x.severity or 'INFO', 'ip': x.ip, 'user_agent': x.user_agent,
+             'created_at': x.created_at.isoformat() if x.created_at else None} for x in rows]
 
 
 @router.put('/users/{user_id}')
