@@ -15,7 +15,7 @@ import * as I from 'lucide-react';
 import './style.css';
 import {VoicePartAssistant,VoiceSymptomAssistant,VoiceSearchResultPage,VoiceArchiveAdmin,VoiceExpertInbox} from './VoiceAssistant.jsx';
 import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager,CatalogCommerceAdmin,MarketplaceApplyPage,MarketplaceAdmin,MarketplaceSellerPanel,MarketplaceShopPage,MarketplaceStoresDirectory} from './StoreManagement.jsx';
-const API=Capacitor.isNativePlatform()?'https://partstator.ir/api/v1':'/api/v1';
+const API='/api/v1';
 const timeLabel=seconds=>`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
 const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان';
 const cartIsDisabled=part=>part?.cart_enabled===false&&!!String(part.cart_disabled_reason||'').trim();
@@ -1239,7 +1239,7 @@ function AdminContentManager({section}){
 
  const saveText=async row=>{try{await api('/admin/content/texts',{method:'PUT',body:JSON.stringify(row)});setNotice('محتوا ذخیره شد');load()}catch(e){setNotice(e.message)}};
  const deleteText=async id=>{try{await api('/admin/content/texts/'+id,{method:'DELETE'});setNotice('محتوا حذف شد');load()}catch(e){setNotice(e.message)}};
- const upload=async e=>{const file=e.target.files?.[0];if(!file)return;const data=new FormData();data.append('file',file);try{const token=localStorage.getItem('access_token');const res=await fetch(API+'/admin/content/media',{method:'POST',headers:token?{Authorization:'Bearer '+token}:{},body:data});const result=await res.json();if(!res.ok)throw new Error(result.detail||'خطا در بارگذاری');setNotice('تصویر بارگذاری شد: '+result.url);await navigator.clipboard?.writeText(location.origin+result.url);return result.url}catch(err){setNotice(err.message)}};
+ const upload=async e=>{const file=e.target.files?.[0];if(!file)return;const data=new FormData();data.append('file',file);try{const token=localStorage.getItem('access_token');const res=await fetch('/api/v1/admin/content/media',{method:'POST',headers:token?{Authorization:'Bearer '+token}:{},body:data});const result=await res.json();if(!res.ok)throw new Error(result.detail||'خطا در بارگذاری');setNotice('تصویر بارگذاری شد: '+result.url);await navigator.clipboard?.writeText(location.origin+result.url);return result.url}catch(err){setNotice(err.message)}};
  const titles={catalog:'مدیریت کامل کاتالوگ قطعات',categories:'مدیریت دسته‌بندی‌ها',brands:'مدیریت برندهای قطعات',vehicles:'مدیریت خودروها',texts:'ویرایش متون سایت',media:'کتابخانه تصاویر'};
  const multiSelect=(key,label,options,render)=> <label key={key}>{label}<select multiple value={(form[key]||[]).map(String)} onChange={e=>change(key,Array.from(e.target.selectedOptions).map(o=>o.value))} style={{minHeight:110}}>{options.map(x=><option key={x.id} value={x.id}>{render(x)}</option>)}</select><small>برای انتخاب چند مورد، کلید Ctrl یا Command را نگه دارید.</small></label>;
  return <div className="table-card admin-content-manager" dir="rtl">
