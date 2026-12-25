@@ -69,7 +69,7 @@ jobs:
         working-directory: frontend
         run: npx cap add android
 
-      - name: Customize native Android launch splash
+      - name: Remove branded Android launch splash and use a neutral handoff
         working-directory: frontend
         run: |
           python3 - <<'PY'
@@ -79,20 +79,27 @@ jobs:
           res = Path("android/app/src/main/res")
           drawable = res / "drawable"
           drawable.mkdir(parents=True, exist_ok=True)
-          icon = """<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="240dp" android:height="240dp" android:viewportWidth="120" android:viewportHeight="120"><path android:fillColor="#173A5A" android:pathData="M60,8 A52,52 0,1 0,60 112 A52,52 0,1 0,60 8"/><path android:fillColor="#FFFFFF" android:pathData="M60,28 L67,48 88,48 71,61 77,83 60,70 43,83 49,61 32,48 53,48 Z"/></vector>"""
-          (drawable / "statour_splash_icon.xml").write_text(icon)
+
+          # Android 12+ requires a system splash window. Keep it visually blank:
+          # no app logo, no branded icon, and no animation before React mounts.
           colors = res / "values" / "colors.xml"
           colors.parent.mkdir(parents=True, exist_ok=True)
-          color_xml = colors.read_text() if colors.exists() else """<resources>
-              <color name="statour_splash_background">#06172A</color>
-          </resources>"""
-          if "statour_splash_background" not in color_xml:
-              color_xml = color_xml.replace("</resources>", """    <color name="statour_splash_background">#06172A</color>
-          </resources>""")
+          color_xml = colors.read_text() if colors.exists() else "<resources>\n</resources>\n"
+          color_xml = re.sub(
+              r'<color\s+name=["\']statour_splash_background["\']>.*?</color>',
+              '',
+              color_xml,
+              flags=re.S,
+          )
+          color_xml = color_xml.replace(
+              "</resources>",
+              '    <color name="statour_splash_background">#091727</color>\n</resources>',
+          )
           colors.write_text(color_xml)
+
+          # Pre-Android 12 launch window: background only, no logo layer.
           layer = """<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
               <item android:drawable="@color/statour_splash_background"/>
-              <item android:drawable="@drawable/statour_splash_icon" android:gravity="center"/>
           </layer-list>"""
           (drawable / "statour_launch_background.xml").write_text(layer)
 
@@ -103,18 +110,32 @@ jobs:
           if not match:
               raise RuntimeError("Could not locate AppTheme.NoActionBarLaunch in generated styles.xml")
           body = match.group(2)
-          body = re.sub(r'\s*<item\s+name=["\']android:background["\']>.*?</item>', '', body, flags=re.S)
-          for name in ("android:windowSplashScreenBackground", "android:windowSplashScreenAnimatedIcon", "android:windowSplashScreenAnimationDuration"):
-              body = re.sub(r'<item\s+name=["\']' + re.escape(name) + r'["\']>.*?</item>', '', body, flags=re.S)
+          for name in (
+              "android:background",
+              "android:windowSplashScreenBackground",
+              "android:windowSplashScreenAnimatedIcon",
+              "android:windowSplashScreenAnimationDuration",
+              "android:windowSplashScreenBrandingImage",
+          ):
+              body = re.sub(
+                  r'<item\s+name=["\']' + re.escape(name) + r'["\']>.*?</item>',
+                  '',
+                  body,
+                  flags=re.S,
+              )
           body += """
                   <item name="android:background">@drawable/statour_launch_background</item>
-                  <item name="android:windowSplashScreenBackground">#06172A</item>
-                  <item name="android:windowSplashScreenAnimatedIcon">@drawable/statour_splash_icon</item>
-                  <item name="android:windowSplashScreenAnimationDuration">900</item>
+                  <item name="android:windowSplashScreenBackground">#091727</item>
+                  <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+                  <item name="android:windowSplashScreenAnimationDuration">0</item>
           """
-          source = source[:match.start(2)] + body + source[match.end(2):]
-          styles.write_text(source)
-          print("Configured branded Statour Android launch splash")
+          styles.write_text(source[:match.start(2)] + body + source[match.end(2):])
+
+          # Remove the old generated branded artwork so it cannot reappear.
+          old_icon = drawable / "statour_splash_icon.xml"
+          if old_icon.exists():
+              old_icon.unlink()
+          print("Configured a blank Android launch handoff; the in-app 3D Tech preloader is the only branded startup screen.")
           PY
 
       - name: Set Android APK version metadata
