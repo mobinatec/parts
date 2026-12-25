@@ -444,7 +444,7 @@ jobs:
                             active = TRUE
                     """), values)
                     await db.commit()
-                print("Registered and activated Android release 1.0.16 in PostgreSQL")
+                print("Registered and activated Android release 1.0.17 in PostgreSQL")
             asyncio.run(main())
             PY
             rm -f /tmp/Statour-Android-v1.0.17.apk
