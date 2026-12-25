@@ -1,8 +1,7 @@
-import {Capacitor} from '@capacitor/core';
 import React, { useEffect, useState } from 'react';
 import { Download, Upload, Trash2, CheckCircle2, Smartphone, RefreshCw, ShieldCheck } from 'lucide-react';
 
-const API=Capacitor.isNativePlatform()?'https://partstator.ir/api/v1':'/api/v1';
+const API = '/api/v1';
 async function request(path, options = {}) {
   const token = localStorage.getItem('access_token');
   const headers = { ...(options.headers || {}) };
