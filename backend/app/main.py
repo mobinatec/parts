@@ -4,8 +4,10 @@ from pathlib import Path
 import asyncio
 import os
 from sqlalchemy import text
-from .db import engine
-from .models import Base
+from .db import engine, SessionLocal
+from .models import Base, AuditLog, User
+from .core.security import decode_access
+import time
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .api import api_router
@@ -39,6 +41,50 @@ if not settings.debug:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
 @app.middleware("http")
+async def monitoring_audit(request: Request, call_next):
+    started = time.perf_counter()
+    response = None
+    failure = None
+    try:
+        response = await call_next(request)
+        return response
+    except Exception as exc:
+        failure = exc
+        raise
+    finally:
+        path = request.url.path
+        method = request.method.upper()
+        status = response.status_code if response is not None else 500
+        if path.startswith("/api/") and (method in {"POST", "PUT", "PATCH", "DELETE"} or status >= 400 or failure is not None):
+            try:
+                actor = None
+                auth = request.headers.get("authorization", "")
+                if auth.lower().startswith("bearer "):
+                    try:
+                        payload = decode_access(auth.split(" ", 1)[1])
+                        subject = payload.get("sub")
+                        if subject:
+                            async with SessionLocal() as lookup:
+                                actor = await lookup.get(User, int(subject))
+                    except Exception:
+                        actor = None
+                forwarded = request.headers.get("x-forwarded-for", "")
+                client_ip = (forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else ""))[:64]
+                severity = "ERROR" if status >= 500 else "WARNING" if status >= 400 else "INFO"
+                async with SessionLocal() as session:
+                    session.add(AuditLog(user_id=actor.id if actor else None,
+                        actor_name=(actor.full_name if actor else ("کاربر ناشناس" if not auth else "نشست نامعتبر"))[:120],
+                        actor_role=(actor.role if actor else "ANONYMOUS")[:30],
+                        action=f"{method} {status}", resource=path[:100], path=path[:500],
+                        method=method[:10], status_code=status,
+                        duration_ms=round((time.perf_counter() - started) * 1000, 2),
+                        severity=severity, ip=client_ip,
+                        user_agent=request.headers.get("user-agent", "")[:500]))
+                    await session.commit()
+            except Exception:
+                pass
+
+@app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers.update({
@@ -59,6 +105,15 @@ app.mount('/uploads', StaticFiles(directory=str(UPLOAD_DIR)), name='uploads')
 async def ensure_content_tables():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS actor_name VARCHAR(120) NOT NULL DEFAULT ''"))
+        await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS actor_role VARCHAR(30) NOT NULL DEFAULT ''"))
+        await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS method VARCHAR(10) NOT NULL DEFAULT ''"))
+        await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS path VARCHAR(500) NOT NULL DEFAULT ''"))
+        await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS status_code INTEGER NOT NULL DEFAULT 0"))
+        await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS duration_ms FLOAT NOT NULL DEFAULT 0"))
+        await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS severity VARCHAR(12) NOT NULL DEFAULT 'INFO'"))
+        await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_audit_logs_severity ON audit_logs (severity)"))
+        await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_audit_logs_created_at ON audit_logs (created_at)"))
         await conn.execute(text('ALTER TABLE categories ADD COLUMN IF NOT EXISTS image_url VARCHAR(500) NOT NULL DEFAULT \'\''))
         await conn.execute(text('ALTER TABLE parts ADD COLUMN IF NOT EXISTS image_url VARCHAR(500) NOT NULL DEFAULT \'\''))
         await conn.execute(text('ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS image_url VARCHAR(500) NOT NULL DEFAULT \'\''))
