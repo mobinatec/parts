@@ -23,7 +23,7 @@ const cartMinimumQuantity=part=>(cartCanUseWholesale(part)&&(part?.sales_mode===
 const partsFallback=[];
 const suppliersFallback=[];
 async function api(path,opts={}){const token=localStorage.getItem('access_token');const isForm=typeof FormData!=='undefined'&&opts.body instanceof FormData;const headers={...(isForm?{}:{'Content-Type':'application/json'}),...(opts.headers||{})};if(token)headers.Authorization=`Bearer ${token}`;let r=await fetch(API+path,{...opts,headers});if(!r.ok){let e='خطای سرور';try{const j=await r.json();e=j.detail||e}catch{}throw new Error(e)}return r.status===204?null:r.json()}
-const roleMeta={CUSTOMER:{label:'مشتری',icon:I.UserRound,color:'customer'},WORKSHOP:{label:'تعمیرکار',icon:I.Wrench,color:'supplier'},SHOPKEEPER:{label:'مغازه‌دار',icon:I.Store,color:'supplier'},SUPPLIER:{label:'تأمین‌کننده',icon:I.Store,color:'supplier'},SUPPLIER_ADMIN:{label:'مدیر تأمین‌کننده',icon:I.BriefcaseBusiness,color:'supplier'},STAFF:{label:'کارشناس عملیات',icon:I.Headset,color:'staff'},ADMIN:{label:'مدیر سیستم',icon:I.ShieldCheck,color:'admin'},SUPER_ADMIN:{label:'مدیر ارشد',icon:I.Crown,color:'admin'}};
+const roleMeta={CUSTOMER:{label:'مشتری',icon:I.UserRound,color:'customer'},WORKSHOP:{label:'تعمیرکار',icon:I.Wrench,color:'supplier'},SHOPKEEPER:{label:'مغازه‌دار',icon:I.Store,color:'supplier'},SUPPLIER:{label:'تأمین‌کننده',icon:I.Store,color:'supplier'},SUPPLIER_ADMIN:{label:'مدیر تأمین‌کننده',icon:I.BriefcaseBusiness,color:'supplier'},STAFF:{label:'کارشناس عملیات',icon:I.Headset,color:'staff'},ADMIN:{label:'مدیر سیستم',icon:I.ShieldCheck,color:'admin'},SUPER_ADMIN:{label:'مدیر ارشد',icon:I.Crown,color:'admin'},DEVELOPER:{label:'توسعه‌دهنده',icon:I.Code2,color:'staff'}};
 class RouteErrorBoundary extends React.Component {
  constructor(props){super(props);this.state={hasError:false}}
  static getDerivedStateFromError(){return {hasError:true}}
@@ -201,7 +201,7 @@ useEffect(()=>{if(toast){const t=setTimeout(()=>setToast(''),3500);return()=>cle
 const cats=['همه',...categories.map(x=>x.name)];const brandNames=['همه',...brands.map(x=>x.name)];const filtered=useMemo(()=>parts.filter(p=>(!q||`${p.name} ${p.oem} ${p.brand}`.toLowerCase().includes(q.toLowerCase()))&&(cat==='همه'||p.category===cat)&&(brand==='همه'||p.brand===brand)),[parts,q,cat,brand]);
 const go=p=>{setPage(p);if(typeof window!=='undefined'){const hash='#/'+p;if(window.location.hash!==hash)window.location.hash=hash}setMobile(false);window.scrollTo({top:0,behavior:'smooth'});if(p==='dashboard'&&user)api('/users/dashboard').then(setDashboard).catch(()=>{})};
 const logout=async()=>{try{await api('/auth/logout',{method:'POST'})}catch{}localStorage.removeItem('access_token');localStorage.removeItem('refresh_token');setCart([]);setUser(null);setDashboard(null);setPage('home');if(isNativeApp){window.location.hash='#/home';setModal('auth')}setToast('با موفقیت خارج شدید')};
-const accountTarget=user=>user?.role==='CUSTOMER'?'dashboard':user?.role==='WORKSHOP'?'workshop':user?.role==='SHOPKEEPER'?'shopkeeper:overview':user?.role==='SUPPLIER'||user?.role==='SUPPLIER_ADMIN'?'supplier:overview':user?.role==='STAFF'?'staff:overview':'admin:overview';
+const accountTarget=user=>user?.role==='CUSTOMER'?'dashboard':user?.role==='WORKSHOP'?'workshop':user?.role==='SHOPKEEPER'?'shopkeeper:overview':user?.role==='SUPPLIER'||user?.role==='SUPPLIER_ADMIN'?'supplier:overview':user?.role==='STAFF'?'staff:overview':user?.role==='DEVELOPER'?'developer:overview':'admin:overview';
  const authSuccess=u=>{setUser(u);setModal(null);setToast('ورود با موفقیت انجام شد');go(isNativeApp?'home':accountTarget(u))};
 const addToCart=(part,requestedQuantity=1)=>{if(!part?.id)return;if(cartIsDisabled(part)||part.cart_enabled===false){setToast(part.cart_disabled_reason||'خرید آنلاین این محصول فعلاً غیرفعال است');return;}if(part.price_mode==='UNANNOUNCED'&&!cartCanUseWholesale(part)){setToast('قیمت این کالا هنوز اعلام نشده است');return;}if((part.price_mode==='CALL'||part.price_on_request)&&!cartCanUseWholesale(part)&&!hasCartPrice(part)){setToast('برای دریافت قیمت این قطعه، درخواست استعلام ثبت کنید');return}if(!hasCartPrice(part)){setToast('قیمت این کالا هنوز اعلام نشده است');return}const stock=Math.max(0,Number(part.stock)||0);const minimumOrder=cartMinimumQuantity(part);const amount=Math.max(minimumOrder,Math.floor(Number(requestedQuantity)||1));const current=cart.find(x=>x.id===part.id)?.quantity||0;const next=current+amount;setCart(rows=>{const found=rows.find(x=>x.id===part.id);if(found)return rows.map(x=>x.id===part.id?{...x,quantity:next}:x);return [...rows,{id:part.id,name:part.name,oem:part.oem,price:Number(part.price)||0,wholesale_price:part.wholesale_price==null?null:Number(part.wholesale_price),wholesale_min_qty:Number(part.wholesale_min_qty)||1,sales_mode:part.sales_mode||'BOTH',stock,image_url:part.image_url||'',quantity:next}]});setToast(amount.toLocaleString('fa-IR')+' عدد به سبد خرید اضافه شد')};const addMarketplaceOffer=offer=>{const key='market-offer-'+offer.offer_id;setCart(rows=>rows.some(x=>x.id===key)?rows.map(x=>x.id===key?{...x,quantity:Math.min(Number(x.stock)||1,x.quantity+1)}:x):[...rows,{id:key,part_id:offer.part_id,offer_id:offer.offer_id,name:offer.name,oem:offer.oem,price:Number(offer.price),stock:Number(offer.stock),warranty:offer.warranty||'',image_url:offer.image_url||'',store_name:offer.store_name,quantity:1}]);setToast('پیشنهاد فروش به سبد خرید اضافه شد')};const toggleFav=id=>setFavorites(x=>x.includes(id)?x.filter(v=>v!==id):[...x,id]);
 const toggleCompare=id=>setCompare(x=>x.includes(id)?x.filter(v=>v!==id):x.length>=3?(setToast('حداکثر ۳ قطعه قابل مقایسه است'),x):[...x,id]);
@@ -230,7 +230,7 @@ return <div className={'app'+(isNativeApp?' native-app':'')+(page.startsWith('pr
 {page==='vin'&&<VinLookupPage user={user} onAuth={()=>setModal('auth')}/>}
 {page==='returns'&&<ReturnsPage user={user} onAuth={()=>setModal('auth')}/>}
 {page==='warranty'&&<WarrantyVerifyPage/>}
-{page.startsWith('admin:shopkeepers:')&&<RoleGuard user={user} roles={['ADMIN','SUPER_ADMIN']}><ShopkeeperManagementWorkspace go={go} page={page} logout={isNativeApp?logout:undefined}/></RoleGuard>}{page.startsWith('admin:store:')&&<RoleGuard user={user} roles={['ADMIN','SUPER_ADMIN']}><StoreManagementWorkspace go={go} page={page} logout={isNativeApp?logout:undefined}/></RoleGuard>}
+{page.startsWith('developer:')&&<RoleGuard user={user} roles={['DEVELOPER','ADMIN','SUPER_ADMIN']}><RolePanel role={user?.role} go={go} page={page} logout={isNativeApp?logout:undefined}/></RoleGuard>}{page.startsWith('admin:shopkeepers:')&&<RoleGuard user={user} roles={['ADMIN','SUPER_ADMIN']}><ShopkeeperManagementWorkspace go={go} page={page} logout={isNativeApp?logout:undefined}/></RoleGuard>}{page.startsWith('admin:store:')&&<RoleGuard user={user} roles={['ADMIN','SUPER_ADMIN']}><StoreManagementWorkspace go={go} page={page} logout={isNativeApp?logout:undefined}/></RoleGuard>}
 {page.startsWith('admin:')&&!page.startsWith('admin:shopkeepers:')&&<RoleGuard user={user} roles={['ADMIN','SUPER_ADMIN']}><RolePanel role={user?.role} go={go} page={page} logout={isNativeApp?logout:undefined}/></RoleGuard>}
 {page.startsWith('supplier:')&&<RoleGuard user={user} roles={['SUPPLIER','SUPPLIER_ADMIN']}><RolePanel role={user?.role} go={go} page={page} logout={isNativeApp?logout:undefined}/></RoleGuard>}{page.startsWith('shopkeeper:')&&<RoleGuard user={user} roles={['SHOPKEEPER']}><RolePanel role='SHOPKEEPER' go={go} page={page} logout={isNativeApp?logout:undefined}/></RoleGuard>}
 {page.startsWith('staff:')&&<RoleGuard user={user} roles={['STAFF']}><RolePanel role='STAFF' go={go} page={page} logout={isNativeApp?logout:undefined}/></RoleGuard>}
@@ -940,7 +940,7 @@ function PersonalUserProfile({user,go,onUserUpdate=()=>{},logout}){
  if(!user)return <main className="container page"><Empty title="ورود لازم است" text="برای مشاهده پروفایل شخصی وارد حساب شوید."/></main>;
  const role=roleMeta[user.role]||roleMeta.CUSTOMER;
  const title=user.role==='CUSTOMER'?'حساب کاربری شخصی '+user.full_name:'پروفایل کاربری '+user.full_name+' به عنوان '+role.label;
- const roleHome=user.role==='CUSTOMER'?'dashboard':user.role==='SHOPKEEPER'?'shopkeeper:overview':['SUPPLIER','SUPPLIER_ADMIN'].includes(user.role)?'supplier:overview':user.role==='STAFF'?'staff:overview':'admin:overview';
+ const roleHome=user.role==='CUSTOMER'?'dashboard':user.role==='SHOPKEEPER'?'shopkeeper:overview':['SUPPLIER','SUPPLIER_ADMIN'].includes(user.role)?'supplier:overview':user.role==='STAFF'?'staff:overview':user.role==='DEVELOPER'?'developer:overview':'admin:overview';
  const setField=(key,value)=>setDraft(current=>({...current,[key]:value}));
  const save=async()=>{setSaving(true);setError('');setSuccess('');try{const updated=await api('/auth/me',{method:'PUT',body:JSON.stringify(draft)});onUserUpdate(updated);setDraft({full_name:updated.full_name||'',email:updated.email||'',company_name:updated.company_name||'',city:updated.city||'',address:updated.address||'',postal_code:updated.postal_code||'',notes:updated.notes||''});setSuccess('اطلاعات پروفایل با موفقیت ذخیره شد.')}catch(e){setError(e.message||'ذخیره اطلاعات انجام نشد.')}finally{setSaving(false)}};
  const editable=[['full_name','نام و نام خانوادگی','text'],['email','ایمیل','email'],['company_name','نام شرکت','text'],['city','شهر','text'],['address','نشانی','textarea'],['postal_code','کد پستی','text'],['notes','توضیحات حساب','textarea']];
@@ -983,7 +983,8 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
  const isShopkeeper=role==='SHOPKEEPER';
  const isSup=role==='SUPPLIER'||role==='SUPPLIER_ADMIN';
  const isStaff=role==='STAFF';
- const prefix=isShopkeeper?'shopkeeper':isSup?'supplier':isStaff?'staff':'admin';
+ const isDeveloper=role==='DEVELOPER';
+ const prefix=isDeveloper?'developer':isShopkeeper?'shopkeeper':isSup?'supplier':isStaff?'staff':'admin';
  const isShopkeeperAdminArea=prefix==='admin'&&(shopkeeperWorkspace||page.startsWith('admin:shopkeepers:'));
  const isStoreAdminArea=prefix==='admin'&&(storeWorkspace||page.startsWith('admin:store:'));
  const active=(isShopkeeperAdminArea||isStoreAdminArea)?(page.split(':')[2]||'overview'):(page.split(':')[1]||'overview');
@@ -1101,6 +1102,9 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
     {loading&&<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال بارگذاری...</div>}
     {!loading&&isShopkeeper&&active==='overview'&&<MarketplaceSellerPanel/>}
     {!loading&&!isShopkeeper&&active==='overview'&&<>{prefix==='admin'?<AdminAnalyticsDashboard data={stats}/>:<><div className="admin-kpis">{cards.map(([t,v,Icon])=><Kpi key={t} icon={Icon} title={t} value={v}/>)}</div><div className="table-card"><div className="dash-card-head"><h3>دسترسی سریع</h3><I.Activity/></div><div className="quick-grid"><Quick icon={I.FileSearch} t="استعلام‌ها" href={"#/"+routeFor('rfqs')}/><Quick icon={I.ShoppingBag} t="سفارش‌ها" href={"#/"+routeFor('orders')}/><Quick icon={I.MessageCircle} t="صندوق پیام" href="#/messages"/><Quick icon={I.Bell} t="اعلان‌ها" href="#/notifications"/></div></div></>}</>}
+    {!loading&&active==='diagnostics'&&prefix==='developer'&&<DeveloperDiagnostics/>}
+    {!loading&&active==='dev_audit'&&prefix==='developer'&&<AdminMonitoringCenter/>}
+    {!loading&&active==='runtime'&&prefix==='developer'&&<DeveloperRuntime/>}
     {!loading&&active==='android_releases'&&prefix==='admin'&&<AndroidReleaseManagement/>}
     {!loading&&active==='voice_requests'&&prefix==='staff'&&<VoiceExpertInbox/>}
     {!loading&&active==='tickets'&&['admin','staff'].includes(prefix)&&<SupportDesk rows={data} onChanged={async()=>setData(await api('/admin/tickets'))}/>}
@@ -1159,7 +1163,7 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
      const updateValue = next => setEditor(v => ({...v, values:{...v.values,[key]:next}}));
      let control;
      if (key === 'role') {
-       const roles = ['CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN',...(role === 'SUPER_ADMIN' ? ['SUPER_ADMIN'] : [])];
+       const roles = ['CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN',...(role === 'SUPER_ADMIN' ? ['DEVELOPER','SUPER_ADMIN'] : [])];
        control = <select value={value} onChange={e=>updateValue(e.target.value)}>{roles.map(x=><option key={x} value={x}>{x}</option>)}</select>;
      } else if (key === 'account_status') {
        control = <select value={value} onChange={e=>setEditor(v=>({...v,values:{...v.values,account_status:e.target.value,is_active:e.target.value==='ACTIVE'}}))}><option value="ACTIVE">فعال</option><option value="INACTIVE">غیرفعال</option><option value="SUSPENDED">تعلیق‌شده</option></select>;
