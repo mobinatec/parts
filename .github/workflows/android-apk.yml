@@ -90,22 +90,31 @@ jobs:
               <path android:fillColor="#F0C77D" android:pathData="M31,72 Q39,68 45,74 L43,81 Q37,84 31,80 Z M89,72 Q81,68 75,74 L77,81 Q83,84 89,80 Z"/>
           </vector>"""
           (drawable / "statour_splash_icon.xml").write_text(icon)
+          colors = res / "values" / "colors.xml"
+          colors.parent.mkdir(parents=True, exist_ok=True)
+          color_xml = colors.read_text() if colors.exists() else """<resources>
+              <color name="statour_splash_background">#F5F8FA</color>
+          </resources>"""
+          if "statour_splash_background" not in color_xml:
+              color_xml = color_xml.replace("</resources>", """    <color name="statour_splash_background">#F5F8FA</color>
+          </resources>""")
+          colors.write_text(color_xml)
           layer = """<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-              <item android:drawable="#F5F8FA"/>
+              <item android:drawable="@color/statour_splash_background"/>
               <item android:drawable="@drawable/statour_splash_icon" android:gravity="center"/>
           </layer-list>"""
           (drawable / "statour_launch_background.xml").write_text(layer)
 
           styles = res / "values" / "styles.xml"
           source = styles.read_text()
-          pattern = r'(<style\\b[^>]*name=["\\']AppTheme\\.NoActionBarLaunch["\\'][^>]*>)(.*?)(</style>)'
+          pattern = r'(<style\b[^>]*name=["\']AppTheme\.NoActionBarLaunch["\'][^>]*>)(.*?)(</style>)'
           match = re.search(pattern, source, re.S)
           if not match:
               raise RuntimeError("Could not locate AppTheme.NoActionBarLaunch in generated styles.xml")
           body = match.group(2)
-          body = re.sub(r'\\s*<item\\s+name=["\\']android:background["\\']>.*?</item>', '', body, flags=re.S)
+          body = re.sub(r'\s*<item\s+name=["\']android:background["\']>.*?</item>', '', body, flags=re.S)
           for name in ("android:windowSplashScreenBackground", "android:windowSplashScreenAnimatedIcon", "android:windowSplashScreenAnimationDuration"):
-              body = re.sub(r'<item\\s+name=["\\']' + re.escape(name) + r'["\\']>.*?</item>', '', body, flags=re.S)
+              body = re.sub(r'<item\s+name=["\']' + re.escape(name) + r'["\']>.*?</item>', '', body, flags=re.S)
           body += """
                   <item name="android:background">@drawable/statour_launch_background</item>
                   <item name="android:windowSplashScreenBackground">#F5F8FA</item>
