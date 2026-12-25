@@ -44,8 +44,10 @@ async def create_user(data: dict, user=Depends(require_roles('ADMIN','SUPER_ADMI
     if await db.scalar(select(User).where(User.phone==phone)):
         raise HTTPException(status_code=409,detail='این شماره موبایل قبلاً ثبت شده است')
     role=str(data.get('role') or 'SHOPKEEPER').upper()
-    if role not in {'CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF'}:
+    if role not in {'CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF','DEVELOPER'}:
         raise HTTPException(status_code=422,detail='نقش کاربری معتبر نیست')
+    if role == 'DEVELOPER' and user.role != 'SUPER_ADMIN':
+        raise HTTPException(status_code=403,detail='ایجاد حساب توسعه‌دهنده فقط برای مدیر ارشد مجاز است')
     row=User(phone=phone[:20],full_name=full_name[:120],password_hash=hash_password(password),role=role,
         email=str(data.get('email') or '').strip().lower() or None,company_name=str(data.get('company_name') or '').strip(),
         city=str(data.get('city') or '').strip(),address=str(data.get('address') or '').strip(),
@@ -95,10 +97,23 @@ async def orders(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSe
              'payment_status': x.payment_status, 'created_at': x.created_at.isoformat() if x.created_at else None} for x in rows]
 
 @router.get('/audit')
-async def audit(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db)):
-    rows = (await db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(200))).all()
-    return [{'id': x.id, 'user_id': x.user_id, 'action': x.action, 'resource': x.resource,
-             'ip': x.ip, 'user_agent': x.user_agent, 'created_at': x.created_at.isoformat() if x.created_at else None} for x in rows]
+async def audit(user=Depends(require_roles('ADMIN','SUPER_ADMIN','DEVELOPER')), db: AsyncSession = Depends(get_db),
+                q: str = '', severity: str = '', method: str = '', limit: int = 500, offset: int = 0):
+    query = select(AuditLog).order_by(AuditLog.id.desc())
+    if severity.upper() in {'INFO','WARNING','ERROR'}:
+        query = query.where(AuditLog.severity == severity.upper())
+    if method.upper() in {'GET','POST','PUT','PATCH','DELETE'}:
+        query = query.where(AuditLog.method == method.upper())
+    if q.strip():
+        term = '%' + q.strip()[:100] + '%'
+        query = query.where((AuditLog.actor_name.ilike(term)) | (AuditLog.path.ilike(term)) |
+                            (AuditLog.action.ilike(term)) | (AuditLog.ip.ilike(term)))
+    rows = (await db.scalars(query.offset(max(0, offset)).limit(min(max(limit, 1), 1000)))).all()
+    return [{'id': x.id, 'user_id': x.user_id, 'actor_name': x.actor_name or (f'کاربر #{x.user_id}' if x.user_id else 'کاربر ناشناس'),
+             'actor_role': x.actor_role, 'action': x.action, 'resource': x.resource, 'path': x.path or x.resource,
+             'method': x.method, 'status_code': x.status_code, 'duration_ms': x.duration_ms,
+             'severity': x.severity or 'INFO', 'ip': x.ip, 'user_agent': x.user_agent,
+             'created_at': x.created_at.isoformat() if x.created_at else None} for x in rows]
 
 
 @router.put('/users/{user_id}')
@@ -122,10 +137,10 @@ async def update_user(user_id: int, data: dict, user=Depends(require_roles('ADMI
             setattr(row, key, (value.lower() or None) if key == 'email' else value)
     if 'role' in data:
         role = str(data['role']).upper()
-        if role not in {'CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN','SUPER_ADMIN'}:
+        if role not in {'CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF','DEVELOPER','ADMIN','SUPER_ADMIN'}:
             raise HTTPException(status_code=422, detail='نقش کاربری معتبر نیست')
-        if role == 'SUPER_ADMIN' and user.role != 'SUPER_ADMIN':
-            raise HTTPException(status_code=403, detail='تغییر نقش مدیر ارشد فقط برای مدیر ارشد مجاز است')
+        if role in {'SUPER_ADMIN','DEVELOPER'} and user.role != 'SUPER_ADMIN':
+            raise HTTPException(status_code=403, detail='تغییر نقش‌های حساس فقط برای مدیر ارشد مجاز است')
         row.role = role
     if 'account_status' in data:
         status = str(data['account_status'] or '').upper()
