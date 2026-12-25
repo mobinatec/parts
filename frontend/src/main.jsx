@@ -15,12 +15,6 @@ import * as I from 'lucide-react';
 import './style.css';
 import {VoicePartAssistant,VoiceSymptomAssistant,VoiceSearchResultPage,VoiceArchiveAdmin,VoiceExpertInbox} from './VoiceAssistant.jsx';
 import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager,CatalogCommerceAdmin,MarketplaceApplyPage,MarketplaceAdmin,MarketplaceSellerPanel,MarketplaceShopPage,MarketplaceStoresDirectory} from './StoreManagement.jsx';
-if(Capacitor.isNativePlatform()&&typeof document!=='undefined'){
- const nativeBase=document.createElement('base');
- nativeBase.href='https://partstator.ir/';
- nativeBase.dataset.nativeSiteBase='true';
- document.head.prepend(nativeBase);
-}
 const API=Capacitor.isNativePlatform()?'https://partstator.ir/api/v1':'/api/v1';
 const timeLabel=seconds=>`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
 const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان';
