@@ -67,6 +67,163 @@ jobs:
           path.write_text(xml)
           PY
 
+      - name: Install native Android SMS User Consent bridge
+        working-directory: frontend
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, textwrap
+
+          gradle = Path("android/app/build.gradle")
+          gradle_text = gradle.read_text()
+          dependency = "implementation 'com.google.android.gms:play-services-auth-api-phone:18.1.0'"
+          if dependency not in gradle_text:
+              gradle_text = gradle_text.replace("dependencies {", "dependencies {\\n    " + dependency, 1)
+          gradle.write_text(gradle_text)
+
+          main_activity = next(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          main_text = main_activity.read_text()
+          package = re.search(r"^package\\s+([\\w.]+);", main_text, re.M).group(1)
+          plugin_package = package + ".plugins"
+          plugin_dir = Path("android/app/src/main/java") / Path(plugin_package.replace(".", "/"))
+          plugin_dir.mkdir(parents=True, exist_ok=True)
+          java = r"""
+          package __PLUGIN_PACKAGE__;
+
+          import android.app.Activity;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.os.Build;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.ActivityCallback;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.google.android.gms.auth.api.phone.SmsRetriever;
+          import com.google.android.gms.common.api.CommonStatusCodes;
+          import com.google.android.gms.common.api.Status;
+          import androidx.activity.result.ActivityResult;
+
+          @CapacitorPlugin(name = "SmsUserConsent")
+          public class SmsUserConsentPlugin extends Plugin {
+              private PluginCall activeCall;
+              private BroadcastReceiver receiver;
+
+              @PluginMethod
+              public void startListening(PluginCall call) {
+                  if (activeCall != null) {
+                      call.reject("درخواست دریافت پیامک دیگری در حال اجراست.");
+                      return;
+                  }
+                  activeCall = call;
+                  call.setKeepAlive(true);
+                  registerSmsReceiver();
+                  SmsRetriever.getClient(getContext()).startSmsUserConsent(null)
+                      .addOnFailureListener(error -> rejectPending("شروع دریافت پیامک ممکن نشد: " + error.getMessage()));
+              }
+
+              private void registerSmsReceiver() {
+                  if (receiver != null) return;
+                  receiver = new BroadcastReceiver() {
+                      @Override
+                      public void onReceive(Context context, Intent intent) {
+                          if (intent == null || !SmsRetriever.SMS_RETRIEVED_ACTION.equals(intent.getAction())) return;
+                          Status status = intent.getParcelableExtra(SmsRetriever.EXTRA_STATUS);
+                          if (status == null) {
+                              rejectPending("وضعیت دریافت پیامک مشخص نیست.");
+                              return;
+                          }
+                          if (status.getStatusCode() == CommonStatusCodes.SUCCESS) {
+                              Intent consentIntent = intent.getParcelableExtra(SmsRetriever.EXTRA_CONSENT_INTENT);
+                              unregisterSmsReceiver();
+                              if (consentIntent == null || activeCall == null) {
+                                  rejectPending("پنجره اجازه خواندن پیامک در دسترس نیست.");
+                                  return;
+                              }
+                              startActivityForResult(activeCall, consentIntent, "handleConsentResult");
+                          } else if (status.getStatusCode() == SmsRetriever.STATUS_TIMEOUT) {
+                              rejectPending("زمان انتظار برای پیامک به پایان رسید.");
+                          }
+                      }
+                  };
+                  IntentFilter filter = new IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION);
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      getContext().registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+                  } else {
+                      getContext().registerReceiver(receiver, filter);
+                  }
+              }
+
+              @ActivityCallback
+              private void handleConsentResult(PluginCall call, ActivityResult result) {
+                  if (call == null) {
+                      clearReceiver();
+                      activeCall = null;
+                      return;
+                  }
+                  if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                      String message = result.getData().getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE);
+                      JSObject response = new JSObject();
+                      response.put("message", message == null ? "" : message);
+                      call.setKeepAlive(false);
+                      call.resolve(response);
+                      activeCall = null;
+                  } else {
+                      call.setKeepAlive(false);
+                      call.reject("اجازه خواندن پیامک تأیید داده نشد؛ کد را دستی وارد کنید.");
+                      activeCall = null;
+                  }
+                  clearReceiver();
+              }
+
+              private void rejectPending(String message) {
+                  PluginCall call = activeCall;
+                  activeCall = null;
+                  clearReceiver();
+                  if (call != null) {
+                      call.setKeepAlive(false);
+                      call.reject(message);
+                  }
+              }
+
+              private void unregisterSmsReceiver() {
+                  if (receiver != null) {
+                      try { getContext().unregisterReceiver(receiver); } catch (Exception ignored) {}
+                      receiver = null;
+                  }
+              }
+
+              private void clearReceiver() {
+                  unregisterSmsReceiver();
+              }
+
+              @Override
+              protected void handleOnDestroy() {
+                  rejectPending("درخواست دریافت پیامک متوقف شد.");
+                  super.handleOnDestroy();
+              }
+          }
+          """
+          (plugin_dir / "SmsUserConsentPlugin.java").write_text(
+              textwrap.dedent(java).replace("__PLUGIN_PACKAGE__", plugin_package)
+          )
+
+          if "SmsUserConsentPlugin" not in main_text:
+              main_text = main_text.replace(
+                  "import com.getcapacitor.BridgeActivity;",
+                  "import com.getcapacitor.BridgeActivity;\\nimport " + plugin_package + ".SmsUserConsentPlugin;"
+              )
+              pattern = r"(public class MainActivity extends BridgeActivity\\s*\\{)"
+              replacement = r"\\1\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(SmsUserConsentPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }"
+              main_text, count = re.subn(pattern, replacement, main_text, count=1)
+              if count != 1:
+                  raise RuntimeError("Could not register SmsUserConsentPlugin in MainActivity")
+              main_activity.write_text(main_text)
+          PY
+
       - name: Sync Capacitor
         working-directory: frontend
         run: npx cap sync android
