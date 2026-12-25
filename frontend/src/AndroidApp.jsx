@@ -15,7 +15,7 @@ export function AndroidHome({go,parts=[],cats=[],q,setQ,cat,setCat,open,user,ope
  const popular=parts.slice(0,6),categories=cats.filter(x=>x&&x!=='همه').slice(0,8);
  const submit=e=>{e.preventDefault();setQ(term);go('catalog')};
  return <main className="android-home" dir="rtl">
-  <section className="android-welcome"><div className="android-welcome-copy"><span>بازار هوشمند قطعات خودرو</span><h1>{user?.full_name?'سلام '+user.full_name.split(' ')[0]:'قطعه درست،'}<br/><em>{user?.full_name?'خوش آمدید':'برای خودروی شما'}</em></h1><p>جستجو، مقایسه و تأمین قطعات؛ ساده‌تر از همیشه.</p></div><div className="android-welcome-art"><div className="android-orbit"/><I.CarFront/></div><form className="android-search-box" onSubmit={submit}><I.Search/><input value={term} onChange={e=>setTerm(e.target.value)} placeholder="نام قطعه، کد OEM یا برند..."/><button type="submit" aria-label="جستجو"><I.ArrowLeft/></button></form></section>
+  <section className="android-welcome"><div className="android-welcome-copy"><span>بازار هوشمند قطعات خودرو</span><h1>قطعه‌ای که می‌خواستی<br/><em>اینجاست!</em></h1><p>جستجو، مقایسه و تأمین قطعات؛ ساده‌تر از همیشه.</p></div><div className="android-welcome-art"><div className="android-orbit"/><I.CarFront/></div><form className="android-search-box" onSubmit={submit}><I.Search/><input value={term} onChange={e=>setTerm(e.target.value)} placeholder="نام قطعه، کد OEM یا برند..."/><button type="submit" aria-label="جستجو"><I.ArrowLeft/></button></form></section>
   <section className="android-home-content"><div className="android-voice-wrap"><VoicePartAssistant go={go}/></div>
    <div className="android-section-heading"><div><small>EXPLORE</small><h2>دسترسی سریع</h2></div></div>
    <div className="android-quick-actions">
