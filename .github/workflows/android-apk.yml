@@ -69,7 +69,7 @@ jobs:
         working-directory: frontend
         run: npx cap add android
 
-      - name: Customize native Android launch splash
+      - name: Match native Android launch screen to app preloader
         working-directory: frontend
         run: |
           python3 - <<'PY'
@@ -77,26 +77,25 @@ jobs:
           import re
 
           res = Path("android/app/src/main/res")
+          values = res / "values"
+          values.mkdir(parents=True, exist_ok=True)
+          colors = values / "colors.xml"
+          xml = colors.read_text() if colors.exists() else "<resources>\n</resources>\n"
+          if "statour_splash_background" in xml:
+              xml = re.sub(r'<color name="statour_splash_background">.*?</color>', '<color name="statour_splash_background">#06172A</color>', xml)
+          else:
+              xml = xml.replace("</resources>", '    <color name="statour_splash_background">#06172A</color>\n</resources>')
+          colors.write_text(xml)
+
           drawable = res / "drawable"
           drawable.mkdir(parents=True, exist_ok=True)
-          icon = """<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="240dp" android:height="240dp" android:viewportWidth="120" android:viewportHeight="120"><path android:fillColor="#173A5A" android:pathData="M60,8 A52,52 0,1 0,60 112 A52,52 0,1 0,60 8"/><path android:fillColor="#FFFFFF" android:pathData="M60,28 L67,48 88,48 71,61 77,83 60,70 43,83 49,61 32,48 53,48 Z"/></vector>"""
+          # Keep Android 12+ launch icon transparent: no interim logo.
+          icon = """<vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="1dp" android:height="1dp"
+              android:viewportWidth="1" android:viewportHeight="1" />"""
           (drawable / "statour_splash_icon.xml").write_text(icon)
-          colors = res / "values" / "colors.xml"
-          colors.parent.mkdir(parents=True, exist_ok=True)
-          color_xml = colors.read_text() if colors.exists() else """<resources>
-              <color name="statour_splash_background">#06172A</color>
-          </resources>"""
-          if "statour_splash_background" not in color_xml:
-              color_xml = color_xml.replace("</resources>", """    <color name="statour_splash_background">#06172A</color>
-          </resources>""")
-          colors.write_text(color_xml)
-          layer = """<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-              <item android:drawable="@color/statour_splash_background"/>
-              <item android:drawable="@drawable/statour_splash_icon" android:gravity="center"/>
-          </layer-list>"""
-          (drawable / "statour_launch_background.xml").write_text(layer)
 
-          styles = res / "values" / "styles.xml"
+          styles = values / "styles.xml"
           source = styles.read_text()
           pattern = r'(<style\b[^>]*name=["\']AppTheme\.NoActionBarLaunch["\'][^>]*>)(.*?)(</style>)'
           match = re.search(pattern, source, re.S)
@@ -107,14 +106,13 @@ jobs:
           for name in ("android:windowSplashScreenBackground", "android:windowSplashScreenAnimatedIcon", "android:windowSplashScreenAnimationDuration"):
               body = re.sub(r'<item\s+name=["\']' + re.escape(name) + r'["\']>.*?</item>', '', body, flags=re.S)
           body += """
-                  <item name="android:background">@drawable/statour_launch_background</item>
+                  <item name="android:background">@color/statour_splash_background</item>
                   <item name="android:windowSplashScreenBackground">#06172A</item>
                   <item name="android:windowSplashScreenAnimatedIcon">@drawable/statour_splash_icon</item>
-                  <item name="android:windowSplashScreenAnimationDuration">900</item>
+                  <item name="android:windowSplashScreenAnimationDuration">0</item>
           """
-          source = source[:match.start(2)] + body + source[match.end(2):]
-          styles.write_text(source)
-          print("Configured branded Statour Android launch splash")
+          styles.write_text(source[:match.start(2)] + body + source[match.end(2):])
+          print("Native launch screen now has a plain dark background and no logo.")
           PY
 
       - name: Set Android APK version metadata
