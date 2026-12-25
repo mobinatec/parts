@@ -69,6 +69,54 @@ jobs:
         working-directory: frontend
         run: npx cap add android
 
+      - name: Customize native Android launch splash
+        working-directory: frontend
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          res = Path("android/app/src/main/res")
+          drawable = res / "drawable"
+          drawable.mkdir(parents=True, exist_ok=True)
+          icon = """<vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="240dp" android:height="240dp"
+              android:viewportWidth="120" android:viewportHeight="120">
+              <path android:fillColor="#29434B" android:pathData="M25,82 L31,54 C34,41 42,34 54,32 L66,32 C78,34 86,41 89,54 L95,82 L91,96 Q89,101 82,101 L38,101 Q31,101 29,96 Z"/>
+              <path android:fillColor="#DCE9ED" android:pathData="M39,53 Q43,40 55,40 L65,40 Q77,40 81,53 L84,65 L36,65 Z"/>
+              <path android:fillColor="#D2A27A" android:pathData="M31,70 Q40,65 48,72 L46,84 Q38,88 29,82 Z M89,70 Q80,65 72,72 L74,84 Q82,88 91,82 Z"/>
+              <path android:fillColor="#172F38" android:pathData="M48,82 L72,82 L75,94 L45,94 Z"/>
+              <path android:fillColor="#9FB4B8" android:pathData="M51,85 L69,85 L69,88 L51,88 Z M51,91 L69,91 L69,93 L51,93 Z"/>
+              <path android:fillColor="#F0C77D" android:pathData="M31,72 Q39,68 45,74 L43,81 Q37,84 31,80 Z M89,72 Q81,68 75,74 L77,81 Q83,84 89,80 Z"/>
+          </vector>"""
+          (drawable / "statour_splash_icon.xml").write_text(icon)
+          layer = """<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="#F5F8FA"/>
+              <item android:drawable="@drawable/statour_splash_icon" android:gravity="center"/>
+          </layer-list>"""
+          (drawable / "statour_launch_background.xml").write_text(layer)
+
+          styles = res / "values" / "styles.xml"
+          source = styles.read_text()
+          pattern = r'(<style\\b[^>]*name=["\\']AppTheme\\.NoActionBarLaunch["\\'][^>]*>)(.*?)(</style>)'
+          match = re.search(pattern, source, re.S)
+          if not match:
+              raise RuntimeError("Could not locate AppTheme.NoActionBarLaunch in generated styles.xml")
+          body = match.group(2)
+          body = re.sub(r'\\s*<item\\s+name=["\\']android:background["\\']>.*?</item>', '', body, flags=re.S)
+          for name in ("android:windowSplashScreenBackground", "android:windowSplashScreenAnimatedIcon", "android:windowSplashScreenAnimationDuration"):
+              body = re.sub(r'<item\\s+name=["\\']' + re.escape(name) + r'["\\']>.*?</item>', '', body, flags=re.S)
+          body += """
+                  <item name="android:background">@drawable/statour_launch_background</item>
+                  <item name="android:windowSplashScreenBackground">#F5F8FA</item>
+                  <item name="android:windowSplashScreenAnimatedIcon">@drawable/statour_splash_icon</item>
+                  <item name="android:windowSplashScreenAnimationDuration">900</item>
+          """
+          source = source[:match.start(2)] + body + source[match.end(2):]
+          styles.write_text(source)
+          print("Configured branded Statour Android launch splash")
+          PY
+
       - name: Set Android APK version metadata
         working-directory: frontend
         run: |
@@ -81,15 +129,15 @@ jobs:
           for index, line in enumerate(lines):
               stripped = line.strip()
               if stripped.startswith("versionCode "):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 13"
+                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 14"
                   code_count += 1
               elif stripped.startswith('versionName "'):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.12"'
+                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.13"'
                   name_count += 1
           if code_count != 1 or name_count != 1:
               raise RuntimeError(f"Expected one Gradle versionCode and versionName; found {code_count} and {name_count}")
           path.write_text("\n".join(lines) + "\n")
-          print("APK metadata set: versionName=1.0.12 versionCode=12")
+          print("APK metadata set: versionName=1.0.13 versionCode=14")
           PY
 
       - name: Declare Android permissions
@@ -283,13 +331,13 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
           mkdir -p ../../dist-apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.12.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.13.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Statour-Android-v1.0.12
-          path: dist-apk/Statour-Android-v1.0.12.apk
+          name: Statour-Android-v1.0.13
+          path: dist-apk/Statour-Android-v1.0.13.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -297,11 +345,11 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.0.12
-          name: استاتور اندروید نسخه ۱.۰.۱۱
+          tag_name: android-v1.0.13
+          name: استاتور اندروید نسخه ۱.۰.۱۳
           body: |
-            بارگذاری محلی رابط اندروید برای رفع صفحه آبی و حفظ اصلاحات ورود و نشست.
-          files: dist-apk/Statour-Android-v1.0.12.apk
+            صفحه آغازین متحرک استاتور، خودرو و رفع دکمه خروج تکراری؛ حفظ اصلاحات ورود و نشست.
+          files: dist-apk/Statour-Android-v1.0.13.apk
           overwrite_files: true
           fail_on_unmatched_files: true
 
@@ -314,7 +362,7 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT }}
           fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
-          source: "dist-apk/Statour-Android-v1.0.12.apk"
+          source: "dist-apk/Statour-Android-v1.0.13.apk"
           target: "/tmp/"
           strip_components: 1
 
@@ -341,9 +389,9 @@ jobs:
               sleep 5
             done
             test -n "$BACKEND_CID"
-            test -s /tmp/Statour-Android-v1.0.12.apk
+            test -s /tmp/Statour-Android-v1.0.13.apk
             docker exec "$BACKEND_CID" mkdir -p /app/uploads/android-releases
-            docker cp /tmp/Statour-Android-v1.0.12.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.12.apk"
+            docker cp /tmp/Statour-Android-v1.0.13.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.13.apk"
             docker exec -i "$BACKEND_CID" python - <<'PY'
             import asyncio, hashlib, uuid
             from pathlib import Path
@@ -351,11 +399,11 @@ jobs:
             from app.db import SessionLocal
 
             async def main():
-                path = Path("/app/uploads/android-releases/statour-1.0.12.apk")
+                path = Path("/app/uploads/android-releases/statour-1.0.13.apk")
                 data = path.read_bytes()
                 if len(data) < 4 or data[:2] != b"PK":
                     raise RuntimeError("Uploaded APK failed ZIP signature validation")
-                values = dict(id=str(uuid.uuid4()), version="1.0.12", version_code=13,
+                values = dict(id=str(uuid.uuid4()), version="1.0.13", version_code=14,
                     release_notes="رفع خطای نمایش صفحه کد یکبارمصرف و بهبودهای ورود اندروید.",
                     filename=path.name, size=len(data),
                     sha256=hashlib.sha256(data).hexdigest())
@@ -375,8 +423,8 @@ jobs:
                             active = TRUE
                     """), values)
                     await db.commit()
-                print("Registered and activated Android release 1.0.12 in PostgreSQL")
+                print("Registered and activated Android release 1.0.13 in PostgreSQL")
             asyncio.run(main())
             PY
-            rm -f /tmp/Statour-Android-v1.0.12.apk
-            echo "APK persisted in /app/uploads/android-releases and version 1.0.12 is active."
+            rm -f /tmp/Statour-Android-v1.0.13.apk
+            echo "APK persisted in /app/uploads/android-releases and version 1.0.13 is active."
