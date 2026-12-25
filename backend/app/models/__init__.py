@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, Integer, Boolean, DateTime, ForeignKey, Text, Numeric, func, UniqueConstraint
+from sqlalchemy import String, Integer, Boolean, DateTime, ForeignKey, Text, Numeric, Float, func, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 class Base(DeclarativeBase): pass
@@ -294,7 +294,14 @@ class AuditLog(Base):
     resource: Mapped[str]=mapped_column(String(100))
     ip: Mapped[str]=mapped_column(String(64), default='')
     user_agent: Mapped[str]=mapped_column(String(500), default='')
-    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    actor_name: Mapped[str]=mapped_column(String(120), default='')
+    actor_role: Mapped[str]=mapped_column(String(30), default='')
+    method: Mapped[str]=mapped_column(String(10), default='')
+    path: Mapped[str]=mapped_column(String(500), default='')
+    status_code: Mapped[int]=mapped_column(Integer, default=0)
+    duration_ms: Mapped[float]=mapped_column(Float, default=0)
+    severity: Mapped[str]=mapped_column(String(12), default='INFO', index=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), index=True)
 
 
 class Category(Base):
