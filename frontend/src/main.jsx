@@ -33,9 +33,16 @@ class RouteErrorBoundary extends React.Component {
  render(){if(this.state.hasError)return <main className="container page feature-page"><div className="page-hero"><h1>بارگذاری صفحه با مشکل روبه‌رو شد</h1><p>لطفاً دوباره تلاش کنید. اگر مشکل ادامه داشت، از صفحه اصلی وارد شوید.</p><button type="button" className="primary" onClick={()=>{this.setState({hasError:false});window.location.hash='#/home'}}>بازگشت به صفحه اصلی</button></div></main>;return this.props.children}
 }
 function NativePreloader(){
- return <div className="native-session-guard native-preloader milad-preloader" role="status" aria-live="polite" dir="rtl">
-  <img className="milad-preloader-art" src="/images/splash/statour-milad-preloader.jpg" alt="استاتور؛ نمای شب تهران، برج میلاد و بزرگراه" />
-  <span className="milad-preloader-progress" aria-hidden="true"><i/></span>
+ return <div className="native-session-guard native-preloader tech3d-preloader" role="status" aria-live="polite" dir="rtl">
+  <div className="tech3d-scene" aria-hidden="true">
+   <div className="tech3d-orbit tech3d-orbit-one"><i/></div>
+   <div className="tech3d-orbit tech3d-orbit-two"><i/></div>
+   <div className="tech3d-orbit tech3d-orbit-three"><i/></div>
+   <div className="tech3d-core"><span className="tech3d-core-face"/></div>
+   <span className="tech3d-node tech3d-node-a"/><span className="tech3d-node tech3d-node-b"/><span className="tech3d-node tech3d-node-c"/>
+  </div>
+  <div className="tech3d-brand"><b>STATOUR<span>.</span></b><small>SMART AUTOMOTIVE PLATFORM</small></div>
+  <div className="tech3d-loading"><div className="tech3d-loading-track"><i/></div><span>در حال آماده‌سازی سامانه</span></div>
  </div>;
 }
 function routeFromHash(){if(typeof window==='undefined')return 'home';let h=window.location.hash.slice(1);if(h.startsWith('/'))h=h.slice(1);h=h.split('?')[0];return h==='admin'?'admin:overview':(h||'home')}
