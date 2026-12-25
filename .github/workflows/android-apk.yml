@@ -84,16 +84,16 @@ jobs:
           # no app logo, no branded icon, and no animation before React mounts.
           colors = res / "values" / "colors.xml"
           colors.parent.mkdir(parents=True, exist_ok=True)
-          color_xml = colors.read_text() if colors.exists() else "<resources>\\n</resources>\\n"
+          color_xml = colors.read_text() if colors.exists() else "<resources>\n</resources>\n"
           color_xml = re.sub(
-              r'<color\\s+name=["\\']statour_splash_background["\\']>.*?</color>',
+              r'<color\s+name=["\']statour_splash_background["\']>.*?</color>',
               '',
               color_xml,
               flags=re.S,
           )
           color_xml = color_xml.replace(
               "</resources>",
-              '    <color name="statour_splash_background">#091727</color>\\n</resources>',
+              '    <color name="statour_splash_background">#091727</color>\n</resources>',
           )
           colors.write_text(color_xml)
 
@@ -105,7 +105,7 @@ jobs:
 
           styles = res / "values" / "styles.xml"
           source = styles.read_text()
-          pattern = r'(<style\\b[^>]*name=["\\']AppTheme\\.NoActionBarLaunch["\\'][^>]*>)(.*?)(</style>)'
+          pattern = r'(<style\b[^>]*name=["\']AppTheme\.NoActionBarLaunch["\'][^>]*>)(.*?)(</style>)'
           match = re.search(pattern, source, re.S)
           if not match:
               raise RuntimeError("Could not locate AppTheme.NoActionBarLaunch in generated styles.xml")
@@ -118,7 +118,7 @@ jobs:
               "android:windowSplashScreenBrandingImage",
           ):
               body = re.sub(
-                  r'<item\\s+name=["\\']' + re.escape(name) + r'["\\']>.*?</item>',
+                  r'<item\s+name=["\']' + re.escape(name) + r'["\']>.*?</item>',
                   '',
                   body,
                   flags=re.S,
