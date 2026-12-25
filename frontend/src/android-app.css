@@ -73,35 +73,38 @@
 .native-account-actions .native-full-logout{background:#a92d3d;color:#fff;border:1px solid #a92d3d}
 @media(max-width:600px){.native-account-actions{display:grid;grid-template-columns:1fr;width:100%}.native-account-actions>button{width:100%;min-height:52px}}
 
-/* Premium native startup screen: branded, animated and silent */
-.native-session-guard.native-preloader{overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#fff 0%,#f7fafb 48%,#eaf1f3 100%);color:#243e48}
-.native-preload-orb{position:absolute;border-radius:50%;pointer-events:none;filter:blur(2px);opacity:.55}
-.native-preload-orb-one{width:280px;height:280px;top:-150px;right:-110px;background:radial-gradient(circle,#d9e8e8 0%,transparent 72%)}
-.native-preload-orb-two{width:340px;height:340px;bottom:-210px;left:-120px;background:radial-gradient(circle,#f1dfca 0%,transparent 72%)}
-.native-preload-panel{position:relative;z-index:1;width:min(100%,430px);display:flex;flex-direction:column;align-items:center;gap:0;padding:34px 22px 26px;border:1px solid rgba(54,85,91,.09);border-radius:30px;background:rgba(255,255,255,.82);box-shadow:0 24px 80px rgba(37,65,73,.12);backdrop-filter:blur(16px);text-align:center}
-.native-preload-brand{display:flex;align-items:center;gap:13px;margin-bottom:14px;text-align:right}
-.native-preload-brand img{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 6px 12px rgba(37,65,73,.12))}
-.native-preload-brand span{display:grid;gap:3px}
-.native-preload-brand b{font-size:25px;line-height:1.3;letter-spacing:-.5px;color:#29434b}
-.native-preload-brand small{font-size:11px;color:#75878b}
-.native-preload-scene{position:relative;width:min(100%,340px);height:188px;margin:0 auto 5px;display:flex;align-items:flex-start;justify-content:center;overflow:hidden}
-.native-preload-car{position:absolute;z-index:2;top:0;width:260px;height:160px;overflow:visible;filter:drop-shadow(0 12px 12px rgba(34,61,69,.15));animation:native-car-drive 2.8s ease-in-out infinite alternate}
-.native-car-light{animation:native-headlight 1.35s ease-in-out infinite alternate;transform-origin:center}
-.native-car-beam{animation:native-beam 1.35s ease-in-out infinite alternate}
-.native-preload-road{position:absolute;z-index:1;bottom:22px;left:-15%;width:130%;height:4px;border-radius:8px;background:#d7e0e1;overflow:hidden;box-shadow:0 7px 16px rgba(36,62,72,.09)}
-.native-preload-road i{position:absolute;top:1px;width:28px;height:2px;border-radius:4px;background:#fff;animation:native-road-run 1.1s linear infinite}
-.native-preload-road i:nth-child(1){left:0}.native-preload-road i:nth-child(2){left:28%}.native-preload-road i:nth-child(3){left:56%}.native-preload-road i:nth-child(4){left:84%}
-.native-preload-road-glow{position:absolute;bottom:16px;width:150px;height:12px;border-radius:50%;background:#d9a879;filter:blur(16px);opacity:.28}
-.native-preload-copy{display:grid;gap:6px;margin-top:3px}
-.native-preload-copy b{font-size:17px;color:#29434b}
-.native-preload-copy span{font-size:12px;color:#7a898c}
-.native-preload-progress{width:min(230px,80%);height:4px;margin:19px 0 10px;border-radius:20px;background:#e6edef;overflow:hidden}
-.native-preload-progress i{display:block;width:42%;height:100%;border-radius:20px;background:linear-gradient(90deg,#c99a70,#42616a);animation:native-progress 1.55s ease-in-out infinite}
-.native-preload-foot{font-size:10px;color:#9aa7a9}
-@keyframes native-car-drive{0%{transform:translateX(-35px) translateY(3px)}100%{transform:translateX(35px) translateY(-2px)}}
-@keyframes native-headlight{0%{opacity:.62;filter:brightness(.92)}100%{opacity:1;filter:brightness(1.3)}}
-@keyframes native-beam{0%{opacity:.15}100%{opacity:.72}}
-@keyframes native-road-run{from{transform:translateX(40px)}to{transform:translateX(-80px)}}
-@keyframes native-progress{0%{transform:translateX(150%)}100%{transform:translateX(-250%)}}
-@media(max-width:420px){.native-preload-panel{padding:27px 16px 22px;border-radius:25px}.native-preload-brand img{width:52px;height:52px}.native-preload-car{width:235px}.native-preload-scene{height:174px}.native-preload-copy b{font-size:16px}}
-@media(prefers-reduced-motion:reduce){.native-preload-car,.native-car-light,.native-car-beam,.native-preload-road i,.native-preload-progress i{animation:none!important}}
+/* Night city blue luxury native startup */
+.native-session-guard.native-preloader{overflow:hidden;isolation:isolate;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;padding:24px 18px;background:radial-gradient(ellipse at 50% 62%,#123c65 0%,#071d35 43%,#030d1a 100%);color:#f4f8fc}
+.native-preloader:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(3,12,25,.15),transparent 40%,rgba(0,5,14,.62))}
+.night-city-stars{position:absolute;inset:0;opacity:.42;background-image:radial-gradient(1px 1px at 12% 18%,#d9edff 99%,transparent),radial-gradient(1px 1px at 72% 14%,#d9edff 99%,transparent),radial-gradient(1px 1px at 88% 35%,#d9edff 99%,transparent),radial-gradient(1px 1px at 34% 29%,#d9edff 99%,transparent),radial-gradient(1px 1px at 58% 8%,#d9edff 99%,transparent)}
+.night-city-horizon{position:absolute;bottom:28%;left:0;right:0;height:150px;display:flex;align-items:flex-end;justify-content:space-around;opacity:.62;z-index:-1}
+.night-city-horizon i{display:block;width:7%;height:var(--h,75px);background:linear-gradient(180deg,#173b5b,#071b30);border:1px solid rgba(100,171,224,.13);box-shadow:inset 0 0 18px rgba(37,130,207,.12)}
+.night-city-horizon i:nth-child(3n){--h:120px;width:9%}.night-city-horizon i:nth-child(4n){--h:92px;width:5%}.night-city-horizon i:nth-child(5n){--h:140px;width:8%}
+.night-city-horizon i:after{content:"";display:block;width:100%;height:100%;background:repeating-linear-gradient(180deg,transparent 0 12px,rgba(78,168,235,.22) 13px 15px);opacity:.65}
+.night-city-brand{position:relative;z-index:2;display:grid;justify-items:center;gap:5px;margin:0 0 14px;text-align:center}
+.night-city-brand img{width:62px;height:62px;object-fit:contain;filter:brightness(0) invert(1) drop-shadow(0 0 13px rgba(64,166,255,.55))}
+.night-city-brand b{font-size:29px;line-height:1.2;font-weight:900;letter-spacing:-.7px;color:#f5f8fc;text-shadow:0 3px 20px rgba(42,148,239,.35)}
+.night-city-brand span{font-size:10px;letter-spacing:.35px;color:#a8c4dc}
+.night-city-scene{position:relative;width:min(100%,520px);height:230px;display:flex;align-items:flex-end;justify-content:center;margin:0 auto 10px;overflow:hidden}
+.night-city-buildings{position:absolute;inset:0 0 35px;display:flex;align-items:flex-end;justify-content:space-around;opacity:.8}
+.night-city-buildings i{width:9%;height:48%;background:linear-gradient(180deg,#163d60,#081b30);border:1px solid rgba(90,166,222,.2);box-shadow:inset 0 0 15px rgba(32,138,220,.16)}
+.night-city-buildings i:nth-child(2n){height:68%;width:7%}.night-city-buildings i:nth-child(3n){height:88%;width:10%}
+.night-city-buildings i:after{content:"";display:block;height:100%;background:repeating-linear-gradient(180deg,transparent 0 11px,rgba(85,180,255,.25) 12px 14px);background-size:100% 24px}
+.night-city-car{position:relative;z-index:3;width:100%;max-width:500px;height:auto;margin-bottom:26px;filter:drop-shadow(0 10px 22px rgba(0,0,0,.5));animation:night-car-cruise 4.8s ease-in-out infinite}
+.night-city-light-trails{position:absolute;z-index:2;bottom:42px;left:-20%;width:140%;height:45px;overflow:hidden;filter:drop-shadow(0 0 7px #168cff)}
+.night-city-light-trails i{position:absolute;right:-40%;height:2px;width:48%;background:linear-gradient(90deg,transparent,#48baff,#d8f3ff,transparent);animation:night-trail 2.4s linear infinite}
+.night-city-light-trails i:nth-child(2){top:15px;width:65%;animation-delay:-.8s;opacity:.7}.night-city-light-trails i:nth-child(3){top:30px;width:38%;animation-delay:-1.6s;opacity:.55}
+.night-city-road{position:absolute;bottom:18px;left:-10%;width:120%;height:3px;background:linear-gradient(90deg,transparent,#2b8ee2,#d7efff,#2b8ee2,transparent);box-shadow:0 0 18px #238de5}
+.night-city-road i{position:absolute;top:12px;width:40px;height:2px;background:#a5dfff;animation:night-road-dash 1.5s linear infinite}
+.night-city-road i:nth-child(1){left:5%}.night-city-road i:nth-child(2){left:35%;animation-delay:-.4s}.night-city-road i:nth-child(3){left:65%;animation-delay:-.8s}.night-city-road i:nth-child(4){left:95%;animation-delay:-1.2s}
+.night-city-status{position:relative;z-index:3;display:grid;gap:7px;text-align:center;margin-top:3px}
+.night-city-status b{font-size:16px;color:#f4f8fc;font-weight:800}.night-city-status span{font-size:11px;color:#9ebbd4}
+.night-city-loader{width:190px;height:3px;margin:19px 0 11px;background:rgba(144,194,231,.2);border-radius:8px;overflow:hidden}
+.night-city-loader i{display:block;width:35%;height:100%;background:linear-gradient(90deg,#2c8fe0,#bde9ff);box-shadow:0 0 12px #299eff;animation:night-loader 1.8s ease-in-out infinite}
+.night-city-foot{font-size:10px;color:#718da8}
+@keyframes night-car-cruise{0%,100%{transform:translateX(-7px)}50%{transform:translateX(7px)}}
+@keyframes night-trail{from{transform:translateX(0)}to{transform:translateX(-190%)}}
+@keyframes night-road-dash{from{transform:translateX(45px)}to{transform:translateX(-80px)}}
+@keyframes night-loader{0%{transform:translateX(190px)}100%{transform:translateX(-230px)}}
+@media(max-width:420px){.night-city-brand{margin-bottom:8px}.night-city-brand img{width:54px;height:54px}.night-city-brand b{font-size:26px}.night-city-scene{height:205px}.night-city-car{margin-bottom:25px}.night-city-status b{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.night-city-car,.night-city-light-trails i,.night-city-road i,.night-city-loader i{animation:none!important}}
