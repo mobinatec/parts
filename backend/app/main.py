@@ -27,7 +27,7 @@ app = FastAPI(
     openapi_url=None
 )
 
-origins = list(dict.fromkeys([x.strip() for x in settings.cors_origins.split(",") if x.strip()] + ["https://localhost", "http://localhost", "capacitor://localhost"]))
+origins = [x.strip() for x in settings.cors_origins.split(",") if x.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
