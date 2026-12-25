@@ -72,3 +72,36 @@
 .native-account-actions>button{min-height:48px;min-width:150px;justify-content:center;font-weight:800}
 .native-account-actions .native-full-logout{background:#a92d3d;color:#fff;border:1px solid #a92d3d}
 @media(max-width:600px){.native-account-actions{display:grid;grid-template-columns:1fr;width:100%}.native-account-actions>button{width:100%;min-height:52px}}
+
+/* Premium native startup screen: branded, animated and silent */
+.native-session-guard.native-preloader{overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#fff 0%,#f7fafb 48%,#eaf1f3 100%);color:#243e48}
+.native-preload-orb{position:absolute;border-radius:50%;pointer-events:none;filter:blur(2px);opacity:.55}
+.native-preload-orb-one{width:280px;height:280px;top:-150px;right:-110px;background:radial-gradient(circle,#d9e8e8 0%,transparent 72%)}
+.native-preload-orb-two{width:340px;height:340px;bottom:-210px;left:-120px;background:radial-gradient(circle,#f1dfca 0%,transparent 72%)}
+.native-preload-panel{position:relative;z-index:1;width:min(100%,430px);display:flex;flex-direction:column;align-items:center;gap:0;padding:34px 22px 26px;border:1px solid rgba(54,85,91,.09);border-radius:30px;background:rgba(255,255,255,.82);box-shadow:0 24px 80px rgba(37,65,73,.12);backdrop-filter:blur(16px);text-align:center}
+.native-preload-brand{display:flex;align-items:center;gap:13px;margin-bottom:14px;text-align:right}
+.native-preload-brand img{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 6px 12px rgba(37,65,73,.12))}
+.native-preload-brand span{display:grid;gap:3px}
+.native-preload-brand b{font-size:25px;line-height:1.3;letter-spacing:-.5px;color:#29434b}
+.native-preload-brand small{font-size:11px;color:#75878b}
+.native-preload-scene{position:relative;width:min(100%,340px);height:188px;margin:0 auto 5px;display:flex;align-items:flex-start;justify-content:center;overflow:hidden}
+.native-preload-car{position:absolute;z-index:2;top:0;width:260px;height:160px;overflow:visible;filter:drop-shadow(0 12px 12px rgba(34,61,69,.15));animation:native-car-drive 2.8s ease-in-out infinite alternate}
+.native-car-light{animation:native-headlight 1.35s ease-in-out infinite alternate;transform-origin:center}
+.native-car-beam{animation:native-beam 1.35s ease-in-out infinite alternate}
+.native-preload-road{position:absolute;z-index:1;bottom:22px;left:-15%;width:130%;height:4px;border-radius:8px;background:#d7e0e1;overflow:hidden;box-shadow:0 7px 16px rgba(36,62,72,.09)}
+.native-preload-road i{position:absolute;top:1px;width:28px;height:2px;border-radius:4px;background:#fff;animation:native-road-run 1.1s linear infinite}
+.native-preload-road i:nth-child(1){left:0}.native-preload-road i:nth-child(2){left:28%}.native-preload-road i:nth-child(3){left:56%}.native-preload-road i:nth-child(4){left:84%}
+.native-preload-road-glow{position:absolute;bottom:16px;width:150px;height:12px;border-radius:50%;background:#d9a879;filter:blur(16px);opacity:.28}
+.native-preload-copy{display:grid;gap:6px;margin-top:3px}
+.native-preload-copy b{font-size:17px;color:#29434b}
+.native-preload-copy span{font-size:12px;color:#7a898c}
+.native-preload-progress{width:min(230px,80%);height:4px;margin:19px 0 10px;border-radius:20px;background:#e6edef;overflow:hidden}
+.native-preload-progress i{display:block;width:42%;height:100%;border-radius:20px;background:linear-gradient(90deg,#c99a70,#42616a);animation:native-progress 1.55s ease-in-out infinite}
+.native-preload-foot{font-size:10px;color:#9aa7a9}
+@keyframes native-car-drive{0%{transform:translateX(-35px) translateY(3px)}100%{transform:translateX(35px) translateY(-2px)}}
+@keyframes native-headlight{0%{opacity:.62;filter:brightness(.92)}100%{opacity:1;filter:brightness(1.3)}}
+@keyframes native-beam{0%{opacity:.15}100%{opacity:.72}}
+@keyframes native-road-run{from{transform:translateX(40px)}to{transform:translateX(-80px)}}
+@keyframes native-progress{0%{transform:translateX(150%)}100%{transform:translateX(-250%)}}
+@media(max-width:420px){.native-preload-panel{padding:27px 16px 22px;border-radius:25px}.native-preload-brand img{width:52px;height:52px}.native-preload-car{width:235px}.native-preload-scene{height:174px}.native-preload-copy b{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.native-preload-car,.native-car-light,.native-car-beam,.native-preload-road i,.native-preload-progress i{animation:none!important}}
