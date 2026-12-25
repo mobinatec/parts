@@ -1365,7 +1365,7 @@ function AuthModal({close,success,native=false}){
  const [method,setMethod]=useState('phone'),[phase,setPhase]=useState('phone'),[role,setRole]=useState('CUSTOMER');
  const [form,setForm]=useState({phone:'',code:'',full_name:'',email:'',username:'',password:'',identifier:''});
  const [loading,setLoading]=useState(false),[err,setErr]=useState(''),[showPassword,setShowPassword]=useState(false),[termsAccepted,setTermsAccepted]=useState(false),[otpExpiresIn,setOtpExpiresIn]=useState(0),[resendIn,setResendIn]=useState(0);
- const startSmsConsent=()=>{if(!native||!Capacitor.isNativePlatform())return;try{SmsUserConsent.startListening().then(({message})=>{const code=String(message||'').match(/(?:^|\D)(\d{6})(?:\D|$)/)?.[1];if(code){change('code',code);setErr('کد تأیید پس از اجازه شما در کادر وارد شد.')}}).catch(()=>{})}catch{}};
+ const startSmsConsent=()=>{if(!native||!Capacitor.isNativePlatform())return;try{SmsUserConsent.startListening().then(({message})=>{const code=String(message||'').match(/(?:^|\D)(\d{6})(?:\D|$)/)?.[1];if(code){change('code',code)}}).catch(()=>{})}catch{}};
  const change=(key,value)=>setForm(x=>({...x,[key]:value}));
  const finish=async result=>{localStorage.setItem('access_token',result.access_token);localStorage.setItem('refresh_token',result.refresh_token);const u=await api('/auth/me');success(u)};
  const sendCode=async e=>{e?.preventDefault?.();if(native&&!termsAccepted){setErr('برای دریافت کد، ابتدا شرایط و قوانین سایت را بپذیرید.');return}startSmsConsent();setLoading(true);setErr('');try{const result=await api('/auth/send-otp',{method:'POST',body:JSON.stringify({phone:form.phone})});setOtpExpiresIn(result.expires_in||300);setResendIn(60);setPhase('code')}catch(e){setErr(e.message)}finally{setLoading(false)}};
