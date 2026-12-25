@@ -1,7 +1,6 @@
-import {Capacitor} from '@capacitor/core';
 import React,{useEffect,useState} from 'react';
 import * as I from 'lucide-react';
-const API=Capacitor.isNativePlatform()?'https://partstator.ir/api/v1':'/api/v1';
+const API='/api/v1';
 const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان';
 async function storeApi(path,opts={}){const token=localStorage.getItem('access_token');const headers={'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})};const r=await fetch(API+path,{...opts,headers:{...headers,...(opts.headers||{})}});if(!r.ok){let msg='خطای سرور';try{msg=(await r.json()).detail||msg}catch{}throw new Error(msg)}return r.status===204?null:r.json()}
 const orderStatuses=['PENDING','CONFIRMED','PROCESSING','PACKED','SHIPPED','DELIVERED','COMPLETED','CANCELLED'];
