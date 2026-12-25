@@ -93,10 +93,10 @@ jobs:
           colors = res / "values" / "colors.xml"
           colors.parent.mkdir(parents=True, exist_ok=True)
           color_xml = colors.read_text() if colors.exists() else """<resources>
-              <color name="statour_splash_background">#F5F8FA</color>
+              <color name="statour_splash_background">#06172A</color>
           </resources>"""
           if "statour_splash_background" not in color_xml:
-              color_xml = color_xml.replace("</resources>", """    <color name="statour_splash_background">#F5F8FA</color>
+              color_xml = color_xml.replace("</resources>", """    <color name="statour_splash_background">#06172A</color>
           </resources>""")
           colors.write_text(color_xml)
           layer = """<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
@@ -117,7 +117,7 @@ jobs:
               body = re.sub(r'<item\s+name=["\']' + re.escape(name) + r'["\']>.*?</item>', '', body, flags=re.S)
           body += """
                   <item name="android:background">@drawable/statour_launch_background</item>
-                  <item name="android:windowSplashScreenBackground">#F5F8FA</item>
+                  <item name="android:windowSplashScreenBackground">#06172A</item>
                   <item name="android:windowSplashScreenAnimatedIcon">@drawable/statour_splash_icon</item>
                   <item name="android:windowSplashScreenAnimationDuration">900</item>
           """
@@ -138,15 +138,15 @@ jobs:
           for index, line in enumerate(lines):
               stripped = line.strip()
               if stripped.startswith("versionCode "):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 14"
+                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 15"
                   code_count += 1
               elif stripped.startswith('versionName "'):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.13"'
+                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.14"'
                   name_count += 1
           if code_count != 1 or name_count != 1:
               raise RuntimeError(f"Expected one Gradle versionCode and versionName; found {code_count} and {name_count}")
           path.write_text("\n".join(lines) + "\n")
-          print("APK metadata set: versionName=1.0.13 versionCode=14")
+          print("APK metadata set: versionName=1.0.14 versionCode=15")
           PY
 
       - name: Declare Android permissions
