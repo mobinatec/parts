@@ -72,8 +72,8 @@ jobs:
           import re
           path = Path("android/app/build.gradle")
           text = path.read_text()
-          text, code_count = re.subn(r"versionCode\\s+\\d+", "versionCode 9", text, count=1)
-          text, name_count = re.subn(r'versionName\\s+"[^"]+"', 'versionName "1.0.8"', text, count=1)
+          text, code_count = re.subn(r"versionCode[ \\t]+[0-9]+", "versionCode 9", text, count=1)
+          text, name_count = re.subn(r'versionName[ \\t]+"[^"]+"', 'versionName "1.0.8"', text, count=1)
           if code_count != 1 or name_count != 1:
               raise RuntimeError("Could not set Android versionCode/versionName in generated Gradle file")
           path.write_text(text)
