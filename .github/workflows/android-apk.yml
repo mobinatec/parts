@@ -113,6 +113,12 @@ jobs:
               private BroadcastReceiver receiver;
 
               @PluginMethod
+              public void stopListening(PluginCall call) {
+                  rejectPending("دریافت پیامک لغو شد.");
+                  call.resolve();
+              }
+
+              @PluginMethod
               public void startListening(PluginCall call) {
                   if (activeCall != null) {
                       call.reject("درخواست دریافت پیامک دیگری در حال اجراست.");
