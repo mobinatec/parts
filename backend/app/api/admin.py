@@ -44,8 +44,10 @@ async def create_user(data: dict, user=Depends(require_roles('ADMIN','SUPER_ADMI
     if await db.scalar(select(User).where(User.phone==phone)):
         raise HTTPException(status_code=409,detail='این شماره موبایل قبلاً ثبت شده است')
     role=str(data.get('role') or 'SHOPKEEPER').upper()
-    if role not in {'CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF'}:
+    if role not in {'CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF','DEVELOPER'}:
         raise HTTPException(status_code=422,detail='نقش کاربری معتبر نیست')
+    if role == 'DEVELOPER' and user.role != 'SUPER_ADMIN':
+        raise HTTPException(status_code=403,detail='ایجاد حساب توسعه‌دهنده فقط برای مدیر ارشد مجاز است')
     row=User(phone=phone[:20],full_name=full_name[:120],password_hash=hash_password(password),role=role,
         email=str(data.get('email') or '').strip().lower() or None,company_name=str(data.get('company_name') or '').strip(),
         city=str(data.get('city') or '').strip(),address=str(data.get('address') or '').strip(),
@@ -135,10 +137,10 @@ async def update_user(user_id: int, data: dict, user=Depends(require_roles('ADMI
             setattr(row, key, (value.lower() or None) if key == 'email' else value)
     if 'role' in data:
         role = str(data['role']).upper()
-        if role not in {'CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF','ADMIN','SUPER_ADMIN'}:
+        if role not in {'CUSTOMER','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN','STAFF','DEVELOPER','ADMIN','SUPER_ADMIN'}:
             raise HTTPException(status_code=422, detail='نقش کاربری معتبر نیست')
-        if role == 'SUPER_ADMIN' and user.role != 'SUPER_ADMIN':
-            raise HTTPException(status_code=403, detail='تغییر نقش مدیر ارشد فقط برای مدیر ارشد مجاز است')
+        if role in {'SUPER_ADMIN','DEVELOPER'} and user.role != 'SUPER_ADMIN':
+            raise HTTPException(status_code=403, detail='تغییر نقش‌های حساس فقط برای مدیر ارشد مجاز است')
         row.role = role
     if 'account_status' in data:
         status = str(data['account_status'] or '').upper()
