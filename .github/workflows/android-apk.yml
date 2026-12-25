@@ -64,6 +64,22 @@ jobs:
         working-directory: frontend
         run: npx cap add android
 
+      - name: Set Android release version metadata
+        working-directory: frontend
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("android/app/build.gradle")
+          text = path.read_text()
+          text, code_count = re.subn(r"versionCode\\s+\\d+", "versionCode 9", text, count=1)
+          text, name_count = re.subn(r'versionName\\s+"[^"]+"', 'versionName "1.0.8"', text, count=1)
+          if code_count != 1 or name_count != 1:
+              raise RuntimeError("Could not set Android versionCode/versionName in generated Gradle file")
+          path.write_text(text)
+          print("Android versionName=1.0.8 versionCode=9")
+          PY
+
       - name: Declare Android permissions
         working-directory: frontend
         run: |
@@ -270,9 +286,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v1.0.8
-          name: استاتور اندروید نسخه ۱.۰.۷
+          name: استاتور اندروید نسخه ۱.۰.۸
           body: |
-            رفع مشکل حفظ نشست اندروید، بازیابی اتصال و تکمیل ورود با اجازه کاربر برای خواندن کد پیامک.
+            رفع صفحه سفید اندروید با بارگذاری فایل‌های محلی و اتصال مستقیم API؛ حفظ نشست و دریافت کد پیامک با اجازه کاربر.
           files: dist-apk/Statour-Android-v1.0.8.apk
           overwrite_files: true
           fail_on_unmatched_files: true
