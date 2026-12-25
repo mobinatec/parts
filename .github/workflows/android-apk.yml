@@ -216,11 +216,11 @@ jobs:
                   "import com.getcapacitor.BridgeActivity;",
                   "import com.getcapacitor.BridgeActivity;\nimport " + plugin_package + ".SmsUserConsentPlugin;"
               )
-              pattern = r"(public class MainActivity extends BridgeActivity\s*\\{)"
-              replacement = r"\\1\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(SmsUserConsentPlugin.class);\n        super.onCreate(savedInstanceState);\n    }"
-              main_text, count = re.subn(pattern, replacement, main_text, count=1)
-              if count != 1:
-                  raise RuntimeError("Could not register SmsUserConsentPlugin in MainActivity")
+              needle = "public class MainActivity extends BridgeActivity {"
+              if needle not in main_text:
+                  raise RuntimeError("Could not locate MainActivity class declaration")
+              registration = needle + "\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(SmsUserConsentPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }"
+              main_text = main_text.replace(needle, registration, 1)
               main_activity.write_text(main_text)
           PY
 
