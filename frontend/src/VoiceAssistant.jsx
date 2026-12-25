@@ -1,6 +1,7 @@
+import {Capacitor} from '@capacitor/core';
 import React,{useEffect,useRef,useState} from 'react';
 import * as I from 'lucide-react';
-const API='/api/v1';
+const API=Capacitor.isNativePlatform()?'https://partstator.ir/api/v1':'/api/v1';
 async function request(path,options={}){const token=localStorage.getItem('access_token');const headers={...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})};const response=await fetch(API+path,{...options,headers});if(!response.ok){let detail='خطای سرور';try{detail=(await response.json()).detail||detail}catch{}throw new Error(detail)}return response.json()}
 async function queuedTranscription(blob,filename){
  const data=new FormData();data.append('audio',blob,filename);
