@@ -97,7 +97,7 @@ async def orders(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSe
              'payment_status': x.payment_status, 'created_at': x.created_at.isoformat() if x.created_at else None} for x in rows]
 
 @router.get('/audit')
-async def audit(user=Depends(require_roles('ADMIN','SUPER_ADMIN')), db: AsyncSession = Depends(get_db),
+async def audit(user=Depends(require_roles('ADMIN','SUPER_ADMIN','DEVELOPER')), db: AsyncSession = Depends(get_db),
                 q: str = '', severity: str = '', method: str = '', limit: int = 500, offset: int = 0):
     query = select(AuditLog).order_by(AuditLog.id.desc())
     if severity.upper() in {'INFO','WARNING','ERROR'}:
