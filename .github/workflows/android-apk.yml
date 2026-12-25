@@ -219,7 +219,7 @@ jobs:
               needle = "public class MainActivity extends BridgeActivity {"
               if needle not in main_text:
                   raise RuntimeError("Could not locate MainActivity class declaration")
-              registration = needle + "\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(SmsUserConsentPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }"
+              registration = needle + "\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(SmsUserConsentPlugin.class);\n        super.onCreate(savedInstanceState);\n    }"
               main_text = main_text.replace(needle, registration, 1)
               main_activity.write_text(main_text)
           PY
