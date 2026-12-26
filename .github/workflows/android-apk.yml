@@ -150,15 +150,15 @@ jobs:
           for index, line in enumerate(lines):
               stripped = line.strip()
               if stripped.startswith("versionCode "):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 19"
+                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 20"
                   code_count += 1
               elif stripped.startswith('versionName "'):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.19"'
+                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.20"'
                   name_count += 1
           if code_count != 1 or name_count != 1:
               raise RuntimeError(f"Expected one Gradle versionCode and versionName; found {code_count} and {name_count}")
           path.write_text("\n".join(lines) + "\n")
-          print("APK metadata set: versionName=1.0.19 versionCode=19")
+          print("APK metadata set: versionName=1.0.20 versionCode=19")
           PY
 
       - name: Declare Android permissions
@@ -352,13 +352,13 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
           mkdir -p ../../dist-apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.19.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.20.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Statour-Android-v1.0.19
-          path: dist-apk/Statour-Android-v1.0.19.apk
+          name: Statour-Android-v1.0.20
+          path: dist-apk/Statour-Android-v1.0.20.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -366,11 +366,11 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.0.19
+          tag_name: android-v1.0.20
           name: استاتور اندروید نسخه ۱.۰.۱۹
           body: |
             افزودن پنجره قوانین و مقررات در سایت و اپ؛ بهبود پیام خطای شبکه در فرایند ورود.
-          files: dist-apk/Statour-Android-v1.0.19.apk
+          files: dist-apk/Statour-Android-v1.0.20.apk
           overwrite_files: true
           fail_on_unmatched_files: true
 
@@ -383,7 +383,7 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT }}
           fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
-          source: "dist-apk/Statour-Android-v1.0.19.apk"
+          source: "dist-apk/Statour-Android-v1.0.20.apk"
           target: "/tmp/"
           strip_components: 1
 
@@ -410,9 +410,9 @@ jobs:
               sleep 5
             done
             test -n "$BACKEND_CID"
-            test -s /tmp/Statour-Android-v1.0.19.apk
+            test -s /tmp/Statour-Android-v1.0.20.apk
             docker exec "$BACKEND_CID" mkdir -p /app/uploads/android-releases
-            docker cp /tmp/Statour-Android-v1.0.19.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.19.apk"
+            docker cp /tmp/Statour-Android-v1.0.20.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.20.apk"
             docker exec -i "$BACKEND_CID" python - <<'PY'
             import asyncio, hashlib, uuid
             from pathlib import Path
@@ -420,11 +420,11 @@ jobs:
             from app.db import SessionLocal
 
             async def main():
-                path = Path("/app/uploads/android-releases/statour-1.0.19.apk")
+                path = Path("/app/uploads/android-releases/statour-1.0.20.apk")
                 data = path.read_bytes()
                 if len(data) < 4 or data[:2] != b"PK":
                     raise RuntimeError("Uploaded APK failed ZIP signature validation")
-                values = dict(id=str(uuid.uuid4()), version="1.0.19", version_code=19,
+                values = dict(id=str(uuid.uuid4()), version="1.0.20", version_code=20,
                     release_notes="افزودن پنجره قابل‌مطالعه قوانین و مقررات به ورود سایت و اپ؛ نمایش پیام فارسی خطای شبکه و بهبودهای قبلی ورود.",
                     filename=path.name, size=len(data),
                     sha256=hashlib.sha256(data).hexdigest())
@@ -444,8 +444,8 @@ jobs:
                             active = TRUE
                     """), values)
                     await db.commit()
-                print("Registered and activated Android release 1.0.19 in PostgreSQL")
+                print("Registered and activated Android release 1.0.20 in PostgreSQL")
             asyncio.run(main())
             PY
-            rm -f /tmp/Statour-Android-v1.0.19.apk
-            echo "APK persisted in /app/uploads/android-releases and version 1.0.19 is active."
+            rm -f /tmp/Statour-Android-v1.0.20.apk
+            echo "APK persisted in /app/uploads/android-releases and version 1.0.20 is active."
