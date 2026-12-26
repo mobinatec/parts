@@ -22,6 +22,10 @@ export default function MarketingPreferences({go}){
    await call('/marketing/preferences',{method:'PUT',body:JSON.stringify({...value,marketing_opt_in:true})});
    const permission=await PushNotifications.requestPermissions();
    if(permission.receive!=='granted')throw new Error('اجازه اعلان در تنظیمات گوشی داده نشد.');
+   await PushNotifications.addListener('pushNotificationActionPerformed', action=>{
+    const target=String(action.notification?.data?.url||'');
+    if(target.startsWith('/'))window.location.hash='#'+target;
+   });
    let registrationError=null,completed=false,registrationListener;
    registrationListener=await PushNotifications.addListener('registration',async token=>{
     completed=true;
