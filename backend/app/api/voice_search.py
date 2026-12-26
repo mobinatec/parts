@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.deps import require_roles
 from ..core.rate_limit import check_limit
 from ..db import get_db
-from ..models import VoicePartRequest, Part, Vehicle, MarketplaceOffer, MarketplaceStore, MarketplaceProduct, PluginConfiguration, MarketPrice
+from ..models import VoicePartRequest, Part, Vehicle, VehiclePartFitment, MarketplaceOffer, MarketplaceStore, MarketplaceProduct, PluginConfiguration, MarketPrice
 from ..integrations import encrypt_config, decrypt_config
 from ..core.security import decode_access
 
@@ -313,9 +313,47 @@ def _group_predicate(group, fields):
     return or_(*(field.ilike(f"%{term}%") for term in group for field in fields))
 
 
+async def _match_vehicle_mentions(text, db):
+    """Resolve spoken vehicle names against every active vehicle in the catalog."""
+    digit_map = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    normalized = _normalize_fa(text).translate(digit_map)
+    rows = (await db.scalars(select(Vehicle).where(Vehicle.is_active.is_(True)))).all()
+    matches = {}
+    for vehicle in rows:
+        brand = _normalize_fa(vehicle.brand)
+        model = _normalize_fa(vehicle.model)
+        candidates = [f"{brand} {model}"] if brand and model else []
+        if model and len(model) >= 2:
+            candidates.append(model)
+        aliases = re.split(r"[,،;؛|/\n]+", str(vehicle.aliases or ""))
+        candidates.extend(_normalize_fa(alias) for alias in aliases if len(_normalize_fa(alias)) >= 2)
+        for candidate in candidates:
+            candidate = candidate.translate(digit_map)
+            if candidate and re.search(r"(?<![\w])" + re.escape(candidate) + r"(?![\w])", normalized):
+                matches[vehicle.id] = vehicle
+                break
+    return list(matches.values())
+
+
+def _remove_vehicle_mentions(text, vehicles):
+    """Remove recognized vehicle labels so they don't become fake part-name filters."""
+    digit_map = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    cleaned = _normalize_fa(text).translate(digit_map)
+    for vehicle in vehicles:
+        labels = [f"{vehicle.brand} {vehicle.model}", vehicle.model]
+        labels.extend(re.split(r"[,،;؛|/\n]+", str(vehicle.aliases or "")))
+        for label in sorted((str(x).strip() for x in labels if str(x).strip()), key=len, reverse=True):
+            normalized_label = _normalize_fa(label).translate(digit_map)
+            if len(normalized_label) >= 2:
+                cleaned = re.sub(re.escape(normalized_label), " ", cleaned, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
 async def _execute_voice_search(row, text, db):
     try:
-        groups = _search_term_groups(text)
+        matched_vehicles = await _match_vehicle_mentions(" ".join(filter(None, [text, row.vehicle])), db)
+        part_search_text = _remove_vehicle_mentions(text, matched_vehicles)
+        groups = _search_term_groups(part_search_text)
         if not groups:
             row.result_json = "[]"
             row.status = "NO_RESULTS"
@@ -324,6 +362,20 @@ async def _execute_voice_search(row, text, db):
 
         part_fields = (Part.name, Part.oem, Part.brand, Part.category, Part.description, Part.technical_specs)
         part_filter = and_(*(_group_predicate(group, part_fields) for group in groups))
+        vehicle_fitment_verified = {}
+        if matched_vehicles:
+            fitment_rows = (await db.execute(
+                select(VehiclePartFitment.part_id, VehiclePartFitment.verified)
+                .where(VehiclePartFitment.vehicle_id.in_([vehicle.id for vehicle in matched_vehicles]))
+            )).all()
+            for fitment_part_id, is_verified in fitment_rows:
+                vehicle_fitment_verified[int(fitment_part_id)] = bool(is_verified)
+            # Apply vehicle compatibility when the catalog has fitment records.
+            # If none are recorded, preserve the normal search rather than hiding all parts.
+            if vehicle_fitment_verified:
+                part_filter = and_(part_filter, Part.id.in_(list(vehicle_fitment_verified)))
+        if matched_vehicles and not row.vehicle:
+            row.vehicle = "، ".join(dict.fromkeys(f"{v.brand} {v.model}".strip() for v in matched_vehicles))[:200]
         parts = (await db.scalars(
             select(Part).where(Part.active == True, part_filter)
             .order_by(Part.stock.desc(), Part.id.desc()).limit(60)
@@ -379,7 +431,9 @@ async def _execute_voice_search(row, text, db):
                     "category": part.category,
                     "price": float(part.price) if part.price and float(part.price) > 0 else None,
                     "stock": part.stock, "source": "statour_catalog", "match_score": score,
-                    "offers": offer_map.get(part.id, []), "supplier_sources": supplier_map.get(part.id, [])
+                    "offers": offer_map.get(part.id, []), "supplier_sources": supplier_map.get(part.id, []),
+                    "vehicle_matches": [f"{v.brand} {v.model}".strip() for v in matched_vehicles],
+                    "vehicle_compatibility_verified": vehicle_fitment_verified.get(part.id)
                 })
 
         product_fields = (MarketplaceProduct.title, MarketplaceProduct.category, MarketplaceProduct.brand,
@@ -409,7 +463,9 @@ async def _execute_voice_search(row, text, db):
                             "price": float(product.price) if product.price and float(product.price) > 0 else None,
                             "stock": product.stock, "warranty": product.warranty,
                             "store_slug": store.slug, "source": "marketplace_product"}],
-                "supplier_sources": []
+                "supplier_sources": [],
+                "vehicle_matches": [f"{v.brand} {v.model}".strip() for v in matched_vehicles],
+                "vehicle_compatibility_verified": None
             })
             existing.add(product.title.casefold())
 
