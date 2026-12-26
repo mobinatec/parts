@@ -76,7 +76,7 @@ async def unregister_device(payload: dict, user=Depends(current_user), db: Async
 @router.post("/marketing/events")
 async def track_event(payload: dict, user=Depends(current_user), db: AsyncSession=Depends(get_db)):
     event = str(payload.get("event") or "").upper()
-    if event not in {"PRODUCT_VIEW", "SEARCH", "ADD_TO_CART", "REMOVE_FROM_CART", "CHECKOUT_STARTED", "PURCHASE", "FAVORITE"}:
+    if event not in {"PAGE_VIEW", "PRODUCT_VIEW", "SEARCH", "ADD_TO_CART", "REMOVE_FROM_CART", "CHECKOUT_STARTED", "PURCHASE", "FAVORITE"}:
         raise HTTPException(422, "نوع رویداد معتبر نیست")
     metadata = payload.get("metadata") or {}
     if not isinstance(metadata, dict):
