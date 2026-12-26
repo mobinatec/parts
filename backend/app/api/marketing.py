@@ -208,3 +208,31 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
     await db.commit()
     return {"campaign_id": campaign_id, "audience": len(users), "sent": sent_count + push_result.get("sent", 0),
             "push": push_result, "push_tokens": len(push_tokens)}
+
+@router.get("/marketing/stock-alerts/{part_id}")
+async def get_stock_watch(part_id: int, user=Depends(current_user), db: AsyncSession=Depends(get_db)):
+    active = await db.execute(text("SELECT active FROM stock_watches WHERE user_id=:uid AND part_id=:pid"),
+                              {"uid": user.id, "pid": part_id})
+    row = active.first()
+    return {"watching": bool(row and row[0])}
+
+@router.post("/marketing/stock-alerts/{part_id}")
+async def create_stock_watch(part_id: int, user=Depends(current_user), db: AsyncSession=Depends(get_db)):
+    from ..models import Part
+    part = await db.get(Part, part_id)
+    if not part or not part.active:
+        raise HTTPException(404, "کالا پیدا نشد")
+    await db.execute(text("""
+        INSERT INTO stock_watches(user_id, part_id, active, created_at)
+        VALUES (:uid, :pid, TRUE, NOW())
+        ON CONFLICT(user_id, part_id) DO UPDATE SET active=TRUE, created_at=NOW()
+    """), {"uid": user.id, "pid": part_id})
+    await db.commit()
+    return {"ok": True, "watching": True}
+
+@router.delete("/marketing/stock-alerts/{part_id}")
+async def remove_stock_watch(part_id: int, user=Depends(current_user), db: AsyncSession=Depends(get_db)):
+    await db.execute(text("UPDATE stock_watches SET active=FALSE WHERE user_id=:uid AND part_id=:pid"),
+                     {"uid": user.id, "pid": part_id})
+    await db.commit()
+    return {"ok": True, "watching": False}
