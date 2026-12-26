@@ -121,11 +121,17 @@ async def create_campaign(payload: dict, user=admin, db: AsyncSession=Depends(ge
         raise HTTPException(422, "کانال ارسال معتبر نیست")
     if segment not in {"ALL", "NEW", "INACTIVE", "BUYERS", "CART_ABANDONED", "INTERESTED"}:
         raise HTTPException(422, "گروه مشتریان معتبر نیست")
+    coupon_code = str(payload.get("coupon_code") or "").strip().upper()[:40]
+    if coupon_code:
+        coupon = (await db.execute(text("SELECT code FROM store_coupons WHERE code=:code AND is_active=TRUE AND (expires_at IS NULL OR expires_at>NOW())"),
+                                   {"code": coupon_code})).first()
+        if not coupon:
+            raise HTTPException(422, "کد تخفیف فعال و معتبر پیدا نشد")
     result = await db.execute(text("""
-        INSERT INTO marketing_campaigns(title, body, channel, segment, target_url, status, created_by, created_at)
-        VALUES (:title, :body, :channel, :segment, :target_url, 'DRAFT', :uid, NOW()) RETURNING id
+        INSERT INTO marketing_campaigns(title, body, channel, segment, target_url, coupon_code, status, created_by, created_at)
+        VALUES (:title, :body, :channel, :segment, :target_url, :coupon_code, 'DRAFT', :uid, NOW()) RETURNING id
     """), {"title": title, "body": body, "channel": channel, "segment": segment,
-           "target_url": str(payload.get("target_url") or "")[:500], "uid": user.id})
+           "target_url": str(payload.get("target_url") or "")[:500], "coupon_code": coupon_code, "uid": user.id})
     campaign_id = result.scalar_one()
     await db.commit()
     return {"id": campaign_id, "status": "DRAFT"}
