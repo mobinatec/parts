@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, text
 from ..db import get_db
-from ..models import Supplier, SupplierInventory, Part, Notification
+from ..models import Supplier, SupplierInventory, Part, Notification, User
+from ..integrations import send_sms_event, get_plugin
 from ..core.deps import current_user, require_roles
 
 router = APIRouter(prefix='/inventory', tags=['Supplier inventory'])
@@ -101,11 +102,37 @@ async def upsert(data: dict, user=Depends(require_roles('SUPPLIER','SUPPLIER_ADM
                 text('part_id=:pid AND active=TRUE')
             ), {"pid": part.id}
         )).scalars().all()
+        notification_body = f'موجودی «{part.name}» دوباره ثبت شد. برای مشاهده کالا وارد استاتور شوید.'
         for watcher_id in watchers:
             db.add(Notification(user_id=watcher_id, title='کالا دوباره موجود شد',
-                body=f'موجودی «{part.name}» دوباره ثبت شد. برای مشاهده کالا وارد استاتور شوید.',
-                kind='BACK_IN_STOCK'))
+                body=notification_body, kind='BACK_IN_STOCK'))
         if watchers:
+            push_tokens = (await db.execute(text("""
+                SELECT d.token FROM marketing_devices d
+                JOIN marketing_preferences p ON p.user_id=d.user_id
+                WHERE d.user_id = ANY(:uids) AND d.active=TRUE
+                AND p.marketing_opt_in=TRUE AND p.push_opt_in=TRUE
+            """), {"uids": watchers})).scalars().all()
+            if push_tokens:
+                from .marketing import _push_fcm
+                await _push_fcm(push_tokens, 'کالا دوباره موجود شد', notification_body, f'/product/{part.id}')
+            for watcher_id in watchers:
+                sms_opt_in = (await db.execute(text("""
+                    SELECT p.sms_opt_in, u.phone FROM marketing_preferences p
+                    JOIN users u ON u.id=p.user_id WHERE p.user_id=:uid AND p.marketing_opt_in=TRUE
+                """), {"uid": watcher_id})).first()
+                if sms_opt_in and sms_opt_in[0] and sms_opt_in[1]:
+                    try:
+                        active_sms = await get_plugin(db, "sms_active")
+                        selected_provider = str(active_sms["config"].get("provider") or "").lower() if active_sms["enabled"] else "melipayamak"
+                        sms_provider = await get_plugin(db, selected_provider)
+                        if selected_provider == "smsir" and sms_provider["config"].get("sandbox_mode", True):
+                            continue
+                        await send_sms_event(db, sms_opt_in[1], "marketing_campaign",
+                            {"title": "کالا دوباره موجود شد", "body": notification_body, "url": f'/product/{part.id}'},
+                            notification_body)
+                    except Exception:
+                        pass
             await db.execute(text(
                 "UPDATE stock_watches SET active=FALSE WHERE part_id=:pid AND active=TRUE"
             ), {"pid": part.id})
