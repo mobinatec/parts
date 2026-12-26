@@ -19,3 +19,19 @@
 .marketing-center .marketing-channel-picker .marketing-channel-option input[type=checkbox]{width:18px!important;height:18px!important;min-width:18px!important;margin:0;flex:0 0 18px;accent-color:var(--brand,#344B5A)}
 .marketing-center .marketing-channel-picker small{flex-basis:100%;color:var(--muted,#6e777c);font-size:11px;line-height:1.8}
 @media(max-width:640px){.marketing-center .marketing-channel-picker{align-items:flex-start;flex-direction:column;gap:10px}}
+
+.marketing-editor-toolbar{align-items:center}
+.marketing-editor-toolbar button{min-height:36px;cursor:pointer;color:var(--text,#263238)}
+.marketing-editor-toolbar button:disabled{opacity:.55;cursor:wait}
+.marketing-emoji-panel{padding:12px;border:1px solid var(--line,#dbe2ea);border-top:0;background:var(--surface,#fff)}
+.marketing-center .marketing-emoji-panel>input{max-width:100%;margin-bottom:12px}
+.marketing-emoji-groups{display:grid;gap:12px}
+.marketing-emoji-groups section>b{display:block;margin-bottom:7px;color:var(--muted,#6e777c);font-size:11px}
+.marketing-emoji-grid{display:flex;flex-wrap:wrap;gap:5px}
+.marketing-emoji-grid button{width:38px;height:38px;padding:0;border:1px solid var(--line,#e5e7eb);border-radius:9px;background:var(--surface-2,#f8fafc);font-size:21px;cursor:pointer}
+.marketing-emoji-grid button:hover{background:#e8eef5;transform:translateY(-1px)}
+.marketing-editor-preview{min-height:220px}
+.marketing-editor-preview blockquote{margin:10px 0;padding:8px 12px;border-right:3px solid var(--brand,#344B5A);background:var(--surface-2,#f4f6f8);border-radius:7px}
+.marketing-editor-preview del{text-decoration:line-through}
+.marketing-editor-preview .marketing-inline-image{display:block;max-width:min(100%,560px);max-height:420px;object-fit:contain;margin:12px auto;border-radius:12px}
+@media(max-width:640px){.marketing-editor-toolbar{gap:5px;padding:7px}.marketing-editor-toolbar button{min-height:34px;padding:6px 8px}.marketing-emoji-grid button{width:36px;height:36px}}
