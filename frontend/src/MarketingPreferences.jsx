@@ -21,14 +21,15 @@ export default function MarketingPreferences({go}){
   try{
    const permission=await PushNotifications.requestPermissions();
    if(permission.receive!=='granted')throw new Error('اجازه اعلان در تنظیمات گوشی داده نشد.');
-   let registrationError=null;
-   const registrationListener=await PushNotifications.addListener('registration',async token=>{
+   let registrationError=null,completed=false,registrationListener;
+   registrationListener=await PushNotifications.addListener('registration',async token=>{
+    completed=true;
     try{await call('/marketing/devices',{method:'POST',body:JSON.stringify({token:token.value,platform:'ANDROID'})});change('push_opt_in',true);setNotice('اعلان پوش این دستگاه ثبت شد.')}
     catch(e){registrationError=e;setError(e.message)}
     finally{await registrationListener.remove();setPushBusy(false)}
    });
    await PushNotifications.register();
-   setTimeout(()=>{if(pushBusy){registrationListener.remove();setPushBusy(false);if(!registrationError)setError('ثبت شناسه اعلان دستگاه به نتیجه نرسید؛ پیکربندی Firebase را بررسی کنید.')}},12000);
+   window.setTimeout(()=>{if(!completed){registrationListener?.remove();setPushBusy(false);setError('ثبت شناسه اعلان دستگاه به نتیجه نرسید؛ پیکربندی Firebase را بررسی کنید.')}},12000);
   }catch(e){setPushBusy(false);setError(e.message||'راه‌اندازی اعلان پوش ناموفق بود.')}
  };
  const save=async()=>{setBusy(true);setError('');setNotice('');try{const result=await call('/marketing/preferences',{method:'PUT',body:JSON.stringify(value)});setValue(result);setNotice('تنظیمات رضایت و زمان سکوت ذخیره شد.')}catch(e){setError(e.message)}finally{setBusy(false)}};
