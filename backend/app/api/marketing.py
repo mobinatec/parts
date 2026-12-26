@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..core.deps import current_user, require_roles
 from ..models import Notification, User
-from ..integrations import send_sms_event
+from ..integrations import send_sms_event, get_plugin
 
 router = APIRouter(tags=["Customer retention"])
 admin = Depends(require_roles("ADMIN", "SUPER_ADMIN"))
@@ -209,6 +209,11 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
             sent_count += 1
         if sms and customer["sms_opt_in"] and customer["phone"]:
             try:
+                active_sms = await get_plugin(db, "sms_active")
+                selected_provider = str(active_sms["config"].get("provider") or "").lower() if active_sms["enabled"] else "melipayamak"
+                sms_provider = await get_plugin(db, selected_provider)
+                if selected_provider == "smsir" and sms_provider["config"].get("sandbox_mode", True):
+                    raise RuntimeError("SMS.ir در حالت Sandbox فقط برای کد تأیید است و ارسال کمپین تبلیغاتی را پشتیبانی نمی‌کند.")
                 await send_sms_event(db, customer["phone"], "marketing_campaign",
                     {"title": campaign["title"], "body": message_body, "url": campaign["target_url"], "coupon_code": campaign.get("coupon_code") or ""},
                     campaign["title"] + "\n" + message_body)
