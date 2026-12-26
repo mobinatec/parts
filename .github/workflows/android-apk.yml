@@ -138,6 +138,35 @@ jobs:
           print("Configured a blank Android launch handoff; the in-app 3D Tech preloader is the only branded startup screen.")
           PY
 
+      - name: Configure Firebase Cloud Messaging client
+        working-directory: frontend
+        env:
+          FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          config = os.environ.get("FIREBASE_GOOGLE_SERVICES_JSON", "").strip()
+          if not config:
+              print("Firebase Android client config is not set; APK remains buildable, but native push registration will be unavailable.")
+              raise SystemExit(0)
+          app_dir = Path("android/app")
+          app_dir.mkdir(parents=True, exist_ok=True)
+          (app_dir / "google-services.json").write_text(config + "\\n")
+          root_gradle = Path("android/build.gradle")
+          root = root_gradle.read_text()
+          dependency = "classpath 'com.google.gms:google-services:4.4.2'"
+          if dependency not in root:
+              root = root.replace("dependencies {", "dependencies {\\n        " + dependency, 1)
+          root_gradle.write_text(root)
+          app_gradle = app_dir / "build.gradle"
+          app = app_gradle.read_text()
+          if "com.google.gms.google-services" not in app:
+              app += "\\napply plugin: 'com.google.gms.google-services'\\n"
+          app_gradle.write_text(app)
+          print("Firebase Android client configuration installed.")
+          PY
+
       - name: Set Android APK version metadata
         working-directory: frontend
         run: |
@@ -171,7 +200,7 @@ jobs:
           marker = '<manifest'
           end = xml.index('>', xml.index(marker)) + 1
           permissions = '''
-              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.INTERNET" />\n              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />'''
           if "android.permission.RECORD_AUDIO" not in xml:
