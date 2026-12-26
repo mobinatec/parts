@@ -473,8 +473,8 @@ jobs:
                             active = TRUE
                     """), values)
                     await db.commit()
-                print("Registered and activated Android release 1.0.24 in PostgreSQL")
+                print("Registered and activated Android release 1.0.23 in PostgreSQL")
             asyncio.run(main())
             PY
             rm -f /tmp/Statour-Android-v1.0.23.apk
-            echo "APK persisted in /app/uploads/android-releases and version 1.0.24 is active."
+            echo "APK persisted in /app/uploads/android-releases and version 1.0.23 is active."
