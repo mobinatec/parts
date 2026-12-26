@@ -441,7 +441,7 @@ jobs:
             test -n "$BACKEND_CID"
             test -s /tmp/Statour-Android-v1.0.23.apk
             docker exec "$BACKEND_CID" mkdir -p /app/uploads/android-releases
-            docker cp /tmp/Statour-Android-v1.0.23.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.24.apk"
+            docker cp /tmp/Statour-Android-v1.0.23.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.23.apk"
             docker exec -i "$BACKEND_CID" python - <<'PY'
             import asyncio, hashlib, uuid
             from pathlib import Path
@@ -449,7 +449,7 @@ jobs:
             from app.db import SessionLocal
 
             async def main():
-                path = Path("/app/uploads/android-releases/statour-1.0.24.apk")
+                path = Path("/app/uploads/android-releases/statour-1.0.23.apk")
                 data = path.read_bytes()
                 if len(data) < 4 or data[:2] != b"PK":
                     raise RuntimeError("Uploaded APK failed ZIP signature validation")
