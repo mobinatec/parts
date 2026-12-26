@@ -152,17 +152,17 @@ jobs:
               raise SystemExit(0)
           app_dir = Path("android/app")
           app_dir.mkdir(parents=True, exist_ok=True)
-          (app_dir / "google-services.json").write_text(config + "\\n")
+          (app_dir / "google-services.json").write_text(config + "\n")
           root_gradle = Path("android/build.gradle")
           root = root_gradle.read_text()
           dependency = "classpath 'com.google.gms:google-services:4.4.2'"
           if dependency not in root:
-              root = root.replace("dependencies {", "dependencies {\\n        " + dependency, 1)
+              root = root.replace("dependencies {", "dependencies {\n        " + dependency, 1)
           root_gradle.write_text(root)
           app_gradle = app_dir / "build.gradle"
           app = app_gradle.read_text()
           if "com.google.gms.google-services" not in app:
-              app += "\\napply plugin: 'com.google.gms.google-services'\\n"
+              app += "\napply plugin: 'com.google.gms.google-services'\n"
           app_gradle.write_text(app)
           print("Firebase Android client configuration installed.")
           PY
