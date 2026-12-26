@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import * as I from 'lucide-react';
+import './marketing-center.css';
 import {Capacitor} from '@capacitor/core';
 const API=Capacitor.isNativePlatform()?'https://partstator.ir/api/v1':'/api/v1';
 async function request(path,options={}){const token=localStorage.getItem('access_token');const response=await fetch(API+path,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})}});if(!response.ok){let message='خطا در ارتباط با سرور';try{message=(await response.json()).detail||message}catch{}throw new Error(message)}return response.json()}
