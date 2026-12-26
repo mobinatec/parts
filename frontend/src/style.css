@@ -6031,7 +6031,8 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 .notification-rich-body blockquote{margin:8px 0;padding:7px 12px;border-right:3px solid var(--brand,#344B5A);background:var(--surface-2,#f4f6f8);border-radius:7px}
 .notification-rich-body a{color:var(--brand,#1769aa);text-decoration:underline}
 
-/* Keep the admin section search inside the sticky dashboard banner on every viewport. */
-.role-panel .role-hero .role-panel-search-sticky{flex:1 0 100%;width:100%;max-width:none;min-width:0;margin:8px 0 0;z-index:1101}
-.role-panel .role-hero .role-panel-search-results{z-index:1102}
-@media(max-width:700px){.role-panel .role-hero .role-panel-search-sticky{width:100%;margin-top:10px}.role-panel .role-hero .role-panel-search-field{min-height:46px}}
+/* Keep the admin search inside the blue workspace banner, not in a separate hero. */
+.role-panel .role-top{position:relative;gap:16px}
+.role-panel .role-top .role-panel-search-workspace{flex:1 1 420px;width:min(460px,100%);min-width:220px;max-width:460px;margin:0 auto;z-index:1101}
+.role-panel .role-top .role-panel-search-results{z-index:1102}
+@media(max-width:700px){.role-panel .role-top{flex-wrap:wrap}.role-panel .role-top .role-panel-search-workspace{order:3;flex:1 0 100%;width:100%;max-width:none;min-width:0;margin:8px 0}.role-panel .role-top .role-panel-search-field{min-height:46px}}
