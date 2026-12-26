@@ -1038,7 +1038,7 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
   const restore=()=>{
    if(!fixed)return;
    search.classList.remove('is-scroll-fixed');
-   search.style.removeProperty('left');search.style.removeProperty('width');
+   search.style.removeProperty('left');search.style.removeProperty('width');search.style.removeProperty('top');
    if(placeholder&&placeholder.parentNode)placeholder.parentNode.replaceChild(search,placeholder);
    placeholder=null;fixed=false;
   };
@@ -1050,7 +1050,7 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
     placeholder.style.flex=computed.flex;placeholder.style.width=rect.width+'px';placeholder.style.height=rect.height+'px';
     placeholder.style.minWidth=computed.minWidth;placeholder.style.maxWidth=computed.maxWidth;placeholder.style.margin=computed.margin;
     parent.insertBefore(placeholder,search);
-    search.style.left=rect.left+'px';search.style.width=rect.width+'px';search.classList.add('is-scroll-fixed');fixed=true;
+    search.style.left=rect.left+'px';search.style.width=rect.width+'px';search.style.setProperty('top',rect.top+'px','important');search.classList.add('is-scroll-fixed');fixed=true;
    }else if(!shouldFix&&fixed){restore();}
    else if(fixed){updatePosition();}
   };
@@ -1153,7 +1153,7 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
     {items.map(([t,Icon,target])=><a href={"#/"+(active===target?routeFor('overview'):routeFor(target))} onClick={e=>{e.preventDefault();if(active===target){go(routeFor('overview'));window.scrollTo({top:0,behavior:"smooth"})}else go(routeFor(target))}} className={active===target?'selected':''} key={t}><Icon/>{t}<I.ChevronLeft/></a>)}
    </aside>
    <section className="role-content">
-    {!isShopkeeper&&<div className="role-top"><div><span className="eyebrow">{prefix.toUpperCase()} / WORKSPACE</span><h2>{title}</h2></div>{prefix==='admin'&&<div className="role-panel-search role-panel-search-workspace"><div className="role-panel-search-field"><I.Search size={18}/><input type="search" value={panelSearch} onFocus={()=>setPanelSearchOpen(true)} onChange={e=>{setPanelSearch(e.target.value);setPanelSearchOpen(true)}} onKeyDown={e=>{if(e.key==='Escape')setPanelSearchOpen(false);if(e.key==='Enter'&&panelSearchResults[0]){go(routeFor(panelSearchResults[0][2]));setPanelSearch('');setPanelSearchOpen(false)}}} placeholder="جستجوی منوها و بخش‌های پنل مدیریت..." aria-label="جستجوی بخش‌های پنل مدیریت"/>{panelSearch&&<button type="button" onClick={()=>{setPanelSearch('');setPanelSearchOpen(false)}} aria-label="پاک کردن جستجو"><I.X size={16}/></button>}<kbd>Enter</kbd></div>{panelSearchOpen&&panelSearch.trim()&&<div className="role-panel-search-results">{panelSearchResults.length?panelSearchResults.map(([label,Icon,target])=><button type="button" key={target} onClick={()=>{go(routeFor(target));setPanelSearch('');setPanelSearchOpen(false)}}><Icon size={16}/><span>{label}</span><I.ArrowUpLeft size={14}/></button>):<p>بخشی با این عبارت پیدا نشد.</p>}</div>}</div>}}<span className="live-pill"><i/> LIVE</span></div>}
+    {!isShopkeeper&&<div className="role-top"><div><span className="eyebrow">{prefix.toUpperCase()} / WORKSPACE</span><h2>{title}</h2></div>{prefix==='admin'&&<div className="role-panel-search role-panel-search-workspace"><div className="role-panel-search-field"><I.Search size={18}/><input type="search" value={panelSearch} onFocus={()=>setPanelSearchOpen(true)} onChange={e=>{setPanelSearch(e.target.value);setPanelSearchOpen(true)}} onKeyDown={e=>{if(e.key==='Escape')setPanelSearchOpen(false);if(e.key==='Enter'&&panelSearchResults[0]){go(routeFor(panelSearchResults[0][2]));setPanelSearch('');setPanelSearchOpen(false)}}} placeholder="جستجوی منوها و بخش‌های پنل مدیریت..." aria-label="جستجوی بخش‌های پنل مدیریت"/>{panelSearch&&<button type="button" onClick={()=>{setPanelSearch('');setPanelSearchOpen(false)}} aria-label="پاک کردن جستجو"><I.X size={16}/></button>}<kbd>Enter</kbd></div>{panelSearchOpen&&panelSearch.trim()&&<div className="role-panel-search-results">{panelSearchResults.length?panelSearchResults.map(([label,Icon,target])=><button type="button" key={target} onClick={()=>{go(routeFor(target));setPanelSearch('');setPanelSearchOpen(false)}}><Icon size={16}/><span>{label}</span><I.ArrowUpLeft size={14}/></button>):<p>بخشی با این عبارت پیدا نشد.</p>}</div>}</div>}<span className="live-pill"><i/> LIVE</span></div>}
     {error&&<div className="panel-warning"><I.Info/> بارگذاری اطلاعات با مشکل مواجه شد.</div>}
     {loading&&<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال بارگذاری...</div>}
     {!loading&&isShopkeeper&&active==='overview'&&<MarketplaceSellerPanel/>}
