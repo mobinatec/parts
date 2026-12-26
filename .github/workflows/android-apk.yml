@@ -179,15 +179,15 @@ jobs:
           for index, line in enumerate(lines):
               stripped = line.strip()
               if stripped.startswith("versionCode "):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 21"
+                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 22"
                   code_count += 1
               elif stripped.startswith('versionName "'):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.21"'
+                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.22"'
                   name_count += 1
           if code_count != 1 or name_count != 1:
               raise RuntimeError(f"Expected one Gradle versionCode and versionName; found {code_count} and {name_count}")
           path.write_text("\n".join(lines) + "\n")
-          print("APK metadata set: versionName=1.0.21 versionCode=21")
+          print("APK metadata set: versionName=1.0.22 versionCode=22")
           PY
 
       - name: Declare Android permissions
