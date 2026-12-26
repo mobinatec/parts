@@ -1038,7 +1038,7 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
   const restore=()=>{
    if(!fixed)return;
    search.classList.remove('is-scroll-fixed');
-   search.style.removeProperty('left');search.style.removeProperty('width');
+   search.style.removeProperty('left');search.style.removeProperty('width');search.style.removeProperty('top');
    if(placeholder&&placeholder.parentNode)placeholder.parentNode.replaceChild(search,placeholder);
    placeholder=null;fixed=false;
   };
@@ -1050,7 +1050,7 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
     placeholder.style.flex=computed.flex;placeholder.style.width=rect.width+'px';placeholder.style.height=rect.height+'px';
     placeholder.style.minWidth=computed.minWidth;placeholder.style.maxWidth=computed.maxWidth;placeholder.style.margin=computed.margin;
     parent.insertBefore(placeholder,search);
-    search.style.left=rect.left+'px';search.style.width=rect.width+'px';search.classList.add('is-scroll-fixed');fixed=true;
+    search.style.left=rect.left+'px';search.style.width=rect.width+'px';search.style.setProperty('top',rect.top+'px','important');search.classList.add('is-scroll-fixed');fixed=true;
    }else if(!shouldFix&&fixed){restore();}
    else if(fixed){updatePosition();}
   };
