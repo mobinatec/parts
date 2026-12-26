@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from ..db import get_db
-from ..models import Supplier, SupplierInventory, Part
+from ..models import Supplier, SupplierInventory, Part, Notification
 from ..core.deps import current_user, require_roles
 
 router = APIRouter(prefix='/inventory', tags=['Supplier inventory'])
@@ -82,6 +82,7 @@ async def upsert(data: dict, user=Depends(require_roles('SUPPLIER','SUPPLIER_ADM
         raise HTTPException(status_code=422, detail='وضعیت کالا معتبر نیست.')
     row = await db.scalar(select(SupplierInventory).where(
         SupplierInventory.supplier_id == supplier.id, SupplierInventory.part_id == part_id))
+    old_stock = int(row.stock or 0) if row else 0
     if row:
         row.stock = stock
         row.unit_price = unit_price
@@ -94,6 +95,21 @@ async def upsert(data: dict, user=Depends(require_roles('SUPPLIER','SUPPLIER_ADM
             condition=condition, note=str(data.get('note') or '')[:1000])
         db.add(row)
     await db.commit()
+    if old_stock <= 0 and stock > 0:
+        watchers = (await db.execute(
+            select(__import__('sqlalchemy').text('user_id')).select_from(__import__('sqlalchemy').text('stock_watches')).where(
+                __import__('sqlalchemy').text('part_id=:pid AND active=TRUE')
+            ), {"pid": part.id}
+        )).scalars().all()
+        for watcher_id in watchers:
+            db.add(Notification(user_id=watcher_id, title='کالا دوباره موجود شد',
+                body=f'موجودی «{part.name}» دوباره ثبت شد. برای مشاهده کالا وارد استاتور شوید.',
+                kind='BACK_IN_STOCK'))
+        if watchers:
+            await db.execute(__import__('sqlalchemy').text(
+                "UPDATE stock_watches SET active=FALSE WHERE part_id=:pid AND active=TRUE"
+            ), {"pid": part.id})
+        await db.commit()
     await db.refresh(row)
     return serialize(row, part, supplier)
 
