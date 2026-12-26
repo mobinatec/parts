@@ -1030,10 +1030,13 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
   const search=document.querySelector('.role-panel-search-workspace');
   if(!search)return;
   const parent=search.parentElement;
+  const header=document.querySelector('.header');
   let placeholder=null,fixed=false,fixedTop=0;
+  const headerOffset=()=>Math.max(0,(header?.getBoundingClientRect().bottom||0)+8);
   const updatePosition=()=>{
-   if(!fixed){fixedTop=search.getBoundingClientRect().top;return;}
+   if(!fixed)return;
    if(placeholder){const rect=placeholder.getBoundingClientRect();search.style.left=rect.left+'px';search.style.width=rect.width+'px';}
+   fixedTop=headerOffset();search.style.setProperty('top',fixedTop+'px','important');
   };
   const restore=()=>{
    if(!fixed)return;
@@ -1043,9 +1046,12 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
    placeholder=null;fixed=false;
   };
   const onScroll=()=>{
-   const shouldFix=window.scrollY>0;
+   const anchorTop=headerOffset();
+   const currentTop=fixed&&placeholder?placeholder.getBoundingClientRect().top:search.getBoundingClientRect().top;
+   const shouldFix=currentTop<=anchorTop;
    if(shouldFix&&!fixed){
     const rect=search.getBoundingClientRect(),computed=window.getComputedStyle(search);
+    fixedTop=anchorTop;
     placeholder=document.createElement('div');placeholder.setAttribute('aria-hidden','true');
     placeholder.style.flex=computed.flex;placeholder.style.width=rect.width+'px';placeholder.style.height=rect.height+'px';
     placeholder.style.minWidth=computed.minWidth;placeholder.style.maxWidth=computed.maxWidth;placeholder.style.margin=computed.margin;
@@ -1054,7 +1060,7 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
    }else if(!shouldFix&&fixed){restore();}
    else if(fixed){updatePosition();}
   };
-  updatePosition();window.addEventListener('scroll',onScroll,{passive:true});window.addEventListener('resize',updatePosition);
+  updatePosition();window.addEventListener('scroll',onScroll,{passive:true});window.addEventListener('resize',()=>{updatePosition();onScroll();});
   return()=>{window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',updatePosition);restore();};
  },[prefix,page]);
  useEffect(()=>{
