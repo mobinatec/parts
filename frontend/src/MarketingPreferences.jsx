@@ -12,7 +12,7 @@ export default function MarketingPreferences({go}){
  const togglePush=async enabled=>{
   setError('');setNotice('');
   if(!enabled){
-   try{await call('/marketing/devices',{method:'DELETE',body:JSON.stringify({token:''})});change('push_opt_in',false)}catch(e){setError(e.message)}
+   try{const next={...value,push_opt_in:false};await call('/marketing/preferences',{method:'PUT',body:JSON.stringify(next)});change('push_opt_in',false);setNotice('دریافت اعلان پوش در این حساب غیرفعال شد.')}catch(e){setError(e.message)}
    return;
   }
   if(!value.marketing_opt_in){setError('ابتدا رضایت دریافت پیشنهادهای بازاریابی را فعال کنید.');return}
@@ -29,7 +29,7 @@ export default function MarketingPreferences({go}){
    let registrationError=null,completed=false,registrationListener;
    registrationListener=await PushNotifications.addListener('registration',async token=>{
     completed=true;
-    try{await call('/marketing/devices',{method:'POST',body:JSON.stringify({token:token.value,platform:'ANDROID'})});change('push_opt_in',true);setNotice('اعلان پوش این دستگاه ثبت شد.')}
+    try{await call('/marketing/devices',{method:'POST',body:JSON.stringify({token:token.value,platform:Capacitor.getPlatform()==='ios'?'IOS':'ANDROID'})});change('push_opt_in',true);setNotice('اعلان پوش این دستگاه ثبت شد.')}
     catch(e){registrationError=e;setError(e.message)}
     finally{await registrationListener.remove();setPushBusy(false)}
    });
