@@ -159,6 +159,7 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
         raise HTTPException(409, "این کمپین قبلاً ارسال شده است")
     segment = campaign["segment"]
     filters = ["u.role='CUSTOMER'", "u.is_active=TRUE", "COALESCE(p.marketing_opt_in,FALSE)=TRUE"]
+    filters.append("u.id NOT IN (SELECT user_id FROM marketing_deliveries WHERE status='SENT' AND created_at > NOW()-INTERVAL '7 days' GROUP BY user_id HAVING COUNT(*) >= 2)")
     if segment == "NEW":
         filters.append("u.created_at > NOW()-INTERVAL '30 days'")
     elif segment == "INACTIVE":
