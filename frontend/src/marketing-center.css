@@ -1,1 +1,13 @@
 .marketing-center{display:grid;gap:16px}.marketing-center .table-card{padding:18px}.marketing-center .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.marketing-center label{display:grid;gap:7px;font-size:13px;font-weight:700}.marketing-center input,.marketing-center select,.marketing-center textarea{width:100%;min-width:0;border:1px solid var(--line,#dbe2ea);border-radius:12px;padding:11px 12px;background:var(--surface,#fff);color:inherit;font:inherit}.marketing-center .marketing-body-label{margin:14px 0}.marketing-center .table-wrap{overflow:auto}.marketing-center table{width:100%;border-collapse:collapse;min-width:620px}.marketing-center th,.marketing-center td{padding:12px 10px;text-align:right;border-bottom:1px solid var(--line,#e5e7eb);font-size:13px}.marketing-center th{font-weight:800}.marketing-center .primary{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:11px 16px;cursor:pointer}.marketing-center button:disabled{opacity:.55;cursor:not-allowed}.marketing-center .form-error,.marketing-center .form-success{padding:12px 14px;border-radius:12px;background:var(--surface-2,#f4f6f8)}@media(max-width:640px){.marketing-center .form-grid{grid-template-columns:1fr}.marketing-center .table-card{padding:13px}}
+.marketing-editor-wrap{margin:14px 0}
+.marketing-editor-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px}
+.marketing-editor-heading span,.marketing-editor-hint{color:var(--muted,#6e777c);font-size:11px}
+.marketing-editor-toolbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border:1px solid var(--line,#dbe2ea);border-bottom:0;border-radius:12px 12px 0 0;background:var(--surface-2,#f4f6f8)}
+.marketing-editor-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:34px;padding:7px 9px;border:1px solid transparent;border-radius:8px;background:#fff;font-size:12px}
+.marketing-editor-toolbar button:hover,.marketing-editor-toolbar button.active{border-color:var(--line,#dbe2ea);background:#e8eef5}
+.marketing-center .marketing-body-editor{border-radius:0 0 12px 12px;min-height:180px;line-height:2}
+.marketing-editor-preview{min-height:180px;padding:14px;border:1px solid var(--line,#dbe2ea);border-radius:0 0 12px 12px;background:#fff;line-height:2;overflow-wrap:anywhere}
+.marketing-editor-preview h1,.marketing-editor-preview h2,.marketing-editor-preview h3{margin:8px 0}
+.marketing-editor-preview a{color:#1769aa;text-decoration:underline}
+.marketing-editor-preview code{padding:2px 5px;border-radius:5px;background:#eef1f4}
+.marketing-editor-hint{display:block;margin-top:8px}

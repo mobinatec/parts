@@ -6000,3 +6000,19 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 .terms-dialog-body .terms-legal-note{margin-top:22px;padding:12px 14px;border-radius:12px;background:#fff8e8;color:#805d20;font-size:12px}
 .terms-dialog>footer{display:flex;justify-content:flex-end;padding:14px 22px;border-top:1px solid #e6edf4;background:#fff}
 @media(max-width:600px){.terms-dialog-backdrop{padding:8px}.terms-dialog{max-height:94vh;border-radius:15px}.terms-dialog>header{padding:16px}.terms-dialog>header h2{font-size:17px}.terms-dialog-body{padding:14px 17px;font-size:12px}.terms-dialog-body h3{font-size:13px}}
+
+.role-panel-search{position:relative;min-width:280px;width:min(380px,100%);margin-inline-start:auto;z-index:20}
+.role-panel-search-field{display:flex;align-items:center;gap:9px;min-height:44px;padding:5px 12px;border:1px solid rgba(255,255,255,.25);border-radius:13px;background:rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(12px)}
+.role-panel-search-field input{min-width:0;flex:1;padding:7px 0;border:0!important;background:transparent!important;color:#fff!important;font-size:12px;box-shadow:none!important}
+.role-panel-search-field input::placeholder{color:#d2dbe5}
+.role-panel-search-field kbd{padding:2px 6px;border:1px solid rgba(255,255,255,.25);border-radius:5px;color:#d2dbe5;font-size:9px}
+.role-panel-search-field button{display:grid;place-items:center;color:#fff}
+.role-panel-search-results{position:absolute;inset-inline:0;top:calc(100% + 7px);max-height:300px;overflow:auto;padding:6px;border:1px solid #e3e8ef;border-radius:13px;background:#fff;box-shadow:0 14px 35px rgba(0,0,0,.2);z-index:1500}
+.role-panel-search-results button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border-radius:9px;text-align:right;color:#263640;font-size:12px}
+.role-panel-search-results button:hover{background:#eef2f6}
+.role-panel-search-results button span{flex:1}
+.role-panel-search-results p{margin:8px;padding:8px;color:#697586;font-size:12px}
+.role-hero{position:relative;flex-wrap:wrap}
+.role-hero .role-panel-search{flex:0 1 380px}
+.role-hero .role-chip{margin-inline-start:auto}
+@media(max-width:760px){.role-panel-search{width:100%;min-width:0}.role-hero .role-panel-search{flex:1 0 100%;order:5}.role-hero{align-items:flex-start}.role-hero .role-chip{margin-inline-start:0}}
