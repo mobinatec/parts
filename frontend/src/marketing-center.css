@@ -35,3 +35,22 @@
 .marketing-editor-preview del{text-decoration:line-through}
 .marketing-editor-preview .marketing-inline-image{display:block;max-width:min(100%,560px);max-height:420px;object-fit:contain;margin:12px auto;border-radius:12px}
 @media(max-width:640px){.marketing-editor-toolbar{gap:5px;padding:7px}.marketing-editor-toolbar button{min-height:34px;padding:6px 8px}.marketing-emoji-grid button{width:36px;height:36px}}
+
+/* Campaign history is an accordion: the same summary toggles each item open and closed. */
+.marketing-form-actions,.marketing-campaign-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.marketing-campaign-list{display:grid;gap:10px}
+.marketing-campaign-item{border:1px solid var(--line,#dbe2ea);border-radius:12px;background:var(--surface,#fff);overflow:hidden}
+.marketing-campaign-item>summary{display:flex;align-items:center;gap:14px;padding:13px 15px;cursor:pointer;list-style:none;font-size:13px;font-weight:750}
+.marketing-campaign-item>summary::-webkit-details-marker{display:none}
+.marketing-campaign-item>summary>span:nth-child(2){margin-right:auto;color:var(--muted,#6e777c);font-size:11px}
+.marketing-campaign-item>summary>svg{transition:transform .18s ease}
+.marketing-campaign-item[open]>summary>svg{transform:rotate(180deg)}
+.marketing-campaign-title small{margin-right:5px;color:var(--muted,#6e777c);font-weight:500}
+.marketing-campaign-detail{padding:14px;border-top:1px solid var(--line,#dbe2ea);display:grid;gap:13px}
+.marketing-campaign-meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:var(--muted,#59656d)}
+.marketing-campaign-content>b{display:block;margin-bottom:7px;font-size:13px}
+.marketing-campaign-content .marketing-editor-preview{border-radius:10px;min-height:0}
+.marketing-campaign-content p{font-size:12px;overflow-wrap:anywhere}
+.marketing-campaign-content a{color:var(--brand,#1769aa);text-decoration:underline}
+.marketing-edit-note{color:var(--muted,#6e777c);font-size:11px;line-height:1.8}
+@media(max-width:640px){.marketing-campaign-item>summary{gap:8px;padding:12px}.marketing-campaign-detail{padding:11px}.marketing-campaign-meta{display:grid;grid-template-columns:1fr 1fr}}
