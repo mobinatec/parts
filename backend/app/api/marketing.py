@@ -116,10 +116,12 @@ async def create_campaign(payload: dict, user=admin, db: AsyncSession=Depends(ge
     title = str(payload.get("title") or "").strip()[:160]
     body = str(payload.get("body") or "").strip()[:2000]
     channel = str(payload.get("channel") or "IN_APP").upper()
+    channels = [str(x).upper() for x in (payload.get("channels") or ([channel] if channel != "ALL" else ["IN_APP","PUSH","SMS"]))]
+    channels = list(dict.fromkeys(channels))
     segment = str(payload.get("segment") or "ALL").upper()
     if not title or not body:
         raise HTTPException(422, "عنوان و متن کمپین الزامی است")
-    if channel not in {"IN_APP", "SMS", "PUSH", "ALL"}:
+    if channel not in {"IN_APP", "SMS", "PUSH", "ALL"} or not channels or any(x not in {"IN_APP","SMS","PUSH"} for x in channels):
         raise HTTPException(422, "کانال ارسال معتبر نیست")
     if segment not in {"ALL", "NEW", "INACTIVE", "BUYERS", "CART_ABANDONED", "INTERESTED"}:
         raise HTTPException(422, "گروه مشتریان معتبر نیست")
@@ -130,9 +132,9 @@ async def create_campaign(payload: dict, user=admin, db: AsyncSession=Depends(ge
         if not coupon:
             raise HTTPException(422, "کد تخفیف فعال و معتبر پیدا نشد")
     result = await db.execute(text("""
-        INSERT INTO marketing_campaigns(title, body, channel, segment, target_url, coupon_code, status, created_by, created_at)
-        VALUES (:title, :body, :channel, :segment, :target_url, :coupon_code, 'DRAFT', :uid, NOW()) RETURNING id
-    """), {"title": title, "body": body, "channel": channel, "segment": segment,
+        INSERT INTO marketing_campaigns(title, body, channel, channels, segment, target_url, coupon_code, status, created_by, created_at)
+        VALUES (:title, :body, :channel, CAST(:channels AS JSONB), :segment, :target_url, :coupon_code, 'DRAFT', :uid, NOW()) RETURNING id
+    """), {"title": title, "body": body, "channel": channel, "channels": json.dumps(channels), "segment": segment,
            "target_url": str(payload.get("target_url") or "")[:500], "coupon_code": coupon_code, "uid": user.id})
     campaign_id = result.scalar_one()
     await db.commit()
@@ -170,82 +172,73 @@ async def _push_fcm(tokens: list[str], title: str, body: str, url: str):
 @router.post("/admin/marketing/campaigns/{campaign_id}/send")
 async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(get_db)):
     campaign = (await db.execute(text("SELECT * FROM marketing_campaigns WHERE id=:id FOR UPDATE"), {"id": campaign_id})).mappings().first()
-    if not campaign:
-        raise HTTPException(404, "کمپین پیدا نشد")
-    if campaign["status"] == "SENT":
-        raise HTTPException(409, "این کمپین قبلاً ارسال شده است")
+    if not campaign: raise HTTPException(404, "کمپین پیدا نشد")
+    if campaign["status"] == "SENT": raise HTTPException(409, "این کمپین قبلاً ارسال شده است")
     segment = campaign["segment"]
     filters = ["u.role='CUSTOMER'", "u.is_active=TRUE", "COALESCE(p.marketing_opt_in,FALSE)=TRUE"]
     filters.append("u.id NOT IN (SELECT user_id FROM marketing_deliveries WHERE status='SENT' AND created_at > NOW()-INTERVAL '7 days' GROUP BY user_id HAVING COUNT(*) >= 2)")
-    if segment == "NEW":
-        filters.append("u.created_at > NOW()-INTERVAL '30 days'")
-    elif segment == "INACTIVE":
-        filters.append("u.id NOT IN (SELECT user_id FROM customer_events WHERE created_at > NOW()-INTERVAL '30 days')")
-    elif segment == "BUYERS":
-        filters.append("u.id IN (SELECT user_id FROM orders WHERE payment_status='PAID')")
+    if segment == "NEW": filters.append("u.created_at > NOW()-INTERVAL '30 days'")
+    elif segment == "INACTIVE": filters.append("u.id NOT IN (SELECT user_id FROM customer_events WHERE created_at > NOW()-INTERVAL '30 days')")
+    elif segment == "BUYERS": filters.append("u.id IN (SELECT user_id FROM orders WHERE payment_status='PAID')")
     elif segment == "CART_ABANDONED":
         filters.append("u.id IN (SELECT user_id FROM customer_events WHERE event='ADD_TO_CART' AND created_at > NOW()-INTERVAL '24 hours') AND u.id NOT IN (SELECT user_id FROM orders WHERE payment_status='PAID' AND created_at > NOW()-INTERVAL '24 hours')")
-    elif segment == "INTERESTED":
-        filters.append("u.id IN (SELECT user_id FROM customer_events WHERE event='PRODUCT_VIEW' AND created_at > NOW()-INTERVAL '30 days')")
+    elif segment == "INTERESTED": filters.append("u.id IN (SELECT user_id FROM customer_events WHERE event='PRODUCT_VIEW' AND created_at > NOW()-INTERVAL '30 days')")
     users = (await db.execute(text("""
         SELECT u.id, u.phone, COALESCE(p.sms_opt_in,FALSE) AS sms_opt_in,
         COALESCE(p.push_opt_in,FALSE) AS push_opt_in
         FROM users u LEFT JOIN marketing_preferences p ON p.user_id=u.id
         WHERE """ + " AND ".join(filters)
     ))).mappings().all()
-    channel = campaign["channel"]
+    try:
+        channels = campaign.get("channels") or (["IN_APP","PUSH","SMS"] if campaign["channel"]=="ALL" else [campaign["channel"]])
+        if isinstance(channels, str): channels = json.loads(channels)
+    except Exception: channels = [campaign["channel"]]
     message_body = campaign["body"]
-    if campaign.get("coupon_code"):
-        message_body += "\nکد تخفیف: " + campaign["coupon_code"]
-    in_app = channel in {"IN_APP", "ALL"}
-    sms = channel in {"SMS", "ALL"}
-    push = channel in {"PUSH", "ALL"}
-    push_tokens = []
+    if campaign.get("coupon_code"): message_body += "\\nکد تخفیف: " + campaign["coupon_code"]
     sent_count = 0
+    by_channel = {"IN_APP":0,"PUSH":0,"SMS":0}
+    failed = 0
     for customer in users:
-        status = "QUEUED"
-        if in_app:
-            db.add(Notification(user_id=customer["id"], title=campaign["title"], body=message_body,
-                                kind="PROMOTION"))
-            status = "SENT"
-            sent_count += 1
-        if sms and customer["sms_opt_in"] and customer["phone"]:
+        delivered = False
+        for channel in channels:
             try:
-                active_sms = await get_plugin(db, "sms_active")
-                selected_provider = str(active_sms["config"].get("provider") or "").lower() if active_sms["enabled"] else "melipayamak"
-                sms_provider = await get_plugin(db, selected_provider)
-                if selected_provider == "smsir" and sms_provider["config"].get("sandbox_mode", True):
-                    raise RuntimeError("SMS.ir در حالت Sandbox فقط برای کد تأیید است و ارسال کمپین تبلیغاتی را پشتیبانی نمی‌کند.")
-                await send_sms_event(db, customer["phone"], "marketing_campaign",
-                    {"title": campaign["title"], "body": message_body, "url": campaign["target_url"], "coupon_code": campaign.get("coupon_code") or ""},
-                    campaign["title"] + "\n" + message_body)
-                status = "SENT"
-                sent_count += 1
+                if channel == "IN_APP":
+                    db.add(Notification(user_id=customer["id"], title=campaign["title"], body=message_body, kind="PROMOTION"))
+                    await db.flush()
+                    by_channel["IN_APP"] += 1
+                    delivered = True
+                elif channel == "SMS" and customer["sms_opt_in"] and customer["phone"]:
+                    active_sms = await get_plugin(db, "sms_active")
+                    selected_provider = str(active_sms["config"].get("provider") or "").lower() if active_sms["enabled"] else "melipayamak"
+                    sms_provider = await get_plugin(db, selected_provider)
+                    if selected_provider == "smsir" and sms_provider["config"].get("sandbox_mode", True):
+                        raise RuntimeError("SMS.ir در حالت Sandbox فقط برای کد تأیید است.")
+                    await send_sms_event(db, customer["phone"], "marketing_campaign",
+                        {"title": campaign["title"], "body": message_body, "url": campaign["target_url"], "coupon_code": campaign.get("coupon_code") or ""},
+                        campaign["title"] + "\\n" + message_body)
+                    by_channel["SMS"] += 1
+                    delivered = True
+                elif channel == "PUSH" and customer["push_opt_in"]:
+                    tokens = (await db.execute(text("SELECT token FROM marketing_devices WHERE user_id=:uid AND active=TRUE"), {"uid": customer["id"]})).scalars().all()
+                    if tokens:
+                        result = await _push_fcm(tokens, campaign["title"], message_body, campaign["target_url"])
+                        if result.get("sent",0):
+                            by_channel["PUSH"] += 1
+                            delivered = True
+                if delivered: break
             except Exception:
-                if status != "SENT":
-                    status = "FAILED"
-        if push and customer["push_opt_in"]:
-            tokens = (await db.execute(text("SELECT token FROM marketing_devices WHERE user_id=:uid AND active=TRUE"),
-                                       {"uid": customer["id"]})).scalars().all()
-            push_tokens.extend(tokens)
+                continue
+        status = "SENT" if delivered else "FAILED"
+        if delivered: sent_count += 1
+        else: failed += 1
         await db.execute(text("""
             INSERT INTO marketing_deliveries(campaign_id,user_id,status,created_at)
             VALUES (:cid,:uid,:status,NOW()) ON CONFLICT(campaign_id,user_id) DO NOTHING
         """), {"cid": campaign_id, "uid": customer["id"], "status": status})
-    push_result = await _push_fcm(push_tokens, campaign["title"], message_body, campaign["target_url"]) if push else {"sent": 0, "configured": False, "success_tokens": []}
-    successful_tokens = set(push_result.pop("success_tokens", []))
-    if successful_tokens:
-        for customer in users:
-            if customer["push_opt_in"]:
-                registered = (await db.execute(text("SELECT token FROM marketing_devices WHERE user_id=:uid AND active=TRUE"),
-                                               {"uid": customer["id"]})).scalars().all()
-                if any(token in successful_tokens for token in registered):
-                    await db.execute(text("UPDATE marketing_deliveries SET status='SENT' WHERE campaign_id=:cid AND user_id=:uid"),
-                                     {"cid": campaign_id, "uid": customer["id"]})
     await db.execute(text("UPDATE marketing_campaigns SET status='SENT', sent_at=NOW() WHERE id=:id"), {"id": campaign_id})
     await db.commit()
-    return {"campaign_id": campaign_id, "audience": len(users), "sent": sent_count + push_result.get("sent", 0),
-            "push": push_result, "push_tokens": len(push_tokens)}
+    return {"campaign_id": campaign_id, "audience": len(users), "sent": sent_count, "failed": failed, "by_channel": by_channel,
+            "push": {"configured": bool(os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON") or os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON_B64"))}}
 
 @router.get("/marketing/stock-alerts/{part_id}")
 async def get_stock_watch(part_id: int, user=Depends(current_user), db: AsyncSession=Depends(get_db)):
