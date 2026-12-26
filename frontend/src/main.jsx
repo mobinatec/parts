@@ -1026,6 +1026,38 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
  const [stats,setStats]=useState(null),[data,setData]=useState([]),[supplierUsers,setSupplierUsers]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(null),[saving,setSaving]=useState(false),[editError,setEditError]=useState(''),[passwordReset,setPasswordReset]=useState(''),[fitmentVehicles,setFitmentVehicles]=useState([]),[fitmentParts,setFitmentParts]=useState([]),[fitmentForm,setFitmentForm]=useState({vehicle_id:'',part_id:'',note:'',verified:true}),[fitmentSaving,setFitmentSaving]=useState(false),[fitmentError,setFitmentError]=useState('');
  const [panelSearch,setPanelSearch]=useState(''),[panelSearchOpen,setPanelSearchOpen]=useState(false);
  useEffect(()=>{
+  if(prefix!=='admin')return;
+  const search=document.querySelector('.role-panel-search-workspace');
+  if(!search)return;
+  const parent=search.parentElement;
+  let placeholder=null,fixed=false,threshold=0;
+  const updatePosition=()=>{
+   if(!fixed){threshold=search.getBoundingClientRect().top+window.scrollY;return;}
+   if(placeholder){const rect=placeholder.getBoundingClientRect();search.style.left=rect.left+'px';search.style.width=rect.width+'px';}
+  };
+  const restore=()=>{
+   if(!fixed)return;
+   search.classList.remove('is-scroll-fixed');
+   search.style.removeProperty('left');search.style.removeProperty('width');
+   if(placeholder&&placeholder.parentNode)placeholder.parentNode.replaceChild(search,placeholder);
+   placeholder=null;fixed=false;
+  };
+  const onScroll=()=>{
+   const shouldFix=window.scrollY+10>=threshold;
+   if(shouldFix&&!fixed){
+    const rect=search.getBoundingClientRect(),computed=window.getComputedStyle(search);
+    placeholder=document.createElement('div');placeholder.setAttribute('aria-hidden','true');
+    placeholder.style.flex=computed.flex;placeholder.style.width=rect.width+'px';placeholder.style.height=rect.height+'px';
+    placeholder.style.minWidth=computed.minWidth;placeholder.style.maxWidth=computed.maxWidth;placeholder.style.margin=computed.margin;
+    parent.insertBefore(placeholder,search);
+    search.style.left=rect.left+'px';search.style.width=rect.width+'px';search.classList.add('is-scroll-fixed');fixed=true;
+   }else if(!shouldFix&&fixed){restore();}
+   else if(fixed){updatePosition();}
+  };
+  updatePosition();window.addEventListener('scroll',onScroll,{passive:true});window.addEventListener('resize',updatePosition);
+  return()=>{window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',updatePosition);restore();};
+ },[prefix,page]);
+ useEffect(()=>{
    let alive=true; setLoading(true); setError(''); setData([]);
    const load=async()=>{
     try{
