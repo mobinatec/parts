@@ -45,6 +45,8 @@ async def update_preferences(payload: dict, user=Depends(current_user), db: Asyn
         push_opt_in=EXCLUDED.push_opt_in, sms_opt_in=EXCLUDED.sms_opt_in,
         quiet_start=EXCLUDED.quiet_start, quiet_end=EXCLUDED.quiet_end, updated_at=NOW()
     """), {"uid": user.id, **defaults})
+    if not defaults["marketing_opt_in"] or not defaults["push_opt_in"]:
+        await db.execute(text("UPDATE marketing_devices SET active=FALSE, updated_at=NOW() WHERE user_id=:uid"), {"uid": user.id})
     await db.commit()
     return {"ok": True, **defaults}
 
