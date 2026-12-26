@@ -6046,3 +6046,27 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 /* Only the admin search box is fixed after its original position scrolls past. */
 .role-panel-search-workspace.is-scroll-fixed{position:fixed!important;top:10px!important;max-width:none!important;margin:0!important;z-index:1200!important;}
 @media(max-width:700px){.role-panel-search-workspace.is-scroll-fixed{top:6px!important;}}
+
+
+/* Opaque, readable search docked just below the site header while scrolling. */
+.role-panel-search-workspace.is-scroll-fixed{
+ position:fixed!important;
+ top:var(--admin-search-fixed-top,8px)!important;
+ background:#fff!important;
+ opacity:1!important;
+ visibility:visible!important;
+ color:#222!important;
+ border:1px solid #d8e0e7!important;
+ border-radius:12px!important;
+ padding:6px!important;
+ box-shadow:0 6px 22px rgba(20,35,50,.18)!important;
+ z-index:1200!important;
+ isolation:isolate!important;
+}
+.role-panel-search-workspace.is-scroll-fixed input,
+.role-panel-search-workspace.is-scroll-fixed .role-panel-search-field{
+ background:#fff!important;
+ color:#222!important;
+ opacity:1!important;
+}
+.role-panel-search-workspace.is-scroll-fixed input::placeholder{color:#66717c!important;opacity:1!important;}
