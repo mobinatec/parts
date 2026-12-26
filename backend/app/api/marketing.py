@@ -118,6 +118,7 @@ async def create_campaign(payload: dict, user=admin, db: AsyncSession=Depends(ge
     channel = str(payload.get("channel") or "IN_APP").upper()
     channels = [str(x).upper() for x in (payload.get("channels") or ([channel] if channel != "ALL" else ["IN_APP","PUSH","SMS"]))]
     channels = list(dict.fromkeys(channels))
+    delivery_mode = str(payload.get("delivery_mode") or "FALLBACK").upper()
     segment = str(payload.get("segment") or "ALL").upper()
     if not title or not body:
         raise HTTPException(422, "عنوان و متن کمپین الزامی است")
@@ -132,9 +133,9 @@ async def create_campaign(payload: dict, user=admin, db: AsyncSession=Depends(ge
         if not coupon:
             raise HTTPException(422, "کد تخفیف فعال و معتبر پیدا نشد")
     result = await db.execute(text("""
-        INSERT INTO marketing_campaigns(title, body, channel, channels, segment, target_url, coupon_code, status, created_by, created_at)
-        VALUES (:title, :body, :channel, CAST(:channels AS JSONB), :segment, :target_url, :coupon_code, 'DRAFT', :uid, NOW()) RETURNING id
-    """), {"title": title, "body": body, "channel": channel, "channels": json.dumps(channels), "segment": segment,
+        INSERT INTO marketing_campaigns(title, body, channel, channels, delivery_mode, segment, target_url, coupon_code, status, created_by, created_at)
+        VALUES (:title, :body, :channel, CAST(:channels AS JSONB), :delivery_mode, :segment, :target_url, :coupon_code, 'DRAFT', :uid, NOW()) RETURNING id
+    """), {"title": title, "body": body, "channel": channel, "channels": json.dumps(channels), "delivery_mode": delivery_mode, "segment": segment,
            "target_url": str(payload.get("target_url") or "")[:500], "coupon_code": coupon_code, "uid": user.id})
     campaign_id = result.scalar_one()
     await db.commit()
@@ -225,7 +226,7 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
                         if result.get("sent",0):
                             by_channel["PUSH"] += 1
                             delivered = True
-                if delivered: break
+                if delivered and campaign.get("delivery_mode","FALLBACK") != "ALL": break
             except Exception:
                 continue
         status = "SENT" if delivered else "FAILED"
