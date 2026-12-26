@@ -163,6 +163,18 @@ async def ensure_content_tables():
         """))
         await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_customer_events_user_date ON customer_events(user_id, created_at DESC)"))
         await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_customer_events_type_date ON customer_events(event, created_at DESC)"))
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS stock_watches (
+                id BIGSERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                part_id INTEGER NOT NULL REFERENCES parts(id) ON DELETE CASCADE,
+                active BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE(user_id, part_id)
+            )
+        """))
+        await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_stock_watches_part_active ON stock_watches(part_id, active)"))
+
 
         await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS actor_name VARCHAR(120) NOT NULL DEFAULT ''"))
         await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS actor_role VARCHAR(30) NOT NULL DEFAULT ''"))
