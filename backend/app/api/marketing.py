@@ -18,8 +18,8 @@ admin = Depends(require_roles("ADMIN", "SUPER_ADMIN"))
 async def upload_marketing_image(file: UploadFile = File(...), user=Depends(require_roles("ADMIN", "SUPER_ADMIN"))):
     """Store a validated campaign image in the public uploads area."""
     allowed = {
-        "image/jpeg": (".jpg", lambda data: data.startswith(b"\\xff\\xd8\\xff")),
-        "image/png": (".png", lambda data: data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")),
+        "image/jpeg": (".jpg", lambda data: data.startswith(b"\xff\xd8\xff")),
+        "image/png": (".png", lambda data: data.startswith(b"\x89PNG\r\n\x1a\n")),
         "image/webp": (".webp", lambda data: data.startswith(b"RIFF") and data[8:12] == b"WEBP"),
     }
     content_type = (file.content_type or "").lower()
@@ -229,8 +229,8 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
     message_body = campaign["body"]
     if campaign.get("coupon_code"): message_body += "\\nکد تخفیف: " + campaign["coupon_code"]
     import re
-    plain_message_body = re.sub(r"!\\[([^\\]]*)\\]\\(\\/uploads\\/marketing\\/[^)]+\\)", r"\\1", message_body)
-    plain_message_body = re.sub(r"\\[([^\\]]+)\\]\\((?:https?://|/)[^)]+\\)", r"\\1", plain_message_body)
+    plain_message_body = re.sub(r"!\[([^\]]*)\]\(/uploads/marketing/[^)]+\)", r"\1", message_body)
+    plain_message_body = re.sub(r"\[([^\]]+)\]\((?:https?://|/)[^)]+\)", r"\1", plain_message_body)
     plain_message_body = plain_message_body.replace("**", "").replace("*", "").replace("~~", "").replace("### ", "").replace("## ", "").replace("# ", "").replace("> ", "").replace(chr(96), "")
     sent_count = 0
     by_channel = {"IN_APP":0,"PUSH":0,"SMS":0}
