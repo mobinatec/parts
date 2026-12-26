@@ -105,6 +105,65 @@ app.mount('/uploads', StaticFiles(directory=str(UPLOAD_DIR)), name='uploads')
 async def ensure_content_tables():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS marketing_preferences (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                marketing_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+                push_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+                sms_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+                quiet_start VARCHAR(5) NOT NULL DEFAULT '21:00',
+                quiet_end VARCHAR(5) NOT NULL DEFAULT '09:00',
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """))
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS marketing_devices (
+                id BIGSERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token VARCHAR(4096) NOT NULL UNIQUE,
+                platform VARCHAR(12) NOT NULL,
+                active BOOLEAN NOT NULL DEFAULT TRUE,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """))
+        await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_marketing_devices_user ON marketing_devices(user_id, active)"))
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS marketing_campaigns (
+                id BIGSERIAL PRIMARY KEY,
+                title VARCHAR(160) NOT NULL,
+                body TEXT NOT NULL,
+                channel VARCHAR(12) NOT NULL DEFAULT 'IN_APP',
+                segment VARCHAR(24) NOT NULL DEFAULT 'ALL',
+                target_url VARCHAR(500) NOT NULL DEFAULT '',
+                status VARCHAR(16) NOT NULL DEFAULT 'DRAFT',
+                created_by INTEGER REFERENCES users(id),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                sent_at TIMESTAMPTZ
+            )
+        """))
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS marketing_deliveries (
+                id BIGSERIAL PRIMARY KEY,
+                campaign_id BIGINT NOT NULL REFERENCES marketing_campaigns(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                status VARCHAR(16) NOT NULL DEFAULT 'QUEUED',
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE(campaign_id, user_id)
+            )
+        """))
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS customer_events (
+                id BIGSERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                event VARCHAR(32) NOT NULL,
+                entity_id VARCHAR(100) NOT NULL DEFAULT '',
+                metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """))
+        await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_customer_events_user_date ON customer_events(user_id, created_at DESC)"))
+        await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_customer_events_type_date ON customer_events(event, created_at DESC)"))
+
         await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS actor_name VARCHAR(120) NOT NULL DEFAULT ''"))
         await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS actor_role VARCHAR(30) NOT NULL DEFAULT ''"))
         await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS method VARCHAR(10) NOT NULL DEFAULT ''"))
