@@ -51,6 +51,10 @@ const groups=[
   ['site.tabs.title.contact','عنوان تب مرورگر تماس با ما','text','تماس با ما و پشتیبانی استاتور'],
   ['site.tabs.title.warranty','عنوان تب مرورگر اصالت و ضمانت','text','اصالت و ضمانت | استاتور']
  ]},
+ {title:'قوانین و مقررات و حریم خصوصی',icon:I.Scale,fields:[
+  ['legal.terms.body','متن کامل قوانین و مقررات','textarea','متن قوانین و مقررات را وارد کنید...'],
+  ['legal.privacy.body','متن سیاست حریم خصوصی','textarea','متن سیاست حریم خصوصی را وارد کنید...']
+ ]},
  {title:'اطلاعات حقوقی و تکمیلی',icon:I.FileText,fields:[
   ['site.legal.company_name','نام حقوقی شرکت','text',''],
   ['site.legal.registration_number','شماره ثبت','text',''],
