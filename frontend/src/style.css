@@ -6016,3 +6016,12 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 .role-hero .role-panel-search{flex:0 1 380px}
 .role-hero .role-chip{margin-inline-start:auto}
 @media(max-width:760px){.role-panel-search{width:100%;min-width:0}.role-hero .role-panel-search{flex:1 0 100%;order:5}.role-hero{align-items:flex-start}.role-hero .role-chip{margin-inline-start:0}}
+
+/* The admin search sits below the hero but remains inside the sticky workspace header. */
+.role-panel-search-sticky{position:relative;width:min(460px,100%);margin:0 0 12px auto;z-index:1100}
+.role-panel-search-sticky .role-panel-search-field{background:#fff;border:1px solid var(--line);color:#344B5A;box-shadow:0 5px 16px rgba(17,36,65,.06)}
+.role-panel-search-sticky .role-panel-search-field input{color:#263640!important}
+.role-panel-search-sticky .role-panel-search-field input::placeholder{color:#7b8798}
+.role-panel-search-sticky .role-panel-search-field kbd{border-color:#dbe2ea;color:#68778b}
+.role-panel-search-sticky .role-panel-search-field button{color:#344B5A}
+@media(max-width:700px){.role-panel-search-sticky{width:100%;margin:0 0 10px}.role-panel-search-sticky .role-panel-search-field{min-height:42px}}
