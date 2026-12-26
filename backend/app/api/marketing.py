@@ -132,6 +132,14 @@ async def create_campaign(payload: dict, user=admin, db: AsyncSession=Depends(ge
 
 async def _push_fcm(tokens: list[str], title: str, body: str, url: str):
     raw = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
+    if not raw:
+        encoded = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON_B64", "").strip()
+        if encoded:
+            import base64
+            try:
+                raw = base64.b64decode(encoded).decode("utf-8")
+            except Exception:
+                raw = ""
     if not raw or not tokens:
         return {"sent": 0, "configured": bool(raw)}
     try:
