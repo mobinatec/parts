@@ -116,13 +116,14 @@ async def create_campaign(payload: dict, user=admin, db: AsyncSession=Depends(ge
     title = str(payload.get("title") or "").strip()[:160]
     body = str(payload.get("body") or "").strip()[:2000]
     channel = str(payload.get("channel") or "IN_APP").upper()
+    campaign_type = str(payload.get("campaign_type") or "PROMOTION").upper()
     channels = [str(x).upper() for x in (payload.get("channels") or ([channel] if channel != "ALL" else ["IN_APP","PUSH","SMS"]))]
     channels = list(dict.fromkeys(channels))
     delivery_mode = str(payload.get("delivery_mode") or "FALLBACK").upper()
     segment = str(payload.get("segment") or "ALL").upper()
     if not title or not body:
         raise HTTPException(422, "عنوان و متن کمپین الزامی است")
-    if channel not in {"IN_APP", "SMS", "PUSH", "ALL"} or not channels or any(x not in {"IN_APP","SMS","PUSH"} for x in channels) or delivery_mode not in {"FALLBACK","ALL"}:
+    if channel not in {"IN_APP", "SMS", "PUSH", "ALL"} or not channels or any(x not in {"IN_APP","SMS","PUSH"} for x in channels) or delivery_mode not in {"FALLBACK","ALL"} or campaign_type not in {"PROMOTION","PRODUCT","FESTIVAL","SPECIAL_OFFER","PRICE_DROP","BACK_IN_STOCK","CART_RECOVERY","WINBACK","ANNOUNCEMENT"}:
         raise HTTPException(422, "کانال ارسال معتبر نیست")
     if segment not in {"ALL", "NEW", "INACTIVE", "BUYERS", "CART_ABANDONED", "INTERESTED"}:
         raise HTTPException(422, "گروه مشتریان معتبر نیست")
@@ -132,10 +133,11 @@ async def create_campaign(payload: dict, user=admin, db: AsyncSession=Depends(ge
                                    {"code": coupon_code})).first()
         if not coupon:
             raise HTTPException(422, "کد تخفیف فعال و معتبر پیدا نشد")
+    await db.execute(text("ALTER TABLE marketing_campaigns ADD COLUMN IF NOT EXISTS campaign_type VARCHAR(32) NOT NULL DEFAULT 'PROMOTION'"))
     result = await db.execute(text("""
-        INSERT INTO marketing_campaigns(title, body, channel, channels, delivery_mode, segment, target_url, coupon_code, status, created_by, created_at)
-        VALUES (:title, :body, :channel, CAST(:channels AS JSONB), :delivery_mode, :segment, :target_url, :coupon_code, 'DRAFT', :uid, NOW()) RETURNING id
-    """), {"title": title, "body": body, "channel": channel, "channels": json.dumps(channels), "delivery_mode": delivery_mode, "segment": segment,
+        INSERT INTO marketing_campaigns(title, body, campaign_type, channel, channels, delivery_mode, segment, target_url, coupon_code, status, created_by, created_at)
+        VALUES (:title, :body, :campaign_type, :channel, CAST(:channels AS JSONB), :delivery_mode, :segment, :target_url, :coupon_code, 'DRAFT', :uid, NOW()) RETURNING id
+    """), {"title": title, "body": body, "campaign_type": campaign_type, "channel": channel, "channels": json.dumps(channels), "delivery_mode": delivery_mode, "segment": segment,
            "target_url": str(payload.get("target_url") or "")[:500], "coupon_code": coupon_code, "uid": user.id})
     campaign_id = result.scalar_one()
     await db.commit()
