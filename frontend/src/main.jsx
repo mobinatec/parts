@@ -1030,9 +1030,9 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
   const search=document.querySelector('.role-panel-search-workspace');
   if(!search)return;
   const parent=search.parentElement;
-  let placeholder=null,fixed=false,threshold=0;
+  let placeholder=null,fixed=false,fixedTop=0;
   const updatePosition=()=>{
-   if(!fixed){threshold=search.getBoundingClientRect().top+window.scrollY;return;}
+   if(!fixed){fixedTop=search.getBoundingClientRect().top;return;}
    if(placeholder){const rect=placeholder.getBoundingClientRect();search.style.left=rect.left+'px';search.style.width=rect.width+'px';}
   };
   const restore=()=>{
@@ -1043,14 +1043,14 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
    placeholder=null;fixed=false;
   };
   const onScroll=()=>{
-   const shouldFix=window.scrollY+10>=threshold;
+   const shouldFix=window.scrollY>0;
    if(shouldFix&&!fixed){
     const rect=search.getBoundingClientRect(),computed=window.getComputedStyle(search);
     placeholder=document.createElement('div');placeholder.setAttribute('aria-hidden','true');
     placeholder.style.flex=computed.flex;placeholder.style.width=rect.width+'px';placeholder.style.height=rect.height+'px';
     placeholder.style.minWidth=computed.minWidth;placeholder.style.maxWidth=computed.maxWidth;placeholder.style.margin=computed.margin;
     parent.insertBefore(placeholder,search);
-    search.style.left=rect.left+'px';search.style.width=rect.width+'px';search.style.setProperty('top',rect.top+'px','important');search.classList.add('is-scroll-fixed');fixed=true;
+    search.style.left=rect.left+'px';search.style.width=rect.width+'px';search.style.setProperty('top',fixedTop+'px','important');search.classList.add('is-scroll-fixed');fixed=true;
    }else if(!shouldFix&&fixed){restore();}
    else if(fixed){updatePosition();}
   };
