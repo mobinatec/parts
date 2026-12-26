@@ -174,6 +174,7 @@ async def ensure_content_tables():
             )
         """))
         await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_stock_watches_part_active ON stock_watches(part_id, active)"))
+        await conn.execute(text("ALTER TABLE marketing_campaigns ADD COLUMN IF NOT EXISTS coupon_code VARCHAR(40) NOT NULL DEFAULT ''"))
 
 
         await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS actor_name VARCHAR(120) NOT NULL DEFAULT ''"))
