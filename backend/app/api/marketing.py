@@ -194,7 +194,7 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
     channel = campaign["channel"]
     message_body = campaign["body"]
     if campaign.get("coupon_code"):
-        message_body += "\\nکد تخفیف: " + campaign["coupon_code"]
+        message_body += "\nکد تخفیف: " + campaign["coupon_code"]
     in_app = channel in {"IN_APP", "ALL"}
     sms = channel in {"SMS", "ALL"}
     push = channel in {"PUSH", "ALL"}
@@ -211,7 +211,7 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
             try:
                 await send_sms_event(db, customer["phone"], "marketing_campaign",
                     {"title": campaign["title"], "body": message_body, "url": campaign["target_url"], "coupon_code": campaign.get("coupon_code") or ""},
-                    campaign["title"] + "\\n" + message_body)
+                    campaign["title"] + "\n" + message_body)
                 status = "SENT"
                 sent_count += 1
             except Exception:
