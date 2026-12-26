@@ -1104,8 +1104,8 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
    {role!=='SUPER_ADMIN'&&!isShopkeeper&&<div className="role-hero">
     <div className={'role-icon '+m.color}><m.icon/></div>
     <div><span className="eyebrow">{isShopkeeper?'SHOPKEEPER CONTROL CENTER':isSup?'SUPPLIER CONTROL CENTER':isStaff?'OPERATIONS CONTROL CENTER':'ADMIN CONTROL CENTER'}</span><h1>{m.label}</h1><p>{isShopkeeper?'مدیریت مستقل فروشگاه، محصولات، سفارش‌ها و تسویه‌های مغازه‌دار.':isSup?'پنل مستقل تأمین‌کننده برای کاتالوگ، موجودی، ضمانت و استعلام‌ها.':'پنل اختصاصی این نقش؛ دسترسی‌ها در Backend نیز با RBAC کنترل می‌شوند.'}</p></div>
-    </div>}
     <span className="role-chip">RBAC • {role}</span>
+   </div>}
    </div>
    {prefix==='admin'&&<div className="role-panel-search role-panel-search-sticky"><div className="role-panel-search-field"><I.Search size={18}/><input type="search" value={panelSearch} onFocus={()=>setPanelSearchOpen(true)} onChange={e=>{setPanelSearch(e.target.value);setPanelSearchOpen(true)}} onKeyDown={e=>{if(e.key==='Escape')setPanelSearchOpen(false);if(e.key==='Enter'&&panelSearchResults[0]){go(routeFor(panelSearchResults[0][2]));setPanelSearch('');setPanelSearchOpen(false)}}} placeholder="جستجوی منوها و بخش‌های پنل مدیریت..." aria-label="جستجوی بخش‌های پنل مدیریت"/>{panelSearch&&<button type="button" onClick={()=>{setPanelSearch('');setPanelSearchOpen(false)}} aria-label="پاک کردن جستجو"><I.X size={16}/></button>}<kbd>Enter</kbd></div>{panelSearchOpen&&panelSearch.trim()&&<div className="role-panel-search-results">{panelSearchResults.length?panelSearchResults.map(([label,Icon,target])=><button type="button" key={target} onClick={()=>{go(routeFor(target));setPanelSearch('');setPanelSearchOpen(false)}}><Icon size={16}/><span>{label}</span><I.ArrowUpLeft size={14}/></button>):<p>بخشی با این عبارت پیدا نشد.</p>}</div>}</div>}}
    {prefix!=='admin'&&<div className="workspace-toolbar">
@@ -1119,7 +1119,7 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
      {(isShopkeeperAdminArea||isStoreAdminArea)&&<a className="admin-sidebar-action" href="#/admin:overview"><I.ArrowRight/> بازگشت به داشبورد مدیر</a>}
      {!isShopkeeperAdminArea&&!isStoreAdminArea&&<a className="admin-sidebar-action" href="#/home"><I.Home/> بازگشت به سایت</a>}
     </div>}
-    {items.map(([t,Icon,target])=><a href={"#/"+(active===target?routeFor('overview'):routeFor(target))} onClick={e=>{e.preventDefault();if(active===target){go(routeFor('overview'));window.scrollTo({top:0,behavior:"smooth"})}else go(routeFor(target))}} className={active===target?'selected':''} key={t}><Icon/>{t}<I.ChevronLeft/></a>)
+    {items.map(([t,Icon,target])=><a href={"#/"+(active===target?routeFor('overview'):routeFor(target))} onClick={e=>{e.preventDefault();if(active===target){go(routeFor('overview'));window.scrollTo({top:0,behavior:"smooth"})}else go(routeFor(target))}} className={active===target?'selected':''} key={t}><Icon/>{t}<I.ChevronLeft/></a>)}
    </aside>
    <section className="role-content">
     {!isShopkeeper&&<div className="role-top"><div><span className="eyebrow">{prefix.toUpperCase()} / WORKSPACE</span><h2>{title}</h2></div><span className="live-pill"><i/> LIVE</span></div>}
