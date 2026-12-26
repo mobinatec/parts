@@ -198,6 +198,7 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
     except Exception: channels = [campaign["channel"]]
     message_body = campaign["body"]
     if campaign.get("coupon_code"): message_body += "\\nکد تخفیف: " + campaign["coupon_code"]
+    plain_message_body = message_body.replace("**", "").replace("*", "").replace("### ", "").replace("## ", "").replace("# ", "").replace(chr(96), "")
     sent_count = 0
     by_channel = {"IN_APP":0,"PUSH":0,"SMS":0}
     failed = 0
@@ -217,14 +218,14 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
                     if selected_provider == "smsir" and sms_provider["config"].get("sandbox_mode", True):
                         raise RuntimeError("SMS.ir در حالت Sandbox فقط برای کد تأیید است.")
                     await send_sms_event(db, customer["phone"], "marketing_campaign",
-                        {"title": campaign["title"], "body": message_body, "url": campaign["target_url"], "coupon_code": campaign.get("coupon_code") or ""},
-                        campaign["title"] + "\\n" + message_body)
+                        {"title": campaign["title"], "body": plain_message_body, "url": campaign["target_url"], "coupon_code": campaign.get("coupon_code") or ""},
+                        campaign["title"] + "\\n" + plain_message_body)
                     by_channel["SMS"] += 1
                     delivered = True
                 elif channel == "PUSH" and customer["push_opt_in"]:
                     tokens = (await db.execute(text("SELECT token FROM marketing_devices WHERE user_id=:uid AND active=TRUE"), {"uid": customer["id"]})).scalars().all()
                     if tokens:
-                        result = await _push_fcm(tokens, campaign["title"], message_body, campaign["target_url"])
+                        result = await _push_fcm(tokens, campaign["title"], plain_message_body, campaign["target_url"])
                         if result.get("sent",0):
                             by_channel["PUSH"] += 1
                             delivered = True
