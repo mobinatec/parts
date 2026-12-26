@@ -187,7 +187,7 @@ jobs:
           if code_count != 1 or name_count != 1:
               raise RuntimeError(f"Expected one Gradle versionCode and versionName; found {code_count} and {name_count}")
           path.write_text("\n".join(lines) + "\n")
-          print("APK metadata set: versionName=1.0.24 versionCode=23")
+          print("APK metadata set: versionName=1.0.24 versionCode=24")
           PY
 
       - name: Declare Android permissions
@@ -396,7 +396,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v1.0.24
-          name: استاتور اندروید نسخه ۱.۰.۲۲
+          name: استاتور اندروید نسخه ۱.۰.۲۴
           body: |
             ثابت ماندن باکس جست‌وجوی پنل مدیریت هنگام اسکرول؛ بهبود جست‌وجوی صوتی و اصلاح ثبت تنظیمات اعلان پوش.
           files: dist-apk/Statour-Android-v1.0.24.apk
@@ -453,7 +453,7 @@ jobs:
                 data = path.read_bytes()
                 if len(data) < 4 or data[:2] != b"PK":
                     raise RuntimeError("Uploaded APK failed ZIP signature validation")
-                values = dict(id=str(uuid.uuid4()), version="1.0.24", version_code=23,
+                values = dict(id=str(uuid.uuid4()), version="1.0.24", version_code=24,
                     release_notes="ثابت ماندن باکس جست‌وجوی پنل مدیریت هنگام اسکرول؛ بهبود جست‌وجوی صوتی و اصلاح ثبت تنظیمات اعلان پوش.",
                     filename=path.name, size=len(data),
                     sha256=hashlib.sha256(data).hexdigest())
