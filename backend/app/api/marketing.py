@@ -1,7 +1,9 @@
 import json
 import os
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from pathlib import Path
+from uuid import uuid4
+from fastapi import APIRouter, Depends, HTTPException, File, UploadFile
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
@@ -11,6 +13,30 @@ from ..integrations import send_sms_event, get_plugin
 
 router = APIRouter(tags=["Customer retention"])
 admin = Depends(require_roles("ADMIN", "SUPER_ADMIN"))
+
+@router.post("/admin/marketing/images")
+async def upload_marketing_image(file: UploadFile = File(...), user=Depends(require_roles("ADMIN", "SUPER_ADMIN"))):
+    """Store a validated campaign image in the public uploads area."""
+    allowed = {
+        "image/jpeg": (".jpg", lambda data: data.startswith(b"\\xff\\xd8\\xff")),
+        "image/png": (".png", lambda data: data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")),
+        "image/webp": (".webp", lambda data: data.startswith(b"RIFF") and data[8:12] == b"WEBP"),
+    }
+    content_type = (file.content_type or "").lower()
+    if content_type not in allowed:
+        raise HTTPException(415, "فقط تصویرهای JPG، PNG و WebP پشتیبانی می‌شوند")
+    data = await file.read(5 * 1024 * 1024 + 1)
+    if not data or len(data) > 5 * 1024 * 1024:
+        raise HTTPException(413, "حداکثر حجم مجاز تصویر ۵ مگابایت است")
+    extension, validator = allowed[content_type]
+    if not validator(data):
+        raise HTTPException(415, "محتوای فایل با نوع تصویر اعلام‌شده مطابقت ندارد")
+    upload_root = Path(os.getenv("UPLOAD_DIR", str(Path(__file__).resolve().parents[2] / "uploads")))
+    target_dir = upload_root / "marketing"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid4().hex}{extension}"
+    (target_dir / filename).write_bytes(data)
+    return {"url": f"/uploads/marketing/{filename}", "content_type": content_type, "size": len(data)}
 
 @router.get("/marketing/preferences")
 async def get_preferences(user=Depends(current_user), db: AsyncSession=Depends(get_db)):
@@ -114,7 +140,7 @@ async def list_campaigns(user=admin, db: AsyncSession=Depends(get_db)):
 @router.post("/admin/marketing/campaigns")
 async def create_campaign(payload: dict, user=admin, db: AsyncSession=Depends(get_db)):
     title = str(payload.get("title") or "").strip()[:160]
-    body = str(payload.get("body") or "").strip()[:2000]
+    body = str(payload.get("body") or "").strip()[:20000]
     channel = str(payload.get("channel") or "IN_APP").upper()
     campaign_type = str(payload.get("campaign_type") or "PROMOTION").upper()
     channels = [str(x).upper() for x in (payload.get("channels") or ([channel] if channel != "ALL" else ["IN_APP","PUSH","SMS"]))]
@@ -202,7 +228,10 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
     except Exception: channels = [campaign["channel"]]
     message_body = campaign["body"]
     if campaign.get("coupon_code"): message_body += "\\nکد تخفیف: " + campaign["coupon_code"]
-    plain_message_body = message_body.replace("**", "").replace("*", "").replace("### ", "").replace("## ", "").replace("# ", "").replace(chr(96), "")
+    import re
+    plain_message_body = re.sub(r"!\\[([^\\]]*)\\]\\(\\/uploads\\/marketing\\/[^)]+\\)", r"\\1", message_body)
+    plain_message_body = re.sub(r"\\[([^\\]]+)\\]\\((?:https?://|/)[^)]+\\)", r"\\1", plain_message_body)
+    plain_message_body = plain_message_body.replace("**", "").replace("*", "").replace("~~", "").replace("### ", "").replace("## ", "").replace("# ", "").replace("> ", "").replace(chr(96), "")
     sent_count = 0
     by_channel = {"IN_APP":0,"PUSH":0,"SMS":0}
     failed = 0
