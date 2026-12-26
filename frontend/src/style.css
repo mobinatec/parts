@@ -5981,3 +5981,22 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 .developer-runtime{padding:20px}.developer-runtime dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .developer-runtime dl div{padding:12px;border-bottom:1px solid var(--line,#eee)}.developer-runtime dt{font-size:12px;color:var(--muted,#777)}.developer-runtime dd{margin:5px 0 0;overflow-wrap:anywhere}
 @media(max-width:700px){.developer-hero{align-items:flex-start;flex-direction:column}.developer-checks{grid-template-columns:1fr}.developer-runtime dl{grid-template-columns:1fr}}
+
+/* Shared terms and conditions dialog for web and Android */
+.terms-inline-link{display:inline;padding:0;border:0;background:transparent;color:#1769aa;text-decoration:underline;text-underline-offset:3px;font:inherit;font-weight:800;cursor:pointer}
+.auth-terms-check .terms-inline-link{font-size:inherit}
+.terms-dialog-backdrop{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:16px;background:rgba(5,15,28,.72);backdrop-filter:blur(5px)}
+.terms-dialog{width:min(760px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #dce5ef;border-radius:20px;background:#fff;color:#243447;box-shadow:0 24px 80px #0005}
+.terms-dialog>header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:22px 24px 16px;border-bottom:1px solid #e6edf4;background:#f8fafc}
+.terms-dialog>header h2{margin:5px 0;font-size:20px;line-height:1.7;color:#172f46}
+.terms-dialog>header p{margin:0;color:#77869a;font-size:12px}
+.terms-dialog>header .close{position:static;flex:0 0 auto}
+.terms-dialog-body{overflow:auto;padding:20px 26px;font-size:13px;line-height:2.15;color:#425466}
+.terms-dialog-body h3{margin:20px 0 6px;font-size:14px;color:#183d5b}
+.terms-dialog-body p{margin:8px 0}
+.terms-dialog-body ul{margin:6px 0;padding-right:22px}
+.terms-dialog-body li{margin:4px 0}
+.terms-dialog-body strong{color:#1b344c}
+.terms-dialog-body .terms-legal-note{margin-top:22px;padding:12px 14px;border-radius:12px;background:#fff8e8;color:#805d20;font-size:12px}
+.terms-dialog>footer{display:flex;justify-content:flex-end;padding:14px 22px;border-top:1px solid #e6edf4;background:#fff}
+@media(max-width:600px){.terms-dialog-backdrop{padding:8px}.terms-dialog{max-height:94vh;border-radius:15px}.terms-dialog>header{padding:16px}.terms-dialog>header h2{font-size:17px}.terms-dialog-body{padding:14px 17px;font-size:12px}.terms-dialog-body h3{font-size:13px}}
