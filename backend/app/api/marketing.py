@@ -195,6 +195,10 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
     try:
         channels = campaign.get("channels") or (["IN_APP","PUSH","SMS"] if campaign["channel"]=="ALL" else [campaign["channel"]])
         if isinstance(channels, str): channels = json.loads(channels)
+        # Admin chooses allowed channels; delivery order is selected automatically.
+        # Try push first, SMS second, and the in-app inbox as the final fallback.
+        priority = {"PUSH": 0, "SMS": 1, "IN_APP": 2}
+        channels = sorted(dict.fromkeys(channels), key=lambda item: priority.get(item, 99))
     except Exception: channels = [campaign["channel"]]
     message_body = campaign["body"]
     if campaign.get("coupon_code"): message_body += "\\nکد تخفیف: " + campaign["coupon_code"]
