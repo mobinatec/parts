@@ -154,9 +154,10 @@ async def _push_fcm(tokens: list[str], title: str, body: str, url: str):
             tokens=tokens[:500]
         )
         result = messaging.send_each_for_multicast(message)
-        return {"sent": result.success_count, "failed": result.failure_count, "configured": True}
+        successful_tokens = [token for token, response in zip(tokens[:500], result.responses) if response.success]
+        return {"sent": result.success_count, "failed": result.failure_count, "configured": True, "success_tokens": successful_tokens}
     except Exception as exc:
-        return {"sent": 0, "failed": len(tokens), "configured": True, "error": str(exc)[:300]}
+        return {"sent": 0, "failed": len(tokens), "configured": True, "success_tokens": [], "error": str(exc)[:300]}
 
 @router.post("/admin/marketing/campaigns/{campaign_id}/send")
 async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(get_db)):
@@ -205,7 +206,8 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
                 status = "SENT"
                 sent_count += 1
             except Exception:
-                status = "FAILED"
+                if status != "SENT":
+                    status = "FAILED"
         if push and customer["push_opt_in"]:
             tokens = (await db.execute(text("SELECT token FROM marketing_devices WHERE user_id=:uid AND active=TRUE"),
                                        {"uid": customer["id"]})).scalars().all()
@@ -214,7 +216,16 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
             INSERT INTO marketing_deliveries(campaign_id,user_id,status,created_at)
             VALUES (:cid,:uid,:status,NOW()) ON CONFLICT(campaign_id,user_id) DO NOTHING
         """), {"cid": campaign_id, "uid": customer["id"], "status": status})
-    push_result = await _push_fcm(push_tokens, campaign["title"], campaign["body"], campaign["target_url"]) if push else {"sent": 0, "configured": False}
+    push_result = await _push_fcm(push_tokens, campaign["title"], campaign["body"], campaign["target_url"]) if push else {"sent": 0, "configured": False, "success_tokens": []}
+    successful_tokens = set(push_result.pop("success_tokens", []))
+    if successful_tokens:
+        for customer in users:
+            if customer["push_opt_in"]:
+                registered = (await db.execute(text("SELECT token FROM marketing_devices WHERE user_id=:uid AND active=TRUE"),
+                                               {"uid": customer["id"]})).scalars().all()
+                if any(token in successful_tokens for token in registered):
+                    await db.execute(text("UPDATE marketing_deliveries SET status='SENT' WHERE campaign_id=:cid AND user_id=:uid"),
+                                     {"cid": campaign_id, "uid": customer["id"]})
     await db.execute(text("UPDATE marketing_campaigns SET status='SENT', sent_at=NOW() WHERE id=:id"), {"id": campaign_id})
     await db.commit()
     return {"campaign_id": campaign_id, "audience": len(users), "sent": sent_count + push_result.get("sent", 0),
