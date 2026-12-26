@@ -54,3 +54,13 @@
 .marketing-campaign-content a{color:var(--brand,#1769aa);text-decoration:underline}
 .marketing-edit-note{color:var(--muted,#6e777c);font-size:11px;line-height:1.8}
 @media(max-width:640px){.marketing-campaign-item>summary{gap:8px;padding:12px}.marketing-campaign-detail{padding:11px}.marketing-campaign-meta{display:grid;grid-template-columns:1fr 1fr}}
+
+/* Campaign channel selector behaves like a true click-to-open / click-again-to-close dropdown. */
+.marketing-center details.marketing-channel-picker{display:block;grid-column:1/-1;min-width:0;margin:0;padding:0;border:1px solid var(--line,#dbe2ea);border-radius:12px}
+.marketing-channel-picker>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;cursor:pointer;list-style:none;font-size:13px;font-weight:800}
+.marketing-channel-picker>summary::-webkit-details-marker{display:none}
+.marketing-channel-picker>summary:after{content:'⌄';font-size:18px;transition:transform .18s ease}
+.marketing-channel-picker[open]>summary:after{transform:rotate(180deg)}
+.marketing-channel-options{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;padding:0 14px 14px}
+.marketing-channel-options small{flex-basis:100%;color:var(--muted,#6e777c);font-size:11px;line-height:1.8}
+@media(max-width:640px){.marketing-channel-options{align-items:flex-start;flex-direction:column;gap:10px}}
