@@ -192,6 +192,9 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
         WHERE """ + " AND ".join(filters)
     ))).mappings().all()
     channel = campaign["channel"]
+    message_body = campaign["body"]
+    if campaign.get("coupon_code"):
+        message_body += "\\nکد تخفیف: " + campaign["coupon_code"]
     in_app = channel in {"IN_APP", "ALL"}
     sms = channel in {"SMS", "ALL"}
     push = channel in {"PUSH", "ALL"}
@@ -200,15 +203,15 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
     for customer in users:
         status = "QUEUED"
         if in_app:
-            db.add(Notification(user_id=customer["id"], title=campaign["title"], body=campaign["body"],
+            db.add(Notification(user_id=customer["id"], title=campaign["title"], body=message_body,
                                 kind="PROMOTION"))
             status = "SENT"
             sent_count += 1
         if sms and customer["sms_opt_in"] and customer["phone"]:
             try:
                 await send_sms_event(db, customer["phone"], "marketing_campaign",
-                    {"title": campaign["title"], "body": campaign["body"], "url": campaign["target_url"]},
-                    campaign["title"] + "\\n" + campaign["body"])
+                    {"title": campaign["title"], "body": message_body, "url": campaign["target_url"], "coupon_code": campaign.get("coupon_code") or ""},
+                    campaign["title"] + "\\n" + message_body)
                 status = "SENT"
                 sent_count += 1
             except Exception:
@@ -222,7 +225,7 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
             INSERT INTO marketing_deliveries(campaign_id,user_id,status,created_at)
             VALUES (:cid,:uid,:status,NOW()) ON CONFLICT(campaign_id,user_id) DO NOTHING
         """), {"cid": campaign_id, "uid": customer["id"], "status": status})
-    push_result = await _push_fcm(push_tokens, campaign["title"], campaign["body"], campaign["target_url"]) if push else {"sent": 0, "configured": False, "success_tokens": []}
+    push_result = await _push_fcm(push_tokens, campaign["title"], message_body, campaign["target_url"]) if push else {"sent": 0, "configured": False, "success_tokens": []}
     successful_tokens = set(push_result.pop("success_tokens", []))
     if successful_tokens:
         for customer in users:
