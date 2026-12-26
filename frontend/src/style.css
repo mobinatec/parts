@@ -6025,3 +6025,8 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 .role-panel-search-sticky .role-panel-search-field kbd{border-color:#dbe2ea;color:#68778b}
 .role-panel-search-sticky .role-panel-search-field button{color:#344B5A}
 @media(max-width:700px){.role-panel-search-sticky{width:100%;margin:0 0 10px}.role-panel-search-sticky .role-panel-search-field{min-height:42px}}
+
+.notification-rich-body{overflow-wrap:anywhere;line-height:1.9}
+.notification-rich-body .notification-campaign-image{display:block;width:auto;max-width:100%;max-height:360px;object-fit:contain;margin:12px 0;border-radius:12px}
+.notification-rich-body blockquote{margin:8px 0;padding:7px 12px;border-right:3px solid var(--brand,#344B5A);background:var(--surface-2,#f4f6f8);border-radius:7px}
+.notification-rich-body a{color:var(--brand,#1769aa);text-decoration:underline}
