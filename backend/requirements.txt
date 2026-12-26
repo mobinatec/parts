@@ -16,3 +16,5 @@ faster-whisper==1.1.1
 av==18.1.1
 requests==2.32.3
 cryptography==44.0.0
+
+firebase-admin==6.5.0

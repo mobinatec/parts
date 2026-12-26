@@ -337,7 +337,10 @@ jobs:
     steps:
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         with:
+          envs: FIREBASE_SERVICE_ACCOUNT_JSON
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -351,6 +354,17 @@ jobs:
             git fetch https://github.com/mobinatec/parts.git main
             git reset --hard FETCH_HEAD
             COMPOSE="docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml"
+
+            # Store the optional Firebase service account as base64 in the production env file.
+            # The secret is never printed to the workflow log.
+            if [ -n "${FIREBASE_SERVICE_ACCOUNT_JSON:-}" ]; then
+              FIREBASE_SERVICE_ACCOUNT_JSON_B64=$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" | base64 -w0)
+              if grep -q '^FIREBASE_SERVICE_ACCOUNT_JSON_B64=' .env.production; then
+                sed -i "s|^FIREBASE_SERVICE_ACCOUNT_JSON_B64=.*|FIREBASE_SERVICE_ACCOUNT_JSON_B64=$FIREBASE_SERVICE_ACCOUNT_JSON_B64|" .env.production
+              else
+                printf '\nFIREBASE_SERVICE_ACCOUNT_JSON_B64=%s\n' "$FIREBASE_SERVICE_ACCOUNT_JSON_B64" >> .env.production
+              fi
+            fi
 
             # Keep the currently running backend image for rollback before touching production.
             echo "Compose services:"
