@@ -158,7 +158,7 @@ jobs:
           if code_count != 1 or name_count != 1:
               raise RuntimeError(f"Expected one Gradle versionCode and versionName; found {code_count} and {name_count}")
           path.write_text("\n".join(lines) + "\n")
-          print("APK metadata set: versionName=1.0.18 versionCode=17")
+          print("APK metadata set: versionName=1.0.18 versionCode=18")
           PY
 
       - name: Declare Android permissions
