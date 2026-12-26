@@ -107,12 +107,15 @@ async def upsert(data: dict, user=Depends(require_roles('SUPPLIER','SUPPLIER_ADM
             db.add(Notification(user_id=watcher_id, title='کالا دوباره موجود شد',
                 body=notification_body, kind='BACK_IN_STOCK'))
         if watchers:
-            push_tokens = (await db.execute(text("""
-                SELECT d.token FROM marketing_devices d
-                JOIN marketing_preferences p ON p.user_id=d.user_id
-                WHERE d.user_id = ANY(:uids) AND d.active=TRUE
-                AND p.marketing_opt_in=TRUE AND p.push_opt_in=TRUE
-            """), {"uids": watchers})).scalars().all()
+            push_tokens = []
+            for watcher_id in watchers:
+                tokens = (await db.execute(text("""
+                    SELECT d.token FROM marketing_devices d
+                    JOIN marketing_preferences p ON p.user_id=d.user_id
+                    WHERE d.user_id=:uid AND d.active=TRUE
+                    AND p.marketing_opt_in=TRUE AND p.push_opt_in=TRUE
+                """), {"uid": watcher_id})).scalars().all()
+                push_tokens.extend(tokens)
             if push_tokens:
                 from .marketing import _push_fcm
                 await _push_fcm(push_tokens, 'کالا دوباره موجود شد', notification_body, f'/product/{part.id}')
