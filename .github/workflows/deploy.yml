@@ -362,7 +362,7 @@ jobs:
               if grep -q '^FIREBASE_SERVICE_ACCOUNT_JSON_B64=' .env.production; then
                 sed -i "s|^FIREBASE_SERVICE_ACCOUNT_JSON_B64=.*|FIREBASE_SERVICE_ACCOUNT_JSON_B64=$FIREBASE_SERVICE_ACCOUNT_JSON_B64|" .env.production
               else
-                printf '\\nFIREBASE_SERVICE_ACCOUNT_JSON_B64=%s\\n' "$FIREBASE_SERVICE_ACCOUNT_JSON_B64" >> .env.production
+                printf '\nFIREBASE_SERVICE_ACCOUNT_JSON_B64=%s\n' "$FIREBASE_SERVICE_ACCOUNT_JSON_B64" >> .env.production
               fi
             fi
 
