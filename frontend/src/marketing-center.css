@@ -64,3 +64,11 @@
 .marketing-channel-options{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;padding:0 14px 14px}
 .marketing-channel-options small{flex-basis:100%;color:var(--muted,#6e777c);font-size:11px;line-height:1.8}
 @media(max-width:640px){.marketing-channel-options{align-items:flex-start;flex-direction:column;gap:10px}}
+
+
+/* Full-screen campaign review/edit dialog. */
+.marketing-modal-backdrop{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:clamp(10px,3vw,30px);background:rgba(12,20,30,.68);backdrop-filter:blur(3px);overflow-y:auto}
+.marketing-modal-backdrop .marketing-form{width:min(980px,100%);max-height:calc(100dvh - 40px);overflow-y:auto;margin:auto;box-shadow:0 24px 80px rgba(0,0,0,.32);border:1px solid var(--line,#dbe2ea)}
+.marketing-modal-backdrop .marketing-form>.dash-card-head{position:sticky;top:-1px;z-index:3;background:var(--surface,#fff);padding:4px 0 12px;border-bottom:1px solid var(--line,#dbe2ea)}
+.marketing-modal-close{margin-inline-start:auto;display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px}
+@media(max-width:640px){.marketing-modal-backdrop{align-items:flex-start;padding:8px}.marketing-modal-backdrop .marketing-form{max-height:calc(100dvh - 16px);padding:14px;border-radius:14px}.marketing-modal-backdrop .form-grid{grid-template-columns:1fr}}
