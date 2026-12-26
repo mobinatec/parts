@@ -122,7 +122,7 @@ async def create_campaign(payload: dict, user=admin, db: AsyncSession=Depends(ge
     segment = str(payload.get("segment") or "ALL").upper()
     if not title or not body:
         raise HTTPException(422, "عنوان و متن کمپین الزامی است")
-    if channel not in {"IN_APP", "SMS", "PUSH", "ALL"} or not channels or any(x not in {"IN_APP","SMS","PUSH"} for x in channels):
+    if channel not in {"IN_APP", "SMS", "PUSH", "ALL"} or not channels or any(x not in {"IN_APP","SMS","PUSH"} for x in channels) or delivery_mode not in {"FALLBACK","ALL"}:
         raise HTTPException(422, "کانال ارسال معتبر نیست")
     if segment not in {"ALL", "NEW", "INACTIVE", "BUYERS", "CART_ABANDONED", "INTERESTED"}:
         raise HTTPException(422, "گروه مشتریان معتبر نیست")
