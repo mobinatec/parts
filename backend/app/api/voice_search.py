@@ -217,6 +217,26 @@ async def _publish_voice_transcription(tracking_code: str):
     finally:
         await connection.close()
 
+
+def _authenticated_user_id(request: Request):
+    """Return the authenticated user id when a valid bearer token is supplied."""
+    authorization = request.headers.get("authorization", "")
+    if not authorization.lower().startswith("bearer "):
+        return None
+    try:
+        return int(decode_access(authorization.split(" ", 1)[1])["sub"])
+    except Exception:
+        return None
+
+
+def _owns_voice_request(request: Request, row: VoicePartRequest) -> bool:
+    """Native apps authenticate by bearer token; guests use the browser cookie."""
+    user_id = _authenticated_user_id(request)
+    if row.user_id is not None:
+        return user_id == row.user_id
+    guest_id = request.cookies.get("statour_guest_id")
+    return bool(guest_id and guest_id == row.guest_id)
+
 def _out(row):
     return {"tracking_code": row.tracking_code, "transcript": row.transcript, "vehicle": row.vehicle,
             "status": row.status, "results": json.loads(row.result_json or "[]"),
@@ -235,6 +255,7 @@ async def transcribe_voice_draft(request: Request, audio: UploadFile = File(...)
         raise HTTPException(413, "حجم پیام صوتی باید کمتر از ۱۲ مگابایت باشد.")
     ext = {"audio/webm":"webm","audio/ogg":"ogg","audio/mp4":"m4a","audio/mpeg":"mp3","audio/wav":"wav","audio/x-wav":"wav"}[mime]
     guest_id = request.cookies.get("statour_guest_id") or str(uuid.uuid4())
+    user_id = _authenticated_user_id(request)
     tracking = str(uuid.uuid4())
     draft_path = VOICE_DIR / (tracking + "." + ext)
     draft_path.write_bytes(payload)
@@ -242,7 +263,7 @@ async def transcribe_voice_draft(request: Request, audio: UploadFile = File(...)
     retention_config = decrypt_config(retention_row.encrypted_config) if retention_row else {}
     retention_days = max(1, min(3650, int(retention_config.get("retention_days", 30))))
     row = VoicePartRequest(
-        tracking_code=tracking, guest_id=guest_id, transcript="", vehicle="", status="QUEUED",
+        tracking_code=tracking, guest_id=guest_id, user_id=user_id, transcript="", vehicle="", status="QUEUED",
         result_json="[]", audio_path=str(draft_path), audio_mime=mime,
         audio_expires_at=datetime.utcnow() + timedelta(days=retention_days),
     )
@@ -460,7 +481,7 @@ async def create_voice_request(request: Request, transcript: str = Form(""), veh
 @router.patch("/requests/{tracking_code}")
 async def edit_voice_request(tracking_code: str, request: Request, data: dict, db: AsyncSession = Depends(get_db)):
     row = await db.scalar(select(VoicePartRequest).where(VoicePartRequest.tracking_code == tracking_code))
-    if not row or request.cookies.get("statour_guest_id") != row.guest_id:
+    if not row or not _owns_voice_request(request, row):
         raise HTTPException(404, "درخواست پیدا نشد.")
     if row.status != "REVIEW":
         raise HTTPException(409, "ویرایش فقط پیش از تأیید جست‌وجو امکان‌پذیر است.")
@@ -476,7 +497,7 @@ async def edit_voice_request(tracking_code: str, request: Request, data: dict, d
 @router.post("/requests/{tracking_code}/confirm")
 async def confirm_voice_request(tracking_code: str, request: Request, data: dict, db: AsyncSession = Depends(get_db)):
     row = await db.scalar(select(VoicePartRequest).where(VoicePartRequest.tracking_code == tracking_code))
-    if not row or request.cookies.get("statour_guest_id") != row.guest_id:
+    if not row or not _owns_voice_request(request, row):
         raise HTTPException(404, "درخواست پیدا نشد.")
     if row.status != "REVIEW":
         raise HTTPException(409, "این درخواست قبلاً تأیید یا پردازش شده است.")
@@ -494,14 +515,14 @@ async def confirm_voice_request(tracking_code: str, request: Request, data: dict
 async def get_voice_request(tracking_code: str, request: Request, db: AsyncSession = Depends(get_db)):
     row = await db.scalar(select(VoicePartRequest).where(VoicePartRequest.tracking_code == tracking_code))
     if not row: raise HTTPException(404, "درخواست پیدا نشد.")
-    if request.cookies.get("statour_guest_id") != row.guest_id:
+    if not _owns_voice_request(request, row):
         raise HTTPException(404, "درخواست پیدا نشد.")
     return _out(row)
 
 @router.post("/requests/{tracking_code}/refer")
 async def refer_voice_request(tracking_code: str, request: Request, db: AsyncSession = Depends(get_db)):
     row = await db.scalar(select(VoicePartRequest).where(VoicePartRequest.tracking_code == tracking_code))
-    if not row or request.cookies.get("statour_guest_id") != row.guest_id:
+    if not row or not _owns_voice_request(request, row):
         raise HTTPException(404, "درخواست پیدا نشد.")
     if row.status != "NO_RESULTS":
         raise HTTPException(409, "ارجاع فقط پس از جست‌وجوی بدون نتیجه امکان‌پذیر است.")
@@ -513,7 +534,7 @@ async def refer_voice_request(tracking_code: str, request: Request, db: AsyncSes
 @router.get("/requests/{tracking_code}/audio")
 async def play_voice_request(tracking_code: str, request: Request, db: AsyncSession = Depends(get_db)):
     row = await db.scalar(select(VoicePartRequest).where(VoicePartRequest.tracking_code == tracking_code))
-    if not row or request.cookies.get("statour_guest_id") != row.guest_id or not row.audio_path or not Path(row.audio_path).is_file():
+    if not row or not _owns_voice_request(request, row) or not row.audio_path or not Path(row.audio_path).is_file():
         raise HTTPException(404, "فایل صوتی در دسترس نیست.")
     return FileResponse(row.audio_path, media_type=row.audio_mime)
 
