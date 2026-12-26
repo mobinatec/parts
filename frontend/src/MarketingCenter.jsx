@@ -6,7 +6,7 @@ const API=Capacitor.isNativePlatform()?'https://partstator.ir/api/v1':'/api/v1';
 async function request(path,options={}){const token=localStorage.getItem('access_token');const response=await fetch(API+path,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})}});if(!response.ok){let message='خطا در ارتباط با سرور';try{message=(await response.json()).detail||message}catch{}throw new Error(message)}return response.json()}
 const faNumber=n=>Number(n||0).toLocaleString('fa-IR');
 export default function MarketingCenter(){
- const [overview,setOverview]=useState(null),[campaigns,setCampaigns]=useState([]),[form,setForm]=useState({title:'',body:'',channel:'IN_APP',segment:'ALL',target_url:''}),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
+ const [overview,setOverview]=useState(null),[campaigns,setCampaigns]=useState([]),[form,setForm]=useState({title:'',body:'',channel:'IN_APP',segment:'ALL',target_url:'',coupon_code:''}),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
  const load=async()=>{setBusy(true);setError('');try{const [stats,items]=await Promise.all([request('/admin/marketing/overview'),request('/admin/marketing/campaigns')]);setOverview(stats);setCampaigns(items)}catch(e){setError(e.message)}finally{setBusy(false)}};
  useEffect(()=>{load()},[]);
  const change=(key,value)=>setForm(old=>({...old,[key]:value}));
@@ -20,7 +20,7 @@ export default function MarketingCenter(){
    <div className="form-grid"><label>عنوان کمپین<input required maxLength="160" value={form.title} onChange={e=>change('title',e.target.value)} placeholder="مثلاً جشنواره تخفیف زمستانی"/></label>
     <label>کانال ارسال<select value={form.channel} onChange={e=>change('channel',e.target.value)}><option value="IN_APP">اعلان داخل اپ</option><option value="SMS">پیامک</option><option value="PUSH">پوش موبایل</option><option value="ALL">همه کانال‌ها</option></select></label>
     <label>گروه مشتریان<select value={form.segment} onChange={e=>change('segment',e.target.value)}><option value="ALL">همه مشتریان دارای رضایت</option><option value="NEW">مشتریان جدید (۳۰ روز)</option><option value="INACTIVE">مشتریان غیرفعال (۳۰ روز)</option><option value="BUYERS">خریداران تأییدشده</option><option value="CART_ABANDONED">سبد خرید رهاشده</option><option value="INTERESTED">مشتریان علاقه‌مند به محصولات (۳۰ روز)</option></select></label>
-    <label>لینک مقصد (اختیاری)<input value={form.target_url} onChange={e=>change('target_url',e.target.value)} placeholder="/campaign/winter-sale"/></label>
+    <label>لینک مقصد (اختیاری)<input value={form.target_url} onChange={e=>change('target_url',e.target.value)} placeholder="/campaign/winter-sale"/></label><label>کد تخفیف فعال (اختیاری)<input value={form.coupon_code} onChange={e=>change('coupon_code',e.target.value.toUpperCase())} placeholder="WINTER20"/></label>
    </div>
    <label className="marketing-body-label">متن پیام<textarea required maxLength="2000" rows="4" value={form.body} onChange={e=>change('body',e.target.value)} placeholder="متن پیشنهاد، تخفیف یا جشنواره را بنویسید."/></label>
    <div className="panel-note">کمپین ابتدا پیش‌نویس می‌شود. ارسال فقط با اقدام صریح مدیر انجام می‌شود و فقط مشتریان دارای رضایت بازاریابی وارد مخاطبان می‌شوند.</div>
