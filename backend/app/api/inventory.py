@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, text
 from ..db import get_db
 from ..models import Supplier, SupplierInventory, Part, Notification
 from ..core.deps import current_user, require_roles
@@ -97,8 +97,8 @@ async def upsert(data: dict, user=Depends(require_roles('SUPPLIER','SUPPLIER_ADM
     await db.commit()
     if old_stock <= 0 and stock > 0:
         watchers = (await db.execute(
-            select(__import__('sqlalchemy').text('user_id')).select_from(__import__('sqlalchemy').text('stock_watches')).where(
-                __import__('sqlalchemy').text('part_id=:pid AND active=TRUE')
+            select(text('user_id')).select_from(text('stock_watches')).where(
+                text('part_id=:pid AND active=TRUE')
             ), {"pid": part.id}
         )).scalars().all()
         for watcher_id in watchers:
@@ -106,7 +106,7 @@ async def upsert(data: dict, user=Depends(require_roles('SUPPLIER','SUPPLIER_ADM
                 body=f'موجودی «{part.name}» دوباره ثبت شد. برای مشاهده کالا وارد استاتور شوید.',
                 kind='BACK_IN_STOCK'))
         if watchers:
-            await db.execute(__import__('sqlalchemy').text(
+            await db.execute(text(
                 "UPDATE stock_watches SET active=FALSE WHERE part_id=:pid AND active=TRUE"
             ), {"pid": part.id})
         await db.commit()
