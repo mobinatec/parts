@@ -10,4 +10,4 @@ Workflow فایل `.github/workflows/android-apk.yml` با هر تغییر مر�
 
 `frontend/android/app/build/outputs/apk/debug/app-debug.apk`
 
-Artifact سی روز نگهداری می‌شود و پس از build موفق روی main، Release با برچسب `android-v1.0.0` منتشر خواهد شد.
+Artifact سی روز نگهداری می‌شود و پس از build موفق روی main، فایل APK با شماره نسخه و کد نسخه تنظیم‌شده در Workflow منتشر و روی سرور ثبت و فعال می‌شود.
