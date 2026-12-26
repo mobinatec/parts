@@ -119,7 +119,7 @@ async def create_campaign(payload: dict, user=admin, db: AsyncSession=Depends(ge
         raise HTTPException(422, "عنوان و متن کمپین الزامی است")
     if channel not in {"IN_APP", "SMS", "PUSH", "ALL"}:
         raise HTTPException(422, "کانال ارسال معتبر نیست")
-    if segment not in {"ALL", "NEW", "INACTIVE", "BUYERS", "CART_ABANDONED"}:
+    if segment not in {"ALL", "NEW", "INACTIVE", "BUYERS", "CART_ABANDONED", "INTERESTED"}:
         raise HTTPException(422, "گروه مشتریان معتبر نیست")
     result = await db.execute(text("""
         INSERT INTO marketing_campaigns(title, body, channel, segment, target_url, status, created_by, created_at)
@@ -167,7 +167,9 @@ async def send_campaign(campaign_id: int, user=admin, db: AsyncSession=Depends(g
     elif segment == "BUYERS":
         filters.append("u.id IN (SELECT user_id FROM orders WHERE payment_status='PAID')")
     elif segment == "CART_ABANDONED":
-        filters.append("u.id IN (SELECT user_id FROM customer_events WHERE event='ADD_TO_CART' AND created_at > NOW()-INTERVAL '24 hours') AND u.id NOT IN (SELECT user_id FROM customer_events WHERE event='PURCHASE' AND created_at > NOW()-INTERVAL '24 hours')")
+        filters.append("u.id IN (SELECT user_id FROM customer_events WHERE event='ADD_TO_CART' AND created_at > NOW()-INTERVAL '24 hours') AND u.id NOT IN (SELECT user_id FROM orders WHERE payment_status='PAID' AND created_at > NOW()-INTERVAL '24 hours')")
+    elif segment == "INTERESTED":
+        filters.append("u.id IN (SELECT user_id FROM customer_events WHERE event='PRODUCT_VIEW' AND created_at > NOW()-INTERVAL '30 days')")
     users = (await db.execute(text("""
         SELECT u.id, u.phone, COALESCE(p.sms_opt_in,FALSE) AS sms_opt_in,
         COALESCE(p.push_opt_in,FALSE) AS push_opt_in
