@@ -19,6 +19,7 @@ export default function MarketingPreferences({go}){
   if(!Capacitor.isNativePlatform()){setError('ثبت اعلان پوش در نسخه وب هنوز فعال نشده است؛ از اعلان‌های داخل حساب استفاده کنید.');return}
   setPushBusy(true);
   try{
+   await call('/marketing/preferences',{method:'PUT',body:JSON.stringify({...value,marketing_opt_in:true})});
    const permission=await PushNotifications.requestPermissions();
    if(permission.receive!=='granted')throw new Error('اجازه اعلان در تنظیمات گوشی داده نشد.');
    let registrationError=null,completed=false,registrationListener;
