@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import * as I from 'lucide-react';
+import './marketing-preferences.css';
 import {Capacitor} from '@capacitor/core';
 const API=Capacitor.isNativePlatform()?'https://partstator.ir/api/v1':'/api/v1';
 async function call(path,options={}){const token=localStorage.getItem('access_token');const r=await fetch(API+path,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})}});if(!r.ok){let msg='ذخیره تنظیمات انجام نشد';try{msg=(await r.json()).detail||msg}catch{}throw new Error(msg)}return r.json()}
