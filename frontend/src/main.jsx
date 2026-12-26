@@ -1112,6 +1112,7 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
    <a className="toolbar-btn" href={"#/"+prefix+":overview"}><I.LayoutDashboard/> داشبورد</a>
    <a className="toolbar-btn" href="#/home"><I.Home/> بازگشت به سایت</a>
    </div>}
+    {prefix==='admin'&&role==='SUPER_ADMIN'&&<div className="role-hero role-hero-super-admin role-search-banner"><div className="role-panel-search role-panel-search-sticky"><div className="role-panel-search-field"><I.Search size={18}/><input type="search" value={panelSearch} onFocus={()=>setPanelSearchOpen(true)} onChange={e=>{setPanelSearch(e.target.value);setPanelSearchOpen(true)}} onKeyDown={e=>{if(e.key==='Escape')setPanelSearchOpen(false);if(e.key==='Enter'&&panelSearchResults[0]){go(routeFor(panelSearchResults[0][2]));setPanelSearch('');setPanelSearchOpen(false)}}} placeholder="جستجوی منوها و بخش‌های پنل مدیریت..." aria-label="جستجوی بخش‌های پنل مدیریت"/>{panelSearch&&<button type="button" onClick={()=>{setPanelSearch('');setPanelSearchOpen(false)}} aria-label="پاک کردن جستجو"><I.X size={16}/></button>}<kbd>Enter</kbd></div>{panelSearchOpen&&panelSearch.trim()&&<div className="role-panel-search-results">{panelSearchResults.length?panelSearchResults.map(([label,Icon,target])=><button type="button" key={target} onClick={()=>{go(routeFor(target));setPanelSearch('');setPanelSearchOpen(false)}}><Icon size={16}/><span>{label}</span><I.ArrowUpLeft size={14}/></button>):<p>بخشی با این عبارت پیدا نشد.</p>}</div>}</div></div>}
    </div>
   <div className="role-layout">
    <aside>
