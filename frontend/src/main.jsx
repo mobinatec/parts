@@ -1060,8 +1060,9 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
    }else if(!shouldFix&&fixed){restore();}
    else if(fixed){updatePosition();}
   };
-  updatePosition();window.addEventListener('scroll',onScroll,{passive:true});window.addEventListener('resize',()=>{updatePosition();onScroll();});
-  return()=>{window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',updatePosition);restore();};
+  const onResize=()=>{updatePosition();onScroll();};
+  updatePosition();window.addEventListener('scroll',onScroll,{passive:true});window.addEventListener('resize',onResize);
+  return()=>{window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onResize);restore();};
  },[prefix,page]);
  useEffect(()=>{
    let alive=true; setLoading(true); setError(''); setData([]);
