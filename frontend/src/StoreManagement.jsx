@@ -304,7 +304,7 @@ export function MarketplaceSellerPanel(){
 
 const marketplaceRows=value=>Array.isArray(value)?value:Array.isArray(value?.items)?value.items:Array.isArray(value?.results)?value.results:Array.isArray(value?.data)?value.data:[];
 export function MarketplaceBrowsePage({addToCart=()=>{},go=()=>{}}){
- const [products,setProducts]=useState([]),[offers,setOffers]=useState([]),[stores,setStores]=useState([]),[query,setQuery]=useState(''),[busy,setBusy]=useState(true),[error,setError]=useState('');
+ const [products,setProducts]=useState([]),[offers,setOffers]=useState([]),[stores,setStores]=useState([]),[query,setQuery]=useState(''),[busy,setBusy]=useState(true),[error,setError]=useState(''),[reload,setReload]=useState(0);
  useEffect(()=>{
   let alive=true;
   const load=async()=>{
@@ -316,23 +316,27 @@ export function MarketplaceBrowsePage({addToCart=()=>{},go=()=>{}}){
    setOffers(o.status==='fulfilled'?marketplaceRows(o.value).filter(Boolean):[]);
    setStores(s.status==='fulfilled'?marketplaceRows(s.value).filter(Boolean):[]);
    const failed=results.filter(x=>x.status==='rejected');
-   if(failed.length)setError('بخشی از اطلاعات بازارگاه دریافت نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
+   if(failed.length)setError('دریافت بعضی اطلاعات بازارگاه از سرور ناموفق بود. لطفاً دوباره تلاش کنید.');
    setBusy(false);
   };
-  load().catch(()=>{if(alive){setError('بارگذاری بازارگاه با مشکل روبه‌رو شد. دوباره تلاش کنید.');setBusy(false)}});
+  load().catch(()=>{if(alive){setError('بارگذاری بازارگاه با مشکل روبه‌رو شد.');setBusy(false)}});
   return()=>{alive=false};
- },[]);
+ },[reload]);
  const term=query.trim().toLocaleLowerCase('fa');
- const rows=products.filter(x=>!term||[x.title,x.oem,x.brand,x.category,x.store_name,x.city].some(v=>String(v||'').toLocaleLowerCase('fa').includes(term)));
- const oldOffers=offers.filter(x=>!term||[x.name,x.oem,x.brand,x.store_name,x.city].some(v=>String(v||'').toLocaleLowerCase('fa').includes(term)));
+ const matches=x=>!term||[x.title,x.name,x.oem,x.brand,x.category,x.store_name,x.city].some(v=>String(v||'').toLocaleLowerCase('fa').includes(term));
+ const rows=products.filter(matches),oldOffers=offers.filter(matches),visibleStores=stores.filter(x=>matches({...x,title:x.name}));
  return <main className="container page feature-page marketplace-browse" dir="rtl">
-  <div className="page-hero marketplace-apply-hero"><span className="eyebrow">STATOUR AUTO PARTS MARKET</span><h1>بازار فروشگاه‌های قطعات خودرو</h1><p>محصولات مستقل فروشندگان قطعات خودرو را ببینید؛ هر مغازه ویترین و محصولات اختصاصی خودش را دارد.</p><button type="button" className="secondary" onClick={()=>go('marketplace-apply')}>مغازه قطعات خودت را راه‌اندازی کن</button></div>
-  <div className="marketplace-browse-tools"><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجوی نام قطعه، OEM، برند یا فروشگاه…"/><span>{stores.length} فروشگاه فعال · {rows.length+oldOffers.length} کالا و پیشنهاد</span></div>
-  {error&&<div className="error-box" role="alert">{error} <button type="button" className="text-link" onClick={()=>window.location.reload()}>تلاش دوباره</button></div>}
-  {busy&&<div className="panel-loading" role="status">در حال دریافت محصولات فروشگاه‌ها…</div>}
+  <div className="page-hero marketplace-apply-hero"><span className="eyebrow">STATOUR AUTO PARTS MARKET</span><h1>بازارگاه فروشگاه‌های قطعات خودرو</h1><p>فروشگاه‌های ثبت‌شده استاتور و محصولات منتشرشده آن‌ها را مستقیماً از سامانه ببینید؛ موجودی و قیمت نمایش‌داده‌شده از اطلاعات ثبت‌شده فروشنده می‌آید.</p><button type="button" className="secondary" onClick={()=>go('marketplace-apply')}>ثبت فروشگاه و شروع فروش</button></div>
+  <div className="marketplace-browse-tools"><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجوی فروشگاه، قطعه، OEM یا برند…"/><span>{visibleStores.length} فروشگاه · {rows.length+oldOffers.length} کالای قابل نمایش</span><button type="button" className="table-action" onClick={()=>setReload(x=>x+1)} disabled={busy}><I.RefreshCw/> بروزرسانی</button></div>
+  {error&&<div className="error-box" role="alert">{error} <button type="button" className="text-link" onClick={()=>setReload(x=>x+1)}>تلاش دوباره</button></div>}
+  {busy&&<div className="panel-loading" role="status">در حال دریافت اطلاعات واقعی فروشگاه‌ها و کالاها از سرور…</div>}
+  <section className="marketplace-directory-section"><div className="dash-card-head"><div><h2>فروشگاه‌های فعال استاتور</h2><p className="panel-note">فقط فروشگاه‌هایی نمایش داده می‌شوند که در سامانه ثبت و فعال شده‌اند.</p></div><span className="live-pill">{visibleStores.length} فروشگاه</span></div>
+   <div className="marketplace-offer-grid">{visibleStores.map(s=><article className="marketplace-offer-card" key={'store-'+s.id}><img src={s.logo_url||'/images/part-placeholder.svg'} alt={s.name||'فروشگاه قطعات'} loading="lazy"/><div className="marketplace-offer-copy"><small>فروشگاه ثبت‌شده استاتور</small><h3>{s.name}</h3><span>{s.city||'شهر ثبت نشده'}</span><small>{(s.product_count||0)} محصول منتشرشده · {(s.offer_count||0)} پیشنهاد کاتالوگ</small>{Array.isArray(s.categories)&&s.categories.length>0&&<small>{s.categories.slice(0,3).join(' · ')}</small>}<button type="button" className="secondary" onClick={()=>go('marketplace-shop/'+s.slug)}>مشاهده ویترین فروشگاه</button></div></article>)}</div>
+   {!busy&&!visibleStores.length&&!error&&<div className="table-card"><h3>فروشگاه فعالی برای نمایش ثبت نشده است</h3><p>پس از ثبت و فعال‌شدن فروشگاه‌ها، نام و اطلاعات واقعی آن‌ها در همین بخش نمایش داده می‌شود.</p></div>}
+  </section>
   <h2>محصولات اختصاصی فروشندگان</h2><div className="marketplace-offer-grid">{rows.map(x=><article className="marketplace-offer-card" key={'product-'+x.id}><img src={x.image_url||'/images/part-placeholder.svg'} alt={x.title||'قطعه خودرو'} loading="lazy"/><div className="marketplace-offer-copy"><small><button type="button" className="text-link" onClick={()=>go('marketplace-shop/'+(x.store_slug||''))}>{x.store_name||'فروشگاه'}</button> · {x.city||'—'}</small><h3>{x.title||'قطعه خودرو'}</h3><span>{x.brand||x.category||'قطعه خودرو'} {x.oem?'· OEM: '+x.oem:''}</span><b>{money(x.price)}</b><small>موجودی: {x.stock??0} · ضمانت: {x.warranty||'اعلام نشده'}</small><button type="button" className="secondary" onClick={()=>go('marketplace-shop/'+(x.store_slug||''))}>مشاهده فروشگاه</button></div></article>)}</div>
-  <h2>پیشنهادهای قطعات کاتالوگ مرکزی</h2><div className="marketplace-offer-grid">{oldOffers.map(x=><article className="marketplace-offer-card" key={x.offer_id}><img src={x.image_url||'/images/part-placeholder.svg'} alt={x.name||'قطعه خودرو'} loading="lazy"/><div className="marketplace-offer-copy"><small>{x.store_name||'فروشگاه'} · {x.city||'—'}</small><h3>{x.name||'قطعه خودرو'}</h3><span dir="ltr">OEM: {x.oem||'—'}</span><b>{money(x.price)}</b><small>موجودی: {x.stock??0} · ضمانت: {x.warranty||'اعلام نشده'}</small><button type="button" className="primary" onClick={()=>addToCart(x)}><I.ShoppingCart/> افزودن به سبد خرید</button></div></article>)}</div>
-  {!busy&&!rows.length&&!oldOffers.length&&!error&&<div className="table-card"><h3>هنوز محصولی برای نمایش وجود ندارد</h3><p>پس از تأیید فروشگاه و محصولات، کالاها در این صفحه نمایش داده می‌شوند.</p></div>}
+  <h2>پیشنهادهای فروشندگان از کاتالوگ مرکزی</h2><div className="marketplace-offer-grid">{oldOffers.map(x=><article className="marketplace-offer-card" key={x.offer_id}><img src={x.image_url||'/images/part-placeholder.svg'} alt={x.name||'قطعه خودرو'} loading="lazy"/><div className="marketplace-offer-copy"><small>{x.store_name||'فروشگاه'} · {x.city||'—'}</small><h3>{x.name||'قطعه خودرو'}</h3><span dir="ltr">OEM: {x.oem||'—'}</span><b>{money(x.price)}</b><small>موجودی: {x.stock??0} · ضمانت: {x.warranty||'اعلام نشده'}</small><button type="button" className="primary" onClick={()=>addToCart(x)}><I.ShoppingCart/> افزودن به سبد خرید</button></div></article>)}</div>
+  {!busy&&!rows.length&&!oldOffers.length&&!error&&<div className="table-card"><h3>هنوز کالای منتشرشده‌ای در بازارگاه وجود ندارد</h3><p>محصولات فروشندگان پس از ثبت و تأیید مدیر در ویترین عمومی ظاهر می‌شوند؛ در این صفحه کالای نمونه یا ساختگی نمایش داده نمی‌شود.</p></div>}
  </main>;
 }
 export function MarketplaceShopPage({slug,go=()=>{}}){

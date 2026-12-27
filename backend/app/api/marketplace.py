@@ -249,7 +249,7 @@ async def request_payout(data:dict,user=Depends(current_user),db:AsyncSession=De
 
 
 def product_out(p,store=None):
- return {"id":p.id,"store_id":p.store_id,"title":p.title,"slug":p.slug,"description":p.description,"category":p.category,"brand":p.brand,"oem":p.oem,"sku":p.sku,"price":float(p.price or 0),"compare_at_price":float(p.compare_at_price) if p.compare_at_price is not None else None,"stock":p.stock,"image_url":p.image_url,"warranty":p.warranty,"status":p.status,"store_name":store.name if store else None,"store_slug":store.slug if store else None,"city":store.city if store else None}
+ return {"id":p.id,"store_id":p.store_id,"title":p.title,"slug":p.slug,"description":p.description,"category":p.category,"brand":p.brand,"oem":p.oem,"sku":p.sku,"price":float(p.price or 0),"compare_at_price":float(p.compare_at_price) if p.compare_at_price is not None else None,"stock":p.stock,"image_url":p.image_url,"warranty":p.warranty,"status":p.status,"store_name":store.name if store else None,"store_slug":store.slug if store else None,"city":(store_city_list(store.city)[0] if store_city_list(store.city) else "") if store else None}
 
 @router.get("/products")
 async def public_products(q:str="",category:str="",db:AsyncSession=Depends(get_db)):
