@@ -6452,3 +6452,11 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
  .inbox-layout.mobile-chat-view .composer>.primary{flex:0 0 42px;width:42px;height:42px;min-width:42px;padding:0;border-radius:50%;font-size:0}
  .inbox-layout.mobile-chat-view .composer>.primary svg{width:19px;height:19px}
 }
+
+
+/* Unified menu management section inside Site Settings */
+.site-menu-management{padding:18px;margin-bottom:20px}
+.site-menu-management-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px;border-bottom:1px solid var(--border-color,#e5e7eb);padding-bottom:10px}
+.site-menu-management-tabs button{border:1px solid var(--border-color,#d1d5db);background:transparent;color:inherit;border-radius:10px;padding:9px 16px;font:inherit;cursor:pointer}
+.site-menu-management-tabs button.active,.site-menu-management-tabs button[aria-selected="true"]{background:var(--primary-color,#2563eb);border-color:var(--primary-color,#2563eb);color:#fff}
+.site-menu-management>.admin-menu-manager{border:0;padding:0;box-shadow:none;background:transparent}
