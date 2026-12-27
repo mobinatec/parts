@@ -86,7 +86,7 @@ const siteMenuDefaults=[
  {key:'contact',label:'تماس با ما',pageTitle:'تماس با ما',target:'contact',icon:'Phone'},
  {key:'messages',label:'پیام‌ها',pageTitle:'پیام‌ها',target:'messages',icon:'MessagesSquare',requiresAuth:true}
 ];
-export default function SiteSettings({api:apiClient,menuDefaults=[],onMenusSaved=()=>{}}){
+export default function SiteSettings({api:apiClient,menuDefaults=[],onMenusSaved=()=>{},onSiteMenusSaved=()=>{}}){
  const [values,setValues]=useState({});
  const [original,setOriginal]=useState({});
  const [busy,setBusy]=useState(false);
