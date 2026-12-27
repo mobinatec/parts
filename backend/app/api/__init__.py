@@ -28,7 +28,7 @@ from .marketplace import router as marketplace
 from .android_releases import router as android_releases
 from .developer import router as developer
 from .marketing import router as marketing
-from .admin_menu import router as admin_menu, public_router as public_site_menu
+from .admin_menu import router as admin_menu, public_router as public_site_menu, site_admin_router as admin_site_menu
 api_router=APIRouter(prefix='/api/v1')
 api_router.include_router(auth);api_router.include_router(parts);api_router.include_router(vehicles);api_router.include_router(fitments);api_router.include_router(suppliers);api_router.include_router(inventory);api_router.include_router(rfq);api_router.include_router(orders);api_router.include_router(favorites);api_router.include_router(users);api_router.include_router(admin);api_router.include_router(messages);api_router.include_router(notifications);api_router.include_router(supplier_memory);api_router.include_router(sms)
 @api_router.get('/health',tags=['System'])
@@ -53,3 +53,4 @@ api_router.include_router(developer)
 api_router.include_router(marketing)
 api_router.include_router(admin_menu)
 api_router.include_router(public_site_menu)
+api_router.include_router(admin_site_menu)
