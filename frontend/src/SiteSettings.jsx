@@ -125,8 +125,8 @@ export default function SiteSettings({api:apiClient,menuDefaults=[],onMenusSaved
     <button type="button" role="tab" aria-selected={menuTab==='site'} className={menuTab==='site'?'active':''} onClick={()=>setMenuTab('site')}>منوهای اصلی سایت</button>
    </div>
    {menuTab==='admin'
-    ? <AdminMenuManager api={apiClient||request} defaults={menuDefaults} endpoint="/admin/menu-config" title="مدیریت منوهای پنل ادمین" description="نام منو، عنوان تب و مقصد هر بخش پنل را تغییر دهید؛ منوی تازه اضافه یا موارد غیرضروری را حذف کنید." onSaved={onMenusSaved}/>
-    : <AdminMenuManager api={apiClient||request} defaults={siteMenuDefaults} endpoint="/admin/site-menu-config" title="مدیریت منوهای اصلی سایت" description="منوهای سربرگ سایت را مدیریت کنید؛ نام، عنوان صفحه و مقصد را تغییر دهید، مورد تازه اضافه کنید یا موارد غیرضروری را حذف کنید." onSaved={onSiteMenusSaved} initialTarget="home"/>}
+    ? <AdminMenuManager key="admin-menu-manager" api={apiClient||request} defaults={menuDefaults} endpoint="/admin/menu-config" title="مدیریت منوهای پنل ادمین" description="نام منو، عنوان تب و مقصد هر بخش پنل را تغییر دهید؛ منوی تازه اضافه یا موارد غیرضروری را حذف کنید." onSaved={onMenusSaved}/>
+    : <AdminMenuManager key="site-menu-manager" api={apiClient||request} defaults={siteMenuDefaults} endpoint="/admin/site-menu-config" title="مدیریت منوهای اصلی سایت" description="منوهای سربرگ سایت را مدیریت کنید؛ نام، عنوان صفحه و مقصد را تغییر دهید، مورد تازه اضافه کنید یا موارد غیرضروری را حذف کنید." onSaved={onSiteMenusSaved} initialTarget="home"/>}
   </section>
   {loading?<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال دریافت تنظیمات...</div>:<>
    {groups.map(group=>{const Icon=group.icon;return <section className="table-card site-settings-group" key={group.title}>
