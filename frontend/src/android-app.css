@@ -144,3 +144,31 @@
  .native-app .personal-user-profile .native-account-actions>button{width:auto;flex:1;min-width:0;min-height:48px;padding-inline:8px;font-size:12px}
  .android-search-sticky{margin-inline:16px}
 }
+
+
+/* Correct native mobile menu stacking and keep account logout at the left edge */
+@media(max-width:600px){
+  .native-app .android-topbar{
+    z-index:140!important;
+  }
+  .native-app .android-menu-popover{
+    z-index:160!important;
+  }
+  .native-app .android-search-sticky{
+    z-index:80!important;
+  }
+  .native-app .personal-user-profile .native-account-actions{
+    width:100%!important;
+    flex:0 0 100%;
+    display:flex!important;
+    flex-direction:row!important;
+    direction:ltr!important;
+    justify-content:flex-start!important;
+    align-items:stretch!important;
+  }
+  .native-app .personal-user-profile .native-account-actions>.native-full-logout{
+    order:-1!important;
+    margin-right:auto!important;
+    margin-left:0!important;
+  }
+}
