@@ -1,0 +1,40 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+from ..db import get_db
+from ..core.deps import require_roles
+
+router = APIRouter(prefix="/admin/menu-config", tags=["Admin Menu"])
+
+@router.get("")
+async def get_menu_config(user=Depends(require_roles("ADMIN", "SUPER_ADMIN")), db: AsyncSession = Depends(get_db)):
+    row = (await db.execute(text("SELECT config FROM admin_menu_config WHERE id=1"))).first()
+    return {"items": row[0] if row and row[0] else []}
+
+@router.put("")
+async def save_menu_config(data: dict, user=Depends(require_roles("ADMIN", "SUPER_ADMIN")), db: AsyncSession = Depends(get_db)):
+    items = data.get("items")
+    if not isinstance(items, list) or len(items) > 100:
+        raise HTTPException(status_code=422, detail="فهرست منو معتبر نیست")
+    clean = []
+    seen = set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        key = str(item.get("key") or "").strip()[:80]
+        label = str(item.get("label") or "").strip()[:100]
+        target = str(item.get("target") or "").strip()[:180]
+        icon = str(item.get("icon") or "Circle").strip()[:40]
+        if not key or not label or not target or key in seen:
+            raise HTTPException(status_code=422, detail="شناسه، عنوان و مقصد هر منو الزامی و شناسه‌ها باید یکتا باشند")
+        if not (target.startswith("admin:") or target.startswith("https://") or target.startswith("http://")):
+            raise HTTPException(status_code=422, detail="مقصد منو باید مسیر پنل ادمین یا نشانی وب باشد")
+        seen.add(key)
+        clean.append({"key": key, "label": label, "target": target, "icon": icon})
+    await db.execute(text("""
+        INSERT INTO admin_menu_config (id, config, updated_by, updated_at)
+        VALUES (1, CAST(:config AS JSONB), :user_id, NOW())
+        ON CONFLICT (id) DO UPDATE SET config=EXCLUDED.config, updated_by=EXCLUDED.updated_by, updated_at=NOW()
+    """), {"config": __import__("json").dumps(clean, ensure_ascii=False), "user_id": user.id})
+    await db.commit()
+    return {"items": clean}
