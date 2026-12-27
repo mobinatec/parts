@@ -242,7 +242,7 @@ return <div className={'app'+(isNativeApp?' native-app':'')+(page.startsWith('pr
 {page==='suppliers'&&<Suppliers texts={siteTexts} suppliers={suppliers} send={sendNewMessage}/>}{page==='workshops'&&<WorkshopDirectoryPage/>}
 {page==='personal-profile'&&<PersonalUserProfile user={user} go={go} onUserUpdate={setUser} logout={isNativeApp?logout:undefined}/ >}
 {page==='dashboard'&&<Dashboard texts={siteTexts} user={user} data={dashboard} go={go} setModal={setModal} unread={unread} nUnread={nUnread} logout={isNativeApp?logout:undefined}/>}
-{page==='messages'&&<Messages messages={messages} setMessages={setMessages} user={user} setToast={setToast}/>}
+{page==='messages'&&<Messages messages={messages} setMessages={setMessages} user={user} setToast={setToast} go={go}/>}
 {page==='notifications'&&<Notifications data={notifications} setNotifications={setNotifications} setUnread={setNUnread} go={go}/ >}
 {page==='marketing-preferences'&&<RoleGuard user={user} roles={['CUSTOMER','WORKSHOP','SHOPKEEPER','SUPPLIER','SUPPLIER_ADMIN']}><MarketingPreferences go={go}/></RoleGuard>}
 {page==='orders'&&<OrdersPage user={user} onAuth={()=>setModal('auth')} go={go}/ >}
