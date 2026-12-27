@@ -14,22 +14,38 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
     query=(q or '').strip()
     if len(query)<2:
         return []
-    # Normalize Persian/Arabic digits and common phone formatting before searching.
+    # Normalize Persian/Arabic digits and search phone numbers independent of
+    # local (09...), national (9...) or international (+98/0098) formatting.
     digit_map=str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩','01234567890123456789')
     normalized=query.translate(digit_map)
     phone_digits=''.join(ch for ch in normalized if ch.isdigit())
     conditions=[User.full_name.ilike(f'%{query}%'),User.username.ilike(f'%{query}%')]
     if phone_digits:
-        # Match the last 10 digits so 09..., +98 9..., and 0098 9... formats resolve alike.
-        stored_digits=func.regexp_replace(User.phone, r'\D', '', 'g')
-        if len(phone_digits)>=7:
-            conditions.append(stored_digits.like(f'%{phone_digits[-10:]}%'))
-        conditions.append(User.phone.ilike(f'%{query}%'))
-    if phone_digits and len(phone_digits)<=12:
-        try:
-            conditions.append(User.id==int(phone_digits))
-        except ValueError:
-            pass
+        core=phone_digits
+        if core.startswith('0098') and len(core)>4:
+            core=core[4:]
+        elif core.startswith('98') and len(core)>10:
+            core=core[2:]
+        elif core.startswith('0') and len(core)>1:
+            core=core[1:]
+        if core.startswith('0') and len(core)>1:
+            core=core[1:]
+        candidates={phone_digits,core}
+        if core:
+            candidates.update({'0'+core,'98'+core,'0098'+core})
+        # Keep useful suffixes for users who enter only the end of a number.
+        if len(core)>=7:
+            candidates.add(core[-10:])
+        stored_digits=func.regexp_replace(User.phone, r'[^0-9]', '', 'g')
+        for candidate in candidates:
+            if len(candidate)>=2:
+                conditions.append(stored_digits.like(f'%{candidate}%'))
+                conditions.append(User.phone.ilike(f'%{candidate}%'))
+        if len(phone_digits)<=12:
+            try:
+                conditions.append(User.id==int(phone_digits))
+            except ValueError:
+                pass
     rows=(await db.scalars(select(User).where(User.is_active==True,User.id!=user.id,or_(*conditions)).order_by(User.full_name).limit(20))).all()
     return [{'id':row.id,'full_name':row.full_name,'username':row.username,'role':row.role,'company_name':row.company_name,'city':row.city} for row in rows]
 
