@@ -206,3 +206,19 @@
    min-width:0!important;
  }
 }
+
+/* v1.0.27 mobile admin menu: hamburger right, logout left; account profile unchanged. */
+@media(max-width:760px){
+ .native-app .role-panel-admin .role-sticky-sections .workspace-toolbar{display:none!important}
+ .native-app .role-panel-admin .role-layout>aside{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;overflow:visible!important;padding:10px!important}
+ .native-app .role-panel-admin .role-layout>aside .admin-sidebar-actions{display:flex!important;flex-direction:row!important;direction:rtl!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;width:100%!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+ .native-app .role-panel-admin .admin-mobile-menu-toggle,.native-app .role-panel-admin .admin-mobile-logout{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:9px!important;min-height:48px!important;padding:10px 16px!important;border:1px solid #e1e8f1!important;border-radius:13px!important;background:#fff!important;color:#344b5a!important;font:inherit!important;font-size:13px!important;font-weight:800!important;white-space:nowrap!important}
+ .native-app .role-panel-admin .admin-mobile-menu-toggle{margin-inline-start:auto!important}
+ .native-app .role-panel-admin .admin-mobile-menu-toggle svg,.native-app .role-panel-admin .admin-mobile-logout svg{width:21px!important;height:21px!important}
+ .native-app .role-panel-admin .admin-mobile-logout{margin-inline-start:auto!important;color:#a52d43!important;border-color:#ead5da!important}
+ .native-app .role-panel-admin .role-layout>aside .admin-sidebar-actions>.admin-sidebar-action{display:none!important}
+ .native-app .role-panel-admin .role-layout>aside:not(.mobile-menu-open)>a{display:none!important}
+ .native-app .role-panel-admin .role-layout>aside.mobile-menu-open>a{display:flex!important;width:100%!important;min-height:46px!important;justify-content:flex-start!important;white-space:normal!important}
+ .native-app .role-panel-admin .role-layout>aside.mobile-menu-open{background:#fff!important;border:1px solid #e0e8f1!important;border-radius:18px!important;box-shadow:0 8px 22px rgba(17,36,65,.07)!important}
+}
+@media(min-width:761px){.role-panel-admin .admin-mobile-menu-toggle,.role-panel-admin .admin-mobile-logout{display:none!important}}
