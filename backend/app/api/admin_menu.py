@@ -45,13 +45,14 @@ async def save_menu_config(data: dict, user=Depends(require_roles("ADMIN", "SUPE
 
 
 public_router = APIRouter(tags=["Public Site Menu"])
+site_admin_router = APIRouter(prefix="/admin/site-menu-config", tags=["Admin Site Menu"])
 
 @public_router.get("/site-menu-config")
 async def get_site_menu_config(db: AsyncSession = Depends(get_db)):
     row = (await db.execute(text("SELECT config FROM site_menu_config WHERE id=1"))).first()
     return {"items": row[0] if row and row[0] else [], "configured": bool(row)}
 
-@router.put("/site-menu-config")
+@site_admin_router.put("")
 async def save_site_menu_config(data: dict, user=Depends(require_roles("ADMIN", "SUPER_ADMIN")), db: AsyncSession = Depends(get_db)):
     items = data.get("items")
     if not isinstance(items, list) or len(items) > 50:
