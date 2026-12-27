@@ -6070,3 +6070,10 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
  opacity:1!important;
 }
 .role-panel-search-workspace.is-scroll-fixed input::placeholder{color:#66717c!important;opacity:1!important;}
+
+
+/* Ensure the mobile messaging composer remains directly touchable above surrounding layout layers. */
+.composer{position:relative;z-index:2;isolation:isolate;flex-shrink:0;touch-action:manipulation}
+.composer textarea{position:relative;z-index:3;display:block;flex:1 1 auto;min-width:0;width:100%;pointer-events:auto;touch-action:manipulation;-webkit-user-select:text;user-select:text;opacity:1;visibility:visible}
+.composer .primary{position:relative;z-index:3;flex:0 0 auto;touch-action:manipulation}
+@media(max-width:760px){.chat{min-height:0}.composer{padding:12px;gap:8px}.composer textarea{min-height:52px;height:52px;font-size:16px;resize:none}.composer .primary{min-height:48px}}
