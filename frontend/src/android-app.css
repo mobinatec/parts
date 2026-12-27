@@ -172,3 +172,37 @@
     margin-left:0!important;
   }
 }
+
+
+/* Account page mobile: hamburger on the right, logout on the left */
+@media(max-width:600px){
+ .native-app .personal-user-profile .native-account-actions{
+   display:flex!important;
+   flex-direction:row!important;
+   direction:rtl!important;
+   justify-content:space-between!important;
+   align-items:center!important;
+   flex-wrap:nowrap!important;
+   width:100%!important;
+ }
+ .native-app .personal-user-profile .native-account-actions>.native-account-menu{
+   order:0!important;
+   margin:0 auto 0 0!important;
+   width:52px!important;
+   min-width:52px!important;
+   height:52px!important;
+   padding:0!important;
+   display:inline-flex!important;
+   align-items:center!important;
+   justify-content:center!important;
+ }
+ .native-app .personal-user-profile .native-account-actions>.native-account-menu svg{
+   width:25px!important;height:25px!important;stroke-width:2.4!important;
+ }
+ .native-app .personal-user-profile .native-account-actions>.native-full-logout{
+   order:1!important;
+   margin:0!important;
+   width:auto!important;
+   min-width:0!important;
+ }
+}
