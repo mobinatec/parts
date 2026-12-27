@@ -17,11 +17,11 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
     if not query:
         return []
 
-    # Normalize Arabic/Persian digits and common phone formats. Search both
-    # the normalized digit sequence and its Iranian national/international
-    # equivalents so 0912..., 912..., +98912... and 0098912... match.
-    digit_map=str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩','01234567890123456789')
-    normalized=query.translate(digit_map)
+    # Normalize Persian/Arabic numerals in the query and in stored phone
+    # values. Stored numbers may contain +, spaces, hyphens, or country codes.
+    digit_map='۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'
+    latin_digits='01234567890123456789'
+    normalized=query.translate(str.maketrans(digit_map,latin_digits))
     phone_digits=''.join(ch for ch in normalized if ch.isdigit())
 
     conditions=[
@@ -31,28 +31,30 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
     ]
 
     if phone_digits:
+        # Strip formatting before matching, so partial searches work even
+        # when the saved phone is stored as +98 912-... or with Persian digits.
+        stored_phone=func.translate(
+            func.regexp_replace(func.coalesce(User.phone,''), '[^0-9۰-۹٠-٩]', '', 'g'),
+            digit_map,
+            latin_digits
+        )
+        candidates={phone_digits}
         core=phone_digits
-        if core.startswith('0098'):
+        if core.startswith('0098') and len(core)>4:
             core=core[4:]
         elif core.startswith('98') and len(core)>=11:
             core=core[2:]
-        if core.startswith('0'):
+        if core.startswith('0') and len(core)>1:
             core=core[1:]
 
-        # Match complete Iranian numbers with indexed equality first. For
-        # shorter fragments, use a single bounded substring predicate rather
-        # than applying regexp_replace to every row and OR-ing many patterns.
-        phone_candidates={phone_digits}
+        # Match all active users whose normalized phone contains the entered
+        # fragment (including local and international Iranian formats).
+        phone_terms={phone_digits,core}
         if core:
-            phone_candidates.update({core,'0'+core,'98'+core,'0098'+core})
-        conditions.append(User.phone.in_(phone_candidates))
+            phone_terms.update({'0'+core,'98'+core,'0098'+core})
+        conditions.append(or_(*[stored_phone.contains(term) for term in phone_terms if term]))
 
-        if phone_digits:
-            conditions.append(User.phone.ilike(f'%{phone_digits}%'))
-        if core and core != phone_digits:
-            conditions.append(User.phone.ilike(f'%{core}%'))
-
-        # Numeric IDs are exact matches, never fuzzy matches.
+        # A numeric user ID is an additional exact match, not a fuzzy match.
         if len(phone_digits)<=12:
             try:
                 conditions.append(User.id==int(phone_digits))
@@ -62,12 +64,12 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
     rows=(await db.scalars(
         select(User)
         .where(
-            User.is_active==True,
+            User.is_active.is_(True),
             User.account_status=='ACTIVE',
             User.id!=user.id,
             or_(*conditions)
         )
-        .order_by(User.full_name)
+        .order_by(User.full_name,User.id)
     )).all()
 
     return [{
