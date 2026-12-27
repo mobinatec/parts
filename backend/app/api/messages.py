@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_, and_
+from sqlalchemy.orm import aliased
 from ..db import get_db
 from ..models import User, Conversation, ConversationMember, Message, Notification
 from ..schemas import MessageCreate, MessageReply
@@ -35,7 +36,9 @@ async def conversation(conversation_id:int,user=Depends(current_user),db:AsyncSe
 async def send(data:MessageCreate,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
     recipient=await db.get(User,data.recipient_user_id)
     if not recipient or not recipient.is_active: raise HTTPException(404,'گیرنده پیدا نشد')
-    c=await db.scalar(select(Conversation).join(ConversationMember,ConversationMember.conversation_id==Conversation.id).where(ConversationMember.user_id==user.id,Conversation.subject==data.subject))
+    if recipient.id==user.id: raise HTTPException(422,'ارسال پیام به حساب خودتان امکان‌پذیر نیست')
+    sender_member=aliased(ConversationMember); recipient_member=aliased(ConversationMember)
+    c=await db.scalar(select(Conversation).join(sender_member,sender_member.conversation_id==Conversation.id).join(recipient_member,recipient_member.conversation_id==Conversation.id).where(sender_member.user_id==user.id,recipient_member.user_id==recipient.id,Conversation.subject==data.subject).order_by(Conversation.id.desc()).limit(1))
     if not c:
         c=Conversation(subject=data.subject,created_by=user.id); db.add(c); await db.flush()
         db.add_all([ConversationMember(conversation_id=c.id,user_id=user.id),ConversationMember(conversation_id=c.id,user_id=recipient.id)])
