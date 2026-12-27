@@ -187,7 +187,7 @@ jobs:
           if code_count != 1 or name_count != 1:
               raise RuntimeError(f"Expected one Gradle versionCode and versionName; found {code_count} and {name_count}")
           path.write_text("\n".join(lines) + "\n")
-          print("APK metadata set: versionName=1.0.27 versionCode=24")
+          print("APK metadata set: versionName=1.0.27 versionCode=27")
           PY
 
       - name: Declare Android permissions
@@ -398,7 +398,7 @@ jobs:
           tag_name: android-v1.0.27
           name: استاتور اندروید نسخه ۱.۰.۲۵
           body: |
-            تبدیل منوی صفحه حساب کاربری موبایل به آیکون سه‌خطی در سمت راست و انتقال دکمه خروج به سمت چپ.
+            تبدیل منوی افقی پنل مدیریت در صفحه اصلی موبایل به منوی همبرگری در سمت راست و انتقال دکمه خروج به سمت چپ؛ بازگشت صفحه پروفایل به چیدمان قبلی.
           files: dist-apk/Statour-Android-v1.0.27.apk
           overwrite_files: true
           fail_on_unmatched_files: true
@@ -454,7 +454,7 @@ jobs:
                 if len(data) < 4 or data[:2] != b"PK":
                     raise RuntimeError("Uploaded APK failed ZIP signature validation")
                 values = dict(id=str(uuid.uuid4()), version="1.0.27", version_code=27,
-                    release_notes="تبدیل منوی صفحه حساب کاربری موبایل به آیکون سه‌خطی در سمت راست و انتقال دکمه خروج به سمت چپ.",
+                    release_notes="تبدیل منوی افقی پنل مدیریت در صفحه اصلی موبایل به منوی همبرگری در سمت راست و انتقال دکمه خروج به سمت چپ؛ بازگشت صفحه پروفایل به چیدمان قبلی.",
                     filename=path.name, size=len(data),
                     sha256=hashlib.sha256(data).hexdigest())
                 async with SessionLocal() as db:
