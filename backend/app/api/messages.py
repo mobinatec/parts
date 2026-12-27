@@ -14,10 +14,21 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
     query=(q or '').strip()
     if len(query)<2:
         return []
+    # Normalize Persian/Arabic digits and common phone formatting before searching.
+    digit_map=str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩','01234567890123456789')
+    normalized=query.translate(digit_map)
+    phone_digits=''.join(ch for ch in normalized if ch.isdigit())
     conditions=[User.full_name.ilike(f'%{query}%'),User.username.ilike(f'%{query}%')]
-    if query.isdigit():
-        conditions.append(User.id==int(query))
+    if phone_digits:
+        # Match the last 10 digits so 09..., +98 9..., and 0098 9... formats resolve alike.
+        stored_digits=func.regexp_replace(User.phone, r'\\D', '', 'g')
+        conditions.append(func.right(stored_digits, 10)==phone_digits[-10:])
         conditions.append(User.phone.ilike(f'%{query}%'))
+    if phone_digits and len(phone_digits)<=12:
+        try:
+            conditions.append(User.id==int(phone_digits))
+        except ValueError:
+            pass
     rows=(await db.scalars(select(User).where(User.is_active==True,User.id!=user.id,or_(*conditions)).order_by(User.full_name).limit(20))).all()
     return [{'id':row.id,'full_name':row.full_name,'username':row.username,'role':row.role,'company_name':row.company_name,'city':row.city} for row in rows]
 
