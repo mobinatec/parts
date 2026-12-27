@@ -222,3 +222,20 @@
  .native-app .role-panel-admin .role-layout>aside.mobile-menu-open{background:#fff!important;border:1px solid #e0e8f1!important;border-radius:18px!important;box-shadow:0 8px 22px rgba(17,36,65,.07)!important}
 }
 @media(min-width:761px){.role-panel-admin .admin-mobile-menu-toggle,.role-panel-admin .admin-mobile-logout{display:none!important}}
+
+
+/* Statour mobile service hub */
+.android-service-hub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:12px 0 26px}
+.android-service-hub>button{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr) 18px;grid-template-rows:auto auto;align-items:center;gap:3px 11px;min-height:84px;padding:13px;border:1px solid #e6eaf0;border-radius:17px;background:#fff;text-align:right;box-shadow:0 7px 20px rgba(17,36,65,.045);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.android-service-hub>button:active{transform:scale(.985)}
+.android-service-hub>button>span{grid-row:1/3;width:46px;height:46px;display:grid;place-items:center;border-radius:14px}
+.android-service-hub>button>span svg{width:22px;height:22px}
+.android-service-hub>button>b{align-self:end;color:#243746;font-size:12px;font-weight:850}
+.android-service-hub>button>small{align-self:start;color:#8390a3;font-size:9px}
+.android-service-hub>button>svg:last-child{grid-column:3;grid-row:1/3;width:16px;height:16px;color:#99a5b3}
+.android-service-hub .tone-blue{background:#eaf2ff;color:#3268b1}
+.android-service-hub .tone-violet{background:#f1edff;color:#7254b4}
+.android-service-hub .tone-green{background:#e8f5ef;color:#21815d}
+.android-service-hub .tone-sand{background:#f7eee4;color:#a66a35}
+@media(min-width:700px){.android-service-hub{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:360px){.android-service-hub{gap:8px}.android-service-hub>button{grid-template-columns:38px minmax(0,1fr) 14px;gap:3px 7px;padding:10px;min-height:78px}.android-service-hub>button>span{width:38px;height:38px}.android-service-hub>button>b{font-size:10px}.android-service-hub>button>small{font-size:8px}}
