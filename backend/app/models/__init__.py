@@ -729,3 +729,20 @@ class AndroidRelease(Base):
     sha256: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ChatSettings(Base):
+    __tablename__='chat_settings'
+    id: Mapped[int]=mapped_column(primary_key=True, default=1)
+    max_image_bytes: Mapped[int]=mapped_column(Integer, nullable=False, default=5242880)
+    allow_edit: Mapped[bool]=mapped_column(Boolean, nullable=False, default=False)
+    allow_delete: Mapped[bool]=mapped_column(Boolean, nullable=False, default=False)
+    admin_review_enabled: Mapped[bool]=mapped_column(Boolean, nullable=False, default=False)
+    updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+class ChatPreference(Base):
+    __tablename__='chat_preferences'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id'), unique=True, index=True)
+    background: Mapped[str]=mapped_column(String(32), nullable=False, default='default')
+    updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
