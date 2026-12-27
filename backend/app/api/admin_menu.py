@@ -33,6 +33,8 @@ async def save_menu_config(data: dict, user=Depends(require_roles("ADMIN", "SUPE
             raise HTTPException(status_code=422, detail="مقصد منو باید مسیر پنل ادمین یا نشانی وب باشد")
         seen.add(key)
         clean.append({"key": key, "label": label, "pageTitle": page_title, "target": target, "icon": icon})
+    if not any(item["target"].removeprefix("admin:") == "site_settings" for item in clean):
+        raise HTTPException(status_code=422, detail="منوی تنظیمات سایت برای دسترسی دائمی قابل حذف نیست")
     await db.execute(text("""
         INSERT INTO admin_menu_config (id, config, updated_by, updated_at)
         VALUES (1, CAST(:config AS JSONB), :user_id, NOW())
