@@ -6341,3 +6341,50 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
  .inbox-layout.mobile-chat-view .chat-body{flex:1 1 auto;min-height:0;overflow-y:auto}
 }
 @media(min-width:761px){.chat-back{display:none!important}}
+
+
+/* Messenger UI refresh: WhatsApp-inspired visual hierarchy */
+.inbox.page{max-width:1440px;padding-top:22px}
+.inbox>.page-title{margin-bottom:18px;align-items:center}
+.inbox>.page-title h1{font-size:clamp(22px,2.4vw,30px);letter-spacing:-.5px}
+.inbox>.page-title p{font-size:12px;color:#71818a}
+.inbox>.page-title .eyebrow{letter-spacing:1.6px;color:#238477;font-weight:800}
+.inbox-layout{height:min(790px,calc(100dvh - 190px));min-height:560px;border:1px solid #dce5e8;border-radius:16px;box-shadow:0 8px 32px rgba(24,49,60,.08);grid-template-columns:minmax(300px,380px) minmax(0,1fr)}
+.conversation-list{border-left:1px solid #e8edef;background:#fff}
+.inbox-head{height:66px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #edf1f2;background:#fff}
+.inbox-head b{font-size:16px;color:#203b45}
+.inbox-head span{min-width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#e8f4f1;color:#167c68;font-size:11px;font-weight:800}
+.conversation-list>button{min-height:82px;padding:13px 16px;border-bottom:1px solid #f0f3f4;gap:12px}
+.conversation-list>button.selected{background:#f0f7f5;box-shadow:inset -3px 0 #159477}
+.conversation-list>button .conv-avatar{width:48px;height:48px;min-width:48px;border-radius:50%;background:#e4f0ed;color:#267b6d}
+.conversation-list b{font-size:13px;color:#1f363f}
+.conversation-list small{font-size:10px;color:#8a989d}
+.conversation-list p{font-size:11px;color:#687b82;line-height:1.6}
+.chat{background:#efeae2}
+.chat-head{min-height:70px;background:#f8faf9;border-bottom:1px solid #e5eae8;padding:10px 18px}
+.chat-head .conv-avatar{border-radius:50%;background:#e1eeea;color:#247968}
+.chat-head b{font-size:14px}
+.chat-head small{font-size:10px}
+.chat-body{background-color:#efeae2;background-image:radial-gradient(rgba(67,103,116,.045) .7px,transparent .7px);background-size:18px 18px;padding:24px clamp(16px,4vw,56px)}
+.bubble{max-width:min(72%,560px);padding:9px 13px 7px;border:0;border-radius:10px 10px 10px 2px;background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.bubble.mine{background:#d9fdd3;border:0;border-radius:10px 10px 2px 10px;color:#233c32}
+.bubble p{font-size:13px;line-height:1.85}
+.bubble small{font-size:9px;color:#75847d}
+.composer{background:#f7f9f8;border-top:1px solid #e3e9e6;min-height:74px;padding:12px 16px}
+.composer textarea{background:#fff;border:1px solid #e5eae8;border-radius:24px;height:46px;min-height:46px;padding:12px 17px}
+.composer .primary{background:#168875;border-radius:50%;width:46px;height:46px;min-width:46px}
+.inbox>.table-card:has(.messenger-search-results){border-radius:16px}
+@media(max-width:760px){
+ .inbox.page{padding-top:12px}
+ .inbox>.page-title{margin-bottom:12px}
+ .inbox>.page-title h1{font-size:21px}
+ .inbox>.page-title p{font-size:11px}
+ .inbox-layout{height:calc(100dvh - 165px);min-height:440px;border-radius:12px;margin:0}
+ .inbox-layout.mobile-list-view .inbox-head{height:58px;flex-basis:58px;padding:0 16px}
+ .inbox-layout.mobile-list-view .conversation-list>button{min-height:76px;padding:10px 14px}
+ .inbox-layout.mobile-list-view .conversation-list>button .conv-avatar{width:46px;height:46px;min-width:46px}
+ .inbox-layout.mobile-chat-view .chat-head{min-height:62px;padding:8px 10px}
+ .inbox-layout.mobile-chat-view .chat-body{padding:14px 10px}
+ .inbox-layout.mobile-chat-view .bubble{max-width:88%;padding:8px 11px}
+ .inbox-layout.mobile-chat-view .composer{padding:8px;min-height:62px}
+}
