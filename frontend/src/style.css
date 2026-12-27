@@ -6118,3 +6118,18 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 @media(min-width:761px){
  .inbox-layout{grid-template-columns:minmax(270px,330px) minmax(0,1fr)}
 }
+
+
+/* Messenger appearance options */
+.chat-bg-default{background:#f5f7f8}
+.chat-bg-mint{background:#e8f5ef}
+.chat-bg-blue{background:#eaf2fb}
+.chat-bg-lavender{background:#f1edfa}
+.chat-bg-dark{background:#202a33;color:#eef3f6}
+.chat-bg-rose{background:#faedf0}
+.chat-background-picker{display:flex;align-items:center;gap:8px;font-size:12px}
+.chat-background-picker select{max-width:130px;padding:7px;border:1px solid var(--border,#d9e1e5);border-radius:8px;background:var(--surface,#fff);color:inherit}
+.emoji-picker button{border:0;background:transparent;cursor:pointer;border-radius:8px}
+.emoji-picker button:hover{background:rgba(120,140,150,.15)}
+.chat-body img{object-fit:contain}
+@media(max-width:640px){.chat-background-picker{font-size:11px}.chat-background-picker select{max-width:105px}.composer{gap:7px}.composer textarea{min-width:100%;order:2}.composer>.primary{order:3}.composer>div:first-child{order:1}}
