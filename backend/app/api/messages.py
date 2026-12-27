@@ -121,13 +121,23 @@ async def send(data:MessageCreate,user=Depends(current_user),db:AsyncSession=Dep
     return {'ok':True,'message_id':msg.id,'conversation_id':c.id}
 
 @router.post('/conversations/{conversation_id}/reply')
-async def reply(conversation_id:int,data:MessageReply,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+async def reply(conversation_id:int,data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
     member=await db.scalar(select(ConversationMember).where(ConversationMember.conversation_id==conversation_id,ConversationMember.user_id==user.id))
     if not member: raise HTTPException(403,'دسترسی ندارید')
     recipient=await db.scalar(select(User).join(ConversationMember,ConversationMember.user_id==User.id).where(ConversationMember.conversation_id==conversation_id,User.id!=user.id))
     if not recipient: raise HTTPException(404,'گیرنده پیدا نشد')
-    msg=Message(conversation_id=conversation_id,sender_id=user.id,body=data.body);db.add(msg)
-    db.add(Notification(user_id=recipient.id,title='پیام جدید',body=f'{user.full_name}: {data.body[:120]}',kind='MESSAGE'))
+    body=str(data.get('body') or '').strip()
+    message_type=str(data.get('message_type') or 'text').lower()
+    media_url=str(data.get('media_url') or '').strip()
+    if message_type not in {'text','image','gif'}:
+        raise HTTPException(422,'نوع پیام معتبر نیست')
+    if message_type=='text' and (not body or len(body)>10000):
+        raise HTTPException(422,'متن پیام معتبر نیست')
+    if message_type in {'image','gif'} and (not media_url.startswith('/uploads/chat/') or len(media_url)>500):
+        raise HTTPException(422,'نشانی فایل پیام معتبر نیست')
+    msg=Message(conversation_id=conversation_id,sender_id=user.id,body=body,message_type=message_type,media_url=media_url);db.add(msg)
+    preview=body[:120] if message_type=='text' else ('GIF متحرک' if message_type=='gif' else 'تصویر')
+    db.add(Notification(user_id=recipient.id,title='پیام جدید',body=f'{user.full_name}: {preview}',kind='MESSAGE'))
     await db.commit(); await db.refresh(msg)
     return {'ok':True,'message_id':msg.id}
 
