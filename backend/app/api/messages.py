@@ -17,7 +17,7 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
     conditions=[User.full_name.ilike(f'%{query}%'),User.username.ilike(f'%{query}%')]
     if query.isdigit():
         conditions.append(User.id==int(query))
-        conditions.append(User.phone==query)
+        conditions.append(User.phone.ilike(f'%{query}%'))
     rows=(await db.scalars(select(User).where(User.is_active==True,User.id!=user.id,or_(*conditions)).order_by(User.full_name).limit(20))).all()
     return [{'id':row.id,'full_name':row.full_name,'username':row.username,'role':row.role,'company_name':row.company_name,'city':row.city} for row in rows]
 
