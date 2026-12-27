@@ -6317,3 +6317,27 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
  .composer>div:first-child .toolbar-btn{width:34px;height:38px}
  .composer .primary{width:40px;min-width:40px}
 }
+
+
+/* Native-feeling mobile messenger navigation: inbox first, full-screen chat on selection */
+.chat-back{display:none;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;border:1px solid #e4ecef;border-radius:12px;background:#f6f9fa;color:#426575;cursor:pointer}
+.chat-head>div{display:flex;align-items:center;gap:10px}
+@media(max-width:760px){
+ .inbox-layout{height:calc(100dvh - 178px);min-height:440px;max-height:none;display:flex;flex-direction:column;overflow:hidden}
+ .inbox-layout.mobile-list-view .chat{display:none}
+ .inbox-layout.mobile-list-view .conversation-list{display:flex;flex:1 1 auto;min-height:0;max-height:none;width:100%;height:auto;flex-direction:column;overflow-y:auto;overflow-x:hidden;white-space:normal;border:0}
+ .inbox-layout.mobile-list-view .inbox-head{display:flex;flex:0 0 54px;height:54px;min-height:54px;padding:0 16px;border-bottom:1px solid #edf1f3}
+ .inbox-layout.mobile-list-view .conversation-list>button{display:flex;flex:0 0 auto;flex-direction:row;align-items:center;justify-content:flex-start;width:100%;min-width:0;height:auto;min-height:78px;padding:12px 16px;gap:12px;border-bottom:1px solid #eff3f4;text-align:right}
+ .inbox-layout.mobile-list-view .conversation-list>button>div:nth-child(2){width:auto;min-width:0;flex:1 1 auto;text-align:right}
+ .inbox-layout.mobile-list-view .conversation-list>button .conv-avatar{width:48px;height:48px;min-width:48px}
+ .inbox-layout.mobile-list-view .conversation-list>button b{display:block;max-width:none;font-size:13px;overflow:visible;text-overflow:clip}
+ .inbox-layout.mobile-list-view .conversation-list>button small{display:block;font-size:10px}
+ .inbox-layout.mobile-list-view .conversation-list>button p{display:block;max-width:100%;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .inbox-layout.mobile-list-view .conversation-list em{top:50%;bottom:auto;left:16px;transform:translateY(-50%)}
+ .inbox-layout.mobile-chat-view .conversation-list{display:none}
+ .inbox-layout.mobile-chat-view .chat{display:flex;flex:1 1 auto;min-height:0;width:100%;height:100%}
+ .inbox-layout.mobile-chat-view .chat-back{display:inline-flex}
+ .inbox-layout.mobile-chat-view .chat-head{flex:0 0 auto}
+ .inbox-layout.mobile-chat-view .chat-body{flex:1 1 auto;min-height:0;overflow-y:auto}
+}
+@media(min-width:761px){.chat-back{display:none!important}}
