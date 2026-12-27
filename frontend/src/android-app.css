@@ -121,3 +121,26 @@
 @keyframes tech3d-node-float{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-8px,8px)}}
 @keyframes tech3d-progress{0%{transform:translateX(205%)}100%{transform:translateX(-300%)}}
 @media(prefers-reduced-motion:reduce){.tech3d-preloader *{animation-duration:8s!important;animation-iteration-count:1!important}}
+
+
+/* Android navigation menu and account action placement */
+.android-topbar{position:sticky;top:0}
+.android-menu-wrap{position:relative;display:flex;align-items:center}
+.android-menu-button svg{width:22px;height:22px;stroke-width:2.2}
+.android-menu-popover{position:absolute;top:48px;left:0;z-index:150;width:min(250px,calc(100vw - 32px));padding:7px;background:#fff;border:1px solid #E2DED5;border-radius:15px;box-shadow:0 12px 32px rgba(17,36,65,.18);display:flex;flex-direction:column;gap:3px;direction:rtl}
+.android-menu-popover button{display:flex;align-items:center;gap:11px;width:100%;min-height:44px;padding:9px 11px;border:0;border-radius:10px;background:transparent;color:#263640;text-align:right;font-size:13px;font-weight:700}
+.android-menu-popover button:active,.android-menu-popover button:hover{background:#F3F1EC}
+.android-menu-popover svg{width:18px;height:18px;color:#344B5A;flex:none}
+.android-search-sticky{position:sticky;top:76px;z-index:95;margin:-1px 20px 0;padding:0 0 2px}
+.android-search-sticky .android-search-box{margin:0;background:#fff;border:1px solid #E2DED5;box-shadow:0 5px 16px rgba(17,36,65,.10);color:#344B5A}
+.android-search-sticky .android-search-box input{color:#263640!important}
+.android-search-sticky .android-search-box input::placeholder{color:#7b8798}
+.android-search-sticky .android-search-box>svg{color:#344B5A}
+.native-app .personal-user-profile .native-account-actions{display:flex!important;flex-direction:row;direction:ltr;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap}
+.native-app .personal-user-profile .native-account-actions>.native-full-logout{order:-1;direction:rtl}
+.native-app .personal-user-profile .native-account-actions>button{min-width:145px}
+@media(max-width:600px){
+ .native-app .personal-user-profile .native-account-actions{display:flex!important;flex-direction:row;direction:ltr;align-items:stretch}
+ .native-app .personal-user-profile .native-account-actions>button{width:auto;flex:1;min-width:0;min-height:48px;padding-inline:8px;font-size:12px}
+ .android-search-sticky{margin-inline:16px}
+}

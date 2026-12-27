@@ -2,8 +2,10 @@ import React,{useState} from 'react';
 import * as I from 'lucide-react';
 import {VoicePartAssistant} from './VoiceAssistant.jsx';
 const money=value=>new Intl.NumberFormat('fa-IR').format(Number(value)||0)+' تومان';
-export function AndroidTopBar({user,cartCount,onAuth,onCart,onProfile}) {
- return <header className="android-topbar" dir="rtl"><div className="android-brand"><span className="android-brand-mark"><img src="/images/statour-mark.svg" alt=""/></span><span><b>استاتور</b><small>شبکه تأمین قطعات خودرو</small></span></div><div className="android-top-actions"><button type="button" className="android-icon-button" onClick={onCart} aria-label="سبد خرید"><I.ShoppingBag/><i>{cartCount||0}</i></button><button type="button" className="android-avatar" onClick={user?onProfile:onAuth} aria-label="حساب کاربری">{user?.full_name?.trim()?.slice(0,1)||<I.UserRound/>}</button></div></header>;
+export function AndroidTopBar({user,cartCount,onAuth,onCart,onProfile,onNavigate}) {
+ const [menuOpen,setMenuOpen]=useState(false);
+ const menuItems=[['home','خانه',I.Home],['catalog','جستجوی قطعات',I.Search],['cart','سبد خرید',I.ShoppingBag],...(user?[['personal-profile','حساب کاربری',I.UserRound],['dashboard','داشبورد',I.LayoutDashboard],['messages','پیام‌ها',I.MessageCircle],['notifications','اعلان‌ها',I.Bell]]:[])];
+ return <header className="android-topbar" dir="rtl"><div className="android-brand"><span className="android-brand-mark"><img src="/images/statour-mark.svg" alt=""/></span><span><b>استاتور</b><small>شبکه تأمین قطعات خودرو</small></span></div><div className="android-top-actions"><button type="button" className="android-icon-button" onClick={onCart} aria-label="سبد خرید"><I.ShoppingBag/><i>{cartCount||0}</i></button><button type="button" className="android-avatar" onClick={user?onProfile:onAuth} aria-label="حساب کاربری">{user?.full_name?.trim()?.slice(0,1)||<I.UserRound/>}</button><div className="android-menu-wrap"><button type="button" className="android-icon-button android-menu-button" onClick={()=>setMenuOpen(v=>!v)} aria-label={menuOpen?'بستن منو':'باز کردن منو'} aria-expanded={menuOpen}>{menuOpen?<I.X/>:<I.Menu/>}</button>{menuOpen&&<nav className="android-menu-popover" aria-label="منوی اصلی">{menuItems.map(([target,label,Icon])=><button type="button" key={target} onClick={()=>{setMenuOpen(false);onNavigate?.(target)}}><Icon/><span>{label}</span></button>)}</nav>}</div></div></header>;
 }
 export function AndroidBottomNav({page,go,user,onAuth,accountTarget='dashboard'}) {
  const active=page==='catalog'?'catalog':page==='cart'?'cart':page==='dashboard'||page==='personal-profile'?'account':'home';
@@ -15,7 +17,8 @@ export function AndroidHome({go,parts=[],cats=[],q,setQ,cat,setCat,open,user,ope
  const popular=parts.slice(0,6),categories=cats.filter(x=>x&&x!=='همه').slice(0,8);
  const submit=e=>{e.preventDefault();setQ(term);go('catalog')};
  return <main className="android-home" dir="rtl">
-  <section className="android-welcome"><div className="android-welcome-copy"><span>بازار هوشمند قطعات خودرو</span><h1>قطعه‌ای که می‌خواستی<br/><em>اینجاست!</em></h1><p>جستجو، مقایسه و تأمین قطعات؛ ساده‌تر از همیشه.</p></div><div className="android-welcome-art"><div className="android-orbit"/><I.CarFront/></div><form className="android-search-box" onSubmit={submit}><I.Search/><input value={term} onChange={e=>setTerm(e.target.value)} placeholder="نام قطعه، کد OEM یا برند..."/><button type="submit" aria-label="جستجو"><I.ArrowLeft/></button></form></section>
+  <section className="android-welcome"><div className="android-welcome-copy"><span>بازار هوشمند قطعات خودرو</span><h1>قطعه‌ای که می‌خواستی<br/><em>اینجاست!</em></h1><p>جستجو، مقایسه و تأمین قطعات؛ ساده‌تر از همیشه.</p></div><div className="android-welcome-art"><div className="android-orbit"/><I.CarFront/></div></section>
+  <div className="android-search-sticky"><form className="android-search-box" onSubmit={submit}><I.Search/><input value={term} onChange={e=>setTerm(e.target.value)} placeholder="نام قطعه، کد OEM یا برند..."/><button type="submit" aria-label="جستجو"><I.ArrowLeft/></button></form></div>
   <section className="android-home-content"><div className="android-voice-wrap"><VoicePartAssistant go={go}/></div>
    <div className="android-section-heading"><div><small>EXPLORE</small><h2>دسترسی سریع</h2></div></div>
    <div className="android-quick-actions">
