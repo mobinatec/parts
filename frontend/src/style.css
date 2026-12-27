@@ -6533,3 +6533,104 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
  .inbox-layout.mobile-chat-view .composer>div:first-child .toolbar-btn,.inbox-layout.mobile-chat-view .composer>label.toolbar-btn{flex-basis:30px;width:30px;min-width:30px}
  .inbox-layout.mobile-chat-view .composer>.primary{flex-basis:40px;width:40px;min-width:40px;height:40px}
 }
+
+
+/* Mobile-only correction: keep the existing two-pane chat visible side by side.
+   Desktop styles and desktop column proportions remain untouched. */
+@media(max-width:760px){
+ .inbox-layout{
+  display:grid!important;
+  grid-template-columns:minmax(112px,34%) minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr);
+  flex-direction:initial!important;
+  align-items:stretch;
+  gap:0;
+ }
+ .inbox-layout .conversation-list{
+  display:flex!important;
+  grid-column:1;
+  grid-row:1;
+  width:auto!important;
+  min-width:0;
+  max-width:none;
+  height:100%!important;
+  max-height:none!important;
+  min-height:0;
+  overflow-x:hidden;
+  overflow-y:auto;
+  border:0;
+  border-inline-end:1px solid #e5e9eb;
+ }
+ .inbox-layout .inbox-head{
+  position:sticky;
+  top:0;
+  flex:0 0 auto;
+  min-height:54px;
+  height:auto;
+  padding:8px;
+  gap:4px;
+ }
+ .inbox-layout .inbox-head b{font-size:14px}
+ .inbox-layout .inbox-new-chat{padding:5px 7px;font-size:11px}
+ .inbox-layout .conversation-list>button{
+  display:flex;
+  flex:0 0 auto;
+  width:100%;
+  min-width:0;
+  min-height:62px;
+  height:auto;
+  padding:7px 6px;
+  gap:6px;
+  overflow:hidden;
+ }
+ .inbox-layout .conversation-list>button .conv-avatar{
+  flex:0 0 32px;
+  width:32px;
+  height:32px;
+  min-width:32px;
+ }
+ .inbox-layout .conversation-list>button .conversation-preview{flex:1 1 auto;min-width:0}
+ .inbox-layout .conversation-list>button .conversation-preview b{font-size:11px}
+ .inbox-layout .conversation-list>button .conversation-preview small{display:none}
+ .inbox-layout .conversation-list>button .conversation-preview p{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .inbox-layout .conversation-list>button time{display:none}
+ .inbox-layout .conversation-list>button em{position:static;transform:none;flex:0 0 auto}
+ .inbox-layout .chat{
+  display:flex!important;
+  grid-column:2;
+  grid-row:1;
+  width:auto!important;
+  min-width:0;
+  max-width:none;
+  height:100%!important;
+  min-height:0;
+  overflow:hidden;
+ }
+ .inbox-layout .chat-head{min-width:0;gap:4px;padding:6px}
+ .inbox-layout .chat-head .chat-back{display:none!important}
+ .inbox-layout .chat-head .conv-avatar{flex:0 0 32px;width:32px;height:32px;min-width:32px}
+ .inbox-layout .chat-head b{max-width:100%;font-size:12px}
+ .inbox-layout .chat-head small{max-width:100%;font-size:9px}
+ .inbox-layout .chat-background-picker{max-width:66px}
+ .inbox-layout .chat-background-picker select{width:64px;max-width:64px;font-size:9px}
+ .inbox-layout .chat-body{min-width:0;padding:10px 6px 14px}
+ .inbox-layout .bubble{max-width:94%;padding:6px 8px}
+ .inbox-layout .bubble p{font-size:11px}
+ .inbox-layout .bubble small{font-size:8px}
+ .inbox-layout .composer{gap:3px;padding:5px 4px calc(5px + env(safe-area-inset-bottom))}
+ .inbox-layout .composer>div:first-child{gap:0!important}
+ .inbox-layout .composer>div:first-child .toolbar-btn,
+ .inbox-layout .composer>label.toolbar-btn{flex-basis:27px;width:27px;min-width:27px;height:34px}
+ .inbox-layout .composer textarea{font-size:13px;padding:8px 10px}
+ .inbox-layout .composer>.primary{flex-basis:34px;width:34px;min-width:34px;height:34px}
+}
+@media(max-width:380px){
+ .inbox-layout{grid-template-columns:minmax(100px,32%) minmax(0,1fr)!important}
+ .inbox-layout .inbox-head{padding-inline:5px}
+ .inbox-layout .inbox-new-chat{padding:4px;font-size:0}
+ .inbox-layout .conversation-list>button{gap:4px;padding-inline:4px}
+ .inbox-layout .conversation-list>button .conv-avatar{flex-basis:28px;width:28px;height:28px;min-width:28px}
+ .inbox-layout .chat-head{padding-inline:4px}
+ .inbox-layout .chat-background-picker{max-width:56px}
+ .inbox-layout .chat-background-picker select{width:54px;max-width:54px}
+}
