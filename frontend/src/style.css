@@ -6634,3 +6634,85 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
  .inbox-layout .chat-background-picker{max-width:56px}
  .inbox-layout .chat-background-picker select{width:54px;max-width:54px}
 }
+
+
+/* Responsive follow-up: preserve both panes in either mobile selection state
+   and let each pane shrink cleanly on narrow phones and landscape screens. */
+@media(max-width:760px){
+ .inbox-layout.mobile-list-view,
+ .inbox-layout.mobile-chat-view{
+  display:grid!important;
+  grid-template-columns:clamp(104px,32vw,250px) minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  width:100%;
+  min-width:0;
+  min-height:0;
+ }
+ .inbox-layout.mobile-list-view .conversation-list,
+ .inbox-layout.mobile-chat-view .conversation-list{
+  display:flex!important;
+  grid-column:1!important;
+  grid-row:1!important;
+  flex-direction:column;
+  min-width:0!important;
+  min-height:0!important;
+  width:auto!important;
+  max-width:none!important;
+  height:100%!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+ }
+ .inbox-layout.mobile-list-view .chat,
+ .inbox-layout.mobile-chat-view .chat{
+  display:flex!important;
+  grid-column:2!important;
+  grid-row:1!important;
+  flex-direction:column;
+  min-width:0!important;
+  min-height:0!important;
+  width:auto!important;
+  max-width:none!important;
+  height:100%!important;
+  overflow:hidden!important;
+ }
+ .inbox-layout .chat-head,
+ .inbox-layout .inbox-head,
+ .inbox-layout .chat-body,
+ .inbox-layout .composer{min-width:0!important;max-width:100%}
+ .inbox-layout .chat-head>div:first-child{flex:1 1 0;min-width:0}
+ .inbox-layout .chat-head b,
+ .inbox-layout .chat-head small{min-width:0;overflow:hidden;text-overflow:ellipsis}
+ .inbox-layout .chat-body{flex:1 1 0!important;min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important}
+ .inbox-layout .composer{flex-wrap:nowrap!important}
+ .inbox-layout .composer textarea{flex:1 1 0!important;width:0!important;min-width:0!important}
+ .inbox-layout .bubble{max-width:96%!important;overflow-wrap:anywhere}
+ .inbox-layout .bubble img,
+ .inbox-layout .bubble video{max-width:100%;height:auto}
+}
+@media(max-width:420px){
+ .inbox-layout{grid-template-columns:clamp(92px,31vw,124px) minmax(0,1fr)!important}
+ .inbox-layout .inbox-head{gap:3px;padding-inline:4px}
+ .inbox-layout .inbox-head b{font-size:12px!important}
+ .inbox-layout .conversation-list>button{min-height:58px;padding:5px 4px;gap:4px}
+ .inbox-layout .conversation-list>button .conv-avatar{flex-basis:26px!important;width:26px!important;height:26px!important;min-width:26px!important}
+ .inbox-layout .conversation-list>button .conversation-preview b{font-size:10px!important}
+ .inbox-layout .conversation-list>button .conversation-preview p{font-size:9px!important}
+ .inbox-layout .chat-head{gap:3px!important;padding:4px!important}
+ .inbox-layout .chat-head .conv-avatar{flex-basis:27px!important;width:27px!important;height:27px!important;min-width:27px!important}
+ .inbox-layout .chat-head b{font-size:10px!important}
+ .inbox-layout .chat-head small{font-size:8px!important}
+ .inbox-layout .chat-background-picker{max-width:48px!important}
+ .inbox-layout .chat-background-picker select{width:46px!important;max-width:46px!important;font-size:8px!important}
+ .inbox-layout .composer{gap:2px!important;padding-inline:3px!important}
+ .inbox-layout .composer>div:first-child .toolbar-btn,
+ .inbox-layout .composer>label.toolbar-btn{flex-basis:25px!important;width:25px!important;min-width:25px!important;height:32px!important}
+ .inbox-layout .composer>.primary{flex-basis:34px!important;width:34px!important;min-width:34px!important;height:34px!important}
+ .inbox-layout .composer textarea{font-size:12px!important;padding:7px!important}
+}
+@media(max-height:500px) and (max-width:760px){
+ .inbox.page{height:100svh!important;min-height:0!important}
+ .inbox-layout .inbox-head{min-height:40px!important}
+ .inbox-layout .chat-head{min-height:42px!important}
+ .inbox-layout .composer{min-height:42px!important;padding-block:3px!important}
+ .inbox-layout .composer textarea{height:34px!important;min-height:34px!important}
+}
