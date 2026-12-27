@@ -396,9 +396,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v1.0.28
-          name: استاتور اندروید نسخه ۱.۰.۲۵
+          name: استاتور اندروید نسخه ۱.۰.۲۸
           body: |
-            تبدیل منوی افقی پنل مدیریت در صفحه اصلی موبایل به منوی همبرگری در سمت راست و انتقال دکمه خروج به سمت چپ؛ بازگشت صفحه پروفایل به چیدمان قبلی.
+            افزودن دسترسی سریع موبایل به فروشگاه، بازارگاه، تأمین‌کنندگان و تعمیرگاه استاتور؛ بهبود پیام‌رسان؛ بستن منو با لمس بیرون آن؛ معرفی تعمیرگاه‌های تأییدشده در وب‌سایت.
           files: dist-apk/Statour-Android-v1.0.28.apk
           overwrite_files: true
           fail_on_unmatched_files: true
@@ -453,8 +453,8 @@ jobs:
                 data = path.read_bytes()
                 if len(data) < 4 or data[:2] != b"PK":
                     raise RuntimeError("Uploaded APK failed ZIP signature validation")
-                values = dict(id=str(uuid.uuid4()), version="1.0.28", version_code=27,
-                    release_notes="تبدیل منوی افقی پنل مدیریت در صفحه اصلی موبایل به منوی همبرگری در سمت راست و انتقال دکمه خروج به سمت چپ؛ بازگشت صفحه پروفایل به چیدمان قبلی.",
+                values = dict(id=str(uuid.uuid4()), version="1.0.28", version_code=28,
+                    release_notes="افزودن دسترسی سریع موبایل به فروشگاه، بازارگاه، تأمین‌کنندگان و تعمیرگاه استاتور؛ بهبود مسیر شروع و ارسال پیام؛ بستن منوی اپ با لمس بیرون منو؛ معرفی تعمیرگاه‌های تأییدشده در وب‌سایت.",
                     filename=path.name, size=len(data),
                     sha256=hashlib.sha256(data).hexdigest())
                 async with SessionLocal() as db:
