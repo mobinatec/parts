@@ -179,15 +179,15 @@ jobs:
           for index, line in enumerate(lines):
               stripped = line.strip()
               if stripped.startswith("versionCode "):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 26"
+                  lines[index] = line[:len(line) - len(line.lstrip())] + "versionCode 27"
                   code_count += 1
               elif stripped.startswith('versionName "'):
-                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.26"'
+                  lines[index] = line[:len(line) - len(line.lstrip())] + 'versionName "1.0.27"'
                   name_count += 1
           if code_count != 1 or name_count != 1:
               raise RuntimeError(f"Expected one Gradle versionCode and versionName; found {code_count} and {name_count}")
           path.write_text("\n".join(lines) + "\n")
-          print("APK metadata set: versionName=1.0.26 versionCode=24")
+          print("APK metadata set: versionName=1.0.27 versionCode=27")
           PY
 
       - name: Declare Android permissions
@@ -381,13 +381,13 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
           mkdir -p ../../dist-apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.26.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../dist-apk/Statour-Android-v1.0.27.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Statour-Android-v1.0.26
-          path: dist-apk/Statour-Android-v1.0.26.apk
+          name: Statour-Android-v1.0.27
+          path: dist-apk/Statour-Android-v1.0.27.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -395,11 +395,11 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.0.26
+          tag_name: android-v1.0.27
           name: استاتور اندروید نسخه ۱.۰.۲۵
           body: |
-            تبدیل منوی صفحه حساب کاربری موبایل به آیکون سه‌خطی در سمت راست و انتقال دکمه خروج به سمت چپ.
-          files: dist-apk/Statour-Android-v1.0.26.apk
+            تبدیل منوی افقی پنل مدیریت در صفحه اصلی موبایل به منوی همبرگری در سمت راست و انتقال دکمه خروج به سمت چپ؛ بازگشت صفحه پروفایل به چیدمان قبلی.
+          files: dist-apk/Statour-Android-v1.0.27.apk
           overwrite_files: true
           fail_on_unmatched_files: true
 
@@ -412,7 +412,7 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT }}
           fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
-          source: "dist-apk/Statour-Android-v1.0.26.apk"
+          source: "dist-apk/Statour-Android-v1.0.27.apk"
           target: "/tmp/"
           strip_components: 1
 
@@ -439,9 +439,9 @@ jobs:
               sleep 5
             done
             test -n "$BACKEND_CID"
-            test -s /tmp/Statour-Android-v1.0.26.apk
+            test -s /tmp/Statour-Android-v1.0.27.apk
             docker exec "$BACKEND_CID" mkdir -p /app/uploads/android-releases
-            docker cp /tmp/Statour-Android-v1.0.26.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.26.apk"
+            docker cp /tmp/Statour-Android-v1.0.27.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.27.apk"
             docker exec -i "$BACKEND_CID" python - <<'PY'
             import asyncio, hashlib, uuid
             from pathlib import Path
@@ -449,12 +449,12 @@ jobs:
             from app.db import SessionLocal
 
             async def main():
-                path = Path("/app/uploads/android-releases/statour-1.0.26.apk")
+                path = Path("/app/uploads/android-releases/statour-1.0.27.apk")
                 data = path.read_bytes()
                 if len(data) < 4 or data[:2] != b"PK":
                     raise RuntimeError("Uploaded APK failed ZIP signature validation")
-                values = dict(id=str(uuid.uuid4()), version="1.0.26", version_code=26,
-                    release_notes="تبدیل منوی صفحه حساب کاربری موبایل به آیکون سه‌خطی در سمت راست و انتقال دکمه خروج به سمت چپ.",
+                values = dict(id=str(uuid.uuid4()), version="1.0.27", version_code=27,
+                    release_notes="تبدیل منوی افقی پنل مدیریت در صفحه اصلی موبایل به منوی همبرگری در سمت راست و انتقال دکمه خروج به سمت چپ؛ بازگشت صفحه پروفایل به چیدمان قبلی.",
                     filename=path.name, size=len(data),
                     sha256=hashlib.sha256(data).hexdigest())
                 async with SessionLocal() as db:
@@ -473,8 +473,8 @@ jobs:
                             active = TRUE
                     """), values)
                     await db.commit()
-                print("Registered and activated Android release 1.0.26 in PostgreSQL")
+                print("Registered and activated Android release 1.0.27 in PostgreSQL")
             asyncio.run(main())
             PY
-            rm -f /tmp/Statour-Android-v1.0.26.apk
-            echo "APK persisted in /app/uploads/android-releases and version 1.0.26 is active."
+            rm -f /tmp/Statour-Android-v1.0.27.apk
+            echo "APK persisted in /app/uploads/android-releases and version 1.0.27 is active."
