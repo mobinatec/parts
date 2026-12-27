@@ -396,9 +396,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v1.0.32
-          name: استاتور اندروید نسخه ۱.۰.۳۱
+          name: استاتور اندروید نسخه ۱.۰.۳۲
           body: |
-            افزودن دسترسی سریع موبایل به فروشگاه، بازارگاه، تأمین‌کنندگان و تعمیرگاه استاتور؛ بهبود پیام‌رسان؛ بستن منو با لمس بیرون آن؛ معرفی تعمیرگاه‌های تأییدشده در وب‌سایت.
+            افزودن جستجوی کاربران و شروع گفتگوی خصوصی در پیام‌رسان استاتور؛ پشتیبانی از جستجوی نام، شناسه و شماره؛ بهبود پیام‌رسان وب و اندروید.
           files: dist-apk/Statour-Android-v1.0.32.apk
           overwrite_files: true
           fail_on_unmatched_files: true
@@ -454,7 +454,7 @@ jobs:
                 if len(data) < 4 or data[:2] != b"PK":
                     raise RuntimeError("Uploaded APK failed ZIP signature validation")
                 values = dict(id=str(uuid.uuid4()), version="1.0.32", version_code=32,
-                    release_notes="افزودن دسترسی سریع موبایل به فروشگاه، بازارگاه، تأمین‌کنندگان و تعمیرگاه استاتور؛ بهبود مسیر شروع و ارسال پیام؛ بستن منوی اپ با لمس بیرون منو؛ معرفی تعمیرگاه‌های تأییدشده در وب‌سایت.",
+                    release_notes="افزودن جستجوی کاربران و شروع گفتگوی خصوصی در پیام‌رسان استاتور؛ پشتیبانی از جستجوی نام، شناسه و شماره؛ بهبود پیام‌رسان وب و اندروید.",
                     filename=path.name, size=len(data),
                     sha256=hashlib.sha256(data).hexdigest())
                 async with SessionLocal() as db:
