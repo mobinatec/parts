@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, or_, and_
+from sqlalchemy import select, func, or_, and_, cast, String
 from sqlalchemy.orm import aliased
 from ..db import get_db
 from ..models import User, Conversation, ConversationMember, Message, Notification, ChatSettings, ChatPreference, AuditLog
@@ -17,49 +17,69 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
     if not query:
         return []
 
-    # Normalize Persian/Arabic numerals in the query and in stored phone
-    # values. Stored numbers may contain +, spaces, hyphens, or country codes.
+    # Fold Arabic/Persian letter variants and numerals consistently.
     digit_map='۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'
     latin_digits='01234567890123456789'
-    normalized=query.translate(str.maketrans(digit_map,latin_digits))
-    phone_digits=''.join(ch for ch in normalized if ch.isdigit())
+    folded=query.translate(str.maketrans({
+        'ي':'ی','ى':'ی','ك':'ک','ؤ':'و','إ':'ا','أ':'ا','ٱ':'ا',
+        **{ch:latin_digits[i] for i,ch in enumerate(digit_map)}
+    }))
+    folded=folded.replace('\u200c',' ').strip().lower()
+    digit_query=''.join(ch for ch in folded if ch.isdigit())
+    text_query=' '.join(folded.split())
 
+    # Search name, username, phone, role and user ID using partial patterns.
+    name_expr=func.replace(func.replace(func.lower(func.coalesce(User.full_name,'')),'ي','ی'),'ك','ک')
+    username_expr=func.lower(func.coalesce(User.username,''))
     conditions=[
-        User.full_name.ilike(f'%{query}%'),
-        User.username.ilike(f'%{query.lstrip("@")}%' ),
-        User.email.ilike(f'%{query}%'),
+        name_expr.ilike(f'%{text_query}%'),
+        username_expr.ilike(f'%{text_query.lstrip("@")}%'),
+        func.lower(func.coalesce(User.email,'')).ilike(f'%{text_query}%'),
+        func.lower(func.coalesce(User.company_name,'')).ilike(f'%{text_query}%'),
     ]
 
-    if phone_digits:
-        # Strip formatting before matching, so partial searches work even
-        # when the saved phone is stored as +98 912-... or with Persian digits.
+    # Token matching allows "نام خانوادگی" searches even if spacing differs.
+    tokens=[token for token in text_query.split() if len(token)>1]
+    if len(tokens)>1:
+        conditions.append(and_(*[name_expr.ilike(f'%{token}%') for token in tokens]))
+
+    if digit_query:
+        # Strip punctuation first, then translate Persian and Arabic numerals.
         stored_phone=func.translate(
             func.regexp_replace(func.coalesce(User.phone,''), '[^0-9۰-۹٠-٩]', '', 'g'),
             digit_map,
             latin_digits
         )
-        candidates={phone_digits}
-        core=phone_digits
-        if core.startswith('0098') and len(core)>4:
-            core=core[4:]
-        elif core.startswith('98') and len(core)>=11:
-            core=core[2:]
-        if core.startswith('0') and len(core)>1:
-            core=core[1:]
+        phone_patterns={digit_query}
+        local=digit_query
+        if local.startswith('0098') and len(local)>4:
+            local=local[4:]
+        elif local.startswith('98') and len(local)>=10:
+            local=local[2:]
+        if local.startswith('0') and len(local)>1:
+            local=local[1:]
+        if local:
+            phone_patterns.update({local,'0'+local,'98'+local,'0098'+local})
+        conditions.append(or_(*[stored_phone.contains(pattern) for pattern in phone_patterns if pattern]))
+        # IDs are searchable by partial numeric pattern, not only exact equality.
+        conditions.append(cast(User.id, String).ilike(f'%{digit_query}%'))
 
-        # Match all active users whose normalized phone contains the entered
-        # fragment (including local and international Iranian formats).
-        phone_terms={phone_digits,core}
-        if core:
-            phone_terms.update({'0'+core,'98'+core,'0098'+core})
-        conditions.append(or_(*[stored_phone.contains(term) for term in phone_terms if term]))
-
-        # A numeric user ID is an additional exact match, not a fuzzy match.
-        if len(phone_digits)<=12:
-            try:
-                conditions.append(User.id==int(phone_digits))
-            except ValueError:
-                pass
+    # Role labels and enum values are both accepted as search terms.
+    role_aliases={
+        'مشتری':'CUSTOMER','مشتريان':'CUSTOMER','مشتریان':'CUSTOMER',
+        'تعمیرکار':'WORKSHOP','تعمیرگاه':'WORKSHOP',
+        'مغازه دار':'SHOPKEEPER','مغازه‌دار':'SHOPKEEPER','فروشگاه':'SHOPKEEPER',
+        'تامین کننده':'SUPPLIER','تأمین کننده':'SUPPLIER','تامین‌کننده':'SUPPLIER','تأمین‌کننده':'SUPPLIER',
+        'مدیر تامین کننده':'SUPPLIER_ADMIN','مدیر تأمین‌کننده':'SUPPLIER_ADMIN',
+        'کارشناس':'STAFF','کارشناس عملیات':'STAFF',
+        'مدیر':'ADMIN','مدیر سیستم':'ADMIN','مدیر ارشد':'SUPER_ADMIN',
+        'توسعه دهنده':'DEVELOPER','توسعه‌دهنده':'DEVELOPER',
+    }
+    role_value=role_aliases.get(text_query)
+    if role_value:
+        conditions.append(User.role==role_value)
+    else:
+        conditions.append(func.lower(User.role).ilike(f'%{text_query.upper()}%'))
 
     rows=(await db.scalars(
         select(User)
@@ -76,6 +96,7 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
         'id':row.id,
         'full_name':row.full_name,
         'username':row.username,
+        'phone_masked':('••••'+''.join(ch for ch in (row.phone or '') if ch.isdigit())[-4:]) if row.phone else '',
         'role':row.role,
         'company_name':row.company_name,
         'city':row.city,
