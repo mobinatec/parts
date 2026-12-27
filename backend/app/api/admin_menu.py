@@ -10,7 +10,7 @@ router = APIRouter(prefix="/admin/menu-config", tags=["Admin Menu"])
 @router.get("")
 async def get_menu_config(user=Depends(require_roles("ADMIN", "SUPER_ADMIN")), db: AsyncSession = Depends(get_db)):
     row = (await db.execute(text("SELECT config FROM admin_menu_config WHERE id=1"))).first()
-    return {"items": row[0] if row and row[0] else []}
+    return {"items": row[0] if row and row[0] else [], "configured": bool(row)}
 
 @router.put("")
 async def save_menu_config(data: dict, user=Depends(require_roles("ADMIN", "SUPER_ADMIN")), db: AsyncSession = Depends(get_db)):
