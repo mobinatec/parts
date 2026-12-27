@@ -6,7 +6,6 @@ import {App as CapacitorApp} from '@capacitor/app';
 import {AndroidTopBar,AndroidBottomNav,AndroidHome} from './AndroidApp.jsx';
 import AndroidReleaseManagement from './AndroidReleaseManagement.jsx';
 import SiteSettings from './SiteSettings.jsx';
-import AdminMenuManager from './AdminMenuManager.jsx';
 import AdminMonitoringCenter from './AdminMonitoringCenter.jsx';
 import MarketingCenter from './MarketingCenter.jsx';
 import MarketingPreferences from './MarketingPreferences.jsx';
