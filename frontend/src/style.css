@@ -6234,3 +6234,86 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
  .chat-background-picker select{font-size:9px}
  .composer>div:first-child .toolbar-btn:nth-child(2){font-size:0}
 }
+
+
+/* Messenger 2026 visual polish: compact app shell, clearer hierarchy and responsive chat surface */
+.inbox.page{width:min(1480px,calc(100% - 40px));padding:24px 0 36px}
+.inbox>.page-title{margin:0 0 18px;padding:0 2px}
+.inbox>.page-title .eyebrow{font-size:10px;letter-spacing:.13em;color:#62808d;font-weight:800}
+.inbox>.page-title h1{font-size:28px;line-height:1.35;color:#203744}
+.inbox>.page-title p{font-size:12px;color:#82919a}
+.inbox>.page-title .primary{border-radius:13px;min-height:44px;padding:0 17px;box-shadow:0 5px 14px rgba(37,103,124,.16)}
+.inbox-layout{height:min(790px,calc(100dvh - 205px));min-height:590px;border:1px solid #dce5e9;border-radius:22px;box-shadow:0 20px 60px rgba(25,49,63,.10);background:#fff;grid-template-columns:minmax(300px,360px) minmax(0,1fr)}
+.conversation-list{background:#fff;scrollbar-width:thin;scrollbar-color:#d6e0e4 transparent}
+.inbox-head{height:72px;padding:0 20px;border-bottom:1px solid #edf1f3}
+.inbox-head b{font-size:15px;color:#233b47}
+.conversation-list>button{position:relative;min-height:82px;padding:13px 17px;gap:12px;border-bottom:1px solid #f1f4f5;text-align:right}
+.conversation-list>button.selected{background:linear-gradient(90deg,#f6fafb,#edf5f7);box-shadow:inset -3px 0 #347f91}
+.conversation-list>button .conv-avatar{box-shadow:inset 0 0 0 1px rgba(60,94,110,.06);background:linear-gradient(145deg,#edf4f6,#dfeaed);color:#4a7181}
+.conversation-list>button>div:nth-child(2){min-width:0;flex:1}
+.conversation-list b{font-size:12px;color:#243b46}
+.conversation-list small{display:block;margin-top:3px;font-size:10px;color:#89979e}
+.conversation-list p{margin-top:5px;font-size:10px;color:#70818a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat{background:#f7f9fa}
+.chat-head{min-height:76px;padding:12px 22px;box-shadow:0 1px 0 rgba(30,55,68,.025)}
+.chat-head>div{min-width:0}
+.chat-head b{font-size:14px;color:#213b47}
+.chat-head small{font-size:10px;margin-top:3px}
+.chat-body{padding:26px clamp(18px,4vw,56px);gap:12px;background-color:#f4f7f8;background-image:radial-gradient(rgba(67,103,116,.075) .8px,transparent .8px);background-size:20px 20px;scrollbar-width:thin}
+.bubble{max-width:min(70%,560px);padding:11px 15px 9px;border-radius:18px 18px 18px 6px;box-shadow:0 3px 10px rgba(35,58,70,.055)}
+.bubble.mine{border-radius:18px 18px 6px 18px;background:#dff3e9;border-color:#d1eadc}
+.bubble p{font-size:13px;line-height:1.95;margin:0 0 2px}
+.bubble small{display:block;text-align:left;font-size:9px;opacity:.78}
+.composer{min-height:82px;padding:13px 18px;background:rgba(255,255,255,.98);gap:10px}
+.composer>div:first-child .toolbar-btn{width:44px;height:44px;border-radius:14px;background:#f5f8f9;border-color:#e6edef;color:#456674}
+.composer textarea{height:48px;min-height:48px;border-radius:16px;background:#f5f8f9;border-color:#e7edef;padding:13px 17px;font-size:13px}
+.composer .primary{width:48px;height:48px;min-width:48px;border-radius:15px;background:#28788b}
+.inbox>.table-card:has(.messenger-search-results){padding:20px!important;margin-bottom:18px!important;border-radius:18px}
+.inbox>.table-card:has(.messenger-search-results) .dash-card-head h3{font-size:15px;color:#263f4b}
+.messenger-search-results>div{padding:14px 16px;border-radius:13px}
+.messenger-search-results>div b{font-size:12px;color:#243b46}
+.messenger-search-results>div small{display:block;margin-top:4px;color:#829198;font-size:10px}
+.chat-admin-panel{border:1px solid #e1e8eb;box-shadow:0 8px 26px rgba(25,49,63,.05)}
+.chat-background-picker{font-size:11px;color:#71838c}
+.chat-background-picker select{border-radius:11px;min-height:36px;background:#f8fafb}
+@media(min-width:761px){
+ .inbox-layout{grid-template-columns:minmax(310px,370px) minmax(0,1fr)}
+ .chat{min-height:0}
+ .chat-body{height:0}
+}
+@media(max-width:760px){
+ .inbox.page{width:100%;padding:12px 0 22px}
+ .inbox>.page-title{padding:0 15px;gap:8px}
+ .inbox>.page-title h1{font-size:20px}
+ .inbox>.page-title p{font-size:10px;line-height:1.7}
+ .inbox-layout{height:calc(100dvh - 180px);min-height:540px;max-height:850px;border-radius:18px;margin:0 10px;display:flex;flex-direction:column}
+ .conversation-list{order:1;flex:0 0 112px;max-height:112px;display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid #e8eef0;white-space:nowrap}
+ .inbox-head{display:none}
+ .conversation-list>button{width:82px;min-width:82px;min-height:100px;height:100px;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:8px 5px;border:0;gap:5px}
+ .conversation-list>button>div:nth-child(2){width:100%;flex:0 0 auto}
+ .conversation-list>button .conv-avatar{width:43px;height:43px;min-width:43px}
+ .conversation-list>button b{display:block;max-width:76px;font-size:10px;overflow:hidden;text-overflow:ellipsis}
+ .conversation-list>button small,.conversation-list>button p{display:none}
+ .conversation-list em{top:7px;bottom:auto;left:8px}
+ .chat{order:2;flex:1;min-height:0;display:flex}
+ .chat-head{min-height:66px;padding:9px 12px}
+ .chat-head .conv-avatar{width:40px;height:40px;min-width:40px}
+ .chat-head b{font-size:12px}
+ .chat-background-picker{font-size:0}
+ .chat-background-picker select{font-size:10px;max-width:100px}
+ .chat-body{flex:1;min-height:0;max-height:none;height:auto;padding:14px 11px;gap:9px}
+ .bubble{max-width:88%;padding:9px 12px}
+ .bubble p{font-size:12px}
+ .composer{min-height:68px;padding:9px;gap:6px;align-items:center}
+ .composer>div:first-child .toolbar-btn{width:38px;height:38px;border-radius:12px}
+ .composer textarea{order:initial;min-width:0;width:auto;flex:1;height:44px;min-height:44px;padding:10px 12px;font-size:16px}
+ .composer .primary{order:initial;width:42px;height:42px;min-width:42px;border-radius:13px}
+ .composer .primary svg{width:17px}
+}
+@media(max-width:390px){
+ .inbox>.page-title .notification-page-actions .primary{font-size:0;min-width:42px;width:42px;padding:0}
+ .inbox>.page-title .notification-page-actions .primary svg{width:18px}
+ .inbox-layout{margin-inline:6px;height:calc(100dvh - 168px)}
+ .composer>div:first-child .toolbar-btn{width:34px;height:38px}
+ .composer .primary{width:40px;min-width:40px}
+}
