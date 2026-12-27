@@ -93,6 +93,7 @@ export default function SiteSettings({api:apiClient,menuDefaults=[],onMenusSaved
  const [loading,setLoading]=useState(true);
  const [notice,setNotice]=useState('');
  const [error,setError]=useState('');
+ const [menuTab,setMenuTab]=useState('admin');
  const load=async()=>{
   setLoading(true);setError('');
   try{
@@ -117,8 +118,16 @@ export default function SiteSettings({api:apiClient,menuDefaults=[],onMenusSaved
  const changedCount=groups.flatMap(group=>group.fields).filter(([key])=>(values[key]??'')!==(original[key]??'')).length;
  return <div className="site-settings-page" dir="rtl">
   <div className="site-settings-intro"><div><span className="eyebrow">GLOBAL SITE CONFIGURATION</span><h2>تنظیمات مرکزی سایت</h2><p>اطلاعات تماس، هویت و شبکه‌های اجتماعی را یک‌بار در این بخش ثبت کنید تا قسمت‌های متصل سایت از همین مقادیر استفاده کنند.</p></div><div className="site-settings-status"><I.RefreshCw/><span>{changedCount?changedCount+' تغییر ذخیره‌نشده':'همه تغییرات ذخیره شده‌اند'}</span></div></div>
-  <AdminMenuManager api={apiClient||request} defaults={menuDefaults} endpoint="/admin/menu-config" title="مدیریت منوهای پنل ادمین" description="منوهای پنل مدیران را ویرایش، اضافه یا حذف کنید." onSaved={onMenusSaved}/>
-  <AdminMenuManager api={apiClient||request} defaults={siteMenuDefaults} endpoint="/admin/site-menu-config" title="مدیریت منوهای اصلی سایت" description="منوهای سربرگ سایت را مدیریت کنید؛ نام، عنوان صفحه و مقصد را تغییر دهید، مورد تازه اضافه کنید یا موارد غیرضروری را حذف کنید." onSaved={onSiteMenusSaved} initialTarget="home"/>
+  <section className="table-card site-menu-management" dir="rtl">
+   <div className="dash-card-head"><div><h3>مدیریت منوها</h3><small>از این بخش منوهای پنل ادمین و منوهای اصلی سایت را جداگانه مدیریت کنید.</small></div></div>
+   <div className="site-menu-management-tabs" role="tablist" aria-label="نوع منو">
+    <button type="button" role="tab" aria-selected={menuTab==='admin'} className={menuTab==='admin'?'active':''} onClick={()=>setMenuTab('admin')}>منوهای پنل ادمین</button>
+    <button type="button" role="tab" aria-selected={menuTab==='site'} className={menuTab==='site'?'active':''} onClick={()=>setMenuTab('site')}>منوهای اصلی سایت</button>
+   </div>
+   {menuTab==='admin'
+    ? <AdminMenuManager api={apiClient||request} defaults={menuDefaults} endpoint="/admin/menu-config" title="مدیریت منوهای پنل ادمین" description="نام منو، عنوان تب و مقصد هر بخش پنل را تغییر دهید؛ منوی تازه اضافه یا موارد غیرضروری را حذف کنید." onSaved={onMenusSaved}/>
+    : <AdminMenuManager api={apiClient||request} defaults={siteMenuDefaults} endpoint="/admin/site-menu-config" title="مدیریت منوهای اصلی سایت" description="منوهای سربرگ سایت را مدیریت کنید؛ نام، عنوان صفحه و مقصد را تغییر دهید، مورد تازه اضافه کنید یا موارد غیرضروری را حذف کنید." onSaved={onSiteMenusSaved} initialTarget="home"/>}
+  </section>
   {loading?<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال دریافت تنظیمات...</div>:<>
    {groups.map(group=>{const Icon=group.icon;return <section className="table-card site-settings-group" key={group.title}>
     <div className="dash-card-head"><div className="site-settings-group-title"><span><Icon/></span><div><h3>{group.title}</h3><small>اطلاعات این بخش در پایگاه داده مرکزی سایت ذخیره می‌شود.</small></div></div></div>
