@@ -45,7 +45,9 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
             phone_candidates.update({core,'0'+core,'98'+core,'0098'+core})
         conditions.append(User.phone.in_(phone_candidates))
 
-        if core:
+        if phone_digits:
+            conditions.append(User.phone.ilike(f'%{phone_digits}%'))
+        if core and core != phone_digits:
             conditions.append(User.phone.ilike(f'%{core}%'))
 
         # Numeric IDs are exact matches, never fuzzy matches.
@@ -64,7 +66,6 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
             or_(*conditions)
         )
         .order_by(User.full_name)
-        .limit(500)
     )).all()
 
     return [{
