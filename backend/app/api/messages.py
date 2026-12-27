@@ -12,7 +12,7 @@ router=APIRouter(prefix='/messages',tags=['Messaging'])
 @router.get('/users/search')
 async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depends(get_db)):
     query=(q or '').strip()
-    if len(query)<2:
+    if not query:
         return []
 
     # Normalize Arabic/Persian digits and common phone formats. Search both
@@ -45,7 +45,7 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
             phone_candidates.update({core,'0'+core,'98'+core,'0098'+core})
         conditions.append(User.phone.in_(phone_candidates))
 
-        if 4 <= len(core) < 10:
+        if core:
             conditions.append(User.phone.ilike(f'%{core}%'))
 
         # Numeric IDs are exact matches, never fuzzy matches.
@@ -64,7 +64,7 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
             or_(*conditions)
         )
         .order_by(User.full_name)
-        .limit(30)
+        .limit(500)
     )).all()
 
     return [{
