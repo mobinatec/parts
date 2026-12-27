@@ -203,7 +203,7 @@ vin:{title:'استعلام شناسه خودرو | استاتور',description:'
 const productId=page.startsWith('product/')?page.slice(8):null;
 const product=productId?(active&&String(active.id)===productId?active:parts.find(p=>String(p.id)===productId)):null;
 const meta=productId?{title:(product?.name||'جزئیات قطعه')+' | استاتور',description:product?[product.description,product.brand&&('برند '+product.brand),product.oem&&('کد OEM '+product.oem),'مشاهده مشخصات فنی و پیشنهادهای تأمین در استاتور.'].filter(Boolean).join(' ').slice(0,300):'مشاهده مشخصات فنی، کد OEM و پیشنهادهای تأمین قطعات خودرو در استاتور.'}:(pages[page]||{title:'حساب کاربری و خدمات استاتور | تأمین هوشمند قطعات خودرو',description:'مدیریت درخواست‌ها، پیام‌ها، سفارش‌ها و خدمات حساب کاربری در پلتفرم استاتور.'});
-document.title=siteTexts['site.tabs.title.'+page]||meta.title;
+document.title=siteMenus?.find(item=>item.target===page)?.pageTitle||siteTexts['site.tabs.title.'+page]||meta.title;
 const setMeta=(key,value,attr='name')=>{let el=document.head.querySelector('meta['+attr+'="'+key+'"]');if(!el){el=document.createElement('meta');el.setAttribute(attr,key);document.head.appendChild(el)}el.setAttribute('content',value)};
 setMeta('description',meta.description);
 setMeta('robots',page.startsWith('admin:')||page.startsWith('supplier:')||page.startsWith('shopkeeper:')||page.startsWith('staff:')||['dashboard','messages','notifications','orders','rfqs','my-tickets','cart','payment-result'].includes(page)?'noindex,nofollow':'index,follow');
