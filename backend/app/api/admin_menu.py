@@ -49,6 +49,11 @@ site_admin_router = APIRouter(prefix="/admin/site-menu-config", tags=["Admin Sit
 
 @public_router.get("/site-menu-config")
 async def get_site_menu_config(db: AsyncSession = Depends(get_db)):
+    row = (await db.execute(text("SELECT config FROM site_menu_config WHERE id=1")).first()
+    return {"items": row[0] if row and row[0] else [], "configured": bool(row)}
+
+@site_admin_router.get("")
+async def get_site_menu_config_admin(user=Depends(require_roles("ADMIN", "SUPER_ADMIN")), db: AsyncSession = Depends(get_db)):
     row = (await db.execute(text("SELECT config FROM site_menu_config WHERE id=1"))).first()
     return {"items": row[0] if row and row[0] else [], "configured": bool(row)}
 
