@@ -2,6 +2,7 @@ import {Capacitor} from '@capacitor/core';
 import React,{useEffect,useState} from 'react';
 import {createPortal} from 'react-dom';
 import * as I from 'lucide-react';
+import AdminMenuManager from './AdminMenuManager.jsx';
 
 const API=Capacitor.isNativePlatform()?'https://partstator.ir/api/v1':'/api/v1';
 const groups=[
@@ -72,7 +73,20 @@ async function request(path,options={}){
  return response.status===204?null:response.json();
 }
 
-export default function SiteSettings(){
+const siteMenuDefaults=[
+ {key:'home',label:'خانه',pageTitle:'خانه',target:'home',icon:'House'},
+ {key:'catalog',label:'فروشگاه',pageTitle:'فروشگاه',target:'catalog',icon:'Store'},
+ {key:'marketplace',label:'بازارگاه استاتور',pageTitle:'بازارگاه استاتور',target:'marketplace',icon:'Store'},
+ {key:'suppliers',label:'تأمین‌کنندگان',pageTitle:'تأمین‌کنندگان',target:'suppliers',icon:'Building2'},
+ {key:'workshops',label:'تعمیرگاه استاتور',pageTitle:'تعمیرگاه استاتور',target:'workshops',icon:'Wrench'},
+ {key:'hunter',label:'شکارچی بهترین پیشنهاد',pageTitle:'شکارچی بهترین پیشنهاد',target:'hunter',icon:'Search'},
+ {key:'missing-part',label:'درخواست قطعات ناموجود',pageTitle:'درخواست قطعات ناموجود',target:'missing-part',icon:'PackageSearch'},
+ {key:'rfqs',label:'استعلام‌ها',pageTitle:'استعلام‌ها',target:'rfqs',icon:'FileSearch'},
+ {key:'warranty',label:'اصالت و ضمانت',pageTitle:'اصالت و ضمانت',target:'warranty',icon:'ShieldCheck'},
+ {key:'contact',label:'تماس با ما',pageTitle:'تماس با ما',target:'contact',icon:'Phone'},
+ {key:'messages',label:'پیام‌ها',pageTitle:'پیام‌ها',target:'messages',icon:'MessagesSquare',requiresAuth:true}
+];
+export default function SiteSettings({api:apiClient,menuDefaults=[],onMenusSaved=()=>{}}){
  const [values,setValues]=useState({});
  const [original,setOriginal]=useState({});
  const [busy,setBusy]=useState(false);
@@ -103,6 +117,8 @@ export default function SiteSettings(){
  const changedCount=groups.flatMap(group=>group.fields).filter(([key])=>(values[key]??'')!==(original[key]??'')).length;
  return <div className="site-settings-page" dir="rtl">
   <div className="site-settings-intro"><div><span className="eyebrow">GLOBAL SITE CONFIGURATION</span><h2>تنظیمات مرکزی سایت</h2><p>اطلاعات تماس، هویت و شبکه‌های اجتماعی را یک‌بار در این بخش ثبت کنید تا قسمت‌های متصل سایت از همین مقادیر استفاده کنند.</p></div><div className="site-settings-status"><I.RefreshCw/><span>{changedCount?changedCount+' تغییر ذخیره‌نشده':'همه تغییرات ذخیره شده‌اند'}</span></div></div>
+  <AdminMenuManager api={apiClient||request} defaults={menuDefaults} endpoint="/admin/menu-config" title="مدیریت منوهای پنل ادمین" description="منوهای پنل مدیران را ویرایش، اضافه یا حذف کنید." onSaved={onMenusSaved}/>
+  <AdminMenuManager api={apiClient||request} defaults={siteMenuDefaults} endpoint="/admin/site-menu-config" title="مدیریت منوهای اصلی سایت" description="منوهای سربرگ سایت را مدیریت کنید؛ نام، عنوان صفحه و مقصد را تغییر دهید، مورد تازه اضافه کنید یا موارد غیرضروری را حذف کنید."/>
   {loading?<div className="panel-loading"><I.LoaderCircle className="spin"/> در حال دریافت تنظیمات...</div>:<>
    {groups.map(group=>{const Icon=group.icon;return <section className="table-card site-settings-group" key={group.title}>
     <div className="dash-card-head"><div className="site-settings-group-title"><span><Icon/></span><div><h3>{group.title}</h3><small>اطلاعات این بخش در پایگاه داده مرکزی سایت ذخیره می‌شود.</small></div></div></div>
