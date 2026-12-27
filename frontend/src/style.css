@@ -6388,3 +6388,17 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
  .inbox-layout.mobile-chat-view .bubble{max-width:88%;padding:8px 11px}
  .inbox-layout.mobile-chat-view .composer{padding:8px;min-height:62px}
 }
+
+
+/* Admin menu configuration */
+.admin-menu-manager{display:grid;gap:18px}
+.admin-menu-manager-list{display:grid;gap:10px}
+.admin-menu-manager-row{display:grid;grid-template-columns:1fr 1fr 1.4fr auto;gap:10px;align-items:end;padding:14px;border:1px solid var(--border,#e5e7eb);border-radius:14px;background:var(--card,#fff)}
+.admin-menu-manager-row label,.admin-menu-manager-add label{display:grid;gap:6px;min-width:0}
+.admin-menu-manager-row label span,.admin-menu-manager-add label span{font-size:12px;color:var(--muted,#64748b)}
+.admin-menu-manager-row input,.admin-menu-manager-add input{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--border,#dbe1e8);border-radius:9px;background:var(--surface,#fff);color:inherit}
+.admin-menu-manager-row button,.admin-menu-manager-add button,.admin-menu-manager-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border:1px solid var(--border,#dbe1e8);border-radius:9px;cursor:pointer}
+.admin-menu-manager-add{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;padding:16px;border:1px dashed var(--border,#cbd5e1);border-radius:14px}
+.admin-menu-manager-add h3{grid-column:1/-1;margin:0}
+.admin-menu-manager-actions{display:flex;justify-content:flex-start}
+@media(max-width:760px){.admin-menu-manager-row{grid-template-columns:1fr}.admin-menu-manager-add{grid-template-columns:1fr}.admin-menu-manager-add h3{grid-column:auto}}
