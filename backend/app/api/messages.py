@@ -22,7 +22,8 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
     if phone_digits:
         # Match the last 10 digits so 09..., +98 9..., and 0098 9... formats resolve alike.
         stored_digits=func.regexp_replace(User.phone, r'\D', '', 'g')
-        if len(phone_digits)>=7:\n            conditions.append(stored_digits.like(f'%{phone_digits[-10:]}%'))
+        if len(phone_digits)>=7:
+            conditions.append(stored_digits.like(f'%{phone_digits[-10:]}%'))
         conditions.append(User.phone.ilike(f'%{query}%'))
     if phone_digits and len(phone_digits)<=12:
         try:
