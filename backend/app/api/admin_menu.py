@@ -23,6 +23,7 @@ async def save_menu_config(data: dict, user=Depends(require_roles("ADMIN", "SUPE
             continue
         key = str(item.get("key") or "").strip()[:80]
         label = str(item.get("label") or "").strip()[:100]
+        page_title = str(item.get("pageTitle") or label).strip()[:140]
         target = str(item.get("target") or "").strip()[:180]
         icon = str(item.get("icon") or "Circle").strip()[:40]
         if not key or not label or not target or key in seen:
@@ -30,7 +31,7 @@ async def save_menu_config(data: dict, user=Depends(require_roles("ADMIN", "SUPE
         if not (target.startswith("admin:") or target.startswith("https://") or target.startswith("http://")):
             raise HTTPException(status_code=422, detail="مقصد منو باید مسیر پنل ادمین یا نشانی وب باشد")
         seen.add(key)
-        clean.append({"key": key, "label": label, "target": target, "icon": icon})
+        clean.append({"key": key, "label": label, "pageTitle": page_title, "target": target, "icon": icon})
     await db.execute(text("""
         INSERT INTO admin_menu_config (id, config, updated_by, updated_at)
         VALUES (1, CAST(:config AS JSONB), :user_id, NOW())
