@@ -230,6 +230,10 @@ class Message(Base):
     conversation_id: Mapped[int]=mapped_column(ForeignKey('conversations.id'), index=True)
     sender_id: Mapped[int]=mapped_column(ForeignKey('users.id'), index=True)
     body: Mapped[str]=mapped_column(Text)
+    message_type: Mapped[str]=mapped_column(String(12), nullable=False, default='text')
+    media_url: Mapped[str]=mapped_column(String(500), nullable=False, default='')
+    edited_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    deleted_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
     is_read: Mapped[bool]=mapped_column(Boolean, default=False, index=True)
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), index=True)
 
