@@ -1,11 +1,13 @@
-import React,{useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import * as I from 'lucide-react';
 import {VoicePartAssistant} from './VoiceAssistant.jsx';
 const money=value=>new Intl.NumberFormat('fa-IR').format(Number(value)||0)+' تومان';
 export function AndroidTopBar({user,cartCount,onAuth,onCart,onProfile,onNavigate}) {
  const [menuOpen,setMenuOpen]=useState(false);
+ const menuRef=useRef(null);
+ useEffect(()=>{if(!menuOpen)return;const outside=event=>{if(!menuRef.current?.contains(event.target))setMenuOpen(false)};const keyboard=event=>{if(event.key==='Escape')setMenuOpen(false)};document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',keyboard);return()=>{document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',keyboard)}},[menuOpen]);
  const menuItems=[['home','خانه',I.Home],['catalog','جستجوی قطعات',I.Search],['cart','سبد خرید',I.ShoppingBag],...(user?[['personal-profile','حساب کاربری',I.UserRound],['dashboard','داشبورد',I.LayoutDashboard],['messages','پیام‌ها',I.MessageCircle],['notifications','اعلان‌ها',I.Bell]]:[])];
- return <header className="android-topbar" dir="rtl"><div className="android-brand"><span className="android-brand-mark"><img src="/images/statour-mark.svg" alt=""/></span><span><b>استاتور</b><small>شبکه تأمین قطعات خودرو</small></span></div><div className="android-top-actions"><button type="button" className="android-icon-button" onClick={onCart} aria-label="سبد خرید"><I.ShoppingBag/><i>{cartCount||0}</i></button><button type="button" className="android-avatar" onClick={user?onProfile:onAuth} aria-label="حساب کاربری">{user?.full_name?.trim()?.slice(0,1)||<I.UserRound/>}</button><div className="android-menu-wrap"><button type="button" className="android-icon-button android-menu-button" onClick={()=>setMenuOpen(v=>!v)} aria-label={menuOpen?'بستن منو':'باز کردن منو'} aria-expanded={menuOpen}>{menuOpen?<I.X/>:<I.Menu/>}</button>{menuOpen&&<nav className="android-menu-popover" aria-label="منوی اصلی">{menuItems.map(([target,label,Icon])=><button type="button" key={target} onClick={()=>{setMenuOpen(false);onNavigate?.(target)}}><Icon/><span>{label}</span></button>)}</nav>}</div></div></header>;
+ return <header className="android-topbar" dir="rtl"><div className="android-brand"><span className="android-brand-mark"><img src="/images/statour-mark.svg" alt=""/></span><span><b>استاتور</b><small>شبکه تأمین قطعات خودرو</small></span></div><div className="android-top-actions"><button type="button" className="android-icon-button" onClick={onCart} aria-label="سبد خرید"><I.ShoppingBag/><i>{cartCount||0}</i></button><button type="button" className="android-avatar" onClick={user?onProfile:onAuth} aria-label="حساب کاربری">{user?.full_name?.trim()?.slice(0,1)||<I.UserRound/>}</button><div className="android-menu-wrap" ref={menuRef}><button type="button" className="android-icon-button android-menu-button" onClick={()=>setMenuOpen(v=>!v)} aria-label={menuOpen?'بستن منو':'باز کردن منو'} aria-expanded={menuOpen}>{menuOpen?<I.X/>:<I.Menu/>}</button>{menuOpen&&<nav className="android-menu-popover" aria-label="منوی اصلی">{menuItems.map(([target,label,Icon])=><button type="button" key={target} onClick={()=>{setMenuOpen(false);onNavigate?.(target)}}><Icon/><span>{label}</span></button>)}</nav>}</div></div></header>;
 }
 export function AndroidBottomNav({page,go,user,onAuth,accountTarget='dashboard'}) {
  const active=page==='catalog'?'catalog':page==='cart'?'cart':page==='dashboard'||page==='personal-profile'?'account':'home';
@@ -26,6 +28,13 @@ export function AndroidHome({go,parts=[],cats=[],q,setQ,cat,setCat,open,user,ope
     <button type="button" onClick={openPhoto}><span className="tone-sand"><I.Camera/></span><b>جستجو با عکس</b><small>شناسایی تصویری</small></button>
     <button type="button" onClick={()=>go('symptoms')}><span className="tone-green"><I.Stethoscope/></span><b>شرح مشکل خودرو</b><small>راهنمای قطعه‌یابی</small></button>
     <button type="button" onClick={openMissing}><span className="tone-violet"><I.PackageSearch/></span><b>قطعه ناموجود</b><small>درخواست تأمین</small></button>
+   </div>
+   <div className="android-section-heading"><div><small>STATOUR SERVICES</small><h2>خدمات استاتور</h2></div></div>
+   <div className="android-service-hub">
+    <button type="button" onClick={()=>go('catalog')}><span className="tone-blue"><I.Store/></span><b>فروشگاه استاتور</b><small>جستجو و خرید قطعات</small><I.ChevronLeft/></button>
+    <button type="button" onClick={()=>go('marketplace')}><span className="tone-violet"><I.Layers3/></span><b>بازارگاه استاتور</b><small>پیشنهادها و فروشندگان</small><I.ChevronLeft/></button>
+    <button type="button" onClick={()=>go('suppliers')}><span className="tone-green"><I.Package/></span><b>تأمین‌کنندگان</b><small>ارتباط مستقیم و استعلام</small><I.ChevronLeft/></button>
+    <button type="button" onClick={()=>go('workshops')}><span className="tone-sand"><I.Wrench/></span><b>تعمیرگاه استاتور</b><small>یافتن تعمیرگاه‌های تأییدشده</small><I.ChevronLeft/></button>
    </div>
    <div className="android-section-heading"><div><small>SHOP BY CATEGORY</small><h2>دسته‌بندی قطعات</h2></div><button type="button" onClick={()=>go('catalog')}>همه <I.ChevronLeft/></button></div>
    <div className="android-category-rail">{categories.map((name,index)=>{const icons=[I.Disc3,I.Filter,I.Zap,I.CarFront,I.Settings,I.BatteryCharging,I.Gauge,I.Wrench];const Icon=icons[index%icons.length];return <button type="button" key={name} onClick={()=>{setCat(name);go('catalog')}}><span><Icon/></span><b>{name}</b></button>})}</div>
