@@ -9,6 +9,18 @@ from ..core.deps import current_user
 from datetime import datetime
 router=APIRouter(prefix='/messages',tags=['Messaging'])
 
+@router.get('/users/search')
+async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    query=(q or '').strip()
+    if len(query)<2:
+        return []
+    conditions=[User.full_name.ilike(f'%{query}%'),User.username.ilike(f'%{query}%')]
+    if query.isdigit():
+        conditions.append(User.id==int(query))
+        conditions.append(User.phone==query)
+    rows=(await db.scalars(select(User).where(User.is_active==True,User.id!=user.id,or_(*conditions)).order_by(User.full_name).limit(20))).all()
+    return [{'id':row.id,'full_name':row.full_name,'username':row.username,'role':row.role,'company_name':row.company_name,'city':row.city} for row in rows]
+
 @router.get('/inbox')
 async def inbox(user=Depends(current_user), db:AsyncSession=Depends(get_db)):
     memberships=(await db.scalars(select(ConversationMember).where(ConversationMember.user_id==user.id))).all()
