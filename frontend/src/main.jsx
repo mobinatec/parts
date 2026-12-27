@@ -1187,7 +1187,7 @@ function RolePanel({role,go,page,logout,shopkeeperWorkspace=false,storeWorkspace
     {!loading&&isShopkeeperAdminArea&&active==='products'&&<MarketplaceAdmin section="marketplace_products"/>}
     {!loading&&isShopkeeperAdminArea&&active==='plans'&&<MarketplaceAdmin section="marketplace_plans"/>}
     {!loading&&isShopkeeperAdminArea&&active==='payouts'&&<MarketplaceAdmin section="marketplace_payouts"/>}{!loading&&isSup&&active==='marketplace'&&<MarketplaceSellerPanel/>}{!loading&&isShopkeeper&&active==='marketplace'&&<MarketplaceSellerPanel/>}
-    {!loading&&prefix==='admin'&&active==='chat_management'&&<ChatAdminManagement setToast={setToast}/>}
+    {!loading&&prefix==='admin'&&active==='chat_management'&&<RouteErrorBoundary resetKey={page}><ChatAdminManagement setToast={setToast}/></RouteErrorBoundary>}
     {!loading&&prefix==='admin'&&active==='plugins'&&<PluginManager/>}
     {!loading&&prefix==='admin'&&active==='site_settings'&&<SiteSettings/>}
     {!loading&&active==='returns'&&prefix==='admin'&&<AdminReturns rows={data} onChanged={async()=>setData(await api('/admin/returns'))}/>}
@@ -1445,7 +1445,7 @@ function ChatAdminManagement({setToast}){
    {settings&&!settings.admin_review_enabled&&<p className="panel-note">بازبینی گفتگوها خاموش است. در صورت فعال‌سازی، مشاهدهٔ گفتگوها در گزارش حسابرسی مدیر ثبت می‌شود.</p>}
   </section>
   {settings?.admin_review_enabled&&<section className="table-card chat-admin-panel"><div className="dash-card-head"><div><h3>گفتگوها و رسیدگی</h3><small>دسترسی مدیر به محتوا فقط با ثبت رویداد حسابرسی.</small></div><span className="live-pill">{conversations.length} گفتگو</span></div>
-   <div className="chat-admin-review">{conversations.map(c=><button type="button" key={c.id} className="toolbar-btn" onClick={()=>openConversation(c.id)}>گفتگوی #{c.id} · {c.members.map(m=>m.name).join(' و ')}</button>)}</div>
+   <div className="chat-admin-review">{conversations.map(c=><button type="button" key={c.id} className="toolbar-btn" onClick={()=>openConversation(c.id)}>گفتگوی #{c.id} · {(Array.isArray(c.members)?c.members:[]).map(m=>m?.name||'کاربر').join(' و ')}</button>)}</div>
    {selected&&<div className="chat-admin-transcript"><b>محتوای گفتگوی #{selected}</b>{transcript.map(m=><article key={m.id}><small>کاربر #{m.sender_id} · {m.created_at?new Date(m.created_at).toLocaleString('fa-IR'):''}</small><p>{m.deleted?'[پیام حذف‌شده]':m.message_type==='text'?m.body:m.message_type==='gif'?'[GIF متحرک]':'[تصویر]'}</p></article>)}</div>}
    {!conversations.length&&<p className="empty-mini">برای مشاهده، فهرست گفتگوها را بارگذاری کنید.</p>}
   </section>}
