@@ -211,6 +211,13 @@ async def upload_chat_image(file:UploadFile=File(...),user=Depends(current_user)
     (folder/name).write_bytes(payload)
     return {'url':f'/uploads/chat/{name}','message_type':'gif' if content_type=='image/gif' else 'image','size':len(payload)}
 
+
+@router.get('/admin/settings')
+async def get_admin_chat_settings(user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    if not _chat_admin(user):raise HTTPException(403,'دسترسی مدیر لازم است')
+    s=await _chat_settings(db)
+    return {'max_image_bytes':s.max_image_bytes,'allow_edit':s.allow_edit,'allow_delete':s.allow_delete,'admin_review_enabled':s.admin_review_enabled}
+
 @router.put('/admin/settings')
 async def update_chat_settings(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
     if not _chat_admin(user):
