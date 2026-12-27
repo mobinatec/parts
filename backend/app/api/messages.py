@@ -36,15 +36,17 @@ async def search_users(q:str='',user=Depends(current_user),db:AsyncSession=Depen
             core=core[2:]
         if core.startswith('0'):
             core=core[1:]
-        candidates={phone_digits,core}
+
+        # Match complete Iranian numbers with indexed equality first. For
+        # shorter fragments, use a single bounded substring predicate rather
+        # than applying regexp_replace to every row and OR-ing many patterns.
+        phone_candidates={phone_digits}
         if core:
-            candidates.update({'0'+core,'98'+core,'0098'+core})
-        # A partial phone number is useful too; matching is substring-based.
-        stored_digits=func.regexp_replace(User.phone, r'[^0-9]', '', 'g')
-        for candidate in candidates:
-            if len(candidate)>=2:
-                conditions.append(stored_digits.like(f'%{candidate}%'))
-                conditions.append(User.phone.ilike(f'%{candidate}%'))
+            phone_candidates.update({core,'0'+core,'98'+core,'0098'+core})
+        conditions.append(User.phone.in_(phone_candidates))
+
+        if 4 <= len(core) < 10:
+            conditions.append(User.phone.ilike(f'%{core}%'))
 
         # Numeric IDs are exact matches, never fuzzy matches.
         if len(phone_digits)<=12:
