@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
+import re
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..core.deps import require_roles
@@ -28,7 +29,7 @@ async def save_menu_config(data: dict, user=Depends(require_roles("ADMIN", "SUPE
         icon = str(item.get("icon") or "Circle").strip()[:40]
         if not key or not label or not target or key in seen:
             raise HTTPException(status_code=422, detail="شناسه، عنوان و مقصد هر منو الزامی و شناسه‌ها باید یکتا باشند")
-        if not (target.startswith("admin:") or target.startswith("https://") or target.startswith("http://")):
+        if not (re.fullmatch(r"[A-Za-z0-9_:-]{1,180}", target) or target.startswith("https://") or target.startswith("http://")):
             raise HTTPException(status_code=422, detail="مقصد منو باید مسیر پنل ادمین یا نشانی وب باشد")
         seen.add(key)
         clean.append({"key": key, "label": label, "pageTitle": page_title, "target": target, "icon": icon})
