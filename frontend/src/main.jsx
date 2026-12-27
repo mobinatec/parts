@@ -16,7 +16,7 @@ import './android-releases.css';
 import * as I from 'lucide-react';
 import './style.css';
 import {VoicePartAssistant,VoiceSymptomAssistant,VoiceSearchResultPage,VoiceArchiveAdmin,VoiceExpertInbox} from './VoiceAssistant.jsx';
-import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager,CatalogCommerceAdmin,MarketplaceApplyPage,MarketplaceAdmin,MarketplaceSellerPanel,MarketplaceShopPage,MarketplaceStoresDirectory} from './StoreManagement.jsx';
+import {StoreAdminPanel,StoreCartPage,PaymentResultPage,PluginManager,CatalogCommerceAdmin,MarketplaceApplyPage,MarketplaceBrowsePage,MarketplaceAdmin,MarketplaceSellerPanel,MarketplaceShopPage,MarketplaceStoresDirectory} from './StoreManagement.jsx';
 const API=Capacitor.isNativePlatform()?'https://partstator.ir/api/v1':'/api/v1';
 const timeLabel=seconds=>`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
 const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان';
@@ -237,7 +237,7 @@ return <div className={'app'+(isNativeApp?' native-app':'')+(page.startsWith('pr
 {page==='symptoms'&&<SymptomPartFinder parts={parts} go={go} setQ={setQ} initialProblem={symptomDraft}/>}
 {page==='cart'&&<StoreCartPage cart={cart} setCart={setCart} user={user} onAuth={()=>setModal('auth')} go={go}/>}
 {page==='payment-result'&&<PaymentResultPage go={go}/>}{page==='marketplace-apply'&&<MarketplaceApplyPage user={user} onAuth={()=>setModal('auth')} onRegistered={setUser} go={go}/ >}
-{page==='marketplace-stores'&&<MarketplaceStoresDirectory go={go}/ >}{page==='marketplace'&&<MarketplaceBrowsePage addToCart={addMarketplaceOffer} go={go}/ >}{page.startsWith('marketplace-shop/')&&<MarketplaceShopPage slug={page.slice('marketplace-shop/'.length)} go={go}/ >}{page==='catalog'&&<Catalog texts={siteTexts} addToCart={addToCart} vehicles={vehicles} parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} user={user} onAuth={()=>setModal('auth')} open={p=>{setActive(p);go('product/'+p.id)}}/>}
+{page==='marketplace-stores'&&<RouteErrorBoundary resetKey={page}><MarketplaceStoresDirectory go={go}/></RouteErrorBoundary>}{page==='marketplace'&&<RouteErrorBoundary resetKey={page}><MarketplaceBrowsePage addToCart={addMarketplaceOffer} go={go}/></RouteErrorBoundary>}{page.startsWith('marketplace-shop/')&&<RouteErrorBoundary resetKey={page}><MarketplaceShopPage slug={page.slice('marketplace-shop/'.length)} go={go}/></RouteErrorBoundary>}{page==='catalog'&&<Catalog texts={siteTexts} addToCart={addToCart} vehicles={vehicles} parts={filtered} cats={cats} cat={cat} setCat={setCat} brands={brandNames} brand={brand} setBrand={setBrand} q={q} setQ={setQ} favorites={favorites} toggleFav={toggleFav} compare={compare} toggleCompare={toggleCompare} user={user} onAuth={()=>setModal('auth')} open={p=>{setActive(p);go('product/'+p.id)}}/>}
 {page.startsWith('product/')&&<PartModal part={(active&&String(active.id)===page.slice(8)?active:null)||parts.find(p=>String(p.id)===page.slice(8))} texts={siteTexts} close={()=>go('catalog')} addToCart={addToCart} onRfq={()=>{if(!user){setModal('auth')}else setModal('rfq')}}/>}
 {page==='suppliers'&&<Suppliers texts={siteTexts} suppliers={suppliers} send={sendNewMessage}/>}{page==='workshops'&&<WorkshopDirectoryPage/>}
 {page==='personal-profile'&&<PersonalUserProfile user={user} go={go} onUserUpdate={setUser} logout={isNativeApp?logout:undefined}/ >}
