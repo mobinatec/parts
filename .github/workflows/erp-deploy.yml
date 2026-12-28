@@ -32,6 +32,15 @@ jobs:
           command_timeout: 45m
           script: |
             set -eu
+            NGINX_BACKUP=""
+            DEPLOY_SUCCESS=0
+            cleanup() {
+              if [ -n "$NGINX_BACKUP" ] && [ "$DEPLOY_SUCCESS" != 1 ]; then
+                cp -p "$NGINX_BACKUP" /srv/codesazan/deploy/nginx/default.conf || true
+                docker exec codesazan-edge-1 nginx -t && docker exec codesazan-edge-1 nginx -s reload || true
+              fi
+            }
+            trap cleanup EXIT
             ROOT=/srv/statour-erp
             if [ -d "$ROOT/.git" ]; then
               git -C "$ROOT" fetch https://github.com/mobinatec/parts.git erp/modular-foundation
@@ -91,7 +100,8 @@ jobs:
             EDGE_CONTAINER=codesazan-edge-1
             EDGE_CONFIG=/srv/codesazan/deploy/nginx/default.conf
             test -f "$EDGE_CONFIG"
-            cp -p "$EDGE_CONFIG" "$EDGE_CONFIG.backup.erp.$(date +%Y%m%d%H%M%S)"
+            NGINX_BACKUP="$EDGE_CONFIG.backup.erp.$(date +%Y%m%d%H%M%S)"
+            cp -p "$EDGE_CONFIG" "$NGINX_BACKUP"
             python3 "$ROOT/erp/deploy/configure_nginx.py" --stage challenge --config "$EDGE_CONFIG"
             docker exec "$EDGE_CONTAINER" nginx -t
             docker exec "$EDGE_CONTAINER" nginx -s reload
@@ -116,4 +126,5 @@ jobs:
               https://api.erp.partstator.ir/health; do
               curl --fail --silent --show-error "$url" >/dev/null
             done
+            DEPLOY_SUCCESS=1
             echo "ERP containers healthy; the three isolated ERP vhosts passed HTTPS smoke tests."
