@@ -6988,3 +6988,28 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
     max-height:100%!important;
   }
 }
+
+
+/* Statour financial administration workspace */
+.finance-admin{display:grid;gap:18px;min-width:0}
+.finance-admin-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.finance-admin-heading h3{margin:5px 0;font-size:22px}
+.finance-admin-heading p{margin:0;color:var(--muted);font-size:12px}
+.finance-admin-notice{border:1px solid #e8d7aa;background:#fff9e9;color:#76551b;border-radius:14px;padding:14px 16px;font-size:12px;line-height:1.9}
+.finance-admin-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.finance-admin-kpis article,.finance-admin-panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+.finance-admin-kpis article{display:grid;gap:7px}
+.finance-admin-kpis small,.finance-admin-kpis span{font-size:11px;color:var(--muted)}
+.finance-admin-kpis strong{font-size:25px;color:var(--brand);font-weight:900}
+.finance-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.finance-admin-panel h4{margin:0 0 14px;font-size:14px}
+.finance-admin-panel p{font-size:12px;color:var(--muted)}
+.finance-admin-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f0eee9;font-size:12px}
+.finance-admin-row b{font-size:11px;text-align:left}
+.finance-ready{color:#087d55}.finance-pending{color:#a16a16}
+.finance-admin-table-wrap{width:100%;overflow:auto}
+.finance-admin-table-wrap table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:11px}
+.finance-admin-table-wrap th,.finance-admin-table-wrap td{padding:11px 10px;text-align:right;border-bottom:1px solid #eeeae3}
+.finance-admin-table-wrap th{color:var(--muted);font-weight:700;background:#faf9f6}
+@media(max-width:900px){.finance-admin-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.finance-admin-grid{grid-template-columns:1fr}.finance-admin-kpis strong{font-size:21px}.finance-admin-panel{padding:12px}.finance-admin-heading h3{font-size:19px}}
