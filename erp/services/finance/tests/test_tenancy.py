@@ -327,3 +327,36 @@ def test_bank_reconciliation_rejects_amount_and_account_mismatches():
     stmt2=next(x for x in client.get("/api/v1/bank-reconciliation/lines?bank_account_code=1062",headers=HEADERS_A).json() if x["external_line_id"]=="stmt-other")
     wrong_account=client.post(f"/api/v1/bank-reconciliation/lines/{stmt2['id']}/match",headers=HEADERS_A,json={"journal_line_id":other_line["id"]})
     assert wrong_account.status_code==422
+
+
+def test_trial_balance_and_income_statement_reports():
+    cash=client.post("/api/v1/accounts",headers=HEADERS_A,json={
+        "code":"REPORT-CASH-1","name":"Report cash","account_type":"ASSET"})
+    revenue=client.post("/api/v1/accounts",headers=HEADERS_A,json={
+        "code":"REPORT-REV-1","name":"Report revenue","account_type":"REVENUE"})
+    expense=client.post("/api/v1/accounts",headers=HEADERS_A,json={
+        "code":"REPORT-EXP-1","name":"Report expense","account_type":"EXPENSE"})
+    assert cash.status_code==201 and revenue.status_code==201 and expense.status_code==201
+    posted=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={
+        "reference":"report-journal-1","source":"report-test","source_id":"report-journal-1",
+        "description":"Trial balance and income statement fixture","currency":"IRR",
+        "lines":[
+            {"account_id":cash.json()["id"],"debit":1000,"credit":0},
+            {"account_id":expense.json()["id"],"debit":500,"credit":0},
+            {"account_id":revenue.json()["id"],"debit":0,"credit":1500},
+        ]})
+    assert posted.status_code==201, posted.text
+    trial=client.get("/api/v1/reports/trial-balance",headers=HEADERS_A)
+    assert trial.status_code==200, trial.text
+    irr=next(x for x in trial.json()["totals_by_currency"] if x["currency"]=="IRR")
+    assert irr["debit_total"]==irr["credit_total"] and irr["balanced"] is True
+    revenue_row=next(x for x in trial.json()["accounts"] if x["code"]=="REPORT-REV-1")
+    assert revenue_row["normal_balance_minor"]==1500
+    income=client.get("/api/v1/reports/income-statement?start_date=2020-01-01&end_date=2035-01-01",headers=HEADERS_A)
+    assert income.status_code==200, income.text
+    result=next(x for x in income.json()["totals_by_currency"] if x["currency"]=="IRR")
+    assert result["revenue_minor"]==1500
+    assert result["expense_minor"]==500
+    assert result["net_income_minor"]==1000
+    foreign=client.get("/api/v1/reports/trial-balance",headers=HEADERS_B).json()
+    assert not any(x["code"]=="REPORT-REV-1" for x in foreign["accounts"])
