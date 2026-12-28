@@ -60,7 +60,7 @@ def test_finance_write_role_and_settlement_idempotency():
 
 def test_signed_parts_payment_event_is_tenant_scoped_and_idempotent():
     secret=os.environ["STATOUR_FINANCE_INTEGRATION_SECRET"].encode()
-    payload={"event_id":"parts-payment-test-1","event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],"data":{"order_id":77,"amount_minor":25000}}
+    payload={"event_id":"parts-payment-test-1","event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],"data":{"order_id":77,"payment_transaction_id":91,"gateway":"zarinpal","currency":"IRR","amount_minor":25000}}
     raw=json.dumps(payload,separators=(",",":"),sort_keys=True).encode()
     timestamp=str(int(time.time()))
     signature=hmac.new(secret,timestamp.encode()+b"."+raw,hashlib.sha256).hexdigest()
@@ -70,4 +70,27 @@ def test_signed_parts_payment_event_is_tenant_scoped_and_idempotent():
     first=client.post("/internal/v1/integrations/parts/events",content=raw,headers=headers)
     second=client.post("/internal/v1/integrations/parts/events",content=raw,headers=headers)
     assert first.status_code==202 and first.json()["duplicate"] is False
+    assert first.json()["status"]=="POSTED"
     assert second.status_code==202 and second.json()["duplicate"] is True
+    assert second.json()["status"]=="POSTED"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    payment_journals=[j for j in journals if j["source"]=="PARTS_PAYMENT" and j["source_id"]=="parts-payment-test-1"]
+    assert len(payment_journals)==1
+    assert sum(line["debit"] for line in payment_journals[0]["lines"])==25000
+    assert sum(line["credit"] for line in payment_journals[0]["lines"])==25000
+    assert client.get("/api/v1/journal-entries",headers=HEADERS_B).json()==[]
+
+
+def test_invalid_payment_event_is_retained_for_review_without_journal():
+    secret=os.environ["STATOUR_FINANCE_INTEGRATION_SECRET"].encode()
+    payload={"event_id":"parts-payment-invalid-1","event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],"data":{"order_id":78,"currency":"IRR","amount_minor":0}}
+    raw=json.dumps(payload,separators=(",",":"),sort_keys=True).encode()
+    timestamp=str(int(time.time()))
+    signature=hmac.new(secret,timestamp.encode()+b"."+raw,hashlib.sha256).hexdigest()
+    headers={"X-Statour-Timestamp":timestamp,"X-Statour-Signature":signature,"Content-Type":"application/json"}
+    response=client.post("/internal/v1/integrations/parts/events",content=raw,headers=headers)
+    assert response.status_code==202
+    assert response.json()["status"]=="NEEDS_REVIEW"
+    duplicate=client.post("/internal/v1/integrations/parts/events",content=raw,headers=headers)
+    assert duplicate.json()["duplicate"] is True
+    assert duplicate.json()["status"]=="NEEDS_REVIEW"
