@@ -4,9 +4,9 @@
 
 | Hostname | Origin listener | Service | Readiness |
 |---|---:|---|---|
-| erp.partstator.ir | 127.0.0.1:18160 | Static ERP web shell | Container definition and OIDC PKCE login shell implemented |
-| identity.partstator.ir | 127.0.0.1:18140 | Keycloak | Compose import of the Statour realm, public PKCE client and initial roles implemented |
-| api.erp.partstator.ir | 127.0.0.1:18150 | API Gateway | OIDC/JWKS validation and module proxy implemented |
+| erp.partstator.ir | Docker network `web-edge` → `erp-web:8080` | Static ERP web shell | Container definition and OIDC PKCE login shell implemented |
+| identity.partstator.ir | Docker network `identity-edge` → `keycloak:8080` | Keycloak | Compose import of the Statour realm, public PKCE client and initial roles implemented |
+| api.erp.partstator.ir | Docker network `gateway-edge` → `api-gateway:8000` | API Gateway | OIDC/JWKS validation and module proxy implemented |
 
 The Core, Inventory and HR APIs remain private upstreams. The gateway is the only intended public API origin. The Finance API is deliberately withheld at the gateway until tenant-aware data isolation and OIDC authorization are completed; its current data model is not yet safe for multiple independent tenants.
 
@@ -21,7 +21,7 @@ The Core, Inventory and HR APIs remain private upstreams. The gateway is the onl
 
 ## Nginx origin contract
 
-Append only three exact-host server blocks to the shared configuration:
+Append only three exact-host server blocks to the shared configuration. The edge Nginx container is attached only to three dedicated, internal Docker networks; it must not proxy to 127.0.0.1 (that address would refer to the Nginx container itself):
 
 - erp.partstator.ir -> http://127.0.0.1:18160
 - identity.partstator.ir -> http://127.0.0.1:18140
@@ -61,3 +61,8 @@ The current gateway routes the Finance module through the tenant-aware ERP finan
 The repository contains the intended hostname-to-listener mapping, but this branch has not been deployed and its manual deployment workflow has not completed. Therefore the repository alone cannot make these hostnames resolve to the ERP. If a browser currently displays the LMS or Mobina Fanavaran site on one of the ERP hostnames, the request is reaching an existing/default origin virtual host or a CDN/DNS origin mapping, not the ERP listener.
 
 Before changing anything, inspect the authoritative DNS/CDN records for the exact three ERP hostnames and inspect the active origin Nginx server_name blocks. Only add the three exact ERP host blocks if absent; never replace the default config or edit existing LMS/Parts/Forsat/Finance vhosts. Validate with nginx -t, reload only after success, then verify each hostname independently. The deploy workflow remains gated on production secrets and environment approval.
+
+
+### Reverse-proxy network safety correction
+
+The shared edge Nginx is a container, so `127.0.0.1:181xx` inside its config would incorrectly target the Nginx container itself. The deployment now creates three dedicated internal Docker networks and attaches the existing edge container only to those networks. The Nginx upstreams use Compose service DNS names (`erp-web`, `keycloak`, `api-gateway`) and container ports. ERP database and internal service networks are not attached to the edge proxy. The host-loopback published ports remain only for origin-side readiness checks.
