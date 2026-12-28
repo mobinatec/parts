@@ -108,6 +108,8 @@ def _post_fulfilled_order(db:Session,tenant_id:uuid.UUID,event_id:str,payload:di
     payment_event=db.scalar(select(IntegrationEvent).where(IntegrationEvent.tenant_id==tenant_id,IntegrationEvent.event_id==payment_event_id,IntegrationEvent.status=="POSTED"))
     payment_journal=db.scalar(select(JournalEntry).where(JournalEntry.tenant_id==tenant_id,JournalEntry.source=="PARTS_PAYMENT",JournalEntry.source_id==payment_event_id,JournalEntry.status==JournalStatus.POSTED))
     if not payment_event or not payment_journal: raise ValueError("Verified payment journal is not posted; fulfillment requires review")
+    payment_data=(payment_event.payload or {}).get("data") or {}
+    if payment_data.get("order_id")!=order_id: raise ValueError("Referenced payment belongs to a different order")
     amount=_minor(data,"amount_minor")
     if amount<=0 or amount!=sum(line.debit for line in payment_journal.lines): raise ValueError("Fulfillment amount does not match the confirmed payment")
     subtotal=_minor(data,"subtotal_minor"); discount=_minor(data,"discount_minor"); shipping=_minor(data,"shipping_cost_minor")
@@ -137,6 +139,8 @@ def _post_fulfilled_order(db:Session,tenant_id:uuid.UUID,event_id:str,payload:di
     if revenue_minor+sum(payable_by_store.values())!=amount: raise ValueError("Fulfillment allocations do not reconcile to the paid amount")
     currency=str(data.get("currency","IRR")).upper()
     if len(currency)!=3 or not currency.isalpha(): raise ValueError("Invalid fulfillment currency")
+    if payment_journal.currency!=currency or str(payment_data.get("currency","IRR")).upper()!=currency:
+        raise ValueError("Fulfillment currency does not match the confirmed payment")
     advances=_ensure_system_account(db,tenant_id,"2205","Customer order advances",AccountType.LIABILITY,currency)
     revenue=_ensure_system_account(db,tenant_id,"4100","Sales and marketplace commission revenue",AccountType.REVENUE,currency)
     lines=[JournalLine(tenant_id=tenant_id,account_id=advances.id,debit=amount,credit=0,memo=f"Release customer advance for order {order_id}")]
