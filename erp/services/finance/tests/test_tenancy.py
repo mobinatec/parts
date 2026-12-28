@@ -100,3 +100,89 @@ def test_invalid_payment_event_is_retained_for_review_without_journal():
     assert any(x["event_id"]=="parts-payment-invalid-1" for x in review)
     journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
     assert not any(x["source_id"]=="parts-payment-invalid-1" for x in journals)
+
+
+def _post_signed_parts_event(payload):
+    secret=os.environ["STATOUR_FINANCE_INTEGRATION_SECRET"].encode()
+    raw=json.dumps(payload,separators=(",",":"),sort_keys=True).encode()
+    timestamp=str(int(time.time()))
+    signature=hmac.new(secret,timestamp.encode()+b"."+raw,hashlib.sha256).hexdigest()
+    return client.post("/internal/v1/integrations/parts/events",content=raw,headers={
+        "X-Statour-Timestamp":timestamp,"X-Statour-Signature":signature,"Content-Type":"application/json"
+    })
+
+
+def test_fulfillment_recognizes_direct_sale_only_after_verified_payment():
+    payment_id="parts-payment-fulfill-direct-1"
+    payment=_post_signed_parts_event({
+        "event_id":payment_id,"event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":501,"payment_transaction_id":601,"gateway":"zarinpal","currency":"IRR","amount_minor":10000}
+    })
+    assert payment.json()["status"]=="POSTED"
+    fulfilled=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-direct-1","event_type":"commerce.order.fulfilled","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":501,"payment_event_id":payment_id,"currency":"IRR","amount_minor":10000,
+            "subtotal_minor":10000,"discount_minor":0,"shipping_cost_minor":0,
+            "items":[{"order_item_id":1,"seller_store_id":None,"gross_minor":10000,"platform_commission_minor":0,"seller_net_minor":0}]}
+    })
+    assert fulfilled.status_code==202 and fulfilled.json()["status"]=="POSTED"
+    duplicate=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-direct-1","event_type":"commerce.order.fulfilled","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":501,"payment_event_id":payment_id,"currency":"IRR","amount_minor":10000,
+            "subtotal_minor":10000,"discount_minor":0,"shipping_cost_minor":0,
+            "items":[{"order_item_id":1,"seller_store_id":None,"gross_minor":10000,"platform_commission_minor":0,"seller_net_minor":0}]}
+    })
+    assert duplicate.json()["duplicate"] is True
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    entries=[x for x in journals if x["source"]=="ORDER_FULFILLMENT" and x["source_id"]=="parts-fulfillment-direct-1"]
+    assert len(entries)==1
+    assert sum(line["debit"] for line in entries[0]["lines"])==10000
+    assert sum(line["credit"] for line in entries[0]["lines"])==10000
+
+
+def test_marketplace_fulfillment_creates_seller_payable_and_settlement_journal():
+    payment_id="parts-payment-marketplace-1"
+    paid=_post_signed_parts_event({
+        "event_id":payment_id,"event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":502,"payment_transaction_id":602,"gateway":"zarinpal","currency":"IRR","amount_minor":10000}
+    })
+    assert paid.json()["status"]=="POSTED"
+    fulfilled=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-marketplace-1","event_type":"commerce.order.fulfilled","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":502,"payment_event_id":payment_id,"currency":"IRR","amount_minor":10000,
+            "subtotal_minor":10000,"discount_minor":0,"shipping_cost_minor":0,
+            "items":[{"order_item_id":2,"seller_store_id":55,"gross_minor":10000,"platform_commission_minor":1000,"seller_net_minor":9000}]}
+    })
+    assert fulfilled.json()["status"]=="POSTED"
+    accounts=client.get("/api/v1/accounts",headers=HEADERS_A).json()
+    payable=next(x for x in accounts if x["code"]=="21S55")
+    assert payable["account_type"]=="LIABILITY" and payable["balance_minor"]==-9000
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"1000","name":"Bank","account_type":"ASSET"})
+    assert bank.status_code==201
+    request=client.post("/api/v1/settlements",headers=HEADERS_A,json={
+        "partner_id":"55","amount_minor":9000,"currency":"IRR","destination_ref":"IBAN-REF","idempotency_key":"marketplace-settle-55-1"
+    })
+    settlement_id=request.json()["id"]
+    approved=client.post(f"/api/v1/settlements/{settlement_id}/approve",headers=HEADERS_A)
+    assert approved.status_code==200 and approved.json()["status"]=="APPROVED"
+    premature=client.post(f"/api/v1/settlements/{settlement_id}/paid?bank_account_code=1000",headers=HEADERS_A)
+    assert premature.status_code==200 and premature.json()["status"]=="PAID"
+    again=client.post(f"/api/v1/settlements/{settlement_id}/paid?bank_account_code=1000",headers=HEADERS_A)
+    assert again.json()["duplicate"] is True
+    accounts=client.get("/api/v1/accounts",headers=HEADERS_A).json()
+    payable=next(x for x in accounts if x["code"]=="21S55")
+    assert payable["balance_minor"]==0
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert len([x for x in journals if x["source"]=="SETTLEMENT_PAID" and x["source_id"]==str(settlement_id)])==1
+
+
+def test_fulfillment_without_posted_payment_is_retained_for_review():
+    response=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-no-payment-1","event_type":"commerce.order.fulfilled","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":503,"payment_event_id":"missing-payment","currency":"IRR","amount_minor":1000,
+            "subtotal_minor":1000,"discount_minor":0,"shipping_cost_minor":0,
+            "items":[{"order_item_id":3,"seller_store_id":None,"gross_minor":1000,"platform_commission_minor":0,"seller_net_minor":0}]}
+    })
+    assert response.status_code==202 and response.json()["status"]=="NEEDS_REVIEW"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert not any(x["source_id"]=="parts-fulfillment-no-payment-1" for x in journals)
