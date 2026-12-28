@@ -36,7 +36,7 @@ def test_transfer_reservations_and_count_adjustments():
         assert blocked.status_code == 409
 
         transfer = client.post("/api/v1/transfers", headers={**headers, "Idempotency-Key": "transfer-0001"}, json={
-            "item_id": item_id, "source_warehouse_id": a, "destination_warehouse_id": b, "quantity": "4"
+            "item_id": item_id, "source_warehouse_id": a, "destination_warehouse_id": b, "quantity": "5"
         })
         assert transfer.status_code == 409
         released = client.post(f"/api/v1/reservations/{reservation.json()['id']}/release", headers=headers)
