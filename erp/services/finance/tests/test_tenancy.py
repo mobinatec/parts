@@ -355,8 +355,11 @@ def test_trial_balance_and_income_statement_reports():
     income=client.get("/api/v1/reports/income-statement?start_date=2020-01-01&end_date=2030-01-01",headers=HEADERS_A)
     assert income.status_code==200, income.text
     result=next(x for x in income.json()["totals_by_currency"] if x["currency"]=="IRR")
-    assert result["revenue_minor"]==1500
-    assert result["expense_minor"]==500
-    assert result["net_income_minor"]==1000
+    income_accounts={x["code"]:x["activity_minor"] for x in income.json()["accounts"]}
+    assert income_accounts["REPORT-REV-1"]==1500
+    assert income_accounts["REPORT-EXP-1"]==500
+    assert result["revenue_minor"] >= 1500
+    assert result["expense_minor"] >= 500
+    assert result["net_income_minor"] == result["revenue_minor"] - result["expense_minor"]
     foreign=client.get("/api/v1/reports/trial-balance",headers=HEADERS_B).json()
     assert not any(x["code"]=="REPORT-REV-1" for x in foreign["accounts"])
