@@ -404,3 +404,54 @@ def test_supplier_invoice_posting_and_partial_payments():
     listed=client.get("/api/v1/vendor-bills",headers=HEADERS_A).json()
     row=next(x for x in listed if x["id"]==bill_id)
     assert row["paid_minor"]==10000 and row["outstanding_minor"]==0 and row["status"]=="PAID"
+
+
+def test_customer_invoice_posting_receipts_and_aging():
+    receivable=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"AR-REC-001","name":"Accounts receivable","account_type":"ASSET"})
+    revenue=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"AR-REV-001","name":"Service revenue","account_type":"REVENUE"})
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"AR-BANK-001","name":"Customer receipts bank","account_type":"ASSET"})
+    assert all(x.status_code==201 for x in (receivable,revenue,bank))
+    payload={"customer_id":"customer-77","invoice_number":"AR-2026-0077","source_reference":"CONTRACT-77",
+        "invoice_date":"2026-12-01","due_date":"2026-12-31","amount_minor":12000,"currency":"IRR",
+        "receivable_account_code":"AR-REC-001","revenue_account_code":"AR-REV-001","idempotency_key":"customer-invoice-create-0077"}
+    created=client.post("/api/v1/customer-invoices",headers=HEADERS_A,json=payload)
+    repeated=client.post("/api/v1/customer-invoices",headers=HEADERS_A,json=payload)
+    assert created.status_code==201 and repeated.json()["duplicate"] is True
+    invoice_id=created.json()["id"]
+    assert client.get("/api/v1/customer-invoices",headers=HEADERS_B).json()==[]
+    assert client.post(f"/api/v1/customer-invoices/{invoice_id}/post",headers=HEADERS_A).status_code==201
+    assert client.post(f"/api/v1/customer-invoices/{invoice_id}/post",headers=HEADERS_A).json()["duplicate"] is True
+    receipt_payload={"amount_minor":5000,"bank_account_code":"AR-BANK-001","receipt_reference":"customer-transfer-0077a","idempotency_key":"customer-receipt-0077a"}
+    receipt=client.post(f"/api/v1/customer-invoices/{invoice_id}/receipts",headers=HEADERS_A,json=receipt_payload)
+    assert receipt.status_code==201, receipt.text
+    assert receipt.json()["status"]=="PARTIALLY_RECEIVED" and receipt.json()["outstanding_minor"]==7000
+    duplicate=client.post(f"/api/v1/customer-invoices/{invoice_id}/receipts",headers=HEADERS_A,json=receipt_payload)
+    assert duplicate.status_code==201 and duplicate.json()["duplicate"] is True
+    over=client.post(f"/api/v1/customer-invoices/{invoice_id}/receipts",headers=HEADERS_A,json={"amount_minor":7001,"bank_account_code":"AR-BANK-001","idempotency_key":"customer-receipt-excess"})
+    assert over.status_code==422
+    final=client.post(f"/api/v1/customer-invoices/{invoice_id}/receipts",headers=HEADERS_A,json={"amount_minor":7000,"bank_account_code":"AR-BANK-001","idempotency_key":"customer-receipt-0077b"})
+    assert final.status_code==201 and final.json()["status"]=="PAID"
+    row=next(x for x in client.get("/api/v1/customer-invoices",headers=HEADERS_A).json() if x["id"]==invoice_id)
+    assert row["received_minor"]==12000 and row["outstanding_minor"]==0
+    aging=client.get("/api/v1/customer-invoices/aging",headers=HEADERS_A)
+    assert aging.status_code==200 and aging.json()["as_of"]
+
+
+def test_customer_invoice_rejects_foreign_receipt_idempotency_key():
+    rec=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"AR-REC-002","name":"Receivables","account_type":"ASSET"})
+    rev=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"AR-REV-002","name":"Revenue","account_type":"REVENUE"})
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"AR-BANK-002","name":"Bank","account_type":"ASSET"})
+    assert all(x.status_code==201 for x in (rec,rev,bank))
+    def create(customer, invoice, key):
+        return client.post("/api/v1/customer-invoices",headers=HEADERS_A,json={"customer_id":customer,"invoice_number":invoice,
+            "invoice_date":"2026-12-01","amount_minor":1000,"currency":"IRR","receivable_account_code":"AR-REC-002",
+            "revenue_account_code":"AR-REV-002","idempotency_key":key})
+    one=create("customer-a","INV-A","customer-invoice-a-0001").json()["id"]
+    two=create("customer-b","INV-B","customer-invoice-b-0001").json()["id"]
+    for invoice_id in (one,two):
+        assert client.post(f"/api/v1/customer-invoices/{invoice_id}/post",headers=HEADERS_A).status_code==201
+    payload={"amount_minor":100,"bank_account_code":"AR-BANK-002","idempotency_key":"receipt-global-key-0001"}
+    first=client.post(f"/api/v1/customer-invoices/{one}/receipts",headers=HEADERS_A,json=payload)
+    assert first.status_code==201
+    conflict=client.post(f"/api/v1/customer-invoices/{two}/receipts",headers=HEADERS_A,json=payload)
+    assert conflict.status_code==409
