@@ -21,7 +21,7 @@ Tenant/legal entity/branch registry, service-to-service auth, RBAC/permissions, 
 - [x] Trial balance and date-range income statement management reports.
 - [x] Partner contract records.
 - [x] Supplier invoice drafts/posting and partial accounts-payable payments with balanced journals and idempotency.
-- [ ] Customer receivables subledger, contract-driven marketplace settlement calculation, fiscal periods/locks, tax packs, actual payment execution, payroll/inventory journal adapters and database-enforced immutable ledger.
+- [x] Customer invoice/receivables subledger, partial receipts, idempotency, due-date tracking and currency-separated aging buckets.\n- [ ] Contract-driven marketplace settlement calculation, fiscal periods/locks, tax packs, actual payment execution, payroll/inventory journal adapters and database-enforced immutable ledger.
 
 ## Milestone 3 — Inventory
 - [x] Item master, warehouses, locations, stock movement ledger, reservations, release, transfers and physical counts with approval adjustments.
@@ -42,3 +42,10 @@ Parts order/payment outbox integration, supplier purchasing, purchase receipts, 
 
 ## Release gate
 No module is marked production-ready until automated tests, security review, migration/rollback plan, backup restore test, monitoring, documentation and live smoke tests pass.
+
+
+## Receivables increment (2026-12-28)
+- Customer invoices are tenant-scoped and use explicit receivable/revenue accounts; posting creates a balanced debit-AR/credit-revenue journal.
+- Customer receipts support partial and final settlement with debit-bank/credit-AR journals, tenant-scoped idempotency, and strict outstanding-balance checks.
+- Invoice list exposes due date, received/outstanding amounts and overdue days. Aging report groups open receivables into not-due, 1–30, 31–60, 61–90 and over-90 day bands, separated by currency.
+- Persian Finance workspace now includes invoice creation, posting, receipt recording and aging display.
