@@ -80,6 +80,13 @@
         "erp-user",
         "platform-admin"
       ]
+    },
+    {
+      "name": "ERP Users",
+      "path": "/ERP Users",
+      "realmRoles": [
+        "erp-user"
+      ]
     }
   ],
   "roles": {
