@@ -497,6 +497,15 @@ def receive_purchase_order(order_id: uuid.UUID, payload: PurchaseReceiptInput,
         replay = db.scalar(select(PurchaseReceipt).where(
             PurchaseReceipt.tenant_id == tenant_id, PurchaseReceipt.idempotency_key == idempotency_key))
         if replay:
+            if replay.purchase_order_id != order_id or replay.warehouse_id != payload.warehouse_id:
+                raise HTTPException(409, "Idempotency key was already used for a different purchase receipt")
+            existing_lines = db.scalars(select(PurchaseReceiptLine).where(
+                PurchaseReceiptLine.tenant_id == tenant_id,
+                PurchaseReceiptLine.purchase_receipt_id == replay.id)).all()
+            old_quantities = {x.purchase_order_line_id: x.quantity for x in existing_lines}
+            new_quantities = {x.purchase_order_line_id: x.quantity for x in payload.lines}
+            if old_quantities != new_quantities:
+                raise HTTPException(409, "Idempotency key was already used with different receipt lines")
             return {"id": str(replay.id), "status": "received", "duplicate": True}
         order = db.scalar(select(PurchaseOrder).where(
             PurchaseOrder.id == order_id, PurchaseOrder.tenant_id == tenant_id).with_for_update())
