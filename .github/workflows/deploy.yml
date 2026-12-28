@@ -503,10 +503,26 @@ jobs:
               certbot/certbot:latest certonly --webroot -w /var/www/certbot \
               --cert-name finance.partstator.ir -d finance.partstator.ir \
               --non-interactive --agree-tos --register-unsafely-without-email
-            test -s /etc/letsencrypt/live/finance.partstator.ir/fullchain.pem
-            test -s /etc/letsencrypt/live/finance.partstator.ir/privkey.pem
+            # Certbot may reuse an existing lineage whose name has a numeric suffix.
+            # Resolve the lineage by its exact domain instead of assuming its directory name.
+            CERTBOT_CERTIFICATES=$(docker run --rm \
+              -v /etc/letsencrypt:/etc/letsencrypt \
+              certbot/certbot:latest certificates)
+            FINANCE_CERT_DIR=$(printf '%s\\n' "$CERTBOT_CERTIFICATES" | python3 -c '
+            import re, sys
+            text = sys.stdin.read()
+            for block in re.split(r"(?=Certificate Name:)", text):
+                if re.search(r"Domains:\\s+[^\\n]*\\bfinance\\.partstator\\.ir\\b", block):
+                    match = re.search(r"Certificate Path:\\s*(\\S+)", block)
+                    if match:
+                        print(match.group(1).rsplit("/", 1)[0])
+                        raise SystemExit(0)
+            raise SystemExit("No Certbot lineage contains finance.partstator.ir")
+            ')
+            test -s "$FINANCE_CERT_DIR/fullchain.pem"
+            test -s "$FINANCE_CERT_DIR/privkey.pem"
 
-            python3 scripts/configure_finance_nginx.py https
+            FINANCE_CERT_DIR="$FINANCE_CERT_DIR" python3 scripts/configure_finance_nginx.py https
             docker exec "$EDGE_CONTAINER" nginx -t
             docker exec "$EDGE_CONTAINER" nginx -s reload
 
