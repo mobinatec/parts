@@ -553,7 +553,8 @@ def match_bank_statement_line(statement_line_id:int,payload:ReconciliationMatchI
         raise HTTPException(409,"Journal line has already been matched to another statement line")
     return {"id":statement.id,"status":"MATCHED","journal_line_id":journal_line.id,"journal_reference":entry.reference}
 
-\n@app.get("/api/v1/events")
+
+@app.get("/api/v1/events")
 def list_events(ctx=Depends(tenant_context),db:Session=Depends(db_session),limit:int=100,status:str|None=None):
     limit=max(1,min(limit,250))
     query=select(IntegrationEvent).where(IntegrationEvent.tenant_id==ctx["tenant_id"])
