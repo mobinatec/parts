@@ -1,6 +1,7 @@
 import hashlib, hmac, json, time
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -81,3 +82,5 @@ def list_contracts(_:bool=Depends(require_admin),db:Session=Depends(db_session))
 @app.get("/api/v1/settlements")
 def list_settlements(_:bool=Depends(require_admin),db:Session=Depends(db_session)):
     return [{"id":x.id,"partner_id":x.partner_id,"amount_rial":x.amount_rial,"status":x.status.value,"destination_ref":x.destination_ref} for x in db.scalars(select(Settlement).order_by(Settlement.id.desc()))]
+
+app.mount("/", StaticFiles(directory="/app/portal", html=True), name="finance-portal")
