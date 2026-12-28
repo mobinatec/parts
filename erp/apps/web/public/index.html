@@ -43,11 +43,18 @@ async function callback(){
  const body=new URLSearchParams({grant_type:"authorization_code",client_id:clientId,code,redirect_uri:location.origin+"/",code_verifier:sessionStorage.getItem("pkce_verifier")||""});
  const r=await fetch(issuer+"/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
  if(!r.ok)throw Error("Token exchange failed");
- const data=await r.json();\n const idClaims=jwtPayload(data.id_token||"");\n const expectedNonce=sessionStorage.getItem("oidc_nonce");\n if(!data.id_token||idClaims.nonce!==expectedNonce||idClaims.iss!==issuer||!(Array.isArray(idClaims.aud)?idClaims.aud.includes(clientId):idClaims.aud===clientId)||idClaims.exp*1000<Date.now())throw Error("OIDC ID token validation failed");\n accessToken=data.access_token;
+ const data=await r.json();
+ const idClaims=jwtPayload(data.id_token||"");
+ const expectedNonce=sessionStorage.getItem("oidc_nonce");
+ if(!data.id_token||idClaims.nonce!==expectedNonce||idClaims.iss!==issuer||!(Array.isArray(idClaims.aud)?idClaims.aud.includes(clientId):idClaims.aud===clientId)||idClaims.exp*1000<Date.now())throw Error("OIDC ID token validation failed");
+ accessToken=data.access_token;
  history.replaceState({},document.title,location.pathname);
  sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
  $("login").classList.add("hidden");$("logout").classList.remove("hidden");$("userbox").textContent="ورود موفق";
- $("status").textContent="هویت شما تأیید شد. دسترسی عملیاتی هر شرکت پس از ثبت عضویت و تخصیص tenant در هسته ERP فعال می‌شود.";
+ $("status").textContent="هویت شما تأیید شد. در حال بررسی درگاه ERP...";
+ const api=await fetch("https://api.erp.partstator.ir/api/v1/meta");
+ if(!api.ok)throw Error("ERP API gateway is not reachable");
+ $("status").textContent="ورود مرکزی موفق است و درگاه API در دسترس است. دسترسی عملیاتی هر شرکت پس از ثبت عضویت و تخصیص tenant فعال می‌شود.";
 }
 $("login").addEventListener("click",()=>login().catch(e=>$("status").textContent=e.message));
 $("logout").addEventListener("click",()=>{accessToken=null;location.assign(issuer+"/protocol/openid-connect/logout?client_id="+encodeURIComponent(clientId)+"&post_logout_redirect_uri="+encodeURIComponent(location.origin+"/"))});
