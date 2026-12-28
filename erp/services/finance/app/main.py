@@ -70,6 +70,57 @@ class SettlementIn(BaseModel):
     destination_ref:str=Field(min_length=1,max_length=180)
     idempotency_key:str=Field(min_length=8,max_length=140)
 
+def _ensure_system_account(db:Session, tenant_id:uuid.UUID, code:str, name:str, account_type:AccountType, currency:str):
+    account=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==tenant_id,
+        LedgerAccount.code==code,
+    ))
+    if account:
+        if account.account_type!=account_type or account.currency!=currency:
+            raise ValueError(f"Configured account {code} has an incompatible type or currency")
+        if not account.active:
+            raise ValueError(f"Configured account {code} is inactive")
+        return account
+    account=LedgerAccount(
+        tenant_id=tenant_id,code=code,name=name,
+        account_type=account_type,currency=currency,active=True,
+    )
+    db.add(account)
+    db.flush()
+    return account
+
+
+def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, payload:dict):
+    data=payload.get("data") or {}
+    if not isinstance(data,dict):
+        raise ValueError("Payment event data must be an object")
+    amount=data.get("amount_minor")
+    if isinstance(amount,bool) or not isinstance(amount,int) or amount<=0:
+        raise ValueError("Payment amount_minor must be a positive integer")
+    currency=str(data.get("currency","IRR")).upper()
+    if len(currency)!=3 or not currency.isalpha():
+        raise ValueError("Payment currency must be a three-letter code")
+    gateway=str(data.get("gateway","zarinpal"))[:40]
+    clearing=_ensure_system_account(db,tenant_id,"1105",f"Gateway clearing - {gateway}",AccountType.ASSET,currency)
+    advances=_ensure_system_account(db,tenant_id,"2205","Customer order advances",AccountType.LIABILITY,currency)
+    digest=hashlib.sha256(event_id.encode()).hexdigest()[:24].upper()
+    entry=JournalEntry(
+        tenant_id=tenant_id,
+        reference=f"PAY-{digest}",
+        source="PARTS_PAYMENT",
+        source_id=event_id,
+        description=f"Confirmed customer payment; order={data.get('order_id','unknown')}; payment={data.get('payment_transaction_id','unknown')}",
+        currency=currency,
+        actor_subject="system:parts-integration",
+    )
+    entry.lines=[
+        JournalLine(tenant_id=tenant_id,account_id=clearing.id,debit=amount,credit=0,memo="Verified gateway receipt"),
+        JournalLine(tenant_id=tenant_id,account_id=advances.id,debit=0,credit=amount,memo="Customer advance pending fulfillment"),
+    ]
+    db.add(entry)
+    return entry
+
+
 @app.post("/internal/v1/integrations/parts/events",status_code=202)
 async def ingest_parts_event(
     request:Request,
@@ -96,13 +147,30 @@ async def ingest_parts_event(
     if not event_id or not event_type or len(event_id)>140 or len(event_type)>100:
         raise HTTPException(422,"event_id and event_type are required")
     existing=db.scalar(select(IntegrationEvent).where(IntegrationEvent.tenant_id==tenant_id,IntegrationEvent.event_id==event_id))
-    if existing: return {"accepted":True,"duplicate":True,"event_id":event_id}
-    db.add(IntegrationEvent(tenant_id=tenant_id,event_id=event_id,event_type=event_type,payload=payload,status="RECEIVED"))
-    try: db.commit()
+    if existing: return {"accepted":True,"duplicate":True,"event_id":event_id,"status":existing.status}
+    event=IntegrationEvent(tenant_id=tenant_id,event_id=event_id,event_type=event_type,payload=payload,status="RECEIVED")
+    db.add(event)
+    try:
+        if event_type=="commerce.payment.confirmed":
+            _post_confirmed_payment(db,tenant_id,event_id,payload)
+            event.status="POSTED"
+        else:
+            event.status="NEEDS_REVIEW"
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        # Preserve the authenticated event for manual review; never silently drop it.
+        event=IntegrationEvent(tenant_id=tenant_id,event_id=event_id,event_type=event_type,payload=payload,status="NEEDS_REVIEW")
+        db.add(event)
+        try: db.commit()
+        except IntegrityError: db.rollback()
+        return {"accepted":True,"duplicate":False,"event_id":event_id,"status":"NEEDS_REVIEW","reason":str(exc)}
     except IntegrityError:
         db.rollback()
-        return {"accepted":True,"duplicate":True,"event_id":event_id}
-    return {"accepted":True,"duplicate":False,"event_id":event_id}
+        existing=db.scalar(select(IntegrationEvent).where(IntegrationEvent.tenant_id==tenant_id,IntegrationEvent.event_id==event_id))
+        if existing: return {"accepted":True,"duplicate":True,"event_id":event_id,"status":existing.status}
+        raise HTTPException(409,"Finance event could not be committed")
+    return {"accepted":True,"duplicate":False,"event_id":event_id,"status":event.status}
 
 
 @app.get("/health")
