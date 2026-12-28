@@ -148,7 +148,7 @@ services:
     environment:
       SERVICE_NAME: erp-core
       DATABASE_URL: postgresql+psycopg://erp_core:${CORE_DB_PASSWORD}@core-db:5432/erp_core
-      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour/realms/statour
       OPENFGA_API_URL: http://openfga:8080
       OPENFGA_API_TOKEN: ${OPENFGA_PRESHARED_KEY}
     depends_on:
@@ -172,7 +172,7 @@ services:
       FINANCE_ADMIN_TOKEN: ${FINANCE_ADMIN_TOKEN:?Set FINANCE_ADMIN_TOKEN}
       ALLOWED_ORIGINS: ${FINANCE_ALLOWED_ORIGINS:-http://127.0.0.1:18110}
       ENVIRONMENT: ${ERP_ENV:-development}
-      OIDC_ISSUER: ${IAM_PUBLIC_URL}
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
     depends_on:
       finance-db: {condition: service_healthy}
       events-broker: {condition: service_healthy}
@@ -185,7 +185,7 @@ services:
     environment:
       SERVICE_NAME: erp-inventory
       DATABASE_URL: postgresql+psycopg://erp_inventory:${INVENTORY_DB_PASSWORD}@inventory-db:5432/erp_inventory
-      OIDC_ISSUER: ${IAM_PUBLIC_URL}
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
     depends_on:
       inventory-db: {condition: service_healthy}
       events-broker: {condition: service_healthy}
@@ -203,7 +203,7 @@ services:
     environment:
       SERVICE_NAME: erp-hr
       DATABASE_URL: postgresql+psycopg://erp_hr:${HR_DB_PASSWORD}@hr-db:5432/erp_hr
-      OIDC_ISSUER: ${IAM_PUBLIC_URL}
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
     depends_on:
       hr-db: {condition: service_healthy}
       events-broker: {condition: service_healthy}
@@ -220,7 +220,7 @@ services:
     build: ./services/api-gateway
     restart: unless-stopped
     environment:
-      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour/realms/statour
       OIDC_AUDIENCE: erp-api
       OIDC_ALLOWED_CLIENTS: erp-web
       ERP_WEB_ORIGIN: https://erp.partstator.ir
