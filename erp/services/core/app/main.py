@@ -110,6 +110,8 @@ def create_tenant(payload: TenantInput, _: dict = Depends(platform_admin), db: S
     row = Tenant(slug=payload.slug, name=payload.name.strip())
     db.add(row)
     try:
+        db.flush()
+        db.add(TenantMembership(tenant_id=row.id, subject=claims["sub"], role="owner", active=True))
         db.commit()
         db.refresh(row)
     except Exception:
