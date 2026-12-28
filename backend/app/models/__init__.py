@@ -235,6 +235,8 @@ class Message(Base):
     edited_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
     deleted_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
     is_read: Mapped[bool]=mapped_column(Boolean, default=False, index=True)
+    delivered_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    read_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), index=True)
 
 class Notification(Base):
