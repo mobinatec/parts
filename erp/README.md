@@ -40,10 +40,7 @@ docker compose --env-file .env ps
 ```
 
 Local health endpoints:
-- Core: http://127.0.0.1:18100/health
-- Finance: http://127.0.0.1:18110/health
-- Inventory: http://127.0.0.1:18120/health
-- HR: http://127.0.0.1:18130/health
+- Core, Finance, Inventory and HR are private Docker-network services; only the API gateway is intended to expose their APIs.
 
 This stack binds to loopback only. It does not configure Nginx, DNS, TLS or public hostnames. Do not attach it to the production proxy until deployment-specific security and routing are reviewed.
 
