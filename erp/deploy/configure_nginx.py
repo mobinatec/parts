@@ -20,7 +20,7 @@ def render(stage: str) -> str:
     listen 80;
     server_name {host};
     location ^~ /.well-known/acme-challenge/ {{
-        root /srv/codesazan/certbot/www;
+        root /var/www/certbot;
         default_type text/plain;
     }}
     location / {{
