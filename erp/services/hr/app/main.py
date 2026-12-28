@@ -228,7 +228,9 @@ def create_payroll_run(period_key: str, x_tenant_id: str = Header(...)):
             contract = db.scalar(select(EmploymentContract).where(EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee.id, EmploymentContract.is_active.is_(True), EmploymentContract.starts_on <= date.fromisoformat(period_key + "-01")).order_by(EmploymentContract.starts_on.desc()))
             if not contract:
                 continue
-            if contract.pay_frequency not in {"monthly", "commission_only"}:\n                raise HTTPException(409, f"Payroll calculation for {contract.pay_frequency} contracts requires a configured pay calendar")\n            commissions = db.scalars(select(CommissionEntry).where(CommissionEntry.tenant_id == tenant_id, CommissionEntry.employee_id == employee.id, CommissionEntry.status == "approved", CommissionEntry.earned_on >= period_start, CommissionEntry.earned_on < period_end)).all()
+            if contract.pay_frequency not in {"monthly", "commission_only"}:
+                raise HTTPException(409, f"Payroll calculation for {contract.pay_frequency} contracts requires a configured pay calendar")
+            commissions = db.scalars(select(CommissionEntry).where(CommissionEntry.tenant_id == tenant_id, CommissionEntry.employee_id == employee.id, CommissionEntry.status == "approved", CommissionEntry.earned_on >= period_start, CommissionEntry.earned_on < period_end)).all()
             commission_total = sum((x.amount for x in commissions), Decimal("0"))
             if any(x.currency != contract.currency for x in commissions):
                 raise HTTPException(409, "Commission currency differs from the active contract currency")
