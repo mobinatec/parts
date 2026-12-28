@@ -363,3 +363,44 @@ def test_trial_balance_and_income_statement_reports():
     assert result["net_income_minor"] == result["revenue_minor"] - result["expense_minor"]
     foreign=client.get("/api/v1/reports/trial-balance",headers=HEADERS_B).json()
     assert not any(x["code"]=="REPORT-REV-1" for x in foreign["accounts"])
+
+
+def test_supplier_invoice_posting_and_partial_payments():
+    expense=client.post("/api/v1/accounts",headers=HEADERS_A,json={
+        "code":"AP-EXP-001","name":"Office supplies expense","account_type":"EXPENSE"})
+    payable=client.post("/api/v1/accounts",headers=HEADERS_A,json={
+        "code":"AP-LIAB-001","name":"Accounts payable","account_type":"LIABILITY"})
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={
+        "code":"AP-BANK-001","name":"Operating bank","account_type":"ASSET"})
+    assert all(x.status_code==201 for x in (expense,payable,bank))
+    payload={
+        "supplier_id":"supplier-42","invoice_number":"INV-2026-0042",
+        "source_reference":"PO-2026-008","invoice_date":"2026-12-01",
+        "due_date":"2026-12-31","amount_minor":10000,"currency":"IRR",
+        "expense_account_code":"AP-EXP-001","payable_account_code":"AP-LIAB-001",
+        "idempotency_key":"vendor-bill-create-0042"}
+    created=client.post("/api/v1/vendor-bills",headers=HEADERS_A,json=payload)
+    repeated=client.post("/api/v1/vendor-bills",headers=HEADERS_A,json=payload)
+    assert created.status_code==201 and repeated.json()["duplicate"] is True
+    bill_id=created.json()["id"]
+    assert client.get("/api/v1/vendor-bills",headers=HEADERS_B).json()==[]
+    posted=client.post(f"/api/v1/vendor-bills/{bill_id}/post",headers=HEADERS_A)
+    assert posted.status_code==201 and posted.json()["status"]=="POSTED"
+    assert client.post(f"/api/v1/vendor-bills/{bill_id}/post",headers=HEADERS_A).json()["duplicate"] is True
+    payment_payload={"amount_minor":4000,"bank_account_code":"AP-BANK-001",
+        "payment_reference":"transfer-001","idempotency_key":"vendor-bill-payment-0042a"}
+    payment=client.post(f"/api/v1/vendor-bills/{bill_id}/payments",headers=HEADERS_A,json=payment_payload)
+    assert payment.status_code==201, payment.text
+    assert payment.json()["status"]=="PARTIALLY_PAID"
+    assert payment.json()["outstanding_minor"]==6000
+    duplicate=client.post(f"/api/v1/vendor-bills/{bill_id}/payments",headers=HEADERS_A,json=payment_payload)
+    assert duplicate.status_code==201 and duplicate.json()["duplicate"] is True
+    excess=client.post(f"/api/v1/vendor-bills/{bill_id}/payments",headers=HEADERS_A,json={
+        "amount_minor":6001,"bank_account_code":"AP-BANK-001","idempotency_key":"vendor-bill-payment-excess"})
+    assert excess.status_code==422
+    final=client.post(f"/api/v1/vendor-bills/{bill_id}/payments",headers=HEADERS_A,json={
+        "amount_minor":6000,"bank_account_code":"AP-BANK-001","idempotency_key":"vendor-bill-payment-0042b"})
+    assert final.status_code==201 and final.json()["status"]=="PAID"
+    listed=client.get("/api/v1/vendor-bills",headers=HEADERS_A).json()
+    row=next(x for x in listed if x["id"]==bill_id)
+    assert row["paid_minor"]==10000 and row["outstanding_minor"]==0 and row["status"]=="PAID"
