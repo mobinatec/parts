@@ -49,3 +49,10 @@ No module is marked production-ready until automated tests, security review, mig
 - Customer receipts support partial and final settlement with debit-bank/credit-AR journals, tenant-scoped idempotency, and strict outstanding-balance checks.
 - Invoice list exposes due date, received/outstanding amounts and overdue days. Aging report groups open receivables into not-due, 1–30, 31–60, 61–90 and over-90 day bands, separated by currency.
 - Persian Finance workspace now includes invoice creation, posting, receipt recording and aging display.
+
+
+## Database migration foundation (2026-12-28)
+- Added separate Alembic configuration, migration environment and initial schema baseline to each independent Core, Finance, Inventory and HR service.
+- Each container now runs `alembic upgrade head` before starting its API. Production runtime disables the development `create_all` bootstrap; local/test runtime keeps it available.
+- The first baseline is a bootstrap snapshot built from service metadata and is intentionally non-destructive on downgrade. Before a production data load, the baseline still needs a frozen/reviewed DDL snapshot and each future schema change must be an explicit reviewed revision with a backup/rollback plan.
+- CI now runs each service migration against an isolated SQLite test database.
