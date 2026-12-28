@@ -125,8 +125,8 @@ def list_settlements(_:bool=Depends(require_admin),db:Session=Depends(db_session
 
 @app.post("/api/v1/settlements",status_code=201)
 def request_settlement(payload:dict,idempotency_key:str|None=Header(default=None,alias="Idempotency-Key"),_:bool=Depends(require_admin),db:Session=Depends(db_session)):
+    key=(idempotency_key or str(payload.get("idempotency_key",""))).strip()
     try:
-        key=(idempotency_key or str(payload.get("idempotency_key",""))).strip()
         partner=str(payload["partner_id"]).strip(); amount=int(payload["amount_rial"]); destination=str(payload["destination_ref"]).strip()
         if not key or not partner or not destination or amount<=0: raise ValueError()
         existing=db.scalar(select(Settlement).where(Settlement.idempotency_key==key))
@@ -137,7 +137,7 @@ def request_settlement(payload:dict,idempotency_key:str|None=Header(default=None
     except (KeyError,ValueError,TypeError):
         db.rollback(); raise HTTPException(422,"Invalid settlement request")
     except IntegrityError:
-        db.rollback(); existing=db.scalar(select(Settlement).where(Settlement.idempotency_key==idempotency_key))
+        db.rollback(); existing=db.scalar(select(Settlement).where(Settlement.idempotency_key==key))
         if existing: return {"id":existing.id,"status":existing.status.value,"duplicate":True}
         raise HTTPException(409,"Duplicate idempotency key")
 
