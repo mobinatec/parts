@@ -60,6 +60,14 @@ jobs:
           FINANCE_DB_PASSWORD: ci_finance_password
           INVENTORY_DB_PASSWORD: ci_inventory_password
           HR_DB_PASSWORD: ci_hr_password
+          IAM_DB_PASSWORD: ci_iam_db_password
+          AUTHZ_DB_PASSWORD: ci_authz_db_password
+          IAM_PUBLIC_URL: https://identity.ci.invalid
+          IAM_BOOTSTRAP_ADMIN_USERNAME: ci_admin
+          IAM_BOOTSTRAP_ADMIN_PASSWORD: ci_iam_bootstrap_password
+          OPENFGA_PRESHARED_KEY: ci_openfga_service_key
+          KEYCLOAK_IMAGE: quay.io/keycloak/keycloak:26.8.0
+          OPENFGA_IMAGE: openfga/openfga:v1.23.1
           FINANCE_ADMIN_TOKEN: ci_finance_admin_token_012345678901234567890123
           STATOUR_FINANCE_INTEGRATION_SECRET: ci_finance_integration_secret_012345678901234567890123
           ERP_RABBITMQ_USER: erp_ci
