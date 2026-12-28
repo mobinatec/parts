@@ -62,3 +62,22 @@ Before changing anything, inspect the authoritative DNS/CDN records for the exac
 ### Reverse-proxy network safety correction
 
 The shared edge Nginx is a container, so `127.0.0.1:181xx` inside its config would incorrectly target the Nginx container itself. The deployment now creates three dedicated internal Docker networks and attaches the existing edge container only to those networks. The Nginx upstreams use Compose service DNS names (`erp-web`, `keycloak`, `api-gateway`) and container ports. ERP database and internal service networks are not attached to the edge proxy. The host-loopback published ports remain only for origin-side readiness checks.
+
+
+## Direct origin activation (without merging the Parts branch)
+
+The deployment workflow is intentionally stored on the ERP feature branch. GitHub only accepts manual workflow-dispatch runs for workflow files present on the default branch; merging this PR would also trigger the repository's existing Parts CI/CD push workflow. To avoid an unintended Parts release, the ERP can be activated separately on the VPS by an authorized server operator:
+
+1. Confirm the three DNS/CDN host records point to this VPS's public origin IP. Do not change any existing site records.
+2. Confirm the CDN preserves the original Host header and supports HTTP-01 challenge traffic on port 80. Keep the current proxy policy; switch the CDN-to-origin TLS mode to Full (strict) only after the three origin certificates are issued.
+3. On the VPS, run the standalone script from this branch as a user with Docker and Nginx-config permissions:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/mobinatec/parts/erp/modular-foundation/erp/deploy/deploy.sh -o /tmp/deploy-statour-erp.sh
+   chmod 700 /tmp/deploy-statour-erp.sh
+   sudo /tmp/deploy-statour-erp.sh
+   ```
+
+The script retrieves the branch into the isolated `/srv/statour-erp` folder, reuses the Parts integration secret from the existing Parts environment file without printing it (or prompts without echo if unavailable), preserves generated ERP database credentials, starts only the dedicated ERP Compose project, connects the edge proxy to the three ERP-only internal networks, backs up the shared Nginx file, adds only the three exact ERP host blocks, provisions certificates, validates Nginx and runs public HTTPS smoke tests. On failure it restores the prior Nginx file. It does not edit the existing Parts, LMS, Forsat or Finance virtual-host blocks and does not change DNS/CDN records.
+
+Do not paste SSH private keys, production secrets or bootstrap passwords into chat. Do not consider the domains live until the script exits successfully and the three HTTPS checks pass. The server-side script has not been executed from this session.
