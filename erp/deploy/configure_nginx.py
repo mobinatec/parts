@@ -5,9 +5,9 @@ import re
 from pathlib import Path
 
 HOSTS = {
-    "erp.partstator.ir": 18160,
-    "identity.partstator.ir": 18140,
-    "api.erp.partstator.ir": 18150,
+    "erp.partstator.ir": ("erp-web", 8080),
+    "identity.partstator.ir": ("keycloak", 8080),
+    "api.erp.partstator.ir": ("api-gateway", 8000),
 }
 BEGIN = "# BEGIN STATOUR ERP ROUTES"
 END = "# END STATOUR ERP ROUTES"
