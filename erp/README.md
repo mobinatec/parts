@@ -18,11 +18,17 @@ This directory is an independently deployable ERP platform foundation. It is int
 | Core | services/core | erp_core | Tenant/org registry and platform metadata (identity integration is a later milestone) |
 | Finance | ../finance-service (existing service) | erp_finance | Accounting and treasury; existing service retained pending domain migration |
 | Inventory | services/inventory | erp_inventory | Warehouses, locations and stock operations |
-| HR | services/hr | erp_hr | Employees, contracts and payroll foundations |\n| Identity | identity/keycloak (runtime) | erp_identity | Central login, SSO, MFA and federation |\n| Authorization | identity/openfga | erp_authorization | Fine-grained tenant/resource authorization |
+| HR | services/hr | erp_hr | Employees, contracts and payroll foundations |
+| Identity | identity/keycloak (runtime) | erp_identity | Central login, SSO, MFA and federation |
+| Authorization | identity/openfga | erp_authorization | Fine-grained tenant/resource authorization |
 
 Each database has a separate PostgreSQL container, named volume, credentials and private network. The application containers receive only their own database URL.
 
-## Central identity foundation\n\nKeycloak and OpenFGA are isolated services with dedicated PostgreSQL databases and private networks. Configure IAM_PUBLIC_URL, IAM_BOOTSTRAP_ADMIN_USERNAME, IAM_BOOTSTRAP_ADMIN_PASSWORD, IAM_DB_PASSWORD, AUTHZ_DB_PASSWORD and OPENFGA_PRESHARED_KEY in the local .env file. The Keycloak endpoint is loopback-only at 127.0.0.1:18140 until a separately reviewed TLS/reverse-proxy route is configured. OpenFGA has no published host port. See docs/identity-architecture.md for tenancy, OIDC, lifecycle and authorization decisions. This is infrastructure foundation only: realm/client provisioning, JWT middleware, tenant registry migrations and authorization tuple management are not yet implemented.\n\n## Local isolated startup
+## Central identity foundation
+
+Keycloak and OpenFGA are isolated services with dedicated PostgreSQL databases and private networks. Configure IAM_PUBLIC_URL, IAM_BOOTSTRAP_ADMIN_USERNAME, IAM_BOOTSTRAP_ADMIN_PASSWORD, IAM_DB_PASSWORD, AUTHZ_DB_PASSWORD and OPENFGA_PRESHARED_KEY in the local .env file. The Keycloak endpoint is loopback-only at 127.0.0.1:18140 until a separately reviewed TLS/reverse-proxy route is configured. OpenFGA has no published host port. See docs/identity-architecture.md for tenancy, OIDC, lifecycle and authorization decisions. This is infrastructure foundation only: realm/client provisioning, JWT middleware, tenant registry migrations and authorization tuple management are not yet implemented.
+
+## Local isolated startup
 
 From this directory:
 
