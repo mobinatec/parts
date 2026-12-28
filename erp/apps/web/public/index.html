@@ -169,5 +169,6 @@ $("contractForm").addEventListener("submit",async e=>{e.preventDefault();try{awa
 $("attendanceForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/hr/employees/"+$("attendanceEmployee").value+"/attendance",{method:"POST",body:JSON.stringify({work_date:$("attendanceDate").value,minutes_worked:Number($("attendanceMinutes").value),status:$("attendanceStatus").value})});$("status").textContent="حضور و غیاب ثبت شد."}catch(err){$("status").textContent=err.message}});
 $("commissionForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/hr/employees/"+$("commissionEmployee").value+"/commissions",{method:"POST",body:JSON.stringify({earned_on:$("commissionDate").value,amount:$("commissionAmount").value,source_reference:$("commissionRef").value||null,currency:"IRR",source_type:"manual"})});$("commissionAmount").value="";$("commissionRef").value="";await loadHR()}catch(err){$("status").textContent=err.message}});
 $("payrollForm").addEventListener("submit",async e=>{e.preventDefault();try{const period=$("payrollPeriod").value;await api("/api/v1/hr/payroll/runs?period_key="+encodeURIComponent(period),{method:"POST"});await loadHR();$("status").textContent="پیش‌نویس حقوق ساخته شد؛ قبل از نهایی‌سازی فیش‌ها را بررسی کنید."}catch(err){$("status").textContent=err.message}});
-\ncallback().catch(e=>$("status").textContent=e.message);
+
+callback().catch(e=>$("status").textContent=e.message);
 </script></body></html>
