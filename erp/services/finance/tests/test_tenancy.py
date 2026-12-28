@@ -186,3 +186,19 @@ def test_fulfillment_without_posted_payment_is_retained_for_review():
     assert response.status_code==202 and response.json()["status"]=="NEEDS_REVIEW"
     journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
     assert not any(x["source_id"]=="parts-fulfillment-no-payment-1" for x in journals)
+
+
+def test_fulfillment_cannot_reference_another_orders_payment():
+    payment_id="parts-payment-order-binding-1"
+    payment=_post_signed_parts_event({
+        "event_id":payment_id,"event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":504,"payment_transaction_id":604,"gateway":"zarinpal","currency":"IRR","amount_minor":1000}
+    })
+    assert payment.json()["status"]=="POSTED"
+    response=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-wrong-order-1","event_type":"commerce.order.fulfilled","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":505,"payment_event_id":payment_id,"currency":"IRR","amount_minor":1000,
+            "subtotal_minor":1000,"discount_minor":0,"shipping_cost_minor":0,
+            "items":[{"order_item_id":5,"seller_store_id":None,"gross_minor":1000,"platform_commission_minor":0,"seller_net_minor":0}]}
+    })
+    assert response.status_code==202 and response.json()["status"]=="NEEDS_REVIEW"
