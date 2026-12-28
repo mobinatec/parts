@@ -240,6 +240,8 @@ def create_payroll_run(period_key: str, x_tenant_id: str = Header(...)):
     tenant_id = tenant_uuid(x_tenant_id)
     if len(period_key) != 7 or period_key[4] != "-" or not period_key[:4].isdigit() or not (1 <= int(period_key[5:]) <= 12):
         raise HTTPException(400, "period_key must use YYYY-MM")
+    period_start = date.fromisoformat(period_key + "-01")
+    period_end = (period_start.replace(day=28) + timedelta(days=4)).replace(day=1)
     with SessionLocal.begin() as db:
         existing = db.scalar(select(PayrollRun).where(PayrollRun.tenant_id == tenant_id, PayrollRun.period_key == period_key))
         if existing:
