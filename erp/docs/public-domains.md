@@ -1,35 +1,44 @@
 # ERP public domains and origin routing
 
-This file is the deployment contract for the three public ERP hostnames. DNS/CDN records do not start services; the origin reverse proxy must route each hostname to its dedicated loopback listener.
+## Public hostname map
 
-## Hostname map
-
-| Hostname | Origin listener | Intended service | Current state |
+| Hostname | Origin listener | Service | Readiness |
 |---|---:|---|---|
-| erp.partstator.ir | 127.0.0.1:18160 | ERP web shell / frontend | Not implemented yet |
-| identity.partstator.ir | 127.0.0.1:18140 | Keycloak | Compose service defined; realm/client/bootstrap automation still pending |
-| api.erp.partstator.ir | 127.0.0.1:18150 | ERP API gateway | Gateway service not implemented yet |
+| erp.partstator.ir | 127.0.0.1:18160 | Static ERP web shell | Container definition and OIDC PKCE login shell implemented |
+| identity.partstator.ir | 127.0.0.1:18140 | Keycloak | Compose import of the Statour realm, public PKCE client and initial roles implemented |
+| api.erp.partstator.ir | 127.0.0.1:18150 | API Gateway | OIDC/JWKS validation and module proxy implemented |
 
-The existing Core, Finance, Inventory and HR APIs listen on loopback ports 18100, 18110, 18120 and 18130 respectively. They must not be exposed directly to the Internet. The API gateway on 18150 will be the only public API origin and will route internally to these services after authentication and tenant enforcement are implemented.
+The Core, Inventory and HR APIs remain private upstreams. The gateway is the only intended public API origin. The Finance API is deliberately withheld at the gateway until tenant-aware data isolation and OIDC authorization are completed; its current data model is not yet safe for multiple independent tenants.
 
 ## CDN and TLS
 
-- Point all three CDN records to the existing origin IP. Keep proxying enabled if that is the current site policy.
-- Set CDN-to-origin TLS to Full (strict) once valid origin certificates exist for all three names.
-- Preserve the original Host header and forward X-Forwarded-Proto, X-Forwarded-For and X-Real-IP.
-- Do not use a wildcard route that could capture existing site hostnames.
-- Do not change the existing Parts, Forsat, or Finance virtual hosts as part of ERP routing.
+- Point the three exact host records to the existing origin IP. Preserve the Host header.
+- Keep proxying enabled if that matches the existing site policy.
+- Use Full (strict) CDN-to-origin TLS after valid origin certificates exist for all three names.
+- Forward X-Forwarded-Proto, X-Forwarded-For and X-Real-IP.
+- Do not use wildcard Nginx server names or catch-all routes for ERP.
+- Never edit or replace existing Parts, Forsat or Finance virtual hosts as part of this deployment.
 
-## Reverse-proxy contract
+## Nginx origin contract
 
-The eventual Nginx server blocks must be exact-host matches and must only be appended to the shared configuration:
+Append only three exact-host server blocks to the shared configuration:
 
 - erp.partstator.ir -> http://127.0.0.1:18160
 - identity.partstator.ir -> http://127.0.0.1:18140
 - api.erp.partstator.ir -> http://127.0.0.1:18150
 
-Each block must have its own certificate paths, HTTP-to-HTTPS redirect and proxy headers. Validate with nginx -t before reload. Back up the shared file before edits. Never replace the shared Nginx file or edit unrelated server blocks.
+Use independent certificate paths, HTTP-to-HTTPS redirects and proxy headers. Back up the shared config, run nginx -t, and reload only after validation. The current repository work has not changed the production Nginx configuration.
+
+## Identity and authorization gates
+
+- Keycloak realm: statour.
+- Public client: erp-web, Authorization Code + PKCE S256, no implicit or password grant.
+- API audience: erp-api.
+- Gateway validates issuer, signature/JWKS, expiry, audience, authorized party and a UUID tenant_id claim.
+- The gateway ignores caller-supplied tenant headers and derives tenant scope from the verified token.
+- A user without a valid tenant_id claim receives 403. Tenant membership issuance from the Core registry is still pending.
+- Finance routes return 503 until tenant scoping is implemented in the Finance data model and its authorization adapter.
 
 ## Deployment gate
 
-Do not publish the hostnames until their upstreams exist and pass health checks. In particular, a DNS/CDN success page is not proof that Keycloak is configured or that the ERP API/UI is ready. The current Compose foundation exposes Core/Finance/Inventory/HR and Keycloak on loopback only; the web shell and API gateway are follow-up implementation work.
+Do not publish the DNS routes until all three origin listeners pass health checks and TLS is valid. The web shell, realm import, gateway and Compose wiring are committed to the ERP branch, but no production containers, CDN origin routes or Nginx server blocks have been deployed by this change.
