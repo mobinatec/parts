@@ -8,12 +8,13 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing}
     
   finance-db:
+    profiles: [finance]
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${FINANCE_POSTGRES_DB:?missing}
-      POSTGRES_USER: ${FINANCE_POSTGRES_USER:?missing}
-      POSTGRES_PASSWORD: ${FINANCE_POSTGRES_PASSWORD:?missing}
+      POSTGRES_DB: ${FINANCE_POSTGRES_DB:-statour_finance}
+      POSTGRES_USER: ${FINANCE_POSTGRES_USER:-finance}
+      POSTGRES_PASSWORD: ${FINANCE_POSTGRES_PASSWORD:-configure-finance-db-password}
     volumes:
       - statour_finance_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -25,12 +26,13 @@ services:
       - finance-data
 
   finance-api:
+    profiles: [finance]
     build: ./finance-service
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg://${FINANCE_POSTGRES_USER}:${FINANCE_POSTGRES_PASSWORD}@finance-db:5432/${FINANCE_POSTGRES_DB}
-      INTEGRATION_SECRET: ${STATOUR_FINANCE_INTEGRATION_SECRET:?missing}
-      FINANCE_ADMIN_TOKEN: ${FINANCE_ADMIN_TOKEN:?missing}
+      INTEGRATION_SECRET: ${STATOUR_FINANCE_INTEGRATION_SECRET:-configure-integration-secret}
+      FINANCE_ADMIN_TOKEN: ${FINANCE_ADMIN_TOKEN:-configure-admin-token}
       ALLOWED_ORIGINS: ${FINANCE_ALLOWED_ORIGINS:-https://finance.partstator.ir,https://partstator.ir}
       ENVIRONMENT: production
     depends_on:
