@@ -1,0 +1,50 @@
+# Statour ERP — Modular Foundation
+
+This directory is an independently deployable ERP platform foundation. It is intentionally isolated from the Parts website deployment.
+
+## Design rules
+
+1. Each bounded context owns its source folder, migrations, runtime and PostgreSQL database.
+2. No service reads or writes another service's tables.
+3. Cross-module communication uses versioned HTTP APIs and asynchronous domain events.
+4. Events are delivered at least once; consumers must be idempotent.
+5. The platform is portable: no business rule depends on a Parts domain name, URL, database or deployment path.
+6. Existing production services are not changed by this foundation stack.
+
+## Current modules
+
+| Module | Source | Database | Responsibility |
+|---|---|---|---|
+| Core | services/core | erp_core | Tenant/org registry and platform metadata (identity integration is a later milestone) |
+| Finance | ../finance-service (existing service) | erp_finance | Accounting and treasury; existing service retained pending domain migration |
+| Inventory | services/inventory | erp_inventory | Warehouses, locations and stock operations |
+| HR | services/hr | erp_hr | Employees, contracts and payroll foundations |
+
+Each database has a separate PostgreSQL container, named volume, credentials and private network. The application containers receive only their own database URL.
+
+## Local isolated startup
+
+From this directory:
+
+```bash
+cp .env.example .env
+# Replace every CHANGE_ME value with a long random secret.
+docker compose --env-file .env up -d --build
+docker compose --env-file .env ps
+```
+
+Local health endpoints:
+- Core: http://127.0.0.1:18100/health
+- Finance: http://127.0.0.1:18110/health
+- Inventory: http://127.0.0.1:18120/health
+- HR: http://127.0.0.1:18130/health
+
+This stack binds to loopback only. It does not configure Nginx, DNS, TLS or public hostnames. Do not attach it to the production proxy until deployment-specific security and routing are reviewed.
+
+## Data safety
+
+Never use `docker compose down -v` on a data-bearing environment. Database migrations must be versioned and run by the owning service. Backups and restore drills are mandatory before production use.
+
+## Status
+
+This is the first architectural foundation, not a finished ERP. Inventory and HR currently expose service/DB readiness only. Finance functionality remains in the existing finance-service and is not yet a complete accounting product. Domain workflows, migrations, permissions, event delivery, UI, tests and production deployment are subsequent implementation milestones.
