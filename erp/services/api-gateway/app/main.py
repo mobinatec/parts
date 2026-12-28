@@ -69,7 +69,10 @@ async def proxy_module(request: Request, module: str, path: str = "", authorizat
     if module not in UPSTREAMS:
         raise HTTPException(404, "ERP module not found")
     claims, tenant_id = verify_access_token(authorization)
-    upstream_path = f"/api/v1/{path}" if path else "/api/v1"
+    if module == "finance":
+        upstream_path = f"/api/v1/finance/{path}" if path else "/api/v1/finance"
+    else:
+        upstream_path = f"/api/v1/{path}" if path else "/api/v1"
     if module == "core" and path == "meta":
         upstream_path = "/api/v1/meta"
     target = UPSTREAMS[module].rstrip("/") + upstream_path
