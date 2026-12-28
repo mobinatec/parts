@@ -26,3 +26,19 @@ Transfers lock balances in a stable warehouse-ID order and apply both sides in o
 ## Current limitations
 
 This is an initial operational inventory slice. It does not yet include procurement and purchase orders, supplier receipts/invoices, returns, serial/lot/batch tracking, expiry dates, multi-unit conversions, barcode scanning, FIFO/weighted-average valuation, landed costs, accounting integration, or a full audit/event outbox. The current schema is bootstrapped with SQLAlchemy metadata creation; versioned migrations and restore testing remain required before production.
+
+
+## Procurement and supplier receiving
+
+The inventory service now includes tenant-scoped suppliers, purchase orders and purchase receipts:
+
+- Create suppliers with a tenant-unique code and contact details.
+- Create purchase orders with one or more distinct items, ordered quantity, currency and integer minor-unit unit cost.
+- Orders start as drafts and require an explicit approval before receiving.
+- Goods can be received in multiple partial receipts into an active warehouse. Each receipt updates stock balances, appends stock movements and records receipt lines in one database transaction.
+- Receipt idempotency keys are bound to the exact order, warehouse and line quantities. Replays do not post stock twice; reusing a key with different content is rejected.
+- Receipt quantity cannot exceed the remaining ordered quantity. Orders move through `draft`, `approved`, `partially_received` and `received`.
+
+API endpoints: `POST/GET /api/v1/suppliers`, `POST/GET /api/v1/purchase-orders`, `POST /api/v1/purchase-orders/{id}/approve`, and `POST /api/v1/purchase-orders/{id}/receipts`.
+
+**Not yet implemented:** supplier invoices and AP liability posting, purchase returns, landed-cost allocation, multi-currency revaluation, item valuation (FIFO/weighted average), lot/serial/expiry tracking, and barcode workflows. The current unit cost is stored on the order line for downstream costing; it is not yet a financial posting.
