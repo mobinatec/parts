@@ -1,5 +1,4 @@
 name: statour-erp
-
 services:
   core-db:
     image: postgres:16-alpine
@@ -8,15 +7,13 @@ services:
       POSTGRES_DB: erp_core
       POSTGRES_USER: erp_core
       POSTGRES_PASSWORD: ${CORE_DB_PASSWORD:?Set CORE_DB_PASSWORD in erp/.env}
-    volumes:
-      - erp_core_data:/var/lib/postgresql/data
+    volumes: [erp_core_data:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U erp_core -d erp_core"]
+      test: [CMD-SHELL, pg_isready -U erp_core -d erp_core]
       interval: 5s
       timeout: 5s
       retries: 20
     networks: [core-data]
-
   finance-db:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -24,15 +21,13 @@ services:
       POSTGRES_DB: erp_finance
       POSTGRES_USER: erp_finance
       POSTGRES_PASSWORD: ${FINANCE_DB_PASSWORD:?Set FINANCE_DB_PASSWORD in erp/.env}
-    volumes:
-      - erp_finance_data:/var/lib/postgresql/data
+    volumes: [erp_finance_data:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U erp_finance -d erp_finance"]
+      test: [CMD-SHELL, pg_isready -U erp_finance -d erp_finance]
       interval: 5s
       timeout: 5s
       retries: 20
     networks: [finance-data]
-
   inventory-db:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -40,15 +35,13 @@ services:
       POSTGRES_DB: erp_inventory
       POSTGRES_USER: erp_inventory
       POSTGRES_PASSWORD: ${INVENTORY_DB_PASSWORD:?Set INVENTORY_DB_PASSWORD in erp/.env}
-    volumes:
-      - erp_inventory_data:/var/lib/postgresql/data
+    volumes: [erp_inventory_data:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U erp_inventory -d erp_inventory"]
+      test: [CMD-SHELL, pg_isready -U erp_inventory -d erp_inventory]
       interval: 5s
       timeout: 5s
       retries: 20
     networks: [inventory-data]
-
   hr-db:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -56,47 +49,119 @@ services:
       POSTGRES_DB: erp_hr
       POSTGRES_USER: erp_hr
       POSTGRES_PASSWORD: ${HR_DB_PASSWORD:?Set HR_DB_PASSWORD in erp/.env}
-    volumes:
-      - erp_hr_data:/var/lib/postgresql/data
+    volumes: [erp_hr_data:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U erp_hr -d erp_hr"]
+      test: [CMD-SHELL, pg_isready -U erp_hr -d erp_hr]
       interval: 5s
       timeout: 5s
       retries: 20
     networks: [hr-data]
-
+  identity-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${IAM_DB_PASSWORD:?Set IAM_DB_PASSWORD in erp/.env}
+    volumes: [erp_identity_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U keycloak -d keycloak]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [identity-data]
+  authorization-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: openfga
+      POSTGRES_USER: openfga
+      POSTGRES_PASSWORD: ${AUTHZ_DB_PASSWORD:?Set AUTHZ_DB_PASSWORD in erp/.env}
+    volumes: [erp_authorization_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U openfga -d openfga]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [authorization-data]
+  openfga-migrate:
+    image: ${OPENFGA_IMAGE:-openfga/openfga:v1.8.2}
+    restart: 'no'
+    command: migrate
+    environment:
+      OPENFGA_DATASTORE_ENGINE: postgres
+      OPENFGA_DATASTORE_URI: postgres://openfga:${AUTHZ_DB_PASSWORD}@authorization-db:5432/openfga?sslmode=disable
+    depends_on:
+      authorization-db: {condition: service_healthy}
+    networks: [authorization-data]
+  openfga:
+    image: ${OPENFGA_IMAGE:-openfga/openfga:v1.8.2}
+    restart: unless-stopped
+    command: run
+    environment:
+      OPENFGA_DATASTORE_ENGINE: postgres
+      OPENFGA_DATASTORE_URI: postgres://openfga:${AUTHZ_DB_PASSWORD}@authorization-db:5432/openfga?sslmode=disable
+      OPENFGA_AUTHN_METHOD: preshared
+      OPENFGA_AUTHN_PRESHARED_KEYS: ${OPENFGA_PRESHARED_KEY:?Set OPENFGA_PRESHARED_KEY}
+      OPENFGA_PLAYGROUND_ENABLED: 'false'
+      OPENFGA_LOG_LEVEL: info
+    depends_on:
+      openfga-migrate: {condition: service_completed_successfully}
+    networks: [authorization-data, authorization-api]
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.8.0}
+    restart: unless-stopped
+    command: [start, --http-enabled=true, --health-enabled=true, --metrics-enabled=true]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://identity-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${IAM_DB_PASSWORD}
+      KC_HOSTNAME: ${IAM_PUBLIC_URL:?Set IAM_PUBLIC_URL}
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: 'true'
+      KC_HEALTH_ENABLED: 'true'
+      KC_METRICS_ENABLED: 'true'
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${IAM_BOOTSTRAP_ADMIN_USERNAME:?Set IAM_BOOTSTRAP_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${IAM_BOOTSTRAP_ADMIN_PASSWORD:?Set IAM_BOOTSTRAP_ADMIN_PASSWORD}
+    depends_on:
+      identity-db: {condition: service_healthy}
+    ports: ['127.0.0.1:18140:8080']
+    networks: [identity-data, identity-api]
   events-broker:
     image: rabbitmq:3.13-alpine
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${ERP_RABBITMQ_USER:?Set ERP_RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${ERP_RABBITMQ_PASSWORD:?Set ERP_RABBITMQ_PASSWORD}
-    volumes:
-      - erp_events_data:/var/lib/rabbitmq
+    volumes: [erp_events_data:/var/lib/rabbitmq]
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
       interval: 10s
       timeout: 5s
       retries: 12
     networks: [event-bus]
-
   core-api:
     build: ./services/core
     restart: unless-stopped
     environment:
       SERVICE_NAME: erp-core
       DATABASE_URL: postgresql+psycopg://erp_core:${CORE_DB_PASSWORD}@core-db:5432/erp_core
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}
+      OPENFGA_API_URL: http://openfga:8080
+      OPENFGA_API_TOKEN: ${OPENFGA_PRESHARED_KEY}
     depends_on:
       core-db: {condition: service_healthy}
       events-broker: {condition: service_healthy}
-    ports: ["127.0.0.1:18100:8000"]
+      keycloak: {condition: service_started}
+      openfga: {condition: service_started}
+    ports: ['127.0.0.1:18100:8000']
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [core-data, event-bus]
-
+    networks: [core-data, event-bus, identity-api, authorization-api]
   finance-api:
     build: ../finance-service
     restart: unless-stopped
@@ -106,66 +171,64 @@ services:
       FINANCE_ADMIN_TOKEN: ${FINANCE_ADMIN_TOKEN:?Set FINANCE_ADMIN_TOKEN}
       ALLOWED_ORIGINS: ${FINANCE_ALLOWED_ORIGINS:-http://127.0.0.1:18110}
       ENVIRONMENT: ${ERP_ENV:-development}
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}
     depends_on:
       finance-db: {condition: service_healthy}
       events-broker: {condition: service_healthy}
-    ports: ["127.0.0.1:18110:8100"]
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    networks: [finance-data, event-bus]
-
+      keycloak: {condition: service_started}
+    ports: ['127.0.0.1:18110:8100']
+    networks: [finance-data, event-bus, identity-api]
   inventory-api:
     build: ./services/inventory
     restart: unless-stopped
     environment:
       SERVICE_NAME: erp-inventory
       DATABASE_URL: postgresql+psycopg://erp_inventory:${INVENTORY_DB_PASSWORD}@inventory-db:5432/erp_inventory
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}
     depends_on:
       inventory-db: {condition: service_healthy}
       events-broker: {condition: service_healthy}
-    ports: ["127.0.0.1:18120:8000"]
+      keycloak: {condition: service_started}
+    ports: ['127.0.0.1:18120:8000']
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [inventory-data, event-bus]
-
+    networks: [inventory-data, event-bus, identity-api]
   hr-api:
     build: ./services/hr
     restart: unless-stopped
     environment:
       SERVICE_NAME: erp-hr
       DATABASE_URL: postgresql+psycopg://erp_hr:${HR_DB_PASSWORD}@hr-db:5432/erp_hr
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}
     depends_on:
       hr-db: {condition: service_healthy}
       events-broker: {condition: service_healthy}
-    ports: ["127.0.0.1:18130:8000"]
+      keycloak: {condition: service_started}
+    ports: ['127.0.0.1:18130:8000']
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [hr-data, event-bus]
-
+    networks: [hr-data, event-bus, identity-api]
 volumes:
   erp_core_data:
   erp_finance_data:
   erp_inventory_data:
   erp_hr_data:
+  erp_identity_data:
+  erp_authorization_data:
   erp_events_data:
-
 networks:
-  core-data:
-    internal: true
-  finance-data:
-    internal: true
-  inventory-data:
-    internal: true
-  hr-data:
-    internal: true
-  event-bus:
-    internal: true
+  core-data: {internal: true}
+  finance-data: {internal: true}
+  inventory-data: {internal: true}
+  hr-data: {internal: true}
+  identity-data: {internal: true}
+  authorization-data: {internal: true}
+  identity-api: {internal: true}
+  authorization-api: {internal: true}
+  event-bus: {internal: true}
