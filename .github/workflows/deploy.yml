@@ -512,8 +512,8 @@ jobs:
             import re, sys
             text = sys.stdin.read()
             for block in re.split(r"(?=Certificate Name:)", text):
-                if re.search(r"Domains:\\s+[^\\n]*\\bfinance\\.partstator\\.ir\\b", block):
-                    match = re.search(r"Certificate Path:\\s*(\\S+)", block)
+                if re.search(r"Domains:\s+[^\n]*\bfinance\.partstator\.ir\b", block):
+                    match = re.search(r"Certificate Path:\s*(\S+)", block)
                     if match:
                         print(match.group(1).rsplit("/", 1)[0])
                         raise SystemExit(0)
