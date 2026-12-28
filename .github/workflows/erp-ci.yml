@@ -41,6 +41,9 @@ jobs:
           python -m py_compile erp/services/finance/app/main.py
           python -m py_compile erp/services/finance/app/models.py
           python -m py_compile erp/services/finance/app/database.py
+          python -m py_compile backend/app/finance_outbox.py
+          python -m py_compile backend/app/api/orders.py
+          python -m py_compile backend/app/main.py
           python -m py_compile erp/deploy/configure_nginx.py
           python -m json.tool erp/identity/keycloak/statour-realm.json >/dev/null
       - name: Validate ERP web JavaScript syntax
