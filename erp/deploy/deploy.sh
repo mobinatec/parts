@@ -151,7 +151,7 @@ done
 docker compose --env-file .env up -d --build
 docker compose --env-file .env ps
 
-# Join the shared proxy only to the three dedicated internal ERP edge networks.
+# Join the shared proxy only to the three dedicated ERP ingress networks.
 for net in statour-erp_web-edge statour-erp_identity-edge statour-erp_gateway-edge; do
   docker network inspect "$net" >/dev/null
   if ! docker inspect "$EDGE_CONTAINER" --format '{{range $name, $cfg := .NetworkSettings.Networks}}{{println $name}}{{end}}' | grep -Fxq "$net"; then
