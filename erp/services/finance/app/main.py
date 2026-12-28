@@ -1,0 +1,154 @@
+import os
+import secrets
+import uuid
+from typing import Literal
+from fastapi import Depends, FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select, func
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from .database import engine, SessionLocal
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, AccountType, JournalStatus, SettlementStatus
+
+SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
+app=FastAPI(title="ERP Finance",version="0.1.0",docs_url=None,redoc_url=None)
+
+@app.on_event("startup")
+def initialize_schema():
+    # Foundation bootstrap only. A reviewed Alembic migration is required before production.
+    Base.metadata.create_all(bind=engine)
+
+def db_session():
+    db=SessionLocal()
+    try: yield db
+    finally: db.close()
+
+def tenant_context(x_erp_service_token:str|None=Header(default=None),x_tenant_id:str|None=Header(default=None),x_erp_subject:str|None=Header(default=None),x_tenant_role:str|None=Header(default=None)):
+    if not x_erp_service_token or not secrets.compare_digest(x_erp_service_token,SERVICE_TOKEN):
+        raise HTTPException(401,"Trusted ERP gateway required")
+    try: tenant_id=uuid.UUID(str(x_tenant_id))
+    except (ValueError,TypeError,AttributeError): raise HTTPException(400,"Valid tenant context required")
+    if not x_erp_subject or len(x_erp_subject)>160: raise HTTPException(401,"Verified user context required")
+    return {"tenant_id":tenant_id,"subject":x_erp_subject,"role":x_tenant_role or "viewer"}
+
+def can_write(ctx=Depends(tenant_context)):
+    if ctx["role"] not in {"owner","admin","finance"}: raise HTTPException(403,"Finance write permission required")
+    return ctx
+
+class AccountIn(BaseModel):
+    code:str=Field(min_length=1,max_length=32)
+    name:str=Field(min_length=1,max_length=160)
+    account_type:Literal["ASSET","LIABILITY","EQUITY","REVENUE","EXPENSE"]
+    currency:str=Field(default="IRR",min_length=3,max_length=3)
+class LineIn(BaseModel):
+    account_id:int=Field(gt=0)
+    debit:int=Field(default=0,ge=0)
+    credit:int=Field(default=0,ge=0)
+    memo:str=Field(default="",max_length=250)
+class JournalIn(BaseModel):
+    reference:str=Field(min_length=1,max_length=100)
+    source:str=Field(min_length=1,max_length=50)
+    source_id:str=Field(min_length=1,max_length=140)
+    description:str=Field(default="",max_length=4000)
+    currency:str=Field(default="IRR",min_length=3,max_length=3)
+    lines:list[LineIn]=Field(min_length=2,max_length=100)
+class ContractIn(BaseModel):
+    partner_id:str=Field(min_length=1,max_length=120)
+    name:str=Field(min_length=1,max_length=180)
+    model:Literal["marketplace","reseller","hybrid","partnership","commission","fixed_fee","revenue_share"]="marketplace"
+    commission_bps:int=Field(default=0,ge=0,le=10000)
+    fixed_fee_minor:int=Field(default=0,ge=0)
+class SettlementIn(BaseModel):
+    partner_id:str=Field(min_length=1,max_length=120)
+    amount_minor:int=Field(gt=0)
+    currency:str=Field(default="IRR",min_length=3,max_length=3)
+    destination_ref:str=Field(min_length=1,max_length=180)
+    idempotency_key:str=Field(min_length=8,max_length=140)
+
+@app.get("/health")
+def health():
+    with engine.connect() as c: c.exec_driver_sql("SELECT 1")
+    return {"status":"ok","service":"erp-finance","database":"ok"}
+
+@app.get("/api/v1/meta")
+def metadata(ctx=Depends(tenant_context)):
+    return {"service":"erp-finance","module":"finance","tenant_id":str(ctx["tenant_id"])}
+
+@app.get("/api/v1/accounts")
+def list_accounts(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"]).order_by(LedgerAccount.code)).all()
+    totals=db.execute(select(JournalLine.account_id,func.coalesce(func.sum(JournalLine.debit-JournalLine.credit),0)).join(JournalEntry,JournalEntry.id==JournalLine.entry_id).where(JournalLine.tenant_id==ctx["tenant_id"],JournalEntry.tenant_id==ctx["tenant_id"],JournalEntry.status==JournalStatus.POSTED).group_by(JournalLine.account_id)).all()
+    balances={k:int(v) for k,v in totals}
+    return [{"id":x.id,"code":x.code,"name":x.name,"account_type":x.account_type.value,"currency":x.currency,"active":x.active,"balance_minor":balances.get(x.id,0)} for x in rows]
+
+@app.post("/api/v1/accounts",status_code=201)
+def create_account(payload:AccountIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    row=LedgerAccount(tenant_id=ctx["tenant_id"],code=payload.code.strip(),name=payload.name.strip(),account_type=AccountType(payload.account_type),currency=payload.currency.upper())
+    db.add(row)
+    try: db.commit(); db.refresh(row)
+    except IntegrityError: db.rollback(); raise HTTPException(409,"Account code already exists in this tenant")
+    return {"id":row.id,"code":row.code,"name":row.name,"account_type":row.account_type.value}
+
+@app.get("/api/v1/journal-entries")
+def list_journals(ctx=Depends(tenant_context),db:Session=Depends(db_session),limit:int=100):
+    limit=max(1,min(limit,250))
+    rows=db.scalars(select(JournalEntry).where(JournalEntry.tenant_id==ctx["tenant_id"]).order_by(JournalEntry.id.desc()).limit(limit)).all()
+    return [{"id":x.id,"reference":x.reference,"source":x.source,"source_id":x.source_id,"description":x.description,"currency":x.currency,"status":x.status.value,"created_at":x.created_at.isoformat(),"lines":[{"account_id":l.account_id,"debit":l.debit,"credit":l.credit,"memo":l.memo} for l in x.lines]} for x in rows]
+
+@app.post("/api/v1/journal-entries",status_code=201)
+def post_journal(payload:JournalIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    debit=sum(x.debit for x in payload.lines); credit=sum(x.credit for x in payload.lines)
+    if debit<=0 or debit!=credit: raise HTTPException(422,"Journal must balance: total debit must equal total credit")
+    for line in payload.lines:
+        if (line.debit>0)==(line.credit>0): raise HTTPException(422,"Each line must have exactly one positive debit or credit")
+    ids={x.account_id for x in payload.lines}
+    accounts=db.scalars(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.id.in_(ids),LedgerAccount.active.is_(True))).all()
+    by_id={x.id:x for x in accounts}
+    if len(by_id)!=len(ids): raise HTTPException(422,"One or more accounts are inactive or outside this tenant")
+    if any(x.currency!=payload.currency.upper() for x in accounts): raise HTTPException(422,"Journal currency must match every account currency")
+    row=JournalEntry(tenant_id=ctx["tenant_id"],reference=payload.reference,source=payload.source,source_id=payload.source_id,description=payload.description,currency=payload.currency.upper(),actor_subject=ctx["subject"])
+    row.lines=[JournalLine(tenant_id=ctx["tenant_id"],account_id=x.account_id,debit=x.debit,credit=x.credit,memo=x.memo) for x in payload.lines]
+    db.add(row)
+    try: db.commit(); db.refresh(row)
+    except IntegrityError: db.rollback(); raise HTTPException(409,"Duplicate journal reference or source event")
+    return {"id":row.id,"reference":row.reference,"status":row.status.value,"total_debit":debit,"total_credit":credit}
+
+@app.post("/api/v1/contracts",status_code=201)
+def create_contract(payload:ContractIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    row=PartnerContract(tenant_id=ctx["tenant_id"],partner_id=payload.partner_id,name=payload.name,model=payload.model,commission_bps=payload.commission_bps,fixed_fee_minor=payload.fixed_fee_minor)
+    db.add(row); db.commit(); db.refresh(row)
+    return {"id":row.id,"partner_id":row.partner_id,"model":row.model,"commission_bps":row.commission_bps}
+
+@app.get("/api/v1/contracts")
+def list_contracts(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(PartnerContract).where(PartnerContract.tenant_id==ctx["tenant_id"]).order_by(PartnerContract.id.desc())).all()
+    return [{"id":x.id,"partner_id":x.partner_id,"name":x.name,"model":x.model,"commission_bps":x.commission_bps,"fixed_fee_minor":x.fixed_fee_minor,"active":x.active} for x in rows]
+
+@app.post("/api/v1/settlements",status_code=201)
+def create_settlement(payload:SettlementIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    old=db.scalar(select(Settlement).where(Settlement.tenant_id==ctx["tenant_id"],Settlement.idempotency_key==payload.idempotency_key))
+    if old: return {"id":old.id,"status":old.status.value,"duplicate":True}
+    row=Settlement(tenant_id=ctx["tenant_id"],partner_id=payload.partner_id,amount_minor=payload.amount_minor,currency=payload.currency.upper(),destination_ref=payload.destination_ref,idempotency_key=payload.idempotency_key)
+    db.add(row)
+    try: db.commit(); db.refresh(row)
+    except IntegrityError:
+        db.rollback(); old=db.scalar(select(Settlement).where(Settlement.tenant_id==ctx["tenant_id"],Settlement.idempotency_key==payload.idempotency_key))
+        if old: return {"id":old.id,"status":old.status.value,"duplicate":True}
+        raise HTTPException(409,"Settlement could not be created")
+    return {"id":row.id,"status":row.status.value,"duplicate":False}
+
+@app.get("/api/v1/settlements")
+def list_settlements(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(Settlement).where(Settlement.tenant_id==ctx["tenant_id"]).order_by(Settlement.id.desc())).all()
+    return [{"id":x.id,"partner_id":x.partner_id,"amount_minor":x.amount_minor,"currency":x.currency,"status":x.status.value,"destination_ref":x.destination_ref,"created_at":x.created_at.isoformat()} for x in rows]
+
+@app.post("/api/v1/events",status_code=202)
+def receive_event(payload:dict,ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    event_id=str(payload.get("event_id","")).strip(); event_type=str(payload.get("event_type","")).strip()
+    if not event_id or not event_type or len(event_id)>140 or len(event_type)>100: raise HTTPException(422,"event_id and event_type are required")
+    existing=db.scalar(select(IntegrationEvent).where(IntegrationEvent.tenant_id==ctx["tenant_id"],IntegrationEvent.event_id==event_id))
+    if existing: return {"accepted":True,"duplicate":True,"event_id":event_id}
+    db.add(IntegrationEvent(tenant_id=ctx["tenant_id"],event_id=event_id,event_type=event_type,payload=payload))
+    try: db.commit()
+    except IntegrityError: db.rollback(); return {"accepted":True,"duplicate":True,"event_id":event_id}
+    return {"accepted":True,"duplicate":False,"event_id":event_id}
