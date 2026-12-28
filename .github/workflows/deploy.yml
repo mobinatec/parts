@@ -464,10 +464,7 @@ jobs:
 
             # Finance is opt-in until strong production credentials are provisioned on the host.
             # Values are checked without printing them to CI logs.
-            if grep -Eq '^FINANCE_POSTGRES_PASSWORD=.{24,} .env.production \
-              && grep -Eq '^STATOUR_FINANCE_INTEGRATION_SECRET=.{32,} .env.production \
-              && grep -Eq '^FINANCE_ADMIN_TOKEN=.{32,} .env.production \
-              && ! grep -Eq '^(FINANCE_POSTGRES_PASSWORD|STATOUR_FINANCE_INTEGRATION_SECRET|FINANCE_ADMIN_TOKEN)=(replace-with|configure-)' .env.production; then
+            if grep -Eq '^FINANCE_POSTGRES_PASSWORD=.{24,}$' .env.production && grep -Eq '^STATOUR_FINANCE_INTEGRATION_SECRET=.{32,}$' .env.production && grep -Eq '^FINANCE_ADMIN_TOKEN=.{32,}$' .env.production && ! grep -Eq '^(FINANCE_POSTGRES_PASSWORD|STATOUR_FINANCE_INTEGRATION_SECRET|FINANCE_ADMIN_TOKEN)=(replace-with|configure-)' .env.production; then
               echo "Finance credentials are provisioned; deploying isolated finance database and API."
               $COMPOSE --profile finance build finance-api
               $COMPOSE --profile finance up -d finance-db finance-api
