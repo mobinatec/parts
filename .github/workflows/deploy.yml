@@ -328,6 +328,13 @@ jobs:
           push: false
           tags: parts-frontend:ci
 
+      - name: Build finance service
+        uses: docker/build-push-action@v6
+        with:
+          context: ./finance-service
+          push: false
+          tags: statour-finance:ci
+
   deploy:
     name: Deploy to MobinaHost
     needs: build
