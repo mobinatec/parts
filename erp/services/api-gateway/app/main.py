@@ -42,7 +42,7 @@ async def meta():
     return {"service": "erp-api-gateway", "api_version": "v1", "modules": {**{k: "available" for k in UPSTREAMS}, "finance": "blocked_pending_tenant_isolation"}}
 
 
-def verify_access_token(authorization: str | None) -> tuple[dict[str, Any], str]:
+def verify_access_token(authorization: str | None, requested_tenant: str | None) -> tuple[dict[str, Any], str]:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "Bearer access token is required", headers={"WWW-Authenticate": "Bearer"})
     token = authorization[7:].strip()
@@ -56,22 +56,30 @@ def verify_access_token(authorization: str | None) -> tuple[dict[str, Any], str]
         raise HTTPException(401, "Access token is invalid or expired", headers={"WWW-Authenticate": "Bearer"})
     if claims.get("azp") not in ALLOWED_CLIENTS:
         raise HTTPException(403, "Token client is not permitted")
-    tenant = claims.get("tenant_id")
+    realm_roles = claims.get("realm_access", {}).get("roles", [])
+    if "erp-user" not in realm_roles:
+        raise HTTPException(403, "ERP user role is required")
+    memberships = claims.get("tenant_ids", [])
+    if isinstance(memberships, str):
+        memberships = [memberships]
     try:
-        tenant_id = str(uuid.UUID(str(tenant)))
+        allowed_tenants = {str(uuid.UUID(str(value))) for value in memberships}
+        tenant_id = str(uuid.UUID(str(requested_tenant)))
     except (ValueError, TypeError, AttributeError):
-        raise HTTPException(403, "No valid tenant membership is present in this identity token")
+        raise HTTPException(403, "A valid active tenant and tenant membership claim are required")
+    if not allowed_tenants or tenant_id not in allowed_tenants:
+        raise HTTPException(403, "User is not a member of the requested tenant")
     return claims, tenant_id
 
 
 @app.api_route("/api/v1/{module}/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 @app.api_route("/api/v1/{module}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
-async def proxy_module(request: Request, module: str, path: str = "", authorization: str | None = Header(default=None)):
+async def proxy_module(request: Request, module: str, path: str = "", authorization: str | None = Header(default=None), x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID")):
     if module == "finance":
         raise HTTPException(503, "Finance API is withheld until tenant-scoped authorization and data isolation are completed")
     if module not in UPSTREAMS:
         raise HTTPException(404, "ERP module not found")
-    claims, tenant_id = verify_access_token(authorization)
+    claims, tenant_id = verify_access_token(authorization, x_tenant_id)
     if module == "finance":
         upstream_path = f"/api/v1/finance/{path}" if path else "/api/v1/finance"
     else:
