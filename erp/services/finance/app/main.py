@@ -753,6 +753,8 @@ def pay_vendor_bill(bill_id:int,payload:VendorBillPaymentIn,ctx=Depends(can_writ
     existing=db.scalar(select(VendorBillPayment).where(
         VendorBillPayment.tenant_id==tenant_id,VendorBillPayment.idempotency_key==payload.idempotency_key))
     if existing:
+        if existing.bill_id != bill_id:
+            raise HTTPException(409,"Payment idempotency key already belongs to another supplier bill")
         return {"id":existing.id,"status":"POSTED","duplicate":True,"journal_entry_id":existing.journal_entry_id}
     row=db.scalar(select(VendorBill).where(VendorBill.id==bill_id,
         VendorBill.tenant_id==tenant_id).with_for_update())
