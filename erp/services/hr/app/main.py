@@ -1,19 +1,267 @@
 import os
-from fastapi import FastAPI
-from sqlalchemy import create_engine, text
+import uuid
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import sessionmaker
+
+from .database import engine
+from .models import (
+    Base, Employee, EmploymentContract, AttendanceEntry, LeaveRequest,
+    CommissionEntry, PayrollRun, Payslip,
+)
 
 SERVICE = os.getenv("SERVICE_NAME", "erp-hr")
-DATABASE_URL = os.environ["DATABASE_URL"]
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+app = FastAPI(title="ERP Human Resources", version="0.2.0", docs_url="/docs")
 
-app = FastAPI(title=SERVICE, version="0.1.0", docs_url="/docs")
+
+def tenant_uuid(value: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(value)
+    except (ValueError, TypeError):
+        raise HTTPException(400, "X-Tenant-ID must be a UUID")
+
+
+@app.on_event("startup")
+def initialize_schema():
+    Base.metadata.create_all(bind=engine)
+
+
+class EmployeeInput(BaseModel):
+    employee_code: str = Field(min_length=1, max_length=40)
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
+    email: str | None = Field(default=None, max_length=254)
+    phone: str | None = Field(default=None, max_length=40)
+    employment_type: Literal["employee", "marketer", "contractor", "intern"] = "employee"
+
+
+class ContractInput(BaseModel):
+    starts_on: date
+    ends_on: date | None = None
+    base_salary: Decimal = Field(ge=0, max_digits=20, decimal_places=2)
+    currency: str = Field(default="IRR", min_length=3, max_length=3)
+    pay_frequency: Literal["monthly", "weekly", "daily", "commission_only"] = "monthly"
+    commission_rate: Decimal = Field(default=Decimal("0"), ge=0, le=100, max_digits=8, decimal_places=4)
+
+
+class AttendanceInput(BaseModel):
+    work_date: date
+    minutes_worked: int = Field(default=0, ge=0, le=1440)
+    status: Literal["present", "absent", "remote", "half_day", "holiday", "sick"] = "present"
+    note: str | None = Field(default=None, max_length=500)
+
+
+class LeaveInput(BaseModel):
+    starts_on: date
+    ends_on: date
+    leave_type: Literal["annual", "sick", "unpaid", "other"] = "annual"
+    note: str | None = Field(default=None, max_length=500)
+
+
+class CommissionInput(BaseModel):
+    earned_on: date
+    amount: Decimal = Field(gt=0, max_digits=20, decimal_places=2)
+    currency: str = Field(default="IRR", min_length=3, max_length=3)
+    source_type: str = Field(default="manual", min_length=1, max_length=40)
+    source_reference: str | None = Field(default=None, max_length=120)
+
+
+class PayrollAdjustments(BaseModel):
+    additions: Decimal = Field(default=Decimal("0"), ge=0, max_digits=20, decimal_places=2)
+    deductions: Decimal = Field(default=Decimal("0"), ge=0, max_digits=20, decimal_places=2)
+
 
 @app.get("/health")
 def health():
     with engine.connect() as connection:
-        connection.execute(text("SELECT 1"))
+        connection.exec_driver_sql("SELECT 1")
     return {"status": "ok", "service": SERVICE, "database": "ok"}
+
 
 @app.get("/api/v1/meta")
 def metadata():
-    return {"service": SERVICE, "api_version": "v1", "status": "foundation"}
+    return {"service": SERVICE, "api_version": "v1", "module": "hr", "status": "employee-payroll-foundation"}
+
+
+@app.post("/api/v1/employees", status_code=201)
+def create_employee(payload: EmployeeInput, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        row = Employee(tenant_id=tenant_id, **payload.model_dump())
+        db.add(row)
+        try:
+            db.flush()
+        except Exception as exc:
+            raise HTTPException(409, "Employee code already exists for this company") from exc
+        return {"id": str(row.id), "employee_code": row.employee_code, "name": f"{row.first_name} {row.last_name}", "employment_type": row.employment_type}
+
+
+@app.get("/api/v1/employees")
+def list_employees(x_tenant_id: str = Header(...), include_inactive: bool = False):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal() as db:
+        query = select(Employee).where(Employee.tenant_id == tenant_id)
+        if not include_inactive:
+            query = query.where(Employee.is_active.is_(True))
+        rows = db.scalars(query.order_by(Employee.employee_code)).all()
+        return [{"id": str(x.id), "employee_code": x.employee_code, "first_name": x.first_name, "last_name": x.last_name, "email": x.email, "phone": x.phone, "employment_type": x.employment_type, "is_active": x.is_active} for x in rows]
+
+
+@app.post("/api/v1/employees/{employee_id}/contracts", status_code=201)
+def create_contract(employee_id: uuid.UUID, payload: ContractInput, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    if payload.ends_on and payload.ends_on < payload.starts_on:
+        raise HTTPException(400, "Contract end date cannot precede start date")
+    with SessionLocal.begin() as db:
+        employee = db.scalar(select(Employee).where(Employee.id == employee_id, Employee.tenant_id == tenant_id))
+        if not employee:
+            raise HTTPException(404, "Employee not found")
+        row = EmploymentContract(tenant_id=tenant_id, employee_id=employee_id, **payload.model_dump())
+        db.add(row)
+        db.flush()
+        return {"id": str(row.id), "employee_id": str(employee_id), "base_salary": str(row.base_salary), "currency": row.currency, "pay_frequency": row.pay_frequency}
+
+
+@app.get("/api/v1/employees/{employee_id}/contracts")
+def list_contracts(employee_id: uuid.UUID, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal() as db:
+        rows = db.scalars(select(EmploymentContract).where(EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee_id).order_by(EmploymentContract.starts_on.desc())).all()
+        return [{"id": str(x.id), "starts_on": x.starts_on.isoformat(), "ends_on": x.ends_on.isoformat() if x.ends_on else None, "base_salary": str(x.base_salary), "currency": x.currency, "pay_frequency": x.pay_frequency, "commission_rate": str(x.commission_rate), "is_active": x.is_active} for x in rows]
+
+
+@app.post("/api/v1/employees/{employee_id}/attendance", status_code=201)
+def record_attendance(employee_id: uuid.UUID, payload: AttendanceInput, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        employee = db.scalar(select(Employee).where(Employee.id == employee_id, Employee.tenant_id == tenant_id))
+        if not employee:
+            raise HTTPException(404, "Employee not found")
+        row = db.scalar(select(AttendanceEntry).where(AttendanceEntry.tenant_id == tenant_id, AttendanceEntry.employee_id == employee_id, AttendanceEntry.work_date == payload.work_date))
+        if row:
+            for key, value in payload.model_dump().items():
+                setattr(row, key, value)
+        else:
+            row = AttendanceEntry(tenant_id=tenant_id, employee_id=employee_id, **payload.model_dump())
+            db.add(row)
+        db.flush()
+        return {"id": str(row.id), "employee_id": str(employee_id), "work_date": row.work_date.isoformat(), "status": row.status, "minutes_worked": row.minutes_worked}
+
+
+@app.get("/api/v1/attendance")
+def list_attendance(start: date, end: date, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    if end < start or (end - start).days > 366:
+        raise HTTPException(400, "Date range must be valid and no longer than 367 days")
+    with SessionLocal() as db:
+        rows = db.scalars(select(AttendanceEntry).where(AttendanceEntry.tenant_id == tenant_id, AttendanceEntry.work_date >= start, AttendanceEntry.work_date <= end).order_by(AttendanceEntry.work_date.desc())).all()
+        return [{"id": str(x.id), "employee_id": str(x.employee_id), "work_date": x.work_date.isoformat(), "minutes_worked": x.minutes_worked, "status": x.status, "note": x.note} for x in rows]
+
+
+@app.post("/api/v1/employees/{employee_id}/leave-requests", status_code=201)
+def request_leave(employee_id: uuid.UUID, payload: LeaveInput, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    if payload.ends_on < payload.starts_on:
+        raise HTTPException(400, "Leave end date cannot precede start date")
+    with SessionLocal.begin() as db:
+        if not db.scalar(select(Employee).where(Employee.id == employee_id, Employee.tenant_id == tenant_id)):
+            raise HTTPException(404, "Employee not found")
+        row = LeaveRequest(tenant_id=tenant_id, employee_id=employee_id, **payload.model_dump())
+        db.add(row)
+        db.flush()
+        return {"id": str(row.id), "status": row.status, "starts_on": row.starts_on.isoformat(), "ends_on": row.ends_on.isoformat()}
+
+
+@app.get("/api/v1/leave-requests")
+def list_leave_requests(x_tenant_id: str = Header(...), status: str = "pending"):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal() as db:
+        rows = db.scalars(select(LeaveRequest).where(LeaveRequest.tenant_id == tenant_id, LeaveRequest.status == status).order_by(LeaveRequest.created_at.desc())).all()
+        return [{"id": str(x.id), "employee_id": str(x.employee_id), "starts_on": x.starts_on.isoformat(), "ends_on": x.ends_on.isoformat(), "leave_type": x.leave_type, "status": x.status, "note": x.note} for x in rows]
+
+
+@app.post("/api/v1/leave-requests/{request_id}/decision")
+def decide_leave(request_id: uuid.UUID, approved: bool, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        row = db.scalar(select(LeaveRequest).where(LeaveRequest.id == request_id, LeaveRequest.tenant_id == tenant_id))
+        if not row:
+            raise HTTPException(404, "Leave request not found")
+        if row.status != "pending":
+            raise HTTPException(409, "Leave request has already been decided")
+        row.status = "approved" if approved else "rejected"
+        return {"id": str(row.id), "status": row.status}
+
+
+@app.post("/api/v1/employees/{employee_id}/commissions", status_code=201)
+def record_commission(employee_id: uuid.UUID, payload: CommissionInput, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        if not db.scalar(select(Employee).where(Employee.id == employee_id, Employee.tenant_id == tenant_id)):
+            raise HTTPException(404, "Employee not found")
+        row = CommissionEntry(tenant_id=tenant_id, employee_id=employee_id, **payload.model_dump())
+        db.add(row)
+        db.flush()
+        return {"id": str(row.id), "amount": str(row.amount), "currency": row.currency, "status": row.status}
+
+
+@app.post("/api/v1/payroll/runs", status_code=201)
+def create_payroll_run(period_key: str, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    if len(period_key) != 7 or period_key[4] != "-" or not period_key[:4].isdigit() or not (1 <= int(period_key[5:]) <= 12):
+        raise HTTPException(400, "period_key must use YYYY-MM")
+    with SessionLocal.begin() as db:
+        existing = db.scalar(select(PayrollRun).where(PayrollRun.tenant_id == tenant_id, PayrollRun.period_key == period_key))
+        if existing:
+            raise HTTPException(409, "Payroll run already exists for this period")
+        run = PayrollRun(tenant_id=tenant_id, period_key=period_key)
+        db.add(run)
+        db.flush()
+        employees = db.scalars(select(Employee).where(Employee.tenant_id == tenant_id, Employee.is_active.is_(True))).all()
+        for employee in employees:
+            contract = db.scalar(select(EmploymentContract).where(EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee.id, EmploymentContract.is_active.is_(True), EmploymentContract.starts_on <= date.fromisoformat(period_key + "-01")).order_by(EmploymentContract.starts_on.desc()))
+            if not contract:
+                continue
+            commissions = db.scalars(select(CommissionEntry).where(CommissionEntry.tenant_id == tenant_id, CommissionEntry.employee_id == employee.id, CommissionEntry.status == "approved", CommissionEntry.earned_on >= date.fromisoformat(period_key + "-01"), CommissionEntry.earned_on < (date.fromisoformat(period_key + "-01").replace(day=28) + __import__("datetime").timedelta(days=4)).replace(day=1))).all()
+            commission_total = sum((x.amount for x in commissions), Decimal("0"))
+            if any(x.currency != contract.currency for x in commissions):
+                raise HTTPException(409, "Commission currency differs from the active contract currency")
+            base = contract.base_salary
+            db.add(Payslip(tenant_id=tenant_id, payroll_run_id=run.id, employee_id=employee.id, base_salary=base, commission_total=commission_total, additions=Decimal("0"), deductions=Decimal("0"), net_pay=base + commission_total, currency=contract.currency))
+        db.flush()
+        return {"id": str(run.id), "period_key": run.period_key, "status": run.status, "payslips_created": len(employees)}
+
+
+@app.get("/api/v1/payroll/runs")
+def list_payroll_runs(x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal() as db:
+        rows = db.scalars(select(PayrollRun).where(PayrollRun.tenant_id == tenant_id).order_by(PayrollRun.period_key.desc())).all()
+        return [{"id": str(x.id), "period_key": x.period_key, "status": x.status, "created_at": x.created_at.isoformat()} for x in rows]
+
+
+@app.get("/api/v1/payroll/runs/{run_id}/payslips")
+def list_payslips(run_id: uuid.UUID, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal() as db:
+        rows = db.scalars(select(Payslip).where(Payslip.tenant_id == tenant_id, Payslip.payroll_run_id == run_id)).all()
+        return [{"id": str(x.id), "employee_id": str(x.employee_id), "base_salary": str(x.base_salary), "commission_total": str(x.commission_total), "additions": str(x.additions), "deductions": str(x.deductions), "net_pay": str(x.net_pay), "currency": x.currency} for x in rows]
+
+
+@app.post("/api/v1/payroll/runs/{run_id}/finalize")
+def finalize_payroll(run_id: uuid.UUID, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        run = db.scalar(select(PayrollRun).where(PayrollRun.id == run_id, PayrollRun.tenant_id == tenant_id))
+        if not run:
+            raise HTTPException(404, "Payroll run not found")
+        if run.status != "draft":
+            raise HTTPException(409, "Only draft payroll runs can be finalized")
+        run.status = "finalized"
+        return {"id": str(run.id), "status": run.status}
