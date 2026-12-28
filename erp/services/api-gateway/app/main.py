@@ -116,15 +116,24 @@ async def proxy_module(request: Request, module: str, path: str = "", authorizat
         raise HTTPException(503, "Tenant membership service is unavailable")
     if membership.status_code != 200:
         raise HTTPException(503, "Tenant membership could not be verified")
-    if not membership.json().get("allowed"):
+    membership_data = membership.json()
+    if not membership_data.get("allowed"):
         raise HTTPException(403, "User is not an active member of the requested tenant")
+    membership_role = membership_data.get("role", "viewer")
+    write_roles = {
+        "core": {"owner", "admin"},
+        "inventory": {"owner", "admin", "inventory"},
+        "hr": {"owner", "admin", "hr"},
+    }
+    if request.method not in {"GET", "HEAD"} and membership_role not in write_roles.get(module, {"owner", "admin"}):
+        raise HTTPException(403, f"Tenant role '{membership_role}' cannot modify the {module} module")
 
     upstream_path = f"/api/v1/{path}" if path else "/api/v1"
     if module == "core" and path == "meta":
         upstream_path = "/api/v1/meta"
     target = UPSTREAMS[module].rstrip("/") + upstream_path
     headers = bearer_headers(authorization or "", claims)
-    headers.update({"X-Tenant-ID": tenant_id, "Content-Type": request.headers.get("content-type", "application/json")})
+    headers.update({"X-Tenant-ID": tenant_id, "X-Tenant-Role": membership_role, "Content-Type": request.headers.get("content-type", "application/json")})
     if request.headers.get("idempotency-key"):
         headers["Idempotency-Key"] = request.headers["idempotency-key"]
     try:
