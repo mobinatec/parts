@@ -211,6 +211,30 @@ def record_commission(employee_id: uuid.UUID, payload: CommissionInput, x_tenant
         return {"id": str(row.id), "amount": str(row.amount), "currency": row.currency, "status": row.status}
 
 
+@app.get("/api/v1/commissions")
+def list_commissions(x_tenant_id: str = Header(...), status: str = "pending"):
+    tenant_id = tenant_uuid(x_tenant_id)
+    allowed = {"pending", "approved", "rejected", "included_in_payroll"}
+    if status not in allowed:
+        raise HTTPException(400, "Invalid commission status")
+    with SessionLocal() as db:
+        rows = db.scalars(select(CommissionEntry).where(CommissionEntry.tenant_id == tenant_id, CommissionEntry.status == status).order_by(CommissionEntry.earned_on.desc())).all()
+        return [{"id": str(x.id), "employee_id": str(x.employee_id), "earned_on": x.earned_on.isoformat(), "amount": str(x.amount), "currency": x.currency, "source_type": x.source_type, "source_reference": x.source_reference, "status": x.status} for x in rows]
+
+
+@app.post("/api/v1/commissions/{commission_id}/decision")
+def decide_commission(commission_id: uuid.UUID, approved: bool, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        row = db.scalar(select(CommissionEntry).where(CommissionEntry.id == commission_id, CommissionEntry.tenant_id == tenant_id))
+        if not row:
+            raise HTTPException(404, "Commission entry not found")
+        if row.status != "pending":
+            raise HTTPException(409, "Only pending commissions can be reviewed")
+        row.status = "approved" if approved else "rejected"
+        return {"id": str(row.id), "status": row.status}
+
+
 @app.post("/api/v1/payroll/runs", status_code=201)
 def create_payroll_run(period_key: str, x_tenant_id: str = Header(...)):
     tenant_id = tenant_uuid(x_tenant_id)
@@ -283,5 +307,23 @@ def finalize_payroll(run_id: uuid.UUID, x_tenant_id: str = Header(...)):
             raise HTTPException(404, "Payroll run not found")
         if run.status != "draft":
             raise HTTPException(409, "Only draft payroll runs can be finalized")
+        period_start = date.fromisoformat(run.period_key + "-01")
+        period_end = (period_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        slips = db.scalars(select(Payslip).where(Payslip.tenant_id == tenant_id, Payslip.payroll_run_id == run.id)).all()
+        for slip in slips:
+            if slip.net_pay < 0:
+                raise HTTPException(409, "Payroll contains a negative net pay")
+            commissions = db.scalars(select(CommissionEntry).where(
+                CommissionEntry.tenant_id == tenant_id,
+                CommissionEntry.employee_id == slip.employee_id,
+                CommissionEntry.status == "approved",
+                CommissionEntry.earned_on >= period_start,
+                CommissionEntry.earned_on < period_end,
+            )).all()
+            if any(x.currency != slip.currency for x in commissions):
+                raise HTTPException(409, "Commission currency changed after payroll calculation; rebuild the draft")
+            for commission in commissions:
+                commission.status = "included_in_payroll"
         run.status = "finalized"
-        return {"id": str(run.id), "status": run.status}
+        return {"id": str(run.id), "status": run.status, "payslips": len(slips), "commissions_included": sum(1 for _ in db.scalars(select(CommissionEntry.id).where(CommissionEntry.tenant_id == tenant_id, CommissionEntry.status == "included_in_payroll", CommissionEntry.earned_on >= period_start, CommissionEntry.earned_on < period_end)).all())}
+
