@@ -154,6 +154,57 @@ def _post_fulfilled_order(db:Session,tenant_id:uuid.UUID,event_id:str,payload:di
         description=f"Recognize fulfilled order {order_id}",currency=currency,actor_subject="system:parts-integration",lines=lines))
 
 
+
+def _post_refund(db:Session,tenant_id:uuid.UUID,event_id:str,payload:dict):
+    data=payload.get("data") or {}
+    if not isinstance(data,dict): raise ValueError("Refund data must be an object")
+    order_id=data.get("order_id")
+    if isinstance(order_id,bool) or not isinstance(order_id,int) or order_id<=0: raise ValueError("A valid order_id is required")
+    payment_event_id=str(data.get("payment_event_id","")).strip()
+    refund_reference=str(data.get("refund_reference","")).strip()
+    if not payment_event_id or not refund_reference: raise ValueError("Payment event and external refund reference are required")
+    payment_event=db.scalar(select(IntegrationEvent).where(
+        IntegrationEvent.tenant_id==tenant_id,IntegrationEvent.event_id==payment_event_id,
+        IntegrationEvent.event_type=="commerce.payment.confirmed",IntegrationEvent.status=="POSTED"))
+    payment_journal=db.scalar(select(JournalEntry).where(
+        JournalEntry.tenant_id==tenant_id,JournalEntry.source=="PARTS_PAYMENT",
+        JournalEntry.source_id==payment_event_id,JournalEntry.status==JournalStatus.POSTED))
+    if not payment_event or not payment_journal: raise ValueError("Original verified payment is not posted")
+    payment_data=(payment_event.payload or {}).get("data") or {}
+    if payment_data.get("order_id")!=order_id: raise ValueError("Refund payment belongs to a different order")
+    fulfillment=db.scalar(select(JournalEntry).where(
+        JournalEntry.tenant_id==tenant_id,JournalEntry.source=="ORDER_FULFILLMENT",
+        JournalEntry.status==JournalStatus.POSTED,
+        JournalEntry.description.like(f"%order {order_id}%")))
+    if fulfillment: raise ValueError("Delivered/fulfilled order refunds require seller and revenue reversal review")
+    amount=_minor(data,"amount_minor")
+    paid_amount=payment_data.get("amount_minor")
+    if isinstance(paid_amount,bool) or not isinstance(paid_amount,int) or paid_amount<=0: raise ValueError("Original payment amount is invalid")
+    currency=str(data.get("currency","IRR")).upper()
+    if currency!=payment_journal.currency or currency!=str(payment_data.get("currency","IRR")).upper():
+        raise ValueError("Refund currency does not match the original payment")
+    prior=db.scalars(select(IntegrationEvent).where(
+        IntegrationEvent.tenant_id==tenant_id,
+        IntegrationEvent.event_type=="commerce.payment.refunded",
+        IntegrationEvent.status=="POSTED")).all()
+    already_refunded=0
+    for prior_event in prior:
+        prior_data=(prior_event.payload or {}).get("data") or {}
+        if prior_data.get("payment_event_id")==payment_event_id:
+            already_refunded+=int(prior_data.get("amount_minor") or 0)
+    if amount<=0 or already_refunded+amount>paid_amount:
+        raise ValueError("Refund amount must be positive and cumulative refunds cannot exceed the confirmed payment")
+    clearing=_ensure_system_account(db,tenant_id,"1105","Gateway clearing",AccountType.ASSET,currency)
+    advances=_ensure_system_account(db,tenant_id,"2205","Customer order advances",AccountType.LIABILITY,currency)
+    digest=hashlib.sha256(event_id.encode()).hexdigest()[:24].upper()
+    db.add(JournalEntry(tenant_id=tenant_id,reference=f"REF-{digest}",source="PARTS_REFUND",source_id=event_id,
+        description=f"Verified external refund for order {order_id}; reference={refund_reference}",
+        currency=currency,actor_subject="system:parts-integration",lines=[
+            JournalLine(tenant_id=tenant_id,account_id=advances.id,debit=amount,credit=0,memo="Reverse unfulfilled customer advance"),
+            JournalLine(tenant_id=tenant_id,account_id=clearing.id,debit=0,credit=amount,memo="Verified refund paid through gateway"),
+        ]))
+
+
 def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, payload:dict):
     data=payload.get("data") or {}
     if not isinstance(data,dict):
@@ -220,6 +271,9 @@ async def ingest_parts_event(
             event.status="POSTED"
         elif event_type=="commerce.order.fulfilled":
             _post_fulfilled_order(db,tenant_id,event_id,payload)
+            event.status="POSTED"
+        elif event_type=="commerce.payment.refunded":
+            _post_refund(db,tenant_id,event_id,payload)
             event.status="POSTED"
         else:
             event.status="NEEDS_REVIEW"
