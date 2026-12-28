@@ -160,8 +160,14 @@ def create_movement(
             db.add(balance)
             db.flush()
 
-        if payload.movement_type == "issue" and balance.quantity < payload.quantity:
-            raise HTTPException(status_code=409, detail="Insufficient available stock")
+        reserved_quantity = db.scalar(select(func.coalesce(func.sum(StockReservation.quantity), 0)).where(
+            StockReservation.tenant_id == tenant_id,
+            StockReservation.item_id == item.id,
+            StockReservation.warehouse_id == warehouse.id,
+            StockReservation.status == "reserved",
+        )) or Decimal("0")
+        if payload.movement_type == "issue" and balance.quantity - reserved_quantity < payload.quantity:
+            raise HTTPException(status_code=409, detail="Insufficient unreserved stock")
 
         if payload.movement_type == "receipt":
             balance.quantity += payload.quantity
