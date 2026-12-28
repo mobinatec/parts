@@ -46,7 +46,7 @@ Open `https://identity.partstator.ir/admin/` and sign in to the master realm wit
 
 - The initial web workspace includes tenant administration and starter Inventory and HR workflows.
 - Finance is now routed through the ERP gateway with tenant isolation, chart of accounts, balanced journals, reversals, partner contract records and idempotent settlement requests. The legacy `finance-service/` portal remains separate and is not the ERP ledger.
-- Parts Zarinpal confirmations are written to a transactional outbox and delivered through a signed, retrying HMAC integration. The Finance receiver currently stores events as `RECEIVED`; automatic journal posting, seller payout and bank reconciliation are not yet enabled.
+- Parts Zarinpal confirmations are written to a transactional outbox and delivered through a signed, retrying HMAC integration. Finance automatically posts a balanced receipt journal (debit gateway clearing, credit customer advances) exactly once, and retains malformed or unsupported events in a tenant-scoped `NEEDS_REVIEW` queue. Seller revenue allocation, fulfillment postings, seller payout and bank reconciliation are not yet enabled.
 - The Parts outbox remains pending until the URL, tenant UUID and matching HMAC secret are configured. Do not treat successful payment callback handling as proof that the finance journal has been posted.
 - Finance, Core, Inventory and HR still require reviewed Alembic migrations, audit trails, backup/restore drills and end-to-end tests before business production data is entered.
 - No production go-live should be declared until the deployment workflow, TLS smoke tests, first-admin setup, payment event delivery and data recovery tests have all passed.
