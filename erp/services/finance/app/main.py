@@ -574,3 +574,76 @@ def receive_event(payload:dict,ctx=Depends(can_write),db:Session=Depends(db_sess
     try: db.commit()
     except IntegrityError: db.rollback(); return {"accepted":True,"duplicate":True,"event_id":event_id}
     return {"accepted":True,"duplicate":False,"event_id":event_id}
+
+
+@app.get("/api/v1/reports/trial-balance")
+def trial_balance(ctx=Depends(tenant_context), db: Session = Depends(db_session)):
+    tenant_id = ctx["tenant_id"]
+    accounts = db.scalars(select(LedgerAccount).where(
+        LedgerAccount.tenant_id == tenant_id).order_by(LedgerAccount.code)).all()
+    aggregates = db.execute(
+        select(JournalLine.account_id, func.coalesce(func.sum(JournalLine.debit), 0),
+               func.coalesce(func.sum(JournalLine.credit), 0))
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .where(JournalLine.tenant_id == tenant_id, JournalEntry.tenant_id == tenant_id,
+               JournalEntry.status == JournalStatus.POSTED)
+        .group_by(JournalLine.account_id)
+    ).all()
+    totals = {account_id: (int(debit), int(credit)) for account_id, debit, credit in aggregates}
+    rows = []
+    by_currency = {}
+    for account in accounts:
+        debit, credit = totals.get(account.id, (0, 0))
+        normal_debit = account.account_type in {AccountType.ASSET, AccountType.EXPENSE}
+        row = {"account_id": account.id, "code": account.code, "name": account.name,
+               "account_type": account.account_type.value, "currency": account.currency,
+               "debit_total": debit, "credit_total": credit,
+               "normal_balance_minor": debit - credit if normal_debit else credit - debit}
+        rows.append(row)
+        bucket = by_currency.setdefault(account.currency, {"debit_total": 0, "credit_total": 0})
+        bucket["debit_total"] += debit
+        bucket["credit_total"] += credit
+    return {"accounts": rows, "totals_by_currency": [
+        {"currency": currency, **values, "balanced": values["debit_total"] == values["credit_total"]}
+        for currency, values in sorted(by_currency.items())
+    ]}
+
+
+@app.get("/api/v1/reports/income-statement")
+def income_statement(start_date: date, end_date: date, ctx=Depends(tenant_context),
+                     db: Session = Depends(db_session)):
+    if end_date < start_date or (end_date - start_date).days > 3660:
+        raise HTTPException(422, "Date range must be valid and no longer than ten years")
+    start_at = datetime.combine(start_date, datetime_time.min, tzinfo=timezone.utc)
+    end_at = datetime.combine(end_date + __import__("datetime").timedelta(days=1),
+                              datetime_time.min, tzinfo=timezone.utc)
+    aggregates = db.execute(
+        select(JournalLine.account_id, func.coalesce(func.sum(JournalLine.debit), 0),
+               func.coalesce(func.sum(JournalLine.credit), 0))
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .where(JournalLine.tenant_id == ctx["tenant_id"], JournalEntry.tenant_id == ctx["tenant_id"],
+               JournalEntry.status == JournalStatus.POSTED,
+               JournalEntry.created_at >= start_at, JournalEntry.created_at < end_at)
+        .group_by(JournalLine.account_id)
+    ).all()
+    totals = {account_id: (int(debit), int(credit)) for account_id, debit, credit in aggregates}
+    account_ids = list(totals)
+    accounts = db.scalars(select(LedgerAccount).where(
+        LedgerAccount.tenant_id == ctx["tenant_id"], LedgerAccount.id.in_(account_ids),
+        LedgerAccount.account_type.in_([AccountType.REVENUE, AccountType.EXPENSE]))).all() if account_ids else []
+    rows = []
+    by_currency = {}
+    for account in accounts:
+        debit, credit = totals.get(account.id, (0, 0))
+        amount = credit - debit if account.account_type == AccountType.REVENUE else debit - credit
+        rows.append({"account_id": account.id, "code": account.code, "name": account.name,
+                     "account_type": account.account_type.value, "currency": account.currency,
+                     "activity_minor": amount})
+        bucket = by_currency.setdefault(account.currency, {"revenue_minor": 0, "expense_minor": 0})
+        bucket["revenue_minor" if account.account_type == AccountType.REVENUE else "expense_minor"] += amount
+    return {"start_date": start_date.isoformat(), "end_date": end_date.isoformat(),
+            "accounts": rows, "totals_by_currency": [
+                {"currency": currency, **values,
+                 "net_income_minor": values["revenue_minor"] - values["expense_minor"]}
+                for currency, values in sorted(by_currency.items())
+            ]}
