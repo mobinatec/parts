@@ -6,7 +6,16 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?missing}
       POSTGRES_USER: ${POSTGRES_USER:?missing}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing}
-    
+    volumes:
+      - autoparts_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$${POSTGRES_USER} -d $$${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - data
+
   finance-db:
     profiles: [finance]
     image: postgres:16-alpine
@@ -18,7 +27,7 @@ services:
     volumes:
       - statour_finance_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U $$${POSTGRES_USER} -d $$${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -30,7 +39,7 @@ services:
     build: ./finance-service
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://${FINANCE_POSTGRES_USER}:${FINANCE_POSTGRES_PASSWORD}@finance-db:5432/${FINANCE_POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://${FINANCE_POSTGRES_USER:-finance}:${FINANCE_POSTGRES_PASSWORD:-configure-finance-db-password}@finance-db:5432/${FINANCE_POSTGRES_DB:-statour_finance}
       INTEGRATION_SECRET: ${STATOUR_FINANCE_INTEGRATION_SECRET:-configure-integration-secret}
       FINANCE_ADMIN_TOKEN: ${FINANCE_ADMIN_TOKEN:-configure-admin-token}
       ALLOWED_ORIGINS: ${FINANCE_ALLOWED_ORIGINS:-https://finance.partstator.ir,https://partstator.ir}
@@ -47,16 +56,6 @@ services:
     networks:
       - proxy
       - finance-data
-
-volumes:
-      - autoparts_postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U autoparts -d autoparts"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    networks:
-      - data
 
   redis:
     image: redis:7-alpine
