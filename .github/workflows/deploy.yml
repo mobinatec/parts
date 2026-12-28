@@ -335,6 +335,17 @@ jobs:
           push: false
           tags: statour-finance:ci
 
+      - name: Test finance ledger invariants
+        working-directory: finance-service
+        env:
+          DATABASE_URL: sqlite://
+          INTEGRATION_SECRET: test-integration-secret-at-least-32-bytes
+          FINANCE_ADMIN_TOKEN: test-admin-token-at-least-32-characters
+          ENVIRONMENT: test
+        run: |
+          pip install -r requirements.txt
+          pytest -q tests
+
   deploy:
     name: Deploy to MobinaHost
     needs: build
@@ -450,3 +461,30 @@ jobs:
             # Deploy the frontend only after the API and voice worker are running.
             $COMPOSE build frontend
             $COMPOSE up -d --no-deps frontend
+
+            # Finance is opt-in until strong production credentials are provisioned on the host.
+            # Values are checked without printing them to CI logs.
+            if grep -Eq '^FINANCE_POSTGRES_PASSWORD=.{24,} .env.production \
+              && grep -Eq '^STATOUR_FINANCE_INTEGRATION_SECRET=.{32,} .env.production \
+              && grep -Eq '^FINANCE_ADMIN_TOKEN=.{32,} .env.production \
+              && ! grep -Eq '^(FINANCE_POSTGRES_PASSWORD|STATOUR_FINANCE_INTEGRATION_SECRET|FINANCE_ADMIN_TOKEN)=(replace-with|configure-)' .env.production; then
+              echo "Finance credentials are provisioned; deploying isolated finance database and API."
+              $COMPOSE --profile finance build finance-api
+              $COMPOSE --profile finance up -d finance-db finance-api
+              FINANCE_CID=$($COMPOSE --profile finance ps -q finance-api)
+              FINANCE_HEALTH=unknown
+              for attempt in $(seq 1 40); do
+                FINANCE_HEALTH=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$FINANCE_CID" 2>/dev/null || echo missing)
+                if [ "$FINANCE_HEALTH" = "healthy" ]; then break; fi
+                if [ "$FINANCE_HEALTH" = "unhealthy" ] || [ "$FINANCE_HEALTH" = "missing" ] || [ "$FINANCE_HEALTH" = "exited" ]; then break; fi
+                sleep 3
+              done
+              if [ "$FINANCE_HEALTH" != "healthy" ]; then
+                echo "Finance API failed its health check (status: $FINANCE_HEALTH)."
+                $COMPOSE --profile finance logs --tail=100 finance-api finance-db || true
+                exit 1
+              fi
+              echo "Finance API container is healthy. External DNS and reverse-proxy host mapping still require infrastructure configuration."
+            else
+              echo "Finance deployment skipped: strong finance secrets are not provisioned in the production environment file."
+            fi
