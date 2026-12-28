@@ -65,7 +65,14 @@ jobs:
           node --check /tmp/erp-web.js
       - name: Test Core tenant registry and gateway fail-closed behavior
         run: |
-          pip install -r erp/services/core/requirements.txt -r erp/services/api-gateway/requirements.txt -r erp/services/finance/requirements.txt pyyaml==6.0.2 pytest==8.3.4
+          pip install -r erp/services/core/requirements.txt -r erp/services/api-gateway/requirements.txt -r erp/services/finance/requirements.txt -r erp/services/inventory/requirements.txt -r erp/services/hr/requirements.txt pyyaml==6.0.2 pytest==8.3.4
+          for service in core finance inventory hr; do
+            (
+              cd "erp/services/$service"
+              DATABASE_URL="sqlite:////tmp/erp-${service}-migration.db" PYTHONPATH=. alembic upgrade head
+              DATABASE_URL="sqlite:////tmp/erp-${service}-migration.db" PYTHONPATH=. alembic current
+            )
+          done
           (
             cd erp/services/core
             OIDC_ISSUER=https://identity.ci.invalid/realms/statour ERP_INTERNAL_SERVICE_TOKEN=ci_internal_service_token DATABASE_URL=sqlite:// PYTHONPATH=. python - <<'PY'
