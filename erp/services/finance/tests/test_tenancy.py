@@ -32,6 +32,12 @@ def test_tenant_data_isolation_and_balanced_journal():
     assert foreign.status_code==422
     posted=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={"reference":"sale-1","source":"order","source_id":"evt-1","lines":[{"account_id":a.json()["id"],"debit":100,"credit":0},{"account_id":a.json()["id"],"debit":0,"credit":100}]})
     assert posted.status_code==201
+    reversed_entry=client.post(f"/api/v1/journal-entries/{posted.json()['id']}/reverse",headers=HEADERS_A)
+    assert reversed_entry.status_code==201
+    assert reversed_entry.json()["reversal_of_id"]==posted.json()["id"]
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert len(journals)==2
+    assert any(x["status"]=="REVERSED" for x in journals)
     duplicate=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={"reference":"sale-2","source":"order","source_id":"evt-1","lines":[{"account_id":a.json()["id"],"debit":100,"credit":0},{"account_id":a.json()["id"],"debit":0,"credit":100}]})
     assert duplicate.status_code==409
 
