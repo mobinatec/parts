@@ -1,0 +1,58 @@
+name: ERP Modular Foundation CI
+
+on:
+  push:
+    branches: ["erp/**"]
+    paths:
+      - "erp/**"
+      - "finance-service/**"
+      - ".github/workflows/erp-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "erp/**"
+      - "finance-service/**"
+      - ".github/workflows/erp-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compose-and-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile isolated service apps
+        run: |
+          python -m py_compile erp/services/core/app/main.py
+          python -m py_compile erp/services/inventory/app/main.py
+          python -m py_compile erp/services/hr/app/main.py
+      - name: Validate isolated Compose configuration
+        working-directory: erp
+        env:
+          CORE_DB_PASSWORD: ci_core_password
+          FINANCE_DB_PASSWORD: ci_finance_password
+          INVENTORY_DB_PASSWORD: ci_inventory_password
+          HR_DB_PASSWORD: ci_hr_password
+          FINANCE_ADMIN_TOKEN: ci_finance_admin_token_012345678901234567890123
+          STATOUR_FINANCE_INTEGRATION_SECRET: ci_finance_integration_secret_012345678901234567890123
+          ERP_RABBITMQ_USER: erp_ci
+          ERP_RABBITMQ_PASSWORD: ci_event_bus_password
+          FINANCE_ALLOWED_ORIGINS: http://127.0.0.1:18110
+        run: docker compose config --quiet
+      - name: Build isolated ERP service images
+        working-directory: erp
+        env:
+          CORE_DB_PASSWORD: ci_core_password
+          FINANCE_DB_PASSWORD: ci_finance_password
+          INVENTORY_DB_PASSWORD: ci_inventory_password
+          HR_DB_PASSWORD: ci_hr_password
+          FINANCE_ADMIN_TOKEN: ci_finance_admin_token_012345678901234567890123
+          STATOUR_FINANCE_INTEGRATION_SECRET: ci_finance_integration_secret_012345678901234567890123
+          ERP_RABBITMQ_USER: erp_ci
+          ERP_RABBITMQ_PASSWORD: ci_event_bus_password
+          FINANCE_ALLOWED_ORIGINS: http://127.0.0.1:18110
+        run: docker compose build
