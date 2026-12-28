@@ -161,7 +161,7 @@ async function callback(){
  sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
  $("login").classList.add("hidden");$("logout").classList.remove("hidden");$("userbox").textContent=idClaims.preferred_username||"ورود موفق";
  const roles=jwtPayload(accessToken).realm_access?.roles||[];
- if(roles.includes("platform-admin"))$("platformPanel").classList.remove("hidden");
+ if(roles.includes("platform-admin")){$("platformPanel").classList.remove("hidden");loadAuditEvents().catch(e=>$("status").textContent=e.message)}
  $("status").textContent="ورود مرکزی موفق؛ در حال بارگذاری شرکت‌ها...";
  await loadTenants();
  $("status").textContent="ورود موفق؛ اطلاعات شرکت و ماژول انبار از طریق API امن بارگذاری شد.";
@@ -251,5 +251,8 @@ $("leaveForm").addEventListener("submit",async e=>{e.preventDefault();try{await 
 
 
 $("finReportForm").addEventListener("submit",async e=>{e.preventDefault();try{const [trial,income]=await Promise.all([api("/api/v1/finance/reports/trial-balance"),api("/api/v1/finance/reports/income-statement?start_date="+encodeURIComponent($("finReportStart").value)+"&end_date="+encodeURIComponent($("finReportEnd").value))]);$("finTrialRows").replaceChildren();trial.accounts.forEach(x=>{const tr=document.createElement("tr");[x.code,x.name,x.account_type,moneyMinor(x.debit_total,x.currency),moneyMinor(x.credit_total,x.currency),moneyMinor(x.normal_balance_minor,x.currency)].forEach(v=>cell(tr,v));$("finTrialRows").appendChild(tr)});$("finTrialTotals").textContent=trial.totals_by_currency.map(x=>x.currency+" · بدهکار "+moneyMinor(x.debit_total,x.currency)+" · بستانکار "+moneyMinor(x.credit_total,x.currency)+" · "+(x.balanced?"متوازن":"نامتوازن")).join(" | ");$("finIncomeRows").replaceChildren();income.accounts.forEach(x=>{const tr=document.createElement("tr");[x.code,x.name,x.account_type,moneyMinor(x.activity_minor,x.currency)].forEach(v=>cell(tr,v));$("finIncomeRows").appendChild(tr)});$("finIncomeTotals").textContent=income.totals_by_currency.map(x=>x.currency+" · درآمد "+moneyMinor(x.revenue_minor,x.currency)+" · هزینه "+moneyMinor(x.expense_minor,x.currency)+" · سود/زیان "+moneyMinor(x.net_income_minor,x.currency)).join(" | ")}catch(x){$("status").textContent=x.message}});
+
+async function loadAuditEvents(){const rows=await api("/api/v1/platform/audit-events?limit=100");$("auditRows").replaceChildren();rows.forEach(x=>{const tr=document.createElement("tr");[new Date(x.created_at).toLocaleString("fa-IR"),x.action,x.resource_type,x.resource_id,x.actor_subject,JSON.stringify(x.details)].forEach(v=>cell(tr,v));$("auditRows").appendChild(tr)})}
+$("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("status").textContent=e.message));
 callback().catch(e=>$("status").textContent=e.message);
 </script></body></html>
