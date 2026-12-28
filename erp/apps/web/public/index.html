@@ -146,7 +146,7 @@ async function loadInventory(){
  $("stockRows").innerHTML="";
  if(!s.length){$("stockRows").innerHTML='<tr><td colspan="5">موجودی ثبت‌شده‌ای وجود ندارد.</td></tr>';await loadInventoryExtras();await loadProcurement();return}
  s.forEach(x=>{const tr=document.createElement("tr");[x.sku,x.item_name,x.warehouse,x.quantity+"",x.unit].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});$("stockRows").appendChild(tr)});
- await loadInventoryExtras();
+ await loadInventoryExtras();await loadProcurement();
 }
 async function callback(){
  const q=new URLSearchParams(location.search),code=q.get("code");if(!code)return;
