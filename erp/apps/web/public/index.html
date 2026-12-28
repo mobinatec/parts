@@ -27,6 +27,7 @@ const $ = id => document.getElementById(id);
 function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 async function digest(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))}
 function randomString(n=64){const a=new Uint8Array(n);crypto.getRandomValues(a);return b64url(a)}
+function jwtPayload(token){const p=token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");return JSON.parse(decodeURIComponent(escape(atob(p))))}
 async function login(){
  const verifier=randomString(48),state=randomString(24),nonce=randomString(24);
  sessionStorage.setItem("pkce_verifier",verifier);sessionStorage.setItem("oidc_state",state);sessionStorage.setItem("oidc_nonce",nonce);
@@ -42,7 +43,7 @@ async function callback(){
  const body=new URLSearchParams({grant_type:"authorization_code",client_id:clientId,code,redirect_uri:location.origin+"/",code_verifier:sessionStorage.getItem("pkce_verifier")||""});
  const r=await fetch(issuer+"/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
  if(!r.ok)throw Error("Token exchange failed");
- const data=await r.json();accessToken=data.access_token;
+ const data=await r.json();\n const idClaims=jwtPayload(data.id_token||"");\n const expectedNonce=sessionStorage.getItem("oidc_nonce");\n if(!data.id_token||idClaims.nonce!==expectedNonce||idClaims.iss!==issuer||!(Array.isArray(idClaims.aud)?idClaims.aud.includes(clientId):idClaims.aud===clientId)||idClaims.exp*1000<Date.now())throw Error("OIDC ID token validation failed");\n accessToken=data.access_token;
  history.replaceState({},document.title,location.pathname);
  sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
  $("login").classList.add("hidden");$("logout").classList.remove("hidden");$("userbox").textContent="ورود موفق";
