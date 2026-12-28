@@ -1061,7 +1061,7 @@ function RolePanel({role,go,page,logout,setToast=()=>{},siteMenus=null,setSiteMe
  ];
  const [adminMenuConfig,setAdminMenuConfig]=useState(null);
  useEffect(()=>{if(prefix!=='admin')return;let alive=true;api('/admin/menu-config').then(result=>{if(alive&&result.configured&&Array.isArray(result.items))setAdminMenuConfig(result.items)}).catch(()=>{});return()=>{alive=false}},[prefix]);
- const visibleItems=prefix==='admin'&&adminMenuConfig?adminMenuConfig.map(item=>[item.label,I[item.icon]||I.Circle,item.target,item.key,item.pageTitle]):items.map(([label,Icon,target])=>[label,Icon,target,target]);
+ const visibleItems=prefix==='admin'&&adminMenuConfig?(()=>{const configured=adminMenuConfig.map(item=>[item.label,I[item.icon]||I.Circle,item.target,item.key,item.pageTitle]);return configured.some(item=>item[2]==='finance')?configured:[...configured,['مدیریت مالی',I.Wallet,'finance','finance','مدیریت مالی']];})():items.map(([label,Icon,target])=>[label,Icon,target,target]);
  const [stats,setStats]=useState(null),[data,setData]=useState([]),[supplierUsers,setSupplierUsers]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(null),[saving,setSaving]=useState(false),[editError,setEditError]=useState(''),[passwordReset,setPasswordReset]=useState(''),[fitmentVehicles,setFitmentVehicles]=useState([]),[fitmentParts,setFitmentParts]=useState([]),[fitmentForm,setFitmentForm]=useState({vehicle_id:'',part_id:'',note:'',verified:true}),[fitmentSaving,setFitmentSaving]=useState(false),[fitmentError,setFitmentError]=useState('');
  const [panelSearch,setPanelSearch]=useState(''),[panelSearchOpen,setPanelSearchOpen]=useState(false);
  const [mobileMenuOpen,setMobileMenuOpen]=useState(false);
