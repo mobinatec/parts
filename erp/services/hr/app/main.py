@@ -248,6 +248,7 @@ def create_payroll_run(period_key: str, x_tenant_id: str = Header(...)):
         db.add(run)
         db.flush()
         employees = db.scalars(select(Employee).where(Employee.tenant_id == tenant_id, Employee.is_active.is_(True))).all()
+        payslips_created = 0
         for employee in employees:
             contract = db.scalar(select(EmploymentContract).where(EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee.id, EmploymentContract.is_active.is_(True), EmploymentContract.starts_on <= period_start, or_(EmploymentContract.ends_on.is_(None), EmploymentContract.ends_on >= period_end)).order_by(EmploymentContract.starts_on.desc()))
             if not contract:
@@ -258,10 +259,11 @@ def create_payroll_run(period_key: str, x_tenant_id: str = Header(...)):
             commission_total = sum((x.amount for x in commissions), Decimal("0"))
             if any(x.currency != contract.currency for x in commissions):
                 raise HTTPException(409, "Commission currency differs from the active contract currency")
-            base = contract.base_salary
+            base = Decimal('0') if contract.pay_frequency == 'commission_only' else contract.base_salary
             db.add(Payslip(tenant_id=tenant_id, payroll_run_id=run.id, employee_id=employee.id, base_salary=base, commission_total=commission_total, additions=Decimal("0"), deductions=Decimal("0"), net_pay=base + commission_total, currency=contract.currency))
+            payslips_created += 1
         db.flush()
-        return {"id": str(run.id), "period_key": run.period_key, "status": run.status, "payslips_created": len(employees)}
+        return {"id": str(run.id), "period_key": run.period_key, "status": run.status, "payslips_created": payslips_created}
 
 
 @app.get("/api/v1/payroll/runs")
