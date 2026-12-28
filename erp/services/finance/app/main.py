@@ -6,7 +6,7 @@ import hmac
 import json
 import time
 from typing import Literal
-from datetime import date, datetime, time as datetime_time, timezone
+from datetime import date, datetime, time as datetime_time, timedelta, timezone
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
@@ -615,7 +615,7 @@ def income_statement(start_date: date, end_date: date, ctx=Depends(tenant_contex
     if end_date < start_date or (end_date - start_date).days > 3660:
         raise HTTPException(422, "Date range must be valid and no longer than ten years")
     start_at = datetime.combine(start_date, datetime_time.min, tzinfo=timezone.utc)
-    end_at = datetime.combine(end_date + __import__("datetime").timedelta(days=1),
+    end_at = datetime.combine(end_date + timedelta(days=1),
                               datetime_time.min, tzinfo=timezone.utc)
     aggregates = db.execute(
         select(JournalLine.account_id, func.coalesce(func.sum(JournalLine.debit), 0),
