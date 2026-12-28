@@ -62,3 +62,12 @@ Settlement approval checks that the seller payable has enough unreserved credit 
 ## Remaining production work
 
 This is the first tenant-isolated finance foundation, not a finished accounting product. Before production, add reviewed Alembic migrations and database-level immutable-ledger protections; audit trails; fiscal periods and period locks; receivables/payables; bank statement import and exact reconciliation; contract versioning and settlement calculation; operational dead-letter controls and monitoring; automatic balanced postings for refund, fulfillment/revenue allocation, seller payable, commission, payroll and inventory events; tax/statutory accounting configuration; reporting and backup/restore drills. The current payment HMAC ingress, transactional outbox/inbox, retry worker, event deduplication and receipt journal are implemented and covered by CI. No live bank payout is enabled.
+
+
+## Management reports
+
+- `GET /api/v1/reports/trial-balance` returns posted debit/credit totals by tenant account, normal-side balances, and currency-separated control totals. It exposes whether each currency's trial balance is balanced; currencies are never netted against one another.
+- `GET /api/v1/reports/income-statement?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD` reports posted revenue and expense activity for an inclusive date range and calculates net income separately per currency.
+- Both endpoints are tenant-scoped and use only currently posted journal entries. Reversed entries are excluded; their posted reversal entries remain in the report.
+
+These are management reports, not a country-specific statutory financial statement pack. Closing entries, retained earnings roll-forward, fiscal periods/locks, tax statements and formal audited financial statements remain future work.
