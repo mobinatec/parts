@@ -86,8 +86,17 @@ path = Path(".env")
 lines = path.read_text().splitlines()
 old = "KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.0"
 new = "KEYCLOAK_IMAGE=docker.io/keycloak/keycloak:26.8.0"
-lines = [new if line.strip() == old else line for line in lines]
-path.write_text("\n".join(lines) + "\n")
+updated = False
+normalized = []
+for line in lines:
+    if line.split("=", 1)[0].strip() == "KEYCLOAK_IMAGE":
+        normalized.append(new)
+        updated = True
+    else:
+        normalized.append(line)
+if not updated:
+    normalized.append(new)
+path.write_text("\n".join(normalized) + "\n")
 path.chmod(0o600)
 PY
 
