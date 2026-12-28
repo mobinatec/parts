@@ -14,6 +14,7 @@ on:
       - "erp/**"
       - "finance-service/**"
       - ".github/workflows/erp-ci.yml"
+      - ".github/workflows/erp-deploy.yml"
 
 permissions:
   contents: read
