@@ -27,6 +27,7 @@ def tenant_uuid(value: str) -> uuid.UUID:
         raise HTTPException(400, "X-Tenant-ID must be a UUID")
 
 
+@app.on_event("startup")
 def initialize_schema():
     # Alembic runs before the production process; create_all remains a local-dev/test convenience.
     runtime = os.getenv("ERP_ENV", os.getenv("ENVIRONMENT", "development")).lower()
