@@ -13,7 +13,7 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import engine, SessionLocal
-from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, AccountType, JournalStatus, SettlementStatus
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, AccountType, JournalStatus, SettlementStatus
 
 SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
@@ -78,6 +78,26 @@ class StatementImportIn(BaseModel):
 
 class ReconciliationMatchIn(BaseModel):
     journal_line_id:int=Field(gt=0)
+
+class VendorBillIn(BaseModel):
+    supplier_id: str = Field(min_length=1, max_length=120)
+    invoice_number: str = Field(min_length=1, max_length=120)
+    source_reference: str = Field(default="", max_length=140)
+    invoice_date: date
+    due_date: date | None = None
+    amount_minor: int = Field(gt=0)
+    currency: str = Field(default="IRR", min_length=3, max_length=3)
+    expense_account_code: str = Field(min_length=1, max_length=32)
+    payable_account_code: str = Field(min_length=1, max_length=32)
+    idempotency_key: str = Field(min_length=8, max_length=140)
+
+
+class VendorBillPaymentIn(BaseModel):
+    amount_minor: int = Field(gt=0)
+    bank_account_code: str = Field(min_length=1, max_length=32)
+    payment_reference: str = Field(default="", max_length=180)
+    idempotency_key: str = Field(min_length=8, max_length=140)
+
 
 class SettlementIn(BaseModel):
     partner_id:str=Field(min_length=1,max_length=120)
@@ -647,3 +667,123 @@ def income_statement(start_date: date, end_date: date, ctx=Depends(tenant_contex
                  "net_income_minor": values["revenue_minor"] - values["expense_minor"]}
                 for currency, values in sorted(by_currency.items())
             ]}
+
+
+@app.post("/api/v1/vendor-bills", status_code=201)
+def create_vendor_bill(payload: VendorBillIn, ctx=Depends(can_write), db: Session=Depends(db_session)):
+    tenant_id=ctx["tenant_id"]
+    existing=db.scalar(select(VendorBill).where(
+        VendorBill.tenant_id==tenant_id, VendorBill.idempotency_key==payload.idempotency_key))
+    if existing:
+        return {"id":existing.id,"status":existing.status,"duplicate":True}
+    currency=payload.currency.upper()
+    expense=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==tenant_id, LedgerAccount.code==payload.expense_account_code.strip(),
+        LedgerAccount.active.is_(True)))
+    payable=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==tenant_id, LedgerAccount.code==payload.payable_account_code.strip(),
+        LedgerAccount.active.is_(True)))
+    if not expense or expense.account_type not in {AccountType.EXPENSE,AccountType.ASSET} or expense.currency!=currency:
+        raise HTTPException(422,"Expense or inventory asset account is invalid for this tenant/currency")
+    if not payable or payable.account_type!=AccountType.LIABILITY or payable.currency!=currency:
+        raise HTTPException(422,"Accounts payable must be an active liability account in the bill currency")
+    row=VendorBill(tenant_id=tenant_id,supplier_id=payload.supplier_id.strip(),
+        invoice_number=payload.invoice_number.strip(),source_reference=payload.source_reference.strip(),
+        invoice_date=datetime.combine(payload.invoice_date,datetime_time.min,tzinfo=timezone.utc),
+        due_date=datetime.combine(payload.due_date,datetime_time.min,tzinfo=timezone.utc) if payload.due_date else None,
+        amount_minor=payload.amount_minor,currency=currency,
+        expense_account_code=expense.code,payable_account_code=payable.code,
+        idempotency_key=payload.idempotency_key)
+    db.add(row)
+    try:
+        db.commit(); db.refresh(row)
+    except IntegrityError:
+        db.rollback()
+        old=db.scalar(select(VendorBill).where(VendorBill.tenant_id==tenant_id,
+            VendorBill.idempotency_key==payload.idempotency_key))
+        if old: return {"id":old.id,"status":old.status,"duplicate":True}
+        raise HTTPException(409,"Supplier invoice number already exists or bill could not be created")
+    return {"id":row.id,"status":row.status,"duplicate":False}
+
+
+@app.get("/api/v1/vendor-bills")
+def list_vendor_bills(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(VendorBill).where(VendorBill.tenant_id==ctx["tenant_id"]).order_by(VendorBill.id.desc()).limit(250)).all()
+    return [{"id":x.id,"supplier_id":x.supplier_id,"invoice_number":x.invoice_number,
+        "source_reference":x.source_reference,"invoice_date":x.invoice_date.date().isoformat(),
+        "due_date":x.due_date.date().isoformat() if x.due_date else None,
+        "amount_minor":x.amount_minor,"paid_minor":x.paid_minor,
+        "outstanding_minor":x.amount_minor-x.paid_minor,"currency":x.currency,
+        "status":x.status,"journal_entry_id":x.journal_entry_id} for x in rows]
+
+
+@app.post("/api/v1/vendor-bills/{bill_id}/post", status_code=201)
+def post_vendor_bill(bill_id:int,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    row=db.scalar(select(VendorBill).where(VendorBill.id==bill_id,
+        VendorBill.tenant_id==ctx["tenant_id"]).with_for_update())
+    if not row: raise HTTPException(404,"Supplier bill not found")
+    if row.status in {"POSTED","PARTIALLY_PAID","PAID"}:
+        return {"id":row.id,"status":row.status,"duplicate":True,"journal_entry_id":row.journal_entry_id}
+    if row.status!="DRAFT": raise HTTPException(409,"Only draft supplier bills can be posted")
+    expense=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
+        LedgerAccount.code==row.expense_account_code,LedgerAccount.active.is_(True)))
+    payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
+        LedgerAccount.code==row.payable_account_code,LedgerAccount.active.is_(True)))
+    if not expense or not payable or expense.currency!=row.currency or payable.currency!=row.currency:
+        raise HTTPException(409,"Bill posting accounts are unavailable or have mismatched currency")
+    if expense.account_type not in {AccountType.EXPENSE,AccountType.ASSET} or payable.account_type!=AccountType.LIABILITY:
+        raise HTTPException(409,"Bill posting account types are invalid")
+    entry=JournalEntry(tenant_id=ctx["tenant_id"],reference=f"VB-{row.id}",source="VENDOR_BILL",
+        source_id=str(row.id),description=f"Supplier invoice {row.invoice_number} · {row.supplier_id}",
+        currency=row.currency,actor_subject=ctx["subject"],lines=[
+            JournalLine(tenant_id=ctx["tenant_id"],account_id=expense.id,debit=row.amount_minor,credit=0,memo="Supplier invoice expense / inventory"),
+            JournalLine(tenant_id=ctx["tenant_id"],account_id=payable.id,debit=0,credit=row.amount_minor,memo="Accounts payable"),
+        ])
+    row.status="POSTED"; db.add(entry)
+    try:
+        db.flush(); row.journal_entry_id=entry.id; db.commit()
+    except IntegrityError:
+        db.rollback(); raise HTTPException(409,"Supplier bill journal already exists")
+    return {"id":row.id,"status":row.status,"journal_entry_id":entry.id,"duplicate":False}
+
+
+@app.post("/api/v1/vendor-bills/{bill_id}/payments", status_code=201)
+def pay_vendor_bill(bill_id:int,payload:VendorBillPaymentIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    tenant_id=ctx["tenant_id"]
+    existing=db.scalar(select(VendorBillPayment).where(
+        VendorBillPayment.tenant_id==tenant_id,VendorBillPayment.idempotency_key==payload.idempotency_key))
+    if existing:
+        return {"id":existing.id,"status":"POSTED","duplicate":True,"journal_entry_id":existing.journal_entry_id}
+    row=db.scalar(select(VendorBill).where(VendorBill.id==bill_id,
+        VendorBill.tenant_id==tenant_id).with_for_update())
+    if not row: raise HTTPException(404,"Supplier bill not found")
+    if row.status not in {"POSTED","PARTIALLY_PAID"}: raise HTTPException(409,"Only posted supplier bills can be paid")
+    if payload.amount_minor>row.amount_minor-row.paid_minor:
+        raise HTTPException(422,"Payment exceeds the outstanding supplier balance")
+    payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==tenant_id,
+        LedgerAccount.code==row.payable_account_code,LedgerAccount.active.is_(True)))
+    bank=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==tenant_id,
+        LedgerAccount.code==payload.bank_account_code.strip(),LedgerAccount.active.is_(True)))
+    if not payable or payable.account_type!=AccountType.LIABILITY or payable.currency!=row.currency:
+        raise HTTPException(409,"Accounts payable account is unavailable")
+    if not bank or bank.account_type!=AccountType.ASSET or bank.currency!=row.currency:
+        raise HTTPException(422,"Payment requires an active bank/cash asset account in the bill currency")
+    entry=JournalEntry(tenant_id=tenant_id,reference=f"VBP-{hashlib.sha256(payload.idempotency_key.encode()).hexdigest()[:24]}",
+        source="VENDOR_BILL_PAYMENT",source_id=payload.idempotency_key,
+        description=f"Payment to supplier {row.supplier_id} for invoice {row.invoice_number}; {payload.payment_reference}",
+        currency=row.currency,actor_subject=ctx["subject"],lines=[
+            JournalLine(tenant_id=tenant_id,account_id=payable.id,debit=payload.amount_minor,credit=0,memo="Reduce accounts payable"),
+            JournalLine(tenant_id=tenant_id,account_id=bank.id,debit=0,credit=payload.amount_minor,memo="Supplier bank payment"),
+        ])
+    payment=VendorBillPayment(tenant_id=tenant_id,bill_id=row.id,amount_minor=payload.amount_minor,
+        bank_account_code=bank.code,payment_reference=payload.payment_reference,
+        idempotency_key=payload.idempotency_key,journal_entry_id=0)
+    row.paid_minor+=payload.amount_minor
+    row.status="PAID" if row.paid_minor==row.amount_minor else "PARTIALLY_PAID"
+    db.add(entry); db.flush(); payment.journal_entry_id=entry.id; db.add(payment)
+    try:
+        db.commit(); db.refresh(payment)
+    except IntegrityError:
+        db.rollback(); raise HTTPException(409,"Duplicate payment key or payment could not be posted")
+    return {"id":payment.id,"status":row.status,"paid_minor":row.paid_minor,
+        "outstanding_minor":row.amount_minor-row.paid_minor,"journal_entry_id":entry.id,"duplicate":False}
