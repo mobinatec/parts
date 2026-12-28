@@ -159,6 +159,7 @@ jobs:
               tool = "erp/deploy/configure_nginx.py"
               subprocess.run(["python", tool, "--stage", "challenge", "--config", str(cfg)], check=True)
               first = cfg.read_text()
+              assert "root /var/www/certbot" in first
               assert "server_name existing.example" in first
               assert first.count("# BEGIN STATOUR ERP ROUTES") == 1
               subprocess.run(["python", tool, "--stage", "tls", "--config", str(cfg)], check=True)
