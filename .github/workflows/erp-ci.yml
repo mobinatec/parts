@@ -52,7 +52,7 @@ jobs:
           FINANCE_ALLOWED_ORIGINS: http://127.0.0.1:18110
         run: docker compose config --quiet
       - name: Validate OpenFGA authorization model
-        run: docker run --rm -v "${GITHUB_WORKSPACE}/erp/identity/openfga:/workspace" openfga/cli:latest fga model validate --file /workspace/model.fga
+        run: docker run --rm -v "${GITHUB_WORKSPACE}/erp/identity/openfga:/workspace" openfga/cli:latest model validate --file /workspace/model.fga
       - name: Build isolated ERP service images
         working-directory: erp
         env:
