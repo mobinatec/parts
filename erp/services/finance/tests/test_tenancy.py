@@ -157,7 +157,7 @@ def test_marketplace_fulfillment_creates_seller_payable_and_settlement_journal()
     accounts=client.get("/api/v1/accounts",headers=HEADERS_A).json()
     payable=next(x for x in accounts if x["code"]=="21S55")
     assert payable["account_type"]=="LIABILITY" and payable["balance_minor"]==-9000
-    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"1000","name":"Bank","account_type":"ASSET"})
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"1055","name":"Bank","account_type":"ASSET"})
     assert bank.status_code==201
     request=client.post("/api/v1/settlements",headers=HEADERS_A,json={
         "partner_id":"55","amount_minor":9000,"currency":"IRR","destination_ref":"IBAN-REF","idempotency_key":"marketplace-settle-55-1"
@@ -165,7 +165,7 @@ def test_marketplace_fulfillment_creates_seller_payable_and_settlement_journal()
     settlement_id=request.json()["id"]
     approved=client.post(f"/api/v1/settlements/{settlement_id}/approve",headers=HEADERS_A)
     assert approved.status_code==200 and approved.json()["status"]=="APPROVED"
-    premature=client.post(f"/api/v1/settlements/{settlement_id}/paid?bank_account_code=1000",headers=HEADERS_A)
+    premature=client.post(f"/api/v1/settlements/{settlement_id}/paid?bank_account_code=1055",headers=HEADERS_A)
     assert premature.status_code==200 and premature.json()["status"]=="PAID"
     again=client.post(f"/api/v1/settlements/{settlement_id}/paid?bank_account_code=1000",headers=HEADERS_A)
     assert again.json()["duplicate"] is True
