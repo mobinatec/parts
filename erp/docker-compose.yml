@@ -282,3 +282,5 @@ networks:
   web-edge: {internal: true}
   identity-edge: {internal: true}
   gateway-edge: {internal: true}
+  identity-edge: {internal: true}
+  gateway-edge: {internal: true}
