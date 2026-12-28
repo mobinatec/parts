@@ -51,7 +51,6 @@ async def finance_overview(
     orders_total = await db.scalar(select(func.count(Order.id))) or 0
     return {
         "generated_at": datetime.utcnow().isoformat() + "Z",
-        "currency": "IRR",
         "orders_total": int(orders_total),
         "payment_summary": [
             {"status": str(status or "UNKNOWN"), "count": int(count), "amount": amount(total)}
