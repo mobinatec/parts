@@ -146,6 +146,7 @@ services:
     build: ./services/core
     restart: unless-stopped
     environment:
+      ERP_ENV: ${ERP_ENV:-development}
       SERVICE_NAME: erp-core
       DATABASE_URL: postgresql+psycopg://erp_core:${CORE_DB_PASSWORD}@core-db:5432/erp_core
       OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
@@ -189,6 +190,7 @@ services:
     build: ./services/inventory
     restart: unless-stopped
     environment:
+      ERP_ENV: ${ERP_ENV:-development}
       SERVICE_NAME: erp-inventory
       DATABASE_URL: postgresql+psycopg://erp_inventory:${INVENTORY_DB_PASSWORD}@inventory-db:5432/erp_inventory
       OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
@@ -206,6 +208,7 @@ services:
     build: ./services/hr
     restart: unless-stopped
     environment:
+      ERP_ENV: ${ERP_ENV:-development}
       SERVICE_NAME: erp-hr
       DATABASE_URL: postgresql+psycopg://erp_hr:${HR_DB_PASSWORD}@hr-db:5432/erp_hr
       OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
