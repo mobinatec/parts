@@ -396,7 +396,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v1.0.34
-          name: استاتور اندروید نسخه ۱.۰.۳۳
+          name: استاتور اندروید نسخه ۱.۰.۳۴
           body: |
             افزودن جستجوی کاربران و شروع گفتگوی خصوصی در پیام‌رسان استاتور؛ پشتیبانی از جستجوی نام، شناسه و شماره؛ بهبود پیام‌رسان وب و اندروید.
           files: dist-apk/Statour-Android-v1.0.34.apk
