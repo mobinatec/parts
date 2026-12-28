@@ -93,3 +93,8 @@ The ERP compose project, networks, volumes, environment and source live under `e
 ## 9. Definition of done
 
 A module is not production-ready merely because its container is healthy. It requires migrations, authorization, audit, domain validation, unit/integration/contract tests, failure/retry tests, backup/restore evidence, operational dashboards, user documentation and verified deployment.
+
+
+## Core audit events
+
+Core records platform-admin changes to tenant and membership state in its own database. Events carry the verified OIDC subject, action, resource identity, tenant scope, small structured details and creation time. The platform-admin-only `GET /api/v1/platform/audit-events` endpoint provides a bounded read view; the application exposes no update/delete operation for audit records. This is an application-level append-only control, not yet a database-enforced immutable audit ledger or a complete audit trail for every module write.
