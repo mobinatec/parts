@@ -87,3 +87,21 @@ class Settlement(Base):
     approved_at: Mapped[datetime|None]=mapped_column(DateTime(timezone=True))
     paid_at: Mapped[datetime|None]=mapped_column(DateTime(timezone=True))
     __table_args__=(CheckConstraint("amount_rial > 0",name="ck_settlement_positive"),)
+
+
+class FinanceAdminUser(Base):
+    __tablename__="finance_admin_users"
+    id: Mapped[int]=mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str]=mapped_column(String(80), unique=True, nullable=False)
+    password_hash: Mapped[str]=mapped_column(String(256), nullable=False)
+    role: Mapped[str]=mapped_column(String(32), default="ADMIN", nullable=False)
+    is_active: Mapped[bool]=mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime]=mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+class FinanceAdminSession(Base):
+    __tablename__="finance_admin_sessions"
+    id: Mapped[int]=mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int]=mapped_column(ForeignKey("finance_admin_users.id", ondelete="CASCADE"), index=True, nullable=False)
+    token_hash: Mapped[str]=mapped_column(String(64), unique=True, nullable=False)
+    expires_at: Mapped[datetime]=mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime]=mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
