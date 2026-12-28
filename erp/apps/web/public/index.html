@@ -104,7 +104,7 @@ async function loadTenants(){
  if(tenantList.length){
    activeTenantId=tenantList[0].id;select.value=activeTenantId;
    $("tenantInfo").textContent="شرکت فعال انتخاب شد. سطح دسترسی: "+tenantList[0].role;
-   $("inventoryPanel").classList.remove("hidden");await loadInventory();
+   $("inventoryPanel").classList.remove("hidden");await loadInventory();await loadHR();
  }else{
    activeTenantId="";$("inventoryPanel").classList.add("hidden");
    $("tenantInfo").textContent="برای حساب شما هنوز عضویت شرکتی ثبت نشده است. مدیر پلتفرم باید شما را به یک شرکت اضافه کند.";
