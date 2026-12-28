@@ -51,6 +51,22 @@
 </form>
 <h3>موجودی فعلی</h3><div class="tablewrap"><table><thead><tr><th>کد کالا</th><th>نام کالا</th><th>انبار</th><th>موجودی</th><th>واحد</th></tr></thead><tbody id="stockRows"><tr><td colspan="5">هنوز داده‌ای بارگذاری نشده است.</td></tr></tbody></table></div>
 </section>
+<section id="hrPanel" class="panel hidden">
+<h2>منابع انسانی و حقوق و پورسانت</h2>
+<div class="form-grid">
+<form id="employeeForm"><input id="employeeCode" class="field" placeholder="کد پرسنلی" required><input id="employeeFirst" class="field" placeholder="نام" required><input id="employeeLast" class="field" placeholder="نام خانوادگی" required><select id="employeeType" class="field"><option value="employee">کارمند ثابت</option><option value="marketer">بازاریاب</option><option value="contractor">پیمانکار</option><option value="intern">کارآموز</option></select><button class="btn" type="submit">ثبت پرسنل</button></form>
+<form id="contractForm"><select id="contractEmployee" class="field" required></select><input id="contractStart" class="field" type="date" required><input id="contractSalary" class="field" type="number" min="0" step="0.01" placeholder="حقوق پایه" required><input id="contractCommission" class="field" type="number" min="0" max="100" step="0.01" placeholder="درصد پورسانت" value="0"><button class="btn secondary" type="submit">ثبت قرارداد</button></form>
+</div>
+<h3>کارکنان</h3><div class="tablewrap"><table><thead><tr><th>کد</th><th>نام</th><th>نوع همکاری</th><th>ایمیل</th></tr></thead><tbody id="employeeRows"><tr><td colspan="4">داده‌ای بارگذاری نشده است.</td></tr></tbody></table></div>
+<div class="form-grid">
+<form id="attendanceForm"><select id="attendanceEmployee" class="field" required></select><input id="attendanceDate" class="field" type="date" required><input id="attendanceMinutes" class="field" type="number" min="0" max="1440" value="480"><select id="attendanceStatus" class="field"><option value="present">حاضر</option><option value="remote">دورکار</option><option value="half_day">نیم‌روز</option><option value="absent">غایب</option><option value="sick">بیماری</option><option value="holiday">تعطیل</option></select><button class="btn" type="submit">ثبت حضور</button></form>
+<form id="commissionForm"><select id="commissionEmployee" class="field" required></select><input id="commissionDate" class="field" type="date" required><input id="commissionAmount" class="field" type="number" min="0.01" step="0.01" placeholder="مبلغ پورسانت" required><input id="commissionRef" class="field" placeholder="مرجع فروش / سفارش"><button class="btn secondary" type="submit">ثبت پورسانت</button></form>
+</div>
+<h3>پورسانت‌های در انتظار تأیید</h3><div id="commissionRows" class="tablewrap">در حال بارگذاری...</div>
+<h3>حقوق و دستمزد</h3>
+<form id="payrollForm" class="rowline"><input id="payrollPeriod" class="field" type="month" required><button class="btn" type="submit">ساخت پیش‌نویس حقوق</button></form>
+<div class="tablewrap"><table><thead><tr><th>دوره</th><th>وضعیت</th><th>شناسه</th></tr></thead><tbody id="payrollRows"><tr><td colspan="3">هنوز دوره‌ای ثبت نشده است.</td></tr></tbody></table></div>
+</section>
 <div id="status" class="status">برای ورود، از حساب سازمانی مرکزی استفاده کنید. دسترسی هر ماژول پس از احراز هویت و بررسی عضویت شرکت کنترل می‌شود.</div>
 <div class="foot">Statour ERP · Modular enterprise platform</div>
 </main>
@@ -130,5 +146,28 @@ $("memberForm").addEventListener("submit",async e=>{e.preventDefault();try{if(!a
 $("warehouseForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/inventory/warehouses",{method:"POST",body:JSON.stringify({code:$("warehouseCode").value.trim(),name:$("warehouseName").value.trim()})});$("warehouseCode").value="";$("warehouseName").value="";await loadInventory()}catch(err){$("tenantInfo").textContent=err.message}});
 $("itemForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/inventory/items",{method:"POST",body:JSON.stringify({sku:$("itemSku").value.trim(),name:$("itemName").value.trim(),unit:$("itemUnit").value.trim()||"piece"})});$("itemSku").value="";$("itemName").value="";await loadInventory()}catch(err){$("tenantInfo").textContent=err.message}});
 $("movementForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/inventory/movements",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()},body:JSON.stringify({item_id:$("movementItem").value,warehouse_id:$("movementWarehouse").value,quantity:$("movementQuantity").value,movement_type:$("movementType").value,reference:$("movementReference").value})});$("movementQuantity").value="";$("movementReference").value="";await loadInventory()}catch(err){$("tenantInfo").textContent=err.message}});
-callback().catch(e=>$("status").textContent=e.message);
+
+
+
+async function loadHR(){
+ if(!activeTenantId)return;
+ const [employees,commissions,runs]=await Promise.all([api("/api/v1/hr/employees"),api("/api/v1/hr/commissions?status=pending"),api("/api/v1/hr/payroll/runs")]);
+ $("hrPanel").classList.remove("hidden");
+ ["contractEmployee","attendanceEmployee","commissionEmployee"].forEach(id=>{$(id).innerHTML="";employees.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.employee_code+" · "+x.first_name+" "+x.last_name;$(id).appendChild(o)})});
+ $("employeeRows").innerHTML="";
+ if(!employees.length)$("employeeRows").innerHTML='<tr><td colspan="4">هنوز پرسنلی ثبت نشده است.</td></tr>';
+ employees.forEach(x=>{const tr=document.createElement("tr");[x.employee_code,x.first_name+" "+x.last_name,x.employment_type,x.email||"—"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});$("employeeRows").appendChild(tr)});
+ $("commissionRows").innerHTML="";
+ if(!commissions.length)$("commissionRows").textContent="پورسانت در انتظار تأیید وجود ندارد.";
+ commissions.forEach(x=>{const row=document.createElement("div");row.className="rowline";const label=document.createElement("span");label.textContent=x.amount+" "+x.currency+" · "+x.earned_on+" · "+(x.source_reference||"بدون مرجع");row.appendChild(label);[["تأیید",true],["رد",false]].forEach(([txt,ok])=>{const b=document.createElement("button");b.className="btn secondary";b.type="button";b.textContent=txt;b.addEventListener("click",async()=>{try{await api("/api/v1/hr/commissions/"+x.id+"/decision?approved="+ok,{method:"POST"});await loadHR()}catch(e){$("status").textContent=e.message}});row.appendChild(b)});$("commissionRows").appendChild(row)});
+ $("payrollRows").innerHTML="";
+ if(!runs.length)$("payrollRows").innerHTML='<tr><td colspan="3">هنوز دوره‌ای ثبت نشده است.</td></tr>';
+ runs.forEach(x=>{const tr=document.createElement("tr");[x.period_key,x.status,x.id].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});$("payrollRows").appendChild(tr)});
+}
+$("employeeForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/hr/employees",{method:"POST",body:JSON.stringify({employee_code:$("employeeCode").value.trim(),first_name:$("employeeFirst").value.trim(),last_name:$("employeeLast").value.trim(),employment_type:$("employeeType").value})});$("employeeCode").value="";$("employeeFirst").value="";$("employeeLast").value="";await loadHR()}catch(err){$("status").textContent=err.message}});
+$("contractForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/hr/employees/"+$("contractEmployee").value+"/contracts",{method:"POST",body:JSON.stringify({starts_on:$("contractStart").value,base_salary:$("contractSalary").value,commission_rate:$("contractCommission").value,currency:"IRR",pay_frequency:"monthly"})});$("status").textContent="قرارداد حقوق ثبت شد."}catch(err){$("status").textContent=err.message}});
+$("attendanceForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/hr/employees/"+$("attendanceEmployee").value+"/attendance",{method:"POST",body:JSON.stringify({work_date:$("attendanceDate").value,minutes_worked:Number($("attendanceMinutes").value),status:$("attendanceStatus").value})});$("status").textContent="حضور و غیاب ثبت شد."}catch(err){$("status").textContent=err.message}});
+$("commissionForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/hr/employees/"+$("commissionEmployee").value+"/commissions",{method:"POST",body:JSON.stringify({earned_on:$("commissionDate").value,amount:$("commissionAmount").value,source_reference:$("commissionRef").value||null,currency:"IRR",source_type:"manual"})});$("commissionAmount").value="";$("commissionRef").value="";await loadHR()}catch(err){$("status").textContent=err.message}});
+$("payrollForm").addEventListener("submit",async e=>{e.preventDefault();try{const period=$("payrollPeriod").value;await api("/api/v1/hr/payroll/runs?period_key="+encodeURIComponent(period),{method:"POST"});await loadHR();$("status").textContent="پیش‌نویس حقوق ساخته شد؛ قبل از نهایی‌سازی فیش‌ها را بررسی کنید."}catch(err){$("status").textContent=err.message}});
+\ncallback().catch(e=>$("status").textContent=e.message);
 </script></body></html>
