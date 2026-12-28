@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827"><title>ستاور | سامانه یکپارچه سازمانی</title>
+<style>
+:root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f4f6fa}*{box-sizing:border-box}body{margin:0}.top{background:#111827;color:white;padding:22px max(24px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between}.brand{font-size:21px;font-weight:700}.tag{color:#cbd5e1;font-size:12px;margin-top:6px}.wrap{max-width:1180px;margin:36px auto;padding:0 20px}.hero{background:white;border:1px solid #e4e9f1;border-radius:18px;padding:30px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}.hero h1{margin:0 0 12px;font-size:25px}.hero p{margin:0;color:#64748b;line-height:2}.btn{border:0;border-radius:10px;padding:13px 20px;background:#1d4ed8;color:#fff;font-size:14px;cursor:pointer}.btn.secondary{background:#e8eefb;color:#1e40af}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:22px}.card{background:white;border:1px solid #e4e9f1;border-radius:15px;padding:21px;min-height:145px}.card h3{margin:0 0 10px}.card p{color:#64748b;font-size:13px;line-height:1.9;margin:0}.status{margin-top:22px;padding:15px 18px;border-radius:12px;background:#e8eefb;color:#1e40af;font-size:13px;line-height:1.9}.foot{color:#94a3b8;text-align:center;font-size:12px;margin:38px 0}.hidden{display:none!important}@media(max-width:600px){.top{padding:18px}.wrap{margin:20px auto}.hero{padding:22px}.hero h1{font-size:21px}}
+</style></head>
+<body>
+<header class="top"><div><div class="brand">ستاور ERP</div><div class="tag">سامانه یکپارچه مدیریت سازمان</div></div><div id="userbox" class="tag">ورود انجام نشده</div></header>
+<main class="wrap">
+<section class="hero"><div><h1>مدیریت یکپارچه کسب‌وکار</h1><p>ماژول‌های مالی، انبار، منابع انسانی و مدیریت سازمانی در یک محیط امن و یکپارچه.</p></div><div><button id="login" class="btn">ورود امن به سامانه</button><button id="logout" class="btn secondary hidden">خروج</button></div></section>
+<section class="grid">
+<article class="card"><h3>مالی و حسابداری</h3><p>دفتر کل، اسناد، دریافت و پرداخت، قراردادها و تسویه‌ها.</p></article>
+<article class="card"><h3>انبار و کالا</h3><p>کالاها، واحدها، انبارها، رسید و حواله و گردش موجودی.</p></article>
+<article class="card"><h3>منابع انسانی</h3><p>کارکنان، قراردادها، حضور و غیاب، حقوق و پورسانت.</p></article>
+<article class="card"><h3>مدیریت سازمان</h3><p>شرکت‌ها، شعب، کاربران، نقش‌ها، گردش کار و اعلان‌ها.</p></article>
+</section>
+<div id="status" class="status">برای ورود، از حساب سازمانی مرکزی استفاده کنید. دسترسی هر ماژول پس از احراز هویت و بررسی عضویت شرکت کنترل می‌شود.</div>
+<div class="foot">Statour ERP · Modular enterprise platform</div>
+</main>
+<script>
+const issuer = "https://identity.partstator.ir/realms/statour";
+const clientId = "erp-web";
+let accessToken = null;
+const $ = id => document.getElementById(id);
+function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+async function digest(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))}
+function randomString(n=64){const a=new Uint8Array(n);crypto.getRandomValues(a);return b64url(a)}
+async function login(){
+ const verifier=randomString(48),state=randomString(24),nonce=randomString(24);
+ sessionStorage.setItem("pkce_verifier",verifier);sessionStorage.setItem("oidc_state",state);sessionStorage.setItem("oidc_nonce",nonce);
+ const challenge=b64url(await digest(verifier));
+ const u=new URL(issuer+"/protocol/openid-connect/auth");
+ Object.entries({client_id:clientId,response_type:"code",scope:"openid profile email",redirect_uri:location.origin+"/",state,nonce,code_challenge:challenge,code_challenge_method:"S256"}).forEach(([k,v])=>u.searchParams.set(k,v));
+ location.assign(u.toString());
+}
+async function callback(){
+ const q=new URLSearchParams(location.search),code=q.get("code");
+ if(!code)return;
+ if(q.get("state")!==sessionStorage.getItem("oidc_state"))throw Error("OIDC state mismatch");
+ const body=new URLSearchParams({grant_type:"authorization_code",client_id:clientId,code,redirect_uri:location.origin+"/",code_verifier:sessionStorage.getItem("pkce_verifier")||""});
+ const r=await fetch(issuer+"/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
+ if(!r.ok)throw Error("Token exchange failed");
+ const data=await r.json();accessToken=data.access_token;
+ history.replaceState({},document.title,location.pathname);
+ sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
+ $("login").classList.add("hidden");$("logout").classList.remove("hidden");$("userbox").textContent="ورود موفق";
+ $("status").textContent="هویت شما تأیید شد. دسترسی عملیاتی هر شرکت پس از ثبت عضویت و تخصیص tenant در هسته ERP فعال می‌شود.";
+}
+$("login").addEventListener("click",()=>login().catch(e=>$("status").textContent=e.message));
+$("logout").addEventListener("click",()=>{accessToken=null;location.assign(issuer+"/protocol/openid-connect/logout?client_id="+encodeURIComponent(clientId)+"&post_logout_redirect_uri="+encodeURIComponent(location.origin+"/"))});
+callback().catch(e=>$("status").textContent=e.message);
+</script></body></html>
