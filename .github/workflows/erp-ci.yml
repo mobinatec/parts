@@ -57,6 +57,7 @@ jobs:
           IAM_DB_PASSWORD: ci_iam_db_password
           AUTHZ_DB_PASSWORD: ci_authz_db_password
           ERP_INTERNAL_SERVICE_TOKEN: ci_internal_service_token_012345678901234567890123
+          ERP_INTERNAL_SERVICE_TOKEN: ci_internal_service_token_012345678901234567890123
           IAM_PUBLIC_URL: https://identity.ci.invalid
           IAM_BOOTSTRAP_ADMIN_USERNAME: ci_admin
           IAM_BOOTSTRAP_ADMIN_PASSWORD: ci_iam_bootstrap_password
@@ -80,6 +81,7 @@ jobs:
           HR_DB_PASSWORD: ci_hr_password
           IAM_DB_PASSWORD: ci_iam_db_password
           AUTHZ_DB_PASSWORD: ci_authz_db_password
+          ERP_INTERNAL_SERVICE_TOKEN: ci_internal_service_token_012345678901234567890123
           IAM_PUBLIC_URL: https://identity.ci.invalid
           IAM_BOOTSTRAP_ADMIN_USERNAME: ci_admin
           IAM_BOOTSTRAP_ADMIN_PASSWORD: ci_iam_bootstrap_password
