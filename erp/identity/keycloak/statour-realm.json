@@ -64,9 +64,27 @@
       ]
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "name": "ERP Administrators",
+      "path": "/ERP Administrators",
+      "realmRoles": [
+        "erp-user",
+        "finance-admin"
+      ]
+    }
+  ],
   "roles": {
-    "realm": []
+    "realm": [
+      {
+        "name": "erp-user",
+        "description": "Base ERP user"
+      },
+      {
+        "name": "finance-admin",
+        "description": "Finance module administrator"
+      }
+    ]
   },
   "users": []
 }
