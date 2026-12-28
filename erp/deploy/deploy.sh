@@ -66,7 +66,7 @@ ERP_INTERNAL_SERVICE_TOKEN=$(openssl rand -hex 48)
 IAM_PUBLIC_URL=https://identity.partstator.ir
 IAM_BOOTSTRAP_ADMIN_USERNAME=erp-bootstrap-admin
 IAM_BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -base64 36 | tr -d '\n')
-KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.0
+KEYCLOAK_IMAGE=docker.io/keycloak/keycloak:26.8.0
 OPENFGA_IMAGE=openfga/openfga:v1.23.1
 OPENFGA_PRESHARED_KEY=$(openssl rand -hex 48)
 FINANCE_ADMIN_TOKEN=$(openssl rand -hex 48)
@@ -77,6 +77,19 @@ ERP_RABBITMQ_PASSWORD=$(openssl rand -hex 32)
 EOF
   chmod 600 .env
 fi
+
+# Migrate only the known upstream default away from the failing Quay CDN.
+# Preserve any operator-supplied custom Keycloak image.
+python3 - <<'PY'
+from pathlib import Path
+path = Path(".env")
+lines = path.read_text().splitlines()
+old = "KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.0"
+new = "KEYCLOAK_IMAGE=docker.io/keycloak/keycloak:26.8.0"
+lines = [new if line.strip() == old else line for line in lines]
+path.write_text("\n".join(lines) + "\n")
+path.chmod(0o600)
+PY
 
 # Update only the shared integration secret; retain all other generated credentials.
 python3 - <<'PY'
