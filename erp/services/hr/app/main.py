@@ -6,7 +6,7 @@ from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.orm import sessionmaker
 
 from .database import engine
@@ -249,7 +249,7 @@ def create_payroll_run(period_key: str, x_tenant_id: str = Header(...)):
         db.flush()
         employees = db.scalars(select(Employee).where(Employee.tenant_id == tenant_id, Employee.is_active.is_(True))).all()
         for employee in employees:
-            contract = db.scalar(select(EmploymentContract).where(EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee.id, EmploymentContract.is_active.is_(True), EmploymentContract.starts_on <= date.fromisoformat(period_key + "-01")).order_by(EmploymentContract.starts_on.desc()))
+            contract = db.scalar(select(EmploymentContract).where(EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee.id, EmploymentContract.is_active.is_(True), EmploymentContract.starts_on <= period_start, or_(EmploymentContract.ends_on.is_(None), EmploymentContract.ends_on >= period_end)).order_by(EmploymentContract.starts_on.desc()))
             if not contract:
                 continue
             if contract.pay_frequency not in {"monthly", "commission_only"}:
