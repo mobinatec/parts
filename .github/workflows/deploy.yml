@@ -508,7 +508,7 @@ jobs:
             CERTBOT_CERTIFICATES=$(docker run --rm \
               -v /etc/letsencrypt:/etc/letsencrypt \
               certbot/certbot:latest certificates)
-            FINANCE_CERT_DIR=$(printf '%s\\n' "$CERTBOT_CERTIFICATES" | python3 -c '
+            FINANCE_CERT_DIR=$(printf '%s' "$CERTBOT_CERTIFICATES" | python3 -c '
             import re, sys
             text = sys.stdin.read()
             for block in re.split(r"(?=Certificate Name:)", text):
