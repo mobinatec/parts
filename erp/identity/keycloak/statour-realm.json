@@ -60,21 +60,6 @@
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
-        },
-        {
-          "name": "tenant-memberships",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-attribute-mapper",
-          "consentRequired": false,
-          "config": {
-            "user.attribute": "tenant_ids",
-            "claim.name": "tenant_ids",
-            "jsonType.label": "String",
-            "multivalued": "true",
-            "id.token.claim": "false",
-            "access.token.claim": "true",
-            "userinfo.token.claim": "false"
-          }
         }
       ]
     }
@@ -87,6 +72,14 @@
         "erp-user",
         "finance-admin"
       ]
+    },
+    {
+      "name": "ERP Platform Administrators",
+      "path": "/ERP Platform Administrators",
+      "realmRoles": [
+        "erp-user",
+        "platform-admin"
+      ]
     }
   ],
   "roles": {
@@ -98,6 +91,10 @@
       {
         "name": "finance-admin",
         "description": "Finance module administrator"
+      },
+      {
+        "name": "platform-admin",
+        "description": "ERP platform and tenant registry administrator"
       }
     ]
   },
