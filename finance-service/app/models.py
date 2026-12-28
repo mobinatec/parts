@@ -42,7 +42,7 @@ class JournalEntry(Base):
 
 class JournalLine(Base):
     __tablename__="journal_lines"
-    id: Mapped[int]=mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int]=mapped_column(ID_TYPE, primary_key=True, autoincrement=True)
     entry_id: Mapped[int]=mapped_column(ForeignKey("journal_entries.id", ondelete="RESTRICT"), nullable=False)
     account_id: Mapped[int]=mapped_column(ForeignKey("ledger_accounts.id", ondelete="RESTRICT"), nullable=False)
     debit: Mapped[int]=mapped_column(BigInteger, default=0, nullable=False)
