@@ -17,13 +17,15 @@ All paths are relative to the gateway prefix `/api/v1/finance`:
 | GET/POST | `/accounts` | Tenant chart of accounts |
 | GET/POST | `/journal-entries` | Read and post balanced journals |
 | GET/POST | `/contracts` | Partner settlement/commission models |
-| GET/POST | `/settlements` | Idempotent settlement requests |
+| GET/POST | `/settlements` | Idempotent settlement requests and listing |
+| POST | `/settlements/{id}/approve` | Approve a request only against available, unreserved seller payable |
+| POST | `/settlements/{id}/paid?bank_account_code=...` | Record a verified external payout in the ledger; does not initiate a bank transfer |
 | GET | `/events` | Tenant-scoped event processing queue and status filter (`RECEIVED`, `POSTED`, `NEEDS_REVIEW`) |
 | POST | `/events` | Idempotent tenant-scoped event intake for authenticated ERP finance users |
 
 Money is represented as integer minor units, never binary floating point. A journal requires at least two lines, exactly one positive debit or credit per line, equal debit and credit totals, active accounts belonging to the same tenant, and matching currencies. Source + source ID uniqueness prevents duplicate financial postings. Posted journals have no update/delete API; corrections must use compensating entries.
 
-Supported contract model identifiers include marketplace, reseller, hybrid, partnership, commission, fixed fee and revenue share. The current model stores the contract configuration; settlement calculation and execution are not yet implemented.
+Supported contract model identifiers include marketplace, reseller, hybrid, partnership, commission, fixed fee and revenue share. The current model stores contract configuration. The initial seller-settlement workflow supports request, approval against an accrued/unreserved seller payable, and recording an externally executed payout against an explicit active bank/cash asset account. It does not calculate contract terms or initiate bank transfers.
 
 ## Signed commerce integration
 
@@ -37,7 +39,9 @@ For `commerce.payment.confirmed`, Finance now validates a positive integer `data
 
 These system accounts are created per tenant on first use if absent. Existing accounts with those codes must have the expected type and currency and be active; otherwise the event is retained as `NEEDS_REVIEW` and no journal is posted. The journal source is `PARTS_PAYMENT` and its source ID is the immutable event ID, so a replay cannot create a second posting. Duplicate deliveries return the existing event status. Unknown event types and malformed payment amounts are retained in the tenant-scoped review queue, visible through `GET /api/v1/events?status=NEEDS_REVIEW`.
 
-This is a cash-receipt / customer-advance entry only. It deliberately does not recognize seller revenue or platform commission before fulfillment and contract calculation. Refund, shipment/fulfillment, revenue allocation, seller payable, settlement approval/execution and bank reconciliation are separate subsequent workflows.
+When a paid order transitions to `DELIVERED` or `COMPLETED`, Parts writes a deterministic `commerce.order.fulfilled` event to its transactional outbox. Finance posts it only if the matching payment event and receipt journal are already posted, the amount and item totals reconcile, shipping allocation is zero, and each marketplace line satisfies `gross = seller net + platform commission`. The journal debits customer advances, credits seller-specific payable accounts (`21S{store_id}`) and recognizes direct-sale revenue / marketplace commission in `4100`. Unsupported discounts on marketplace orders, shipping charges, missing payment journals and inconsistent allocations remain `NEEDS_REVIEW`. Replays do not post twice.
+
+Settlement approval checks that the seller payable has enough unreserved credit balance. Marking a settlement paid requires an explicit active bank/cash asset account and posts debit seller payable / credit bank. This records a payment already executed externally; it does not initiate a bank transfer. Refunds, contract-driven settlement calculation, bank reconciliation and statutory accounting remain separate workflows.
 
 ## Tests
 
@@ -47,7 +51,10 @@ This is a cash-receipt / customer-advance entry only. It deliberately does not r
 - each tenant only sees its own chart and settlements;
 - a journal cannot reference another tenant's account;
 - unprivileged tenant roles cannot write finance records;
-- duplicate source events and settlement idempotency keys are rejected/replayed safely.
+- duplicate source events and settlement idempotency keys are rejected/replayed safely;
+- fulfillment requires a posted payment, reconciles item allocations and posts one balanced journal;
+- marketplace fulfillment creates a seller payable and settlement approval/payment consumes it exactly once;
+- missing payment references remain in the review queue.
 
 ## Remaining production work
 
