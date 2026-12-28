@@ -34,9 +34,10 @@ Use independent certificate paths, HTTP-to-HTTPS redirects and proxy headers. Ba
 - Keycloak realm: statour.
 - Public client: erp-web, Authorization Code + PKCE S256, no implicit or password grant.
 - API audience: erp-api.
-- Gateway validates issuer, signature/JWKS, expiry, audience, authorized party and a UUID tenant_id claim.
+- Gateway validates issuer, signature/JWKS, expiry, audience, authorized party and ERP role. It checks the selected tenant against the Core registry for every module request.
 - The gateway checks the selected X-Tenant-ID against the signed tenant_ids membership list in the verified token before forwarding it.
-- A user without a valid tenant_id claim receives 403. Tenant membership issuance from the Core registry is still pending.
+- Core owns the tenant and membership registry. Platform administrators create tenants and assign users by their immutable Keycloak subject (sub). The gateway verifies active membership against Core before forwarding any tenant-scoped module request.
+- Users may belong to multiple tenants; the UI lets them select an active tenant, and the gateway verifies that selection server-side.
 - Finance routes return 503 until tenant scoping is implemented in the Finance data model and its authorization adapter.
 
 ## Deployment gate
