@@ -1,6 +1,6 @@
 import os
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
@@ -228,7 +228,7 @@ def create_payroll_run(period_key: str, x_tenant_id: str = Header(...)):
             contract = db.scalar(select(EmploymentContract).where(EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee.id, EmploymentContract.is_active.is_(True), EmploymentContract.starts_on <= date.fromisoformat(period_key + "-01")).order_by(EmploymentContract.starts_on.desc()))
             if not contract:
                 continue
-            commissions = db.scalars(select(CommissionEntry).where(CommissionEntry.tenant_id == tenant_id, CommissionEntry.employee_id == employee.id, CommissionEntry.status == "approved", CommissionEntry.earned_on >= date.fromisoformat(period_key + "-01"), CommissionEntry.earned_on < (date.fromisoformat(period_key + "-01").replace(day=28) + __import__("datetime").timedelta(days=4)).replace(day=1))).all()
+            if contract.pay_frequency not in {"monthly", "commission_only"}:\n                raise HTTPException(409, f"Payroll calculation for {contract.pay_frequency} contracts requires a configured pay calendar")\n            commissions = db.scalars(select(CommissionEntry).where(CommissionEntry.tenant_id == tenant_id, CommissionEntry.employee_id == employee.id, CommissionEntry.status == "approved", CommissionEntry.earned_on >= period_start, CommissionEntry.earned_on < period_end)).all()
             commission_total = sum((x.amount for x in commissions), Decimal("0"))
             if any(x.currency != contract.currency for x in commissions):
                 raise HTTPException(409, "Commission currency differs from the active contract currency")
@@ -253,6 +253,24 @@ def list_payslips(run_id: uuid.UUID, x_tenant_id: str = Header(...)):
         rows = db.scalars(select(Payslip).where(Payslip.tenant_id == tenant_id, Payslip.payroll_run_id == run_id)).all()
         return [{"id": str(x.id), "employee_id": str(x.employee_id), "base_salary": str(x.base_salary), "commission_total": str(x.commission_total), "additions": str(x.additions), "deductions": str(x.deductions), "net_pay": str(x.net_pay), "currency": x.currency} for x in rows]
 
+
+
+@app.patch("/api/v1/payroll/payslips/{payslip_id}/adjustments")
+def adjust_payslip(payslip_id: uuid.UUID, payload: PayrollAdjustments, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        slip = db.scalar(select(Payslip).where(Payslip.id == payslip_id, Payslip.tenant_id == tenant_id))
+        if not slip:
+            raise HTTPException(404, "Payslip not found")
+        run = db.scalar(select(PayrollRun).where(PayrollRun.id == slip.payroll_run_id, PayrollRun.tenant_id == tenant_id))
+        if not run or run.status != "draft":
+            raise HTTPException(409, "Adjustments are allowed only while the payroll run is draft")
+        slip.additions = payload.additions
+        slip.deductions = payload.deductions
+        slip.net_pay = slip.base_salary + slip.commission_total + slip.additions - slip.deductions
+        if slip.net_pay < 0:
+            raise HTTPException(400, "Net pay cannot be negative")
+        return {"id": str(slip.id), "base_salary": str(slip.base_salary), "commission_total": str(slip.commission_total), "additions": str(slip.additions), "deductions": str(slip.deductions), "net_pay": str(slip.net_pay), "currency": slip.currency}
 
 @app.post("/api/v1/payroll/runs/{run_id}/finalize")
 def finalize_payroll(run_id: uuid.UUID, x_tenant_id: str = Header(...)):
