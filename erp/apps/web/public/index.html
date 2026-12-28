@@ -141,8 +141,9 @@ async function loadInventory(){
  $("movementItem").innerHTML="";inventoryItems.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.sku+" · "+x.name;$("movementItem").appendChild(o)});
  $("movementWarehouse").innerHTML="";warehouses.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.code+" · "+x.name;$("movementWarehouse").appendChild(o)});
  $("stockRows").innerHTML="";
- if(!s.length){$("stockRows").innerHTML='<tr><td colspan="5">موجودی ثبت‌شده‌ای وجود ندارد.</td></tr>';return}
+ if(!s.length){$("stockRows").innerHTML='<tr><td colspan="5">موجودی ثبت‌شده‌ای وجود ندارد.</td></tr>';await loadInventoryExtras();return}
  s.forEach(x=>{const tr=document.createElement("tr");[x.sku,x.item_name,x.warehouse,x.quantity+"",x.unit].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});$("stockRows").appendChild(tr)});
+ await loadInventoryExtras();
 }
 async function callback(){
  const q=new URLSearchParams(location.search),code=q.get("code");if(!code)return;
