@@ -1,0 +1,119 @@
+name: Statour ERP Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: statour-erp-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy isolated ERP and append its three vhosts
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout ERP branch
+        uses: actions/checkout@v4
+        with:
+          ref: erp/modular-foundation
+
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
+          command_timeout: 45m
+          script: |
+            set -eu
+            ROOT=/srv/statour-erp
+            if [ -d "$ROOT/.git" ]; then
+              git -C "$ROOT" fetch https://github.com/mobinatec/parts.git erp/modular-foundation
+              git -C "$ROOT" checkout -B erp/modular-foundation FETCH_HEAD
+            else
+              git clone --single-branch --branch erp/modular-foundation https://github.com/mobinatec/parts.git "$ROOT"
+            fi
+
+            cd "$ROOT/erp"
+            if [ ! -s .env ]; then
+              umask 077
+              cat > .env <<EOF
+            ERP_ENV=production
+            CORE_DB_PASSWORD=$(openssl rand -hex 32)
+            FINANCE_DB_PASSWORD=$(openssl rand -hex 32)
+            INVENTORY_DB_PASSWORD=$(openssl rand -hex 32)
+            HR_DB_PASSWORD=$(openssl rand -hex 32)
+            IAM_DB_PASSWORD=$(openssl rand -hex 32)
+            AUTHZ_DB_PASSWORD=$(openssl rand -hex 32)
+            ERP_INTERNAL_SERVICE_TOKEN=$(openssl rand -hex 48)
+            IAM_PUBLIC_URL=https://identity.partstator.ir
+            IAM_BOOTSTRAP_ADMIN_USERNAME=erp-bootstrap-admin
+            IAM_BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -base64 36 | tr -d '\n')
+            KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.0
+            OPENFGA_IMAGE=openfga/openfga:v1.23.1
+            OPENFGA_PRESHARED_KEY=$(openssl rand -hex 48)
+            FINANCE_ADMIN_TOKEN=$(openssl rand -hex 48)
+            STATOUR_FINANCE_INTEGRATION_SECRET=$(openssl rand -hex 48)
+            FINANCE_ALLOWED_ORIGINS=https://finance.partstator.ir
+            ERP_RABBITMQ_USER=erp_events
+            ERP_RABBITMQ_PASSWORD=$(openssl rand -hex 32)
+            EOF
+              chmod 600 .env
+            fi
+
+            COMPOSE="docker compose --env-file .env"
+            $COMPOSE config --quiet
+            $COMPOSE up -d --build
+            $COMPOSE ps
+
+            # Do not publish hostnames until every public upstream is healthy.
+            for spec in "18160|http://127.0.0.1:18160/" "18150|http://127.0.0.1:18150/health" "18140|http://127.0.0.1:18140/realms/statour/.well-known/openid-configuration"; do
+              port="${spec%%|*}"
+              url="${spec#*|}"
+              ok=0
+              for attempt in $(seq 1 60); do
+                if curl --fail --silent --show-error "$url" >/dev/null 2>&1; then ok=1; break; fi
+                sleep 5
+              done
+              if [ "$ok" != 1 ]; then
+                echo "ERP upstream on port $port failed its readiness check; no Nginx changes made."
+                $COMPOSE logs --tail=100
+                exit 1
+              fi
+            done
+
+            EDGE_CONTAINER=codesazan-edge-1
+            EDGE_CONFIG=/srv/codesazan/deploy/nginx/default.conf
+            test -f "$EDGE_CONFIG"
+            cp -p "$EDGE_CONFIG" "$EDGE_CONFIG.backup.erp.$(date +%Y%m%d%H%M%S)"
+            python3 "$ROOT/erp/deploy/configure_nginx.py" --stage challenge --config "$EDGE_CONFIG"
+            docker exec "$EDGE_CONTAINER" nginx -t
+            docker exec "$EDGE_CONTAINER" nginx -s reload
+
+            for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
+              docker run --rm \
+                -v /etc/letsencrypt:/etc/letsencrypt \
+                -v /srv/codesazan/certbot/www:/var/www/certbot \
+                certbot/certbot:latest certonly --webroot -w /var/www/certbot \
+                --cert-name "$host" -d "$host" --non-interactive --agree-tos \
+                --register-unsafely-without-email --keep-until-expiring
+            done
+
+            python3 "$ROOT/erp/deploy/configure_nginx.py" --stage tls --config "$EDGE_CONFIG"
+            docker exec "$EDGE_CONTAINER" nginx -t
+            docker exec "$EDGE_CONTAINER" nginx -s reload
+
+            # Public smoke tests. Existing virtual hosts are never edited.
+            for url in \
+              https://erp.partstator.ir/ \
+              https://identity.partstator.ir/realms/statour/.well-known/openid-configuration \
+              https://api.erp.partstator.ir/health; do
+              curl --fail --silent --show-error "$url" >/dev/null
+            done
+            echo "ERP containers healthy; the three isolated ERP vhosts passed HTTPS smoke tests."
