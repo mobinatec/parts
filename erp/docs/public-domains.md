@@ -8,7 +8,7 @@
 | identity.partstator.ir | Docker network `identity-edge` → `keycloak:8080` | Keycloak | Compose import of the Statour realm, public PKCE client and initial roles implemented |
 | api.erp.partstator.ir | Docker network `gateway-edge` → `api-gateway:8000` | API Gateway | OIDC/JWKS validation and module proxy implemented |
 
-The Core, Inventory and HR APIs remain private upstreams. The gateway is the only intended public API origin. The Finance API is deliberately withheld at the gateway until tenant-aware data isolation and OIDC authorization are completed; its current data model is not yet safe for multiple independent tenants.
+The Core, Inventory, HR and Finance APIs remain private upstreams. The gateway is the only intended public API origin; Finance routes are tenant-scoped and require verified OIDC identity, active Core membership and finance write permissions.
 
 ## CDN and TLS
 
@@ -23,9 +23,9 @@ The Core, Inventory and HR APIs remain private upstreams. The gateway is the onl
 
 Append only three exact-host server blocks to the shared configuration. The edge Nginx container is attached only to three dedicated, internal Docker networks; it must not proxy to 127.0.0.1 (that address would refer to the Nginx container itself):
 
-- erp.partstator.ir -> http://127.0.0.1:18160
-- identity.partstator.ir -> http://127.0.0.1:18140
-- api.erp.partstator.ir -> http://127.0.0.1:18150
+- erp.partstator.ir -> http://erp-web:8080 on the dedicated web-edge network
+- identity.partstator.ir -> http://keycloak:8080 on the dedicated identity-edge network
+- api.erp.partstator.ir -> http://api-gateway:8000 on the dedicated gateway-edge network
 
 Use independent certificate paths, HTTP-to-HTTPS redirects and proxy headers. Back up the shared config, run nginx -t, and reload only after validation. The current repository work has not changed the production Nginx configuration.
 
@@ -35,10 +35,10 @@ Use independent certificate paths, HTTP-to-HTTPS redirects and proxy headers. Ba
 - Public client: erp-web, Authorization Code + PKCE S256, no implicit or password grant.
 - API audience: erp-api.
 - Gateway validates issuer, signature/JWKS, expiry, audience, authorized party and ERP role. It checks the selected tenant against the Core registry for every module request.
-- The gateway checks the selected X-Tenant-ID against the signed tenant_ids membership list in the verified token before forwarding it.
+- The gateway validates the selected X-Tenant-ID against the authoritative Core tenant-membership registry on each tenant-scoped request; the client-supplied tenant ID is never trusted by itself.
 - Core owns the tenant and membership registry. Platform administrators create tenants and assign users by their immutable Keycloak subject (sub). The gateway verifies active membership against Core before forwarding any tenant-scoped module request.
 - Users may belong to multiple tenants; the UI lets them select an active tenant, and the gateway verifies that selection server-side.
-- Finance routes return 503 until tenant scoping is implemented in the Finance data model and its authorization adapter.
+- Finance is routed through its isolated tenant-scoped service; the gateway verifies active tenant membership and the Finance role for writes.
 
 ## Deployment gate
 
@@ -51,10 +51,6 @@ A separate manual GitHub Actions workflow, `.github/workflows/erp-deploy.yml`, d
 
 The workflow has not been run from this session. It requires the existing `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PORT` and `DEPLOY_FINGERPRINT` repository secrets plus approval of the GitHub `production` environment. Do not treat the domains as live until that workflow completes successfully.
 
-
-## Finance gateway status clarification
-
-The current gateway routes the Finance module through the tenant-aware ERP finance service, in addition to Inventory and HR. Finance routes require OIDC validation and Core tenant-membership authorization. The earlier note that Finance was withheld is obsolete.
 
 ## Current live-domain incident
 
