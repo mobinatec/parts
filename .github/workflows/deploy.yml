@@ -462,6 +462,97 @@ jobs:
             $COMPOSE build frontend
             $COMPOSE up -d --no-deps frontend
 
+            # Provision strong finance credentials locally; never emit secret values to logs.
+            ensure_finance_secret() {
+              key="$1"
+              minimum="$2"
+              current="$(sed -n "s/^\${key}=//p" .env.production | tail -n 1)"
+              case "$current" in ""|replace-with*|configure-*) current="" ;; esac
+              if [ "\${#current}" -lt "$minimum" ]; then
+                value="$(openssl rand -hex 32)"
+                tmp_file="$(mktemp)"
+                awk -v key="$key" -v value="$value" '
+                  BEGIN { FS=OFS="="; replaced=0 }
+                  $1 == key { print key "=" value; replaced=1; next }
+                  { print }
+                  END { if (!replaced) print key "=" value }
+                ' .env.production > "$tmp_file"
+                cat "$tmp_file" > .env.production
+                rm -f "$tmp_file"
+                chmod 600 .env.production
+                unset value current
+              fi
+            }
+            ensure_finance_secret FINANCE_POSTGRES_PASSWORD 24
+            ensure_finance_secret STATOUR_FINANCE_INTEGRATION_SECRET 32
+            ensure_finance_secret FINANCE_ADMIN_TOKEN 32
+
+            # Add only dedicated finance vhosts. Do not edit any existing site's server block.
+            EDGE_CONTAINER="codesazan-edge-1"
+            EDGE_CONFIG="/srv/codesazan/deploy/nginx/default.conf"
+            test -f "$EDGE_CONFIG"
+            if ! grep -Fq "server_name finance.partstator.ir;" "$EDGE_CONFIG"; then
+              cp -p "$EDGE_CONFIG" "$EDGE_CONFIG.backup.$(date +%Y%m%d%H%M%S)"
+              cat >> "$EDGE_CONFIG" <<'FINANCE_HTTP_VHOST'
+
+            # Statour Finance isolated HTTP vhost.
+            server {
+                listen 80;
+                server_name finance.partstator.ir;
+                location ^~ /.well-known/acme-challenge/ {
+                    root /var/www/certbot;
+                    default_type "text/plain";
+                }
+                location / {
+                    proxy_pass http://autoparts-frontend:80;
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $host;
+                    proxy_set_header X-Real-IP $remote_addr;
+                    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $scheme;
+                }
+            }
+            FINANCE_HTTP_VHOST
+              docker exec "$EDGE_CONTAINER" nginx -t
+              docker exec "$EDGE_CONTAINER" nginx -s reload
+            fi
+
+            # Issue a hostname-specific certificate via the already mounted ACME webroot.
+            if [ ! -s /etc/letsencrypt/live/finance.partstator.ir/fullchain.pem ] || [ ! -s /etc/letsencrypt/live/finance.partstator.ir/privkey.pem ]; then
+              docker run --rm \
+                -v /etc/letsencrypt:/etc/letsencrypt \
+                -v /srv/codesazan/certbot/www:/var/www/certbot \
+                certbot/certbot:latest certonly --webroot -w /var/www/certbot \
+                -d finance.partstator.ir --non-interactive --agree-tos \
+                --register-unsafely-without-email
+            fi
+            test -s /etc/letsencrypt/live/finance.partstator.ir/fullchain.pem
+            test -s /etc/letsencrypt/live/finance.partstator.ir/privkey.pem
+
+            if ! grep -Fq "server_name finance.partstator.ir;" "$EDGE_CONFIG" || ! grep -Fq "ssl_certificate /etc/letsencrypt/live/finance.partstator.ir/fullchain.pem;" "$EDGE_CONFIG"; then
+              cp -p "$EDGE_CONFIG" "$EDGE_CONFIG.backup.$(date +%Y%m%d%H%M%S)"
+              cat >> "$EDGE_CONFIG" <<'FINANCE_HTTPS_VHOST'
+
+            # Statour Finance isolated HTTPS vhost.
+            server {
+                listen 443 ssl;
+                server_name finance.partstator.ir;
+                ssl_certificate /etc/letsencrypt/live/finance.partstator.ir/fullchain.pem;
+                ssl_certificate_key /etc/letsencrypt/live/finance.partstator.ir/privkey.pem;
+                location / {
+                    proxy_pass http://autoparts-frontend:80;
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $host;
+                    proxy_set_header X-Real-IP $remote_addr;
+                    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $scheme;
+                }
+            }
+            FINANCE_HTTPS_VHOST
+            fi
+            docker exec "$EDGE_CONTAINER" nginx -t
+            docker exec "$EDGE_CONTAINER" nginx -s reload
+
             # Finance is opt-in until strong production credentials are provisioned on the host.
             # Values are checked without printing them to CI logs.
             if grep -Eq '^FINANCE_POSTGRES_PASSWORD=.{24,}$' .env.production && grep -Eq '^STATOUR_FINANCE_INTEGRATION_SECRET=.{32,}$' .env.production && grep -Eq '^FINANCE_ADMIN_TOKEN=.{32,}$' .env.production && ! grep -Eq '^(FINANCE_POSTGRES_PASSWORD|STATOUR_FINANCE_INTEGRATION_SECRET|FINANCE_ADMIN_TOKEN)=(replace-with|configure-)' .env.production; then
