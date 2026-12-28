@@ -28,7 +28,7 @@ Employee types: `employee`, `marketer`, `contractor`, `intern`. Contracts record
 - `PATCH /api/v1/hr/payroll/payslips/{id}/adjustments` — set draft additions and deductions.
 - `POST /api/v1/hr/payroll/runs/{id}/finalize` — finalize a draft run.
 
-The current calculator supports monthly and commission-only contracts. Other frequencies are rejected until a pay calendar is configured. Commission entries are included only when approved and in the matching period/currency. Finalization freezes the run against further adjustments.
+The current calculator supports monthly and commission-only contracts. Other frequencies are rejected until a pay calendar is configured. Commission entries require explicit approval and are included only when approved and in the matching period/currency. Finalizing a run marks included commission entries as `included_in_payroll` so they cannot be paid twice in a later run. Finalization freezes the run against further adjustments; it does not mean that money has been transferred to the employee.
 
 ## Important production boundary
 
