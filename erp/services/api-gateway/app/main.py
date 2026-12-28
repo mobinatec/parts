@@ -20,6 +20,7 @@ UPSTREAMS = {
     "core": CORE_URL,
     "inventory": os.getenv("INVENTORY_API_URL", "http://inventory-api:8000"),
     "hr": os.getenv("HR_API_URL", "http://hr-api:8000"),
+    "finance": os.getenv("FINANCE_API_URL", "http://finance-api:8000"),
 }
 TIMEOUT = httpx.Timeout(20.0, connect=3.0)
 
@@ -42,7 +43,7 @@ async def health():
 
 @app.get("/api/v1/meta")
 async def meta():
-    return {"service": "erp-api-gateway", "api_version": "v1", "modules": {**{k: "available" for k in UPSTREAMS}, "finance": "blocked_pending_tenant_isolation"}}
+    return {"service": "erp-api-gateway", "api_version": "v1", "modules": {**{k: "available" for k in UPSTREAMS}, "finance": "available"}}
 
 
 def verify_access_token(authorization: str | None) -> dict[str, Any]:
@@ -100,8 +101,6 @@ async def platform_proxy(request: Request, path: str = "", authorization: str | 
 @app.api_route("/api/v1/{module}/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 @app.api_route("/api/v1/{module}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 async def proxy_module(request: Request, module: str, path: str = "", authorization: str | None = Header(default=None), x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID")):
-    if module == "finance":
-        raise HTTPException(503, "Finance API is withheld until tenant-scoped authorization and data isolation are completed")
     if module not in UPSTREAMS:
         raise HTTPException(404, "ERP module not found")
     claims = verify_access_token(authorization)
@@ -124,6 +123,7 @@ async def proxy_module(request: Request, module: str, path: str = "", authorizat
         "core": {"owner", "admin"},
         "inventory": {"owner", "admin", "inventory"},
         "hr": {"owner", "admin", "hr"},
+        "finance": {"owner", "admin", "finance"},
     }
     if request.method not in {"GET", "HEAD"} and membership_role not in write_roles.get(module, {"owner", "admin"}):
         raise HTTPException(403, f"Tenant role '{membership_role}' cannot modify the {module} module")
@@ -134,6 +134,8 @@ async def proxy_module(request: Request, module: str, path: str = "", authorizat
     target = UPSTREAMS[module].rstrip("/") + upstream_path
     headers = bearer_headers(authorization or "", claims)
     headers.update({"X-Tenant-ID": tenant_id, "X-Tenant-Role": membership_role, "Content-Type": request.headers.get("content-type", "application/json")})
+    if module == "finance":
+        headers["X-ERP-Service-Token"] = INTERNAL_TOKEN
     if request.headers.get("idempotency-key"):
         headers["Idempotency-Key"] = request.headers["idempotency-key"]
     try:
