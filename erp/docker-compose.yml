@@ -129,6 +129,13 @@ services:
     volumes: [./identity/keycloak:/opt/keycloak/data/import:ro]
     ports: ['127.0.0.1:18140:8080']
     networks: [identity-data, identity-api, identity-edge]
+  events-broker-volume-init:
+    image: rabbitmq:3.13-alpine
+    user: "0:0"
+    restart: 'no'
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["chown -R rabbitmq:rabbitmq /var/lib/rabbitmq && chmod 700 /var/lib/rabbitmq"]
+    volumes: [erp_events_data:/var/lib/rabbitmq]
   events-broker:
     image: rabbitmq:3.13-alpine
     restart: unless-stopped
@@ -136,6 +143,8 @@ services:
       RABBITMQ_DEFAULT_USER: ${ERP_RABBITMQ_USER:?Set ERP_RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${ERP_RABBITMQ_PASSWORD:?Set ERP_RABBITMQ_PASSWORD}
     volumes: [erp_events_data:/var/lib/rabbitmq]
+    depends_on:
+      events-broker-volume-init: {condition: service_completed_successfully}
     healthcheck:
       test: [CMD, rabbitmq-diagnostics, -q, ping]
       interval: 10s
