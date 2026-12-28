@@ -103,10 +103,11 @@ def tenant_uuid(value: str) -> uuid.UUID:
         raise HTTPException(status_code=400, detail="X-Tenant-ID must be a UUID")
 
 
-@app.on_event("startup")
 def initialize_schema():
-    # Development bootstrap only; replace with reviewed Alembic migrations before production.
-    Base.metadata.create_all(bind=engine)
+    # Alembic runs before the production process; create_all remains a local-dev/test convenience.
+    runtime = os.getenv("ERP_ENV", os.getenv("ENVIRONMENT", "development")).lower()
+    if runtime != "production":
+        Base.metadata.create_all(bind=engine)
 
 
 @app.get("/health")
