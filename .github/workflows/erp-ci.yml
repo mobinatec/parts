@@ -163,7 +163,9 @@ jobs:
               assert first.count("# BEGIN STATOUR ERP ROUTES") == 1
               subprocess.run(["python", tool, "--stage", "tls", "--config", str(cfg)], check=True)
               second = cfg.read_text()
-              assert "proxy_pass http://erp-web:8080" in second\n              assert "proxy_pass http://keycloak:8080" in second\n              assert "proxy_pass http://api-gateway:8000" in second
+              assert "proxy_pass http://erp-web:8080" in second
+              assert "proxy_pass http://keycloak:8080" in second
+              assert "proxy_pass http://api-gateway:8000" in second
               assert "server_name existing.example" in second
               assert second.count("# BEGIN STATOUR ERP ROUTES") == 1
           print("PASS: Nginx configurator preserves unrelated vhosts and updates only its marker block")
