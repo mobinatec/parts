@@ -60,7 +60,7 @@ const apiBase = "https://api.erp.partstator.ir";
 const clientId = "erp-web";
 let accessToken = null, activeTenantId = "", tenantList = [], inventoryItems = [], warehouses = [];
 const $ = id => document.getElementById(id);
-function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"")}
+function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 async function digest(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))}
 function randomString(n=64){const a=new Uint8Array(n);crypto.getRandomValues(a);return b64url(a)}
 function jwtPayload(token){const p=token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");return JSON.parse(decodeURIComponent(escape(atob(p))))}
