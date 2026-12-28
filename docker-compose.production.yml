@@ -6,7 +6,46 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?missing}
       POSTGRES_USER: ${POSTGRES_USER:?missing}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing}
+    
+  finance-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${FINANCE_POSTGRES_DB:?missing}
+      POSTGRES_USER: ${FINANCE_POSTGRES_USER:?missing}
+      POSTGRES_PASSWORD: ${FINANCE_POSTGRES_PASSWORD:?missing}
     volumes:
+      - statour_finance_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - finance-data
+
+  finance-api:
+    build: ./finance-service
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${FINANCE_POSTGRES_USER}:${FINANCE_POSTGRES_PASSWORD}@finance-db:5432/${FINANCE_POSTGRES_DB}
+      INTEGRATION_SECRET: ${STATOUR_FINANCE_INTEGRATION_SECRET:?missing}
+      ALLOWED_ORIGINS: ${FINANCE_ALLOWED_ORIGINS:-https://finance.partstator.ir,https://partstator.ir}
+      ENVIRONMENT: production
+    depends_on:
+      finance-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - proxy
+      - finance-data
+
+volumes:
       - autoparts_postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U autoparts -d autoparts"]
@@ -124,6 +163,7 @@ volumes:
   autoparts_voice:
   autoparts_whisper:
   autoparts_postgres_data:
+  statour_finance_postgres_data:
   autoparts_redis_data:
   autoparts_rabbitmq_data:
 
@@ -135,4 +175,7 @@ networks:
     name: autoparts_app
   data:
     name: autoparts_data
+    internal: true
+  finance-data:
+    name: statour_finance_data
     internal: true
