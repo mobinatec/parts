@@ -165,18 +165,19 @@ def _post_refund(db:Session,tenant_id:uuid.UUID,event_id:str,payload:dict):
     if not payment_event_id or not refund_reference: raise ValueError("Payment event and external refund reference are required")
     payment_event=db.scalar(select(IntegrationEvent).where(
         IntegrationEvent.tenant_id==tenant_id,IntegrationEvent.event_id==payment_event_id,
-        IntegrationEvent.event_type=="commerce.payment.confirmed",IntegrationEvent.status=="POSTED"))
+        IntegrationEvent.event_type=="commerce.payment.confirmed",IntegrationEvent.status=="POSTED").with_for_update())
     payment_journal=db.scalar(select(JournalEntry).where(
         JournalEntry.tenant_id==tenant_id,JournalEntry.source=="PARTS_PAYMENT",
         JournalEntry.source_id==payment_event_id,JournalEntry.status==JournalStatus.POSTED))
     if not payment_event or not payment_journal: raise ValueError("Original verified payment is not posted")
     payment_data=(payment_event.payload or {}).get("data") or {}
     if payment_data.get("order_id")!=order_id: raise ValueError("Refund payment belongs to a different order")
-    fulfillment=db.scalar(select(JournalEntry).where(
-        JournalEntry.tenant_id==tenant_id,JournalEntry.source=="ORDER_FULFILLMENT",
-        JournalEntry.status==JournalStatus.POSTED,
-        JournalEntry.description.like(f"%order {order_id}%")))
-    if fulfillment: raise ValueError("Delivered/fulfilled order refunds require seller and revenue reversal review")
+    fulfillment_events=db.scalars(select(IntegrationEvent).where(
+        IntegrationEvent.tenant_id==tenant_id,
+        IntegrationEvent.event_type=="commerce.order.fulfilled",
+        IntegrationEvent.status=="POSTED")).all()
+    if any(((row.payload or {}).get("data") or {}).get("order_id")==order_id for row in fulfillment_events):
+        raise ValueError("Delivered/fulfilled order refunds require seller and revenue reversal review")
     amount=_minor(data,"amount_minor")
     paid_amount=payment_data.get("amount_minor")
     if isinstance(paid_amount,bool) or not isinstance(paid_amount,int) or paid_amount<=0: raise ValueError("Original payment amount is invalid")
