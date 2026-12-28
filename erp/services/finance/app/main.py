@@ -1,8 +1,12 @@
 import os
 import secrets
 import uuid
+import hashlib
+import hmac
+import json
+import time
 from typing import Literal
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
@@ -11,6 +15,7 @@ from .database import engine, SessionLocal
 from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, AccountType, JournalStatus, SettlementStatus
 
 SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
+PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
 app=FastAPI(title="ERP Finance",version="0.1.0",docs_url=None,redoc_url=None)
 
 @app.on_event("startup")
@@ -64,6 +69,41 @@ class SettlementIn(BaseModel):
     currency:str=Field(default="IRR",min_length=3,max_length=3)
     destination_ref:str=Field(min_length=1,max_length=180)
     idempotency_key:str=Field(min_length=8,max_length=140)
+
+@app.post("/internal/v1/integrations/parts/events",status_code=202)
+async def ingest_parts_event(
+    request:Request,
+    x_statour_timestamp:str=Header(...),
+    x_statour_signature:str=Header(...),
+    db:Session=Depends(db_session),
+):
+    if len(PARTS_INTEGRATION_SECRET)<32:
+        raise HTTPException(503,"Parts integration secret is not configured")
+    raw=await request.body()
+    if len(raw)>1_000_000: raise HTTPException(413,"Event payload too large")
+    try: timestamp=int(x_statour_timestamp)
+    except ValueError: raise HTTPException(401,"Invalid event timestamp")
+    if abs(int(time.time())-timestamp)>300: raise HTTPException(401,"Expired integration request")
+    expected=hmac.new(PARTS_INTEGRATION_SECRET.encode(),x_statour_timestamp.encode()+b"."+raw,hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected,x_statour_signature): raise HTTPException(401,"Invalid integration signature")
+    try: payload=json.loads(raw)
+    except Exception: raise HTTPException(400,"Invalid event JSON")
+    if not isinstance(payload,dict): raise HTTPException(422,"Event must be a JSON object")
+    event_id=str(payload.get("event_id","")).strip()
+    event_type=str(payload.get("event_type","")).strip()
+    try: tenant_id=uuid.UUID(str(payload.get("tenant_id","")))
+    except (ValueError,TypeError,AttributeError): raise HTTPException(422,"A valid tenant_id is required")
+    if not event_id or not event_type or len(event_id)>140 or len(event_type)>100:
+        raise HTTPException(422,"event_id and event_type are required")
+    existing=db.scalar(select(IntegrationEvent).where(IntegrationEvent.tenant_id==tenant_id,IntegrationEvent.event_id==event_id))
+    if existing: return {"accepted":True,"duplicate":True,"event_id":event_id}
+    db.add(IntegrationEvent(tenant_id=tenant_id,event_id=event_id,event_type=event_type,payload=payload,status="RECEIVED"))
+    try: db.commit()
+    except IntegrityError:
+        db.rollback()
+        return {"accepted":True,"duplicate":True,"event_id":event_id}
+    return {"accepted":True,"duplicate":False,"event_id":event_id}
+
 
 @app.get("/health")
 def health():
