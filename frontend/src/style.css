@@ -7013,3 +7013,13 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 .finance-admin-table-wrap th{color:var(--muted);font-weight:700;background:#faf9f6}
 @media(max-width:900px){.finance-admin-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.finance-admin-grid{grid-template-columns:1fr}.finance-admin-kpis strong{font-size:21px}.finance-admin-panel{padding:12px}.finance-admin-heading h3{font-size:19px}}
+
+
+/* Admin image upload previews and persistent row thumbnails */
+.admin-image-preview{display:flex;align-items:center;gap:12px;grid-column:1/-1;padding:10px;border:1px solid var(--line,#dfe5ec);border-radius:12px;background:var(--surface,#fff)}
+.admin-image-preview img{display:block;width:104px;height:88px;object-fit:contain;border-radius:8px;background:#f3f5f7}
+.admin-image-preview span{font-size:13px;color:var(--muted,#64748b)}
+.admin-content-row>.admin-content-thumb{display:flex!important;flex:0 0 64px;align-items:center;justify-content:center;width:64px;height:64px;overflow:hidden;border:1px solid var(--line,#e5eaf1);border-radius:10px;background:var(--surface-soft,#f7f8fa);color:var(--muted,#64748b);font-size:10px;text-align:center}
+.admin-content-row>.admin-content-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.admin-content-row>div:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+@media(max-width:700px){.admin-image-preview{align-items:flex-start}.admin-content-row>.admin-content-thumb{flex-basis:56px;width:56px;height:56px}.admin-content-row>div:nth-child(2){width:100%}}
