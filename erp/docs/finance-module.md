@@ -71,3 +71,15 @@ This is the first tenant-isolated finance foundation, not a finished accounting 
 - Both endpoints are tenant-scoped and use only currently posted journal entries. Reversed entries are excluded; their posted reversal entries remain in the report.
 
 These are management reports, not a country-specific statutory financial statement pack. Closing entries, retained earnings roll-forward, fiscal periods/locks, tax statements and formal audited financial statements remain future work.
+
+
+## Supplier invoices and accounts payable
+
+- Create a tenant-scoped supplier bill as a draft with supplier identifier, invoice number, invoice/due dates, purchase-order reference, currency, total amount in integer minor units, expense/inventory account and accounts-payable liability account.
+- Invoice number is unique per supplier and tenant; create requests are idempotent.
+- Explicit posting creates a balanced journal: debit the selected expense or inventory asset account, credit accounts payable.
+- Payments can be partial. Each payment creates a balanced journal: debit accounts payable, credit a matching-currency bank/cash asset account. The bill moves through DRAFT, POSTED, PARTIALLY_PAID and PAID.
+- Payment idempotency keys are tenant-scoped and bound to the original bill. Overpayment, foreign-tenant records, inactive accounts and currency/type mismatches are rejected.
+- APIs: POST/GET /api/v1/vendor-bills, POST /api/v1/vendor-bills/{id}/post, POST /api/v1/vendor-bills/{id}/payments.
+
+This module records the supplier invoice and accounting settlement; it does not initiate a bank transfer. Matching invoices to specific purchase order/receipt quantities, tax/VAT line handling, credit notes/returns, payment approvals, aging reports and automatic invoice import remain future work.
