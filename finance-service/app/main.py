@@ -49,7 +49,9 @@ def require_admin(request:Request,credentials:HTTPAuthorizationCredentials|None=
     if not token:
         raise HTTPException(401,"ورود به سامانه الزامی است")
     if credentials and secrets.compare_digest(token,settings.finance_admin_token):
-        return True
+        if (db.scalar(select(func.count(FinanceAdminUser.id))) or 0)==0:
+            return True
+        raise HTTPException(401,"کلید راه‌اندازی پس از ساخت حساب مدیر دیگر قابل استفاده نیست")
     session=db.scalar(select(FinanceAdminSession).where(FinanceAdminSession.token_hash==_token_hash(token)))
     if not session or session.expires_at < datetime.now(timezone.utc):
         raise HTTPException(401,"نشست شما منقضی شده است؛ دوباره وارد شوید")
