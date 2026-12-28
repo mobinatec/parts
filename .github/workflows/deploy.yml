@@ -534,7 +534,35 @@ jobs:
                 $COMPOSE --profile finance logs --tail=100 finance-api finance-db || true
                 exit 1
               fi
-              echo "Finance API container is healthy. External DNS and reverse-proxy host mapping still require infrastructure configuration."
+              echo "Finance API container is healthy; verifying the public HTTPS portal and authentication status."
+              python3 - <<'PY'
+              import json
+              import time
+              import urllib.request
+
+              base = "https://finance.partstator.ir"
+              last_error = None
+              for attempt in range(12):
+                  try:
+                      with urllib.request.urlopen(base + "/health", timeout=10) as response:
+                          health = json.loads(response.read())
+                          assert health.get("service") == "finance", health
+                      with urllib.request.urlopen(base + "/", timeout=10) as response:
+                          portal = response.read().decode("utf-8")
+                          assert 'id="loginBox"' in portal, "Username/password login UI missing"
+                          assert 'id="setupBox"' in portal, "One-time administrator setup UI missing"
+                          assert "راهنما و آموزش" in portal, "Finance learning center missing"
+                      with urllib.request.urlopen(base + "/api/v1/auth/status", timeout=10) as response:
+                          auth = json.loads(response.read())
+                          assert isinstance(auth.get("initialized"), bool), auth
+                      print("PASS: public HTTPS finance health, portal, learning center, and auth status")
+                      break
+                  except Exception as exc:
+                      last_error = exc
+                      if attempt == 11:
+                          raise
+                      time.sleep(5)
+              PY
             else
               echo "Finance deployment skipped: strong finance secrets are not provisioned in the production environment file."
             fi
