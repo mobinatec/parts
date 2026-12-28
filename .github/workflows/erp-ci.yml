@@ -36,6 +36,7 @@ jobs:
           python -m py_compile erp/services/hr/app/main.py
           python -m py_compile erp/services/api-gateway/app/main.py
           python -m py_compile erp/deploy/configure_nginx.py
+          python -m json.tool erp/identity/keycloak/statour-realm.json >/dev/null
       - name: Validate ERP web JavaScript syntax
         run: |
           python - <<'PY'
@@ -54,7 +55,7 @@ jobs:
           node --check /tmp/erp-web.js
       - name: Test Core tenant registry and gateway fail-closed behavior
         run: |
-          pip install -r erp/services/core/requirements.txt -r erp/services/api-gateway/requirements.txt
+          pip install -r erp/services/core/requirements.txt -r erp/services/api-gateway/requirements.txt pyyaml==6.0.2
           (
             cd erp/services/core
             OIDC_ISSUER=https://identity.ci.invalid/realms/statour ERP_INTERNAL_SERVICE_TOKEN=ci_internal_service_token DATABASE_URL=sqlite:// PYTHONPATH=. python - <<'PY'
@@ -93,6 +94,8 @@ jobs:
           asyncio.run(main())
           PY
           )
+      - name: Validate ERP deployment workflow YAML
+        run: python -c "import yaml; d=yaml.safe_load(open('.github/workflows/erp-deploy.yml')); assert isinstance(d, dict) and isinstance(d.get('jobs'), dict)"
       - name: Test append-only ERP Nginx configurator
         run: |
           python - <<'PY'
