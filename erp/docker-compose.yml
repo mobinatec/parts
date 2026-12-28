@@ -223,8 +223,10 @@ services:
     restart: unless-stopped
     environment:
       OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
+      OIDC_JWKS_URL: http://keycloak:8080/realms/statour/protocol/openid-connect/certs
       OIDC_AUDIENCE: erp-api
       OIDC_ALLOWED_CLIENTS: erp-web
+      ERP_INTERNAL_SERVICE_TOKEN: ${ERP_INTERNAL_SERVICE_TOKEN:?Set ERP_INTERNAL_SERVICE_TOKEN}
       ERP_WEB_ORIGIN: https://erp.partstator.ir
       CORE_API_URL: http://core-api:8000
       INVENTORY_API_URL: http://inventory-api:8000
