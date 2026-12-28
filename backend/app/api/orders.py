@@ -196,7 +196,7 @@ async def start_payment(order_id:int,user=Depends(current_user),db:AsyncSession=
 
 @router.get('/payment/callback')
 async def payment_callback(Authority:str='',Status:str='',db:AsyncSession=Depends(get_db)):
-    tx=await db.scalar(select(PaymentTransaction).where(PaymentTransaction.authority==Authority))
+    tx=await db.scalar(select(PaymentTransaction).where(PaymentTransaction.authority==Authority).with_for_update())
     base=os.getenv('PUBLIC_BASE_URL','https://parts.mobinatec.ir').rstrip('/')
     if not tx: return RedirectResponse(base+'/#/payment-result?status=notfound')
     order=await db.get(Order,tx.order_id)
