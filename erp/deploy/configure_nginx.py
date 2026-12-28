@@ -34,8 +34,6 @@ def render(stage: str) -> str:
     ssl_certificate /etc/letsencrypt/live/{host}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/{host}/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_session_timeout 1d;
-    ssl_session_cache shared:ERPSSL:10m;
     add_header Strict-Transport-Security "max-age=31536000" always;
     client_max_body_size 25m;
     location / {{
@@ -45,6 +43,8 @@ def render(stage: str) -> str:
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
         proxy_read_timeout 120s;
     }}
 }}""")
