@@ -23,7 +23,10 @@ jobs:
 
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          STATOUR_FINANCE_INTEGRATION_SECRET: ${{ secrets.STATOUR_FINANCE_INTEGRATION_SECRET }}
         with:
+          envs: STATOUR_FINANCE_INTEGRATION_SECRET
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -32,6 +35,7 @@ jobs:
           command_timeout: 45m
           script: |
             set -eu
+            : "${STATOUR_FINANCE_INTEGRATION_SECRET:?Set production secret STATOUR_FINANCE_INTEGRATION_SECRET in the GitHub environment}"
             NGINX_BACKUP=""
             DEPLOY_SUCCESS=0
             cleanup() {
@@ -68,13 +72,20 @@ jobs:
             OPENFGA_IMAGE=openfga/openfga:v1.23.1
             OPENFGA_PRESHARED_KEY=$(openssl rand -hex 48)
             FINANCE_ADMIN_TOKEN=$(openssl rand -hex 48)
-            STATOUR_FINANCE_INTEGRATION_SECRET=$(openssl rand -hex 48)
+            STATOUR_FINANCE_INTEGRATION_SECRET=$STATOUR_FINANCE_INTEGRATION_SECRET
             FINANCE_ALLOWED_ORIGINS=https://finance.partstator.ir
             ERP_RABBITMQ_USER=erp_events
             ERP_RABBITMQ_PASSWORD=$(openssl rand -hex 32)
             EOF
               chmod 600 .env
             fi
+            # Keep the ERP receiver secret identical to the Parts outbox secret.
+            if grep -q '^STATOUR_FINANCE_INTEGRATION_SECRET=' .env; then
+              sed -i "s|^STATOUR_FINANCE_INTEGRATION_SECRET=.*|STATOUR_FINANCE_INTEGRATION_SECRET=$STATOUR_FINANCE_INTEGRATION_SECRET|" .env
+            else
+              printf '\nSTATOUR_FINANCE_INTEGRATION_SECRET=%s\n' "$STATOUR_FINANCE_INTEGRATION_SECRET" >> .env
+            fi
+            chmod 600 .env
 
             COMPOSE="docker compose --env-file .env"
             $COMPOSE config --quiet
