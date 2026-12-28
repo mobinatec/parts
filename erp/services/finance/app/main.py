@@ -90,6 +90,66 @@ def _ensure_system_account(db:Session, tenant_id:uuid.UUID, code:str, name:str, 
     return account
 
 
+
+def _minor(data:dict,key:str)->int:
+    value=data.get(key)
+    if isinstance(value,bool) or not isinstance(value,int) or value<0:
+        raise ValueError(f"{key} must be a non-negative integer")
+    return value
+
+
+def _post_fulfilled_order(db:Session,tenant_id:uuid.UUID,event_id:str,payload:dict):
+    data=payload.get("data") or {}
+    if not isinstance(data,dict): raise ValueError("Fulfillment data must be an object")
+    order_id=data.get("order_id")
+    if isinstance(order_id,bool) or not isinstance(order_id,int) or order_id<=0: raise ValueError("A valid order_id is required")
+    payment_event_id=str(data.get("payment_event_id","")).strip()
+    if not payment_event_id: raise ValueError("payment_event_id is required")
+    payment_event=db.scalar(select(IntegrationEvent).where(IntegrationEvent.tenant_id==tenant_id,IntegrationEvent.event_id==payment_event_id,IntegrationEvent.status=="POSTED"))
+    payment_journal=db.scalar(select(JournalEntry).where(JournalEntry.tenant_id==tenant_id,JournalEntry.source=="PARTS_PAYMENT",JournalEntry.source_id==payment_event_id,JournalEntry.status==JournalStatus.POSTED))
+    if not payment_event or not payment_journal: raise ValueError("Verified payment journal is not posted; fulfillment requires review")
+    amount=_minor(data,"amount_minor")
+    if amount<=0 or amount!=sum(line.debit for line in payment_journal.lines): raise ValueError("Fulfillment amount does not match the confirmed payment")
+    subtotal=_minor(data,"subtotal_minor"); discount=_minor(data,"discount_minor"); shipping=_minor(data,"shipping_cost_minor")
+    if shipping!=0: raise ValueError("Shipping revenue allocation is not configured")
+    if subtotal-discount!=amount: raise ValueError("Order subtotal, discount and paid amount do not reconcile")
+    items=data.get("items")
+    if not isinstance(items,list) or not items: raise ValueError("Fulfillment requires order items")
+    gross_total=0; marketplace=False; payable_by_store={}; revenue_minor=0
+    for item in items:
+        if not isinstance(item,dict): raise ValueError("Each fulfillment item must be an object")
+        gross=_minor(item,"gross_minor"); commission=_minor(item,"platform_commission_minor"); seller_net=_minor(item,"seller_net_minor")
+        if gross<=0: raise ValueError("Item gross must be positive")
+        store_id=item.get("seller_store_id")
+        if store_id is None:
+            if commission or seller_net: raise ValueError("Direct-sale item cannot contain marketplace allocation")
+            revenue_minor+=gross
+        else:
+            marketplace=True
+            if isinstance(store_id,bool) or not isinstance(store_id,int) or store_id<=0: raise ValueError("Invalid seller_store_id")
+            if commission+seller_net!=gross: raise ValueError("Seller net plus platform commission must equal item gross")
+            payable_by_store[store_id]=payable_by_store.get(store_id,0)+seller_net
+            revenue_minor+=commission
+        gross_total+=gross
+    if marketplace and discount: raise ValueError("Marketplace discount allocation requires an approved policy")
+    if gross_total!=subtotal: raise ValueError("Fulfillment item gross total does not match order subtotal")
+    if not marketplace: revenue_minor=subtotal-discount
+    if revenue_minor+sum(payable_by_store.values())!=amount: raise ValueError("Fulfillment allocations do not reconcile to the paid amount")
+    currency=str(data.get("currency","IRR")).upper()
+    if len(currency)!=3 or not currency.isalpha(): raise ValueError("Invalid fulfillment currency")
+    advances=_ensure_system_account(db,tenant_id,"2205","Customer order advances",AccountType.LIABILITY,currency)
+    revenue=_ensure_system_account(db,tenant_id,"4100","Sales and marketplace commission revenue",AccountType.REVENUE,currency)
+    lines=[JournalLine(tenant_id=tenant_id,account_id=advances.id,debit=amount,credit=0,memo=f"Release customer advance for order {order_id}")]
+    if revenue_minor: lines.append(JournalLine(tenant_id=tenant_id,account_id=revenue.id,debit=0,credit=revenue_minor,memo="Recognized sales and marketplace commission"))
+    for store_id,net in sorted(payable_by_store.items()):
+        if not net: continue
+        account=_ensure_system_account(db,tenant_id,f"21S{store_id}",f"Marketplace seller payable - store {store_id}",AccountType.LIABILITY,currency)
+        lines.append(JournalLine(tenant_id=tenant_id,account_id=account.id,debit=0,credit=net,memo=f"Seller settlement payable - store {store_id}"))
+    digest=hashlib.sha256(event_id.encode()).hexdigest()[:24].upper()
+    db.add(JournalEntry(tenant_id=tenant_id,reference=f"FUL-{digest}",source="ORDER_FULFILLMENT",source_id=event_id,
+        description=f"Recognize fulfilled order {order_id}",currency=currency,actor_subject="system:parts-integration",lines=lines))
+
+
 def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, payload:dict):
     data=payload.get("data") or {}
     if not isinstance(data,dict):
@@ -153,6 +213,9 @@ async def ingest_parts_event(
     try:
         if event_type=="commerce.payment.confirmed":
             _post_confirmed_payment(db,tenant_id,event_id,payload)
+            event.status="POSTED"
+        elif event_type=="commerce.order.fulfilled":
+            _post_fulfilled_order(db,tenant_id,event_id,payload)
             event.status="POSTED"
         else:
             event.status="NEEDS_REVIEW"
