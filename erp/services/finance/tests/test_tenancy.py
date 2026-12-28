@@ -352,7 +352,7 @@ def test_trial_balance_and_income_statement_reports():
     assert irr["debit_total"]==irr["credit_total"] and irr["balanced"] is True
     revenue_row=next(x for x in trial.json()["accounts"] if x["code"]=="REPORT-REV-1")
     assert revenue_row["normal_balance_minor"]==1500
-    income=client.get("/api/v1/reports/income-statement?start_date=2020-01-01&end_date=2035-01-01",headers=HEADERS_A)
+    income=client.get("/api/v1/reports/income-statement?start_date=2020-01-01&end_date=2030-01-01",headers=HEADERS_A)
     assert income.status_code==200, income.text
     result=next(x for x in income.json()["totals_by_currency"] if x["currency"]=="IRR")
     assert result["revenue_minor"]==1500
