@@ -98,6 +98,31 @@ async def platform_proxy(request: Request, path: str = "", authorization: str | 
     return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
 
 
+@app.post("/internal/v1/finance/parts/events")
+async def parts_finance_event_ingress(request: Request):
+    # The finance service verifies the HMAC over the exact raw body. This route
+    # only forwards the signed request across the private service network.
+    body = await request.body()
+    if len(body) > 1_000_000:
+        raise HTTPException(413, "Event payload too large")
+    timestamp = request.headers.get("X-Statour-Timestamp", "")
+    signature = request.headers.get("X-Statour-Signature", "")
+    if not timestamp or not signature:
+        raise HTTPException(401, "Signed integration headers are required")
+    target = UPSTREAMS["finance"].rstrip("/") + "/internal/v1/integrations/parts/events"
+    try:
+        response = await request.app.state.http.post(target, content=body, headers={
+            "Content-Type": request.headers.get("content-type", "application/json"),
+            "X-Statour-Timestamp": timestamp,
+            "X-Statour-Signature": signature,
+        })
+    except httpx.TimeoutException:
+        raise HTTPException(504, "Finance integration timed out")
+    except httpx.HTTPError:
+        raise HTTPException(502, "Finance integration is unavailable")
+    return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
+
+
 @app.api_route("/api/v1/{module}/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 @app.api_route("/api/v1/{module}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 async def proxy_module(request: Request, module: str, path: str = "", authorization: str | None = Header(default=None), x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID")):
