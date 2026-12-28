@@ -30,6 +30,7 @@ jobs:
           python -m py_compile erp/services/core/app/main.py
           python -m py_compile erp/services/inventory/app/main.py
           python -m py_compile erp/services/hr/app/main.py
+          python -m py_compile erp/services/api-gateway/app/main.py
       - name: Validate isolated Compose configuration
         working-directory: erp
         env:
