@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import SessionLocal, engine
-from .models import Base, Tenant, TenantMembership
+from .models import Base, Tenant, TenantMembership, AuditEvent
 
 ISSUER = os.environ["OIDC_ISSUER"].rstrip("/")
 AUDIENCE = os.getenv("OIDC_AUDIENCE", "erp-api")
@@ -26,6 +26,12 @@ app = FastAPI(title="ERP Core Registry", version="0.2.0", docs_url=None, redoc_u
 def initialize_schema():
     # Temporary foundation bootstrap; replace with reviewed Alembic migrations before production.
     Base.metadata.create_all(bind=engine)
+
+
+def audit_event(db: Session, actor: str, action: str, resource_type: str,
+                resource_id: str, tenant_id: uuid.UUID | None = None, details: dict | None = None):
+    db.add(AuditEvent(tenant_id=tenant_id, actor_subject=actor, action=action,
+        resource_type=resource_type, resource_id=str(resource_id), details=details or {}))
 
 
 def db_session() -> Generator[Session, None, None]:
@@ -112,6 +118,8 @@ def create_tenant(payload: TenantInput, claims: dict = Depends(platform_admin), 
     try:
         db.flush()
         db.add(TenantMembership(tenant_id=row.id, subject=claims["sub"], role="owner", active=True))
+        audit_event(db, claims["sub"], "tenant.created", "tenant", row.id, row.id,
+                    {"slug": row.slug, "name": row.name})
         db.commit()
         db.refresh(row)
     except Exception:
@@ -121,7 +129,7 @@ def create_tenant(payload: TenantInput, claims: dict = Depends(platform_admin), 
 
 
 @app.post("/api/v1/platform/tenants/{tenant_id}/members", status_code=201)
-def add_member(tenant_id: uuid.UUID, payload: MembershipInput, _: dict = Depends(platform_admin), db: Session = Depends(db_session)):
+def add_member(tenant_id: uuid.UUID, payload: MembershipInput, claims: dict = Depends(platform_admin), db: Session = Depends(db_session)):
     tenant = db.get(Tenant, tenant_id)
     if not tenant or tenant.status != "active":
         raise HTTPException(404, "Active tenant not found")
@@ -134,18 +142,22 @@ def add_member(tenant_id: uuid.UUID, payload: MembershipInput, _: dict = Depends
     else:
         row = TenantMembership(tenant_id=tenant_id, subject=payload.subject, role=payload.role, active=True)
         db.add(row)
+    audit_event(db, claims["sub"], "membership.granted_or_updated", "membership", row.id,
+                tenant_id, {"subject": row.subject, "role": row.role, "active": row.active})
     db.commit()
     return {"tenant_id": str(tenant_id), "subject": row.subject, "role": row.role, "active": row.active}
 
 
 @app.delete("/api/v1/platform/tenants/{tenant_id}/members/{subject}")
-def revoke_member(tenant_id: uuid.UUID, subject: str, _: dict = Depends(platform_admin), db: Session = Depends(db_session)):
+def revoke_member(tenant_id: uuid.UUID, subject: str, claims: dict = Depends(platform_admin), db: Session = Depends(db_session)):
     row = db.scalar(select(TenantMembership).where(
         TenantMembership.tenant_id == tenant_id, TenantMembership.subject == subject
     ))
     if not row:
         raise HTTPException(404, "Membership not found")
     row.active = False
+    audit_event(db, claims["sub"], "membership.revoked", "membership", row.id,
+                tenant_id, {"subject": row.subject})
     db.commit()
     return {"revoked": True, "tenant_id": str(tenant_id), "subject": subject}
 
@@ -159,3 +171,17 @@ def check_membership(tenant_id: uuid.UUID, subject: str, x_erp_service_token: st
         TenantMembership.active.is_(True), Tenant.status == "active"
     ))
     return {"allowed": bool(row), "role": row.role if row else None}
+
+
+@app.get("/api/v1/platform/audit-events")
+def list_audit_events(tenant_id: uuid.UUID | None = None, limit: int = 100,
+                      _: dict = Depends(platform_admin), db: Session = Depends(db_session)):
+    limit = max(1, min(limit, 250))
+    query = select(AuditEvent)
+    if tenant_id is not None:
+        query = query.where(AuditEvent.tenant_id == tenant_id)
+    rows = db.scalars(query.order_by(AuditEvent.created_at.desc()).limit(limit)).all()
+    return [{"id": str(x.id), "tenant_id": str(x.tenant_id) if x.tenant_id else None,
+             "actor_subject": x.actor_subject, "action": x.action,
+             "resource_type": x.resource_type, "resource_id": x.resource_id,
+             "details": x.details, "created_at": x.created_at.isoformat()} for x in rows]
