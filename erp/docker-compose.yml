@@ -148,7 +148,7 @@ services:
     environment:
       SERVICE_NAME: erp-core
       DATABASE_URL: postgresql+psycopg://erp_core:${CORE_DB_PASSWORD}@core-db:5432/erp_core
-      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour/realms/statour
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
       OPENFGA_API_URL: http://openfga:8080
       OPENFGA_API_TOKEN: ${OPENFGA_PRESHARED_KEY}
     depends_on:
@@ -220,7 +220,7 @@ services:
     build: ./services/api-gateway
     restart: unless-stopped
     environment:
-      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour/realms/statour
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
       OIDC_AUDIENCE: erp-api
       OIDC_ALLOWED_CLIENTS: erp-web
       ERP_WEB_ORIGIN: https://erp.partstator.ir
