@@ -53,4 +53,4 @@ Never use `docker compose down -v` on a data-bearing environment. Database migra
 
 ## Status
 
-This is the first architectural foundation, not a finished ERP. Inventory and HR currently expose service/DB readiness only. Finance functionality remains in the existing finance-service and is not yet a complete accounting product. Domain workflows, migrations, permissions, event delivery, UI, tests and production deployment are subsequent implementation milestones.
+This is an executable platform foundation, not a finished ERP. The static web shell, Keycloak realm import and OIDC API gateway are now included. Inventory has initial tenant-scoped warehouse/item/stock movement endpoints; Core and HR remain foundation services. The Finance API remains intentionally blocked at the gateway pending tenant isolation. Tenant membership provisioning, audited migrations, full domain workflows, event delivery, complete module UIs, and production deployment remain subsequent milestones.
