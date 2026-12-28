@@ -93,6 +93,39 @@ path.chmod(0o600)
 PY
 
 docker compose --env-file .env config --quiet
+
+# Registry/CDN downloads can time out on this VPS. Pull one image at a time,
+# retry transient failures, and do not start a partial stack.
+pull_with_retry() {
+  local service="$1" attempt delay
+  delay=10
+  for attempt in 1 2 3 4 5 6; do
+    echo "Pulling image for $service (attempt $attempt/6)..."
+    if docker compose --env-file .env pull "$service"; then
+      return 0
+    fi
+    if [[ "$attempt" -lt 6 ]]; then
+      echo "Image pull failed for $service; retrying in ${delay}s..." >&2
+      sleep "$delay"
+      delay=$((delay * 2))
+    fi
+  done
+  echo "Could not pull image for $service after six attempts." >&2
+  return 1
+}
+for service in core-db finance-db inventory-db hr-db identity-db authorization-db openfga-migrate openfga keycloak events-broker; do
+  pull_with_retry "$service"
+done
+# Certbot is also pulled before Nginx is modified, so registry failures remain harmless.
+for attempt in 1 2 3 4 5 6; do
+  if docker pull certbot/certbot:latest; then break; fi
+  if [[ "$attempt" -eq 6 ]]; then
+    echo "Could not pull certbot image; Nginx has not been changed." >&2
+    exit 1
+  fi
+  sleep $((10 * (2 ** (attempt - 1))))
+done
+
 docker compose --env-file .env up -d --build
 docker compose --env-file .env ps
 
