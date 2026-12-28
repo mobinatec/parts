@@ -654,7 +654,7 @@ function Home({go,parts=[],suppliers=[],categories=[],open,q,setQ,cats=[],setCat
    <div className="container">
     <div className="home-section-heading"><div><span className="eyebrow">EXPLORE PARTS</span><h2>دسته‌بندی قطعات</h2><p>مستقیم برو سراغ گروه قطعه موردنظرت.</p></div><button type="button" onClick={()=>go('catalog')}>همه دسته‌ها <I.ArrowLeft/></button></div>
     <div className="home-category-rail">
-     {categoryNames.map((name,index)=>{const Icon=categoryIcons[index%categoryIcons.length];return <button type="button" className="home-category-tile" key={name} onClick={()=>{setCat(name);go('catalog')}}><span><Icon/></span><b>{name}</b><small>مشاهده قطعات <I.ArrowLeft/></small></button>})}
+     {categoryNames.map((name,index)=>{const Icon=categoryIcons[index%categoryIcons.length];const category=categories.find(item=>item.name===name);return <button type="button" className="home-category-tile" key={name} onClick={()=>{setCat(name);go('catalog')}}><span>{category?.image_url?<img src={category.image_url} alt={name} loading="lazy"/>:<Icon/>}</span><b>{name}</b><small>مشاهده قطعات <I.ArrowLeft/></small></button>})}
     </div>
    </div>
   </section>
