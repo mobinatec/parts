@@ -50,3 +50,14 @@ Do not publish the DNS routes until all three origin listeners pass health check
 A separate manual GitHub Actions workflow, `.github/workflows/erp-deploy.yml`, deploys the isolated checkout under `/srv/statour-erp`. It creates a private environment file only on first deployment, starts the dedicated Compose project, waits for local health checks, then adds only the three ERP vhosts inside a marker-delimited block. It backs up the shared Nginx config, validates with `nginx -t`, provisions individual certificates and runs HTTPS smoke tests. It does not replace the Parts/Forsat/Finance config blocks.
 
 The workflow has not been run from this session. It requires the existing `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PORT` and `DEPLOY_FINGERPRINT` repository secrets plus approval of the GitHub `production` environment. Do not treat the domains as live until that workflow completes successfully.
+
+
+## Finance gateway status clarification
+
+The current gateway routes the Finance module through the tenant-aware ERP finance service, in addition to Inventory and HR. Finance routes require OIDC validation and Core tenant-membership authorization. The earlier note that Finance was withheld is obsolete.
+
+## Current live-domain incident
+
+The repository contains the intended hostname-to-listener mapping, but this branch has not been deployed and its manual deployment workflow has not completed. Therefore the repository alone cannot make these hostnames resolve to the ERP. If a browser currently displays the LMS or Mobina Fanavaran site on one of the ERP hostnames, the request is reaching an existing/default origin virtual host or a CDN/DNS origin mapping, not the ERP listener.
+
+Before changing anything, inspect the authoritative DNS/CDN records for the exact three ERP hostnames and inspect the active origin Nginx server_name blocks. Only add the three exact ERP host blocks if absent; never replace the default config or edit existing LMS/Parts/Forsat/Finance vhosts. Validate with nginx -t, reload only after success, then verify each hostname independently. The deploy workflow remains gated on production secrets and environment approval.
