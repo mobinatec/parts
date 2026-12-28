@@ -17,7 +17,9 @@ Tenant/legal entity/branch registry, service-to-service auth, RBAC/permissions, 
 Account tree, fiscal periods, journal posting/reversal, receivables/payables, cash/bank, payment methods, settlements, partner contracts, commission rules, reconciliation and payment provider adapters.
 
 ## Milestone 3 — Inventory
-Item master references, units, warehouse/bin hierarchy, stock movement ledger, reservations, receipts, issues, transfers, cycle counts, returns, serial/batch/expiry and valuation.
+- [x] Item master, warehouses, locations, stock movement ledger, reservations, release, transfers and physical counts with approval adjustments.
+- [x] Supplier registry, purchase orders, explicit approval, partial receipts and idempotent stock posting.
+- [ ] Purchase returns, serial/batch/expiry tracking, unit conversions, costing/valuation and finance integration.
 
 ## Milestone 4 — HR and payroll
 Employee files, contracts, compensation rules, attendance, shifts, leave, payroll periods, payslips, advances, loans, deductions, tax/social insurance jurisdiction packs, sales commissions and payroll accounting export.
