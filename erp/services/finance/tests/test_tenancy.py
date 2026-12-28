@@ -270,3 +270,60 @@ def test_refund_cannot_reference_another_orders_payment():
         "data":{"order_id":704,"payment_event_id":payment_id,"currency":"IRR","amount_minor":2500,"refund_reference":"gateway-ref-wrong-order"}
     })
     assert refund.json()["status"]=="NEEDS_REVIEW"
+
+
+def test_bank_reconciliation_import_and_exact_match():
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"1060","name":"Operating bank","account_type":"ASSET"})
+    expense=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"6100","name":"Bank fees","account_type":"EXPENSE"})
+    bank_id=bank.json()["id"]
+    expense_id=expense.json()["id"]
+    posted=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={
+        "reference":"bank-fee-001","source":"manual","source_id":"bank-fee-001",
+        "lines":[{"account_id":expense_id,"debit":700,"credit":0},{"account_id":bank_id,"debit":0,"credit":700}]
+    })
+    assert posted.status_code==201
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    bank_line=next(line for entry in journals if entry["id"]==posted.json()["id"] for line in entry["lines"] if line["account_id"]==bank_id)
+    imported=client.post("/api/v1/bank-reconciliation/import",headers=HEADERS_A,json={
+        "bank_account_code":"1060","lines":[
+            {"external_line_id":"stmt-001","value_date":"2026-12-20","amount_minor":-700,"currency":"IRR"},
+            {"external_line_id":"stmt-001","value_date":"2026-12-20","amount_minor":-700,"currency":"IRR"}
+        ]})
+    assert imported.status_code==201
+    assert imported.json()["imported"]==1 and imported.json()["duplicates"]==1
+    stmt=client.get("/api/v1/bank-reconciliation/lines?bank_account_code=1060",headers=HEADERS_A).json()[0]
+    matched=client.post(f"/api/v1/bank-reconciliation/lines/{stmt['id']}/match",headers=HEADERS_A,json={"journal_line_id":bank_line["id"]})
+    assert matched.status_code==200 and matched.json()["status"]=="MATCHED"
+    repeated=client.post(f"/api/v1/bank-reconciliation/lines/{stmt['id']}/match",headers=HEADERS_A,json={"journal_line_id":bank_line["id"]})
+    assert repeated.status_code==409
+    assert client.get("/api/v1/bank-reconciliation/lines?status=UNMATCHED",headers=HEADERS_B).json()==[]
+
+
+def test_bank_reconciliation_rejects_amount_and_account_mismatches():
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"1062","name":"Main bank","account_type":"ASSET"})
+    other=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"1063","name":"Other bank","account_type":"ASSET"})
+    income=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"4102","name":"Income","account_type":"REVENUE"})
+    bank_id=bank.json()["id"]; other_id=other.json()["id"]; income_id=income.json()["id"]
+    posted=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={
+        "reference":"bank-in-002","source":"manual","source_id":"bank-in-002",
+        "lines":[{"account_id":bank_id,"debit":900,"credit":0},{"account_id":income_id,"debit":0,"credit":900}]
+    })
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    bank_line=next(line for entry in journals if entry["id"]==posted.json()["id"] for line in entry["lines"] if line["account_id"]==bank_id)
+    imported=client.post("/api/v1/bank-reconciliation/import",headers=HEADERS_A,json={
+        "bank_account_code":"1062","lines":[{"external_line_id":"stmt-amount","value_date":"2026-12-21","amount_minor":901}]})
+    assert imported.status_code==201
+    stmt=client.get("/api/v1/bank-reconciliation/lines?bank_account_code=1062",headers=HEADERS_A).json()[0]
+    mismatch=client.post(f"/api/v1/bank-reconciliation/lines/{stmt['id']}/match",headers=HEADERS_A,json={"journal_line_id":bank_line["id"]})
+    assert mismatch.status_code==422
+    other_journal=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={
+        "reference":"bank-other-002","source":"manual","source_id":"bank-other-002",
+        "lines":[{"account_id":other_id,"debit":900,"credit":0},{"account_id":income_id,"debit":0,"credit":900}]
+    })
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    other_line=next(line for entry in journals if entry["id"]==other_journal.json()["id"] for line in entry["lines"] if line["account_id"]==other_id)
+    imported2=client.post("/api/v1/bank-reconciliation/import",headers=HEADERS_A,json={
+        "bank_account_code":"1062","lines":[{"external_line_id":"stmt-other","value_date":"2026-12-21","amount_minor":900}]})
+    stmt2=next(x for x in client.get("/api/v1/bank-reconciliation/lines?bank_account_code=1062",headers=HEADERS_A).json() if x["external_line_id"]=="stmt-other")
+    wrong_account=client.post(f"/api/v1/bank-reconciliation/lines/{stmt2['id']}/match",headers=HEADERS_A,json={"journal_line_id":other_line["id"]})
+    assert wrong_account.status_code==422
