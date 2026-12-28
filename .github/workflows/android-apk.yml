@@ -187,7 +187,7 @@ jobs:
           if code_count != 1 or name_count != 1:
               raise RuntimeError(f"Expected one Gradle versionCode and versionName; found {code_count} and {name_count}")
           path.write_text("\n".join(lines) + "\n")
-          print("APK metadata set: versionName=1.0.33 versionCode=32")
+          print("APK metadata set: versionName=1.0.33 versionCode=33")
           PY
 
       - name: Declare Android permissions
@@ -396,7 +396,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v1.0.33
-          name: استاتور اندروید نسخه ۱.۰.۳۲
+          name: استاتور اندروید نسخه ۱.۰.۳۳
           body: |
             افزودن جستجوی کاربران و شروع گفتگوی خصوصی در پیام‌رسان استاتور؛ پشتیبانی از جستجوی نام، شناسه و شماره؛ بهبود پیام‌رسان وب و اندروید.
           files: dist-apk/Statour-Android-v1.0.33.apk
