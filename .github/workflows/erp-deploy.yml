@@ -92,6 +92,15 @@ jobs:
             $COMPOSE up -d --build
             $COMPOSE ps
 
+            # Join the shared reverse proxy only to three dedicated ERP edge networks.
+            EDGE_CONTAINER=codesazan-edge-1
+            for net in statour-erp_web-edge statour-erp_identity-edge statour-erp_gateway-edge; do
+              docker network inspect "$net" >/dev/null
+              if ! docker inspect "$EDGE_CONTAINER" --format '{{range $name, $cfg := .NetworkSettings.Networks}}{{println $name}}{{end}}' | grep -Fxq "$net"; then
+                docker network connect "$net" "$EDGE_CONTAINER"
+              fi
+            done
+
             # Do not publish hostnames until every public upstream is healthy.
             for spec in "18160|http://127.0.0.1:18160/" "18150|http://127.0.0.1:18150/health" "18140|http://127.0.0.1:18140/realms/statour/.well-known/openid-configuration"; do
               port="${spec%%|*}"
