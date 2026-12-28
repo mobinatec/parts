@@ -503,23 +503,13 @@ jobs:
               certbot/certbot:latest certonly --webroot -w /var/www/certbot \
               --cert-name finance.partstator.ir -d finance.partstator.ir \
               --non-interactive --agree-tos --register-unsafely-without-email
-            # Locate the existing certificate by inspecting SANs; Certbot's
-            # human-readable inventory format varies between releases.
-            FINANCE_CERT_DIR=""
-            for CERT_FILE in /etc/letsencrypt/live/*/fullchain.pem; do
-              [ -f "$CERT_FILE" ] || continue
-              if openssl x509 -in "$CERT_FILE" -noout -ext subjectAltName 2>/dev/null | grep -Eq 'DNS:finance\.partstator\.ir([,[:space:]]|$)'; then
-                FINANCE_CERT_DIR="$(dirname "$CERT_FILE")"
-                break
-              fi
-            done
+            # Inspect Let's Encrypt files in a root-owned container because the SSH user cannot read them.
+            FINANCE_CERT_DIR="$(docker run --rm --entrypoint sh -v /etc/letsencrypt:/etc/letsencrypt:ro certbot/certbot:latest -c 'for cert in /etc/letsencrypt/live/*/fullchain.pem; do if [ -f "$cert" ] && openssl x509 -in "$cert" -noout -checkhost finance.partstator.ir >/dev/null 2>&1; then dir="$(dirname "$cert")"; test -s "$dir/privkey.pem" || exit 2; printf "%s" "$dir"; exit 0; fi; done; exit 1')"
             if [ -z "$FINANCE_CERT_DIR" ]; then
-              echo "No installed certificate has finance.partstator.ir in its SAN list."
-              find /etc/letsencrypt/live -maxdepth 2 -type f -name fullchain.pem -print
+              echo "No readable certificate covers finance.partstator.ir."
               exit 1
             fi
-            test -s "$FINANCE_CERT_DIR/fullchain.pem"
-            test -s "$FINANCE_CERT_DIR/privkey.pem"
+            test -n "$FINANCE_CERT_DIR"
 
             FINANCE_CERT_DIR="$FINANCE_CERT_DIR" python3 scripts/configure_finance_nginx.py https
             docker exec "$EDGE_CONTAINER" nginx -t
