@@ -6,7 +6,7 @@ import hmac
 import json
 import time
 from typing import Literal
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time as datetime_time, timezone
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
@@ -339,7 +339,7 @@ def create_account(payload:AccountIn,ctx=Depends(can_write),db:Session=Depends(d
 def list_journals(ctx=Depends(tenant_context),db:Session=Depends(db_session),limit:int=100):
     limit=max(1,min(limit,250))
     rows=db.scalars(select(JournalEntry).where(JournalEntry.tenant_id==ctx["tenant_id"]).order_by(JournalEntry.id.desc()).limit(limit)).all()
-    return [{"id":x.id,"reference":x.reference,"source":x.source,"source_id":x.source_id,"description":x.description,"currency":x.currency,"status":x.status.value,"reversal_of_id":x.reversal_of_id,"created_at":x.created_at.isoformat(),"lines":[{"account_id":l.account_id,"debit":l.debit,"credit":l.credit,"memo":l.memo} for l in x.lines]} for x in rows]
+    return [{"id":x.id,"reference":x.reference,"source":x.source,"source_id":x.source_id,"description":x.description,"currency":x.currency,"status":x.status.value,"reversal_of_id":x.reversal_of_id,"created_at":x.created_at.isoformat(),"lines":[{"id":l.id,"account_id":l.account_id,"debit":l.debit,"credit":l.credit,"memo":l.memo} for l in x.lines]} for x in rows]
 
 @app.post("/api/v1/journal-entries",status_code=201)
 def post_journal(payload:JournalIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
@@ -474,22 +474,29 @@ def import_bank_statement(payload:StatementImportIn,ctx=Depends(can_write),db:Se
         LedgerAccount.active.is_(True)))
     if not bank or bank.account_type!=AccountType.ASSET:
         raise HTTPException(422,"An active bank/cash asset account is required")
-    imported=0; duplicates=0
+    imported=0; duplicates=0; seen={}
     for item in payload.lines:
         currency=item.currency.upper()
         if currency!=bank.currency: raise HTTPException(422,"Statement currency must match the bank account")
         if item.amount_minor==0: raise HTTPException(422,"Statement amount must be non-zero; use positive for inflow and negative for outflow")
+        external_id=item.external_line_id.strip()
+        if not external_id: raise HTTPException(422,"external_line_id cannot be blank")
+        if external_id in seen:
+            if seen[external_id]!=(item.amount_minor,currency,item.value_date): raise HTTPException(409,"Duplicate external ID has conflicting rows in this import")
+            duplicates+=1
+            continue
+        seen[external_id]=(item.amount_minor,currency,item.value_date)
         line=db.scalar(select(BankStatementLine).where(
             BankStatementLine.tenant_id==ctx["tenant_id"],BankStatementLine.bank_account_id==bank.id,
-            BankStatementLine.external_line_id==item.external_line_id.strip()))
+            BankStatementLine.external_line_id==external_id))
         if line:
             duplicates+=1
             if line.amount_minor!=item.amount_minor or line.currency!=currency or line.value_date.date()!=item.value_date:
                 raise HTTPException(409,"An existing external statement ID has conflicting data")
             continue
         db.add(BankStatementLine(tenant_id=ctx["tenant_id"],bank_account_id=bank.id,
-            external_line_id=item.external_line_id.strip(),
-            value_date=datetime.combine(item.value_date,time.min,tzinfo=timezone.utc),
+            external_line_id=external_id,
+            value_date=datetime.combine(item.value_date,datetime_time.min,tzinfo=timezone.utc),
             amount_minor=item.amount_minor,currency=currency,
             external_reference=item.external_reference.strip(),description=item.description.strip()))
         imported+=1
