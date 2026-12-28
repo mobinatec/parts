@@ -106,3 +106,12 @@ Public ingress and TLS are separate deployment concerns. Compose binds Keycloak 
 - OpenFGA: https://openfga.dev/docs/fga
 - OpenFGA configuration: https://openfga.dev/docs/getting-started/setup-openfga/configuration
 - OAuth 2.0 Security BCP (RFC 9700): https://www.rfc-editor.org/rfc/rfc9700.html
+
+
+## ERP web and API gateway bootstrap
+
+The ERP web shell uses the public Keycloak realm `statour` and client `erp-web` with Authorization Code + PKCE (S256). The realm export is mounted read-only and imported at Keycloak startup. The gateway validates RS256 access tokens against the realm JWKS and requires the `erp-api` audience and a UUID `tenant_id` claim. Never add a user-controlled tenant header as an authorization fallback.
+
+The realm export defines `erp-user` and `finance-admin` roles and an `ERP Administrators` group. After the first deployment, an operator must sign in to the Keycloak administration console, create named user accounts, require MFA for privileged users, assign each user to the correct group/roles, and establish tenant membership through the Core registry. No default business user or password is included in source control.
+
+Finance is intentionally not exposed through the gateway until Finance records and authorization become tenant-scoped. The separate Finance portal remains a distinct application during this stage.
