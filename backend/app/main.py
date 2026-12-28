@@ -105,6 +105,8 @@ app.mount('/uploads', StaticFiles(directory=str(UPLOAD_DIR)), name='uploads')
 async def ensure_content_tables():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMP"))
+        await conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMP"))
         await conn.execute(text("CREATE TABLE IF NOT EXISTS admin_menu_config (id INTEGER PRIMARY KEY CHECK (id=1), config JSONB NOT NULL DEFAULT '[]'::jsonb, updated_by INTEGER REFERENCES users(id), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"))
         await conn.execute(text("CREATE TABLE IF NOT EXISTS site_menu_config (id INTEGER PRIMARY KEY CHECK (id=1), config JSONB NOT NULL DEFAULT '[]'::jsonb, updated_by INTEGER REFERENCES users(id), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"))
         await conn.execute(text("""
