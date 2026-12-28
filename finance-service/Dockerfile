@@ -4,6 +4,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY portal ./portal
 COPY alembic.ini .
 COPY migrations ./migrations
 EXPOSE 8100
