@@ -97,7 +97,7 @@ async def _deliver(client: httpx.AsyncClient, item, url: str, secret: str, tenan
 async def finance_outbox_worker():
     while True:
         url, secret, tenant_id = _configuration()
-        if not url or not secret:
+        if not url or not secret or not tenant_id:
             await asyncio.sleep(30)
             continue
         try:
