@@ -18,7 +18,7 @@ This directory is an independently deployable ERP platform foundation. It is int
 | Core | services/core | erp_core | Tenant/org registry and platform metadata (identity integration is a later milestone) |
 | Finance | ../finance-service (existing service) | erp_finance | Accounting and treasury; existing service retained pending domain migration |
 | Inventory | services/inventory | erp_inventory | Warehouses, locations and stock operations |
-| HR | services/hr | erp_hr | Employees, contracts and payroll foundations |
+| HR | services/hr | erp_hr | Employees, contracts, attendance, leave, commission review and draft payroll |
 | Identity | identity/keycloak (runtime) | erp_identity | Central login, SSO, MFA and federation |
 | Authorization | identity/openfga | erp_authorization | Fine-grained tenant/resource authorization |
 
@@ -50,7 +50,7 @@ Never use `docker compose down -v` on a data-bearing environment. Database migra
 
 ## Status
 
-This is an executable platform foundation, not a finished ERP. The static web shell, Keycloak realm import and OIDC API gateway are now included. Inventory has initial tenant-scoped warehouse/item/stock movement endpoints; Core and HR remain foundation services. The Finance API remains intentionally blocked at the gateway pending tenant isolation. Tenant membership provisioning, audited migrations, full domain workflows, event delivery, complete module UIs, and production deployment remain subsequent milestones.
+This is an executable platform foundation, not a finished ERP. The static web shell, Keycloak realm import and OIDC API gateway are included. Inventory supports tenant-scoped warehouses, locations, items, receipts/issues, transfers, reservations and count adjustments. HR supports employees, contracts, attendance, leave, commission approval and draft payroll with an initial web workspace. The Finance API remains intentionally blocked at the gateway pending tenant isolation. Versioned migrations, audit trails, statutory payroll rules, event delivery, complete module workflows, and production deployment remain subsequent milestones.
 
 
 ## First deployment
