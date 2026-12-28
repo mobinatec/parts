@@ -150,3 +150,43 @@ class VendorBillPayment(TenantScoped, Base):
         UniqueConstraint("tenant_id", "idempotency_key", name="uq_vendor_bill_payment_idempotency"),
         CheckConstraint("amount_minor > 0", name="ck_vendor_bill_payment_positive"),
     )
+
+
+class CustomerInvoice(TenantScoped, Base):
+    __tablename__ = "erp_customer_invoices"
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    customer_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    invoice_number: Mapped[str] = mapped_column(String(120), nullable=False)
+    source_reference: Mapped[str] = mapped_column(String(140), default="", nullable=False)
+    invoice_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="IRR")
+    receivable_account_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    revenue_account_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="DRAFT")
+    journal_entry_id: Mapped[int | None] = mapped_column(ForeignKey("erp_journal_entries.id", ondelete="RESTRICT"))
+    received_minor: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    idempotency_key: Mapped[str] = mapped_column(String(140), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "customer_id", "invoice_number", name="uq_customer_invoice_number"),
+        UniqueConstraint("tenant_id", "idempotency_key", name="uq_customer_invoice_idempotency"),
+        CheckConstraint("amount_minor > 0 AND received_minor >= 0 AND received_minor <= amount_minor", name="ck_customer_invoice_amounts"),
+    )
+
+
+class CustomerReceipt(TenantScoped, Base):
+    __tablename__ = "erp_customer_receipts"
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    invoice_id: Mapped[int] = mapped_column(ForeignKey("erp_customer_invoices.id", ondelete="RESTRICT"), nullable=False)
+    amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    bank_account_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    receipt_reference: Mapped[str] = mapped_column(String(180), default="", nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(140), nullable=False)
+    journal_entry_id: Mapped[int] = mapped_column(ForeignKey("erp_journal_entries.id", ondelete="RESTRICT"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "idempotency_key", name="uq_customer_receipt_idempotency"),
+        CheckConstraint("amount_minor > 0", name="ck_customer_receipt_positive"),
+    )
