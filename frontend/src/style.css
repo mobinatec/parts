@@ -6968,3 +6968,23 @@ body:has(.shopkeeper-seller-workspace) .header .nav>.nav-actions>*{direction:rtl
 }
 .message-receipt{display:inline-block;margin-inline-start:5px;font-weight:900;letter-spacing:-3px;font-size:13px;line-height:1;vertical-align:middle;direction:ltr}
 .message-receipt.is-sent{color:#8b9297}.message-receipt.is-delivered{color:#8b9297}.message-receipt.is-read{color:#159bd1}
+
+
+/* Final mobile messenger sizing: remove the unused gap below the conversation panel. */
+@media (max-width:760px){
+  html body #root .inbox.page{
+    height:calc(100dvh - 132px)!important;
+    min-height:0!important;
+    max-height:calc(100dvh - 132px)!important;
+    padding:0!important;
+    margin:0!important;
+    overflow:hidden!important;
+  }
+  html body #root .inbox.page .inbox-layout,
+  html body #root .inbox.page .inbox-layout.mobile-list-view,
+  html body #root .inbox.page .inbox-layout.mobile-chat-view{
+    height:100%!important;
+    min-height:0!important;
+    max-height:100%!important;
+  }
+}
