@@ -33,13 +33,13 @@ Parts payment confirmations use a separate HMAC-authenticated ingress at `/inter
 
 The Parts callback writes its outbox row in the same transaction as the verified Zarinpal payment update. A background dispatcher sends signed events with retry/backoff and deduplication. See [payment-integration.md](payment-integration.md) for the deployment contract.
 
-For `commerce.payment.confirmed`, Finance now validates a positive integer `data.amount_minor` and posts one balanced journal in the same database transaction as the event inbox record:
+For `commerce.payment.confirmed`, Finance validates a positive integer `data.amount_minor` and posts one balanced journal in the same database transaction as the event inbox record:
 - Debit account `1105` (gateway clearing; ASSET);
 - Credit account `2205` (customer order advances; LIABILITY).
 
 These system accounts are created per tenant on first use if absent. Existing accounts with those codes must have the expected type and currency and be active; otherwise the event is retained as `NEEDS_REVIEW` and no journal is posted. The journal source is `PARTS_PAYMENT` and its source ID is the immutable event ID, so a replay cannot create a second posting. Duplicate deliveries return the existing event status. Unknown event types and malformed payment amounts are retained in the tenant-scoped review queue, visible through `GET /api/v1/events?status=NEEDS_REVIEW`.
 
-When a paid order transitions to `DELIVERED` or `COMPLETED`, Parts writes a deterministic `commerce.order.fulfilled` event to its transactional outbox. Finance posts it only if the matching payment event and receipt journal are already posted, the amount and item totals reconcile, shipping allocation is zero, and each marketplace line satisfies `gross = seller net + platform commission`. The journal debits customer advances, credits seller-specific payable accounts (`21S{store_id}`) and recognizes direct-sale revenue / marketplace commission in `4100`. Unsupported discounts on marketplace orders, shipping charges, missing payment journals and inconsistent allocations remain `NEEDS_REVIEW`. Replays do not post twice.
+For `commerce.payment.refunded`, Finance accepts only an authenticated event that references a posted payment for the same order, includes an external gateway refund reference, matches the original currency and does not exceed the remaining refundable amount. Multiple partial refunds are accumulated against the original payment. For orders that have not yet been fulfilled, it debits customer advances (`2205`) and credits gateway clearing (`1105`) for the verified refund amount. The original payment row is locked while the cumulative refund limit is checked. Refund events are idempotent and retain invalid or excessive amounts in `NEEDS_REVIEW`. Refunds for fulfilled orders are deliberately held for manual review until seller-payable and revenue reversals are implemented; this event records a refund already executed externally and does not call the payment provider.\n\nWhen a paid order transitions to `DELIVERED` or `COMPLETED`, Parts writes a deterministic `commerce.order.fulfilled` event to its transactional outbox. Finance posts it only if the matching payment event and receipt journal are already posted, the amount and item totals reconcile, shipping allocation is zero, and each marketplace line satisfies `gross = seller net + platform commission`. The journal debits customer advances, credits seller-specific payable accounts (`21S{store_id}`) and recognizes direct-sale revenue / marketplace commission in `4100`. Unsupported discounts on marketplace orders, shipping charges, missing payment journals and inconsistent allocations remain `NEEDS_REVIEW`. Replays do not post twice.
 
 Settlement approval checks that the seller payable has enough unreserved credit balance. Marking a settlement paid requires an explicit active bank/cash asset account and posts debit seller payable / credit bank. This records a payment already executed externally; it does not initiate a bank transfer. Refunds, contract-driven settlement calculation, bank reconciliation and statutory accounting remain separate workflows.
 
@@ -54,7 +54,7 @@ Settlement approval checks that the seller payable has enough unreserved credit 
 - duplicate source events and settlement idempotency keys are rejected/replayed safely;
 - fulfillment requires a posted payment, reconciles item allocations and posts one balanced journal;
 - marketplace fulfillment creates a seller payable and settlement approval/payment consumes it exactly once;
-- missing payment references remain in the review queue.
+- missing payment references remain in the review queue;\n- partial and full refunds cannot exceed the confirmed payment and delivered-order refunds are held for review.
 
 ## Remaining production work
 
