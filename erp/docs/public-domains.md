@@ -35,7 +35,7 @@ Use independent certificate paths, HTTP-to-HTTPS redirects and proxy headers. Ba
 - Public client: erp-web, Authorization Code + PKCE S256, no implicit or password grant.
 - API audience: erp-api.
 - Gateway validates issuer, signature/JWKS, expiry, audience, authorized party and a UUID tenant_id claim.
-- The gateway ignores caller-supplied tenant headers and derives tenant scope from the verified token.
+- The gateway checks the selected X-Tenant-ID against the signed tenant_ids membership list in the verified token before forwarding it.
 - A user without a valid tenant_id claim receives 403. Tenant membership issuance from the Core registry is still pending.
 - Finance routes return 503 until tenant scoping is implemented in the Finance data model and its authorization adapter.
 
