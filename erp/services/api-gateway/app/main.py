@@ -5,7 +5,7 @@ from typing import Any
 
 import httpx
 import jwt
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 from jwt import PyJWKClient
 
 ISSUER = os.environ["OIDC_ISSUER"].rstrip("/")
@@ -16,7 +16,6 @@ UPSTREAMS = {
     "core": os.getenv("CORE_API_URL", "http://core-api:8000"),
     "inventory": os.getenv("INVENTORY_API_URL", "http://inventory-api:8000"),
     "hr": os.getenv("HR_API_URL", "http://hr-api:8000"),
-    "finance": os.getenv("FINANCE_API_URL", "http://finance-api:8100"),
 }
 TIMEOUT = httpx.Timeout(20.0, connect=3.0)
 
@@ -38,7 +37,7 @@ async def health():
 
 @app.get("/api/v1/meta")
 async def meta():
-    return {"service": "erp-api-gateway", "api_version": "v1", "modules": sorted(UPSTREAMS)}
+    return {"service": "erp-api-gateway", "api_version": "v1", "modules": {**{k: "available" for k in UPSTREAMS}, "finance": "blocked_pending_tenant_isolation"}}
 
 
 def verify_access_token(authorization: str | None) -> tuple[dict[str, Any], str]:
@@ -66,6 +65,8 @@ def verify_access_token(authorization: str | None) -> tuple[dict[str, Any], str]
 @app.api_route("/api/v1/{module}/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 @app.api_route("/api/v1/{module}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 async def proxy_module(request: Request, module: str, path: str = "", authorization: str | None = Header(default=None)):
+    if module == "finance":
+        raise HTTPException(503, "Finance API is withheld until tenant-scoped authorization and data isolation are completed")
     if module not in UPSTREAMS:
         raise HTTPException(404, "ERP module not found")
     claims, tenant_id = verify_access_token(authorization)
@@ -96,5 +97,5 @@ async def proxy_module(request: Request, module: str, path: str = "", authorizat
         raise HTTPException(502, "ERP module is unavailable")
     excluded = {"content-encoding", "transfer-encoding", "connection", "content-length"}
     response_headers = {k: v for k, v in response.headers.items() if k.lower() not in excluded}
-    return __import__("fastapi").Response(content=response.content, status_code=response.status_code,
-                                          headers=response_headers, media_type=response.headers.get("content-type"))
+    return Response(content=response.content, status_code=response.status_code,
+                    headers=response_headers, media_type=response.headers.get("content-type"))
