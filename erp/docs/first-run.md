@@ -9,6 +9,7 @@ The `Statour ERP Deploy` workflow is manual and is kept separate from the existi
 - `DEPLOY_SSH_KEY`
 - `DEPLOY_PORT`
 - `DEPLOY_FINGERPRINT`
+- `STATOUR_FINANCE_INTEGRATION_SECRET` (high-entropy shared HMAC secret; also set the exact same value in the Parts production `.env.production`)
 
 The GitHub `production` environment may also require approval. The workflow clones this repository into `/srv/statour-erp`, creates `/srv/statour-erp/erp/.env` with random secrets on first deployment, starts only the dedicated ERP Compose project, waits for health checks, then appends the three exact-host Nginx routes. It backs up and restores the Nginx file if its route update fails.
 
@@ -43,8 +44,9 @@ Open `https://identity.partstator.ir/admin/` and sign in to the master realm wit
 
 ## 5. Current functional scope and restrictions
 
-- The initial web workspace includes tenant administration and the Inventory starter workflows: warehouses, items, receipt/issue movements and stock balance.
-- Finance endpoints are deliberately blocked at the public gateway until Finance's schema and authorization are tenant-isolated. Do not use the legacy finance service as a multi-tenant accounting ledger.
-- HR is currently a service foundation; employee, attendance, payroll and commission workflows are not complete.
-- Core and Inventory currently use schema bootstrap via SQLAlchemy `create_all`. Before business production data is entered, implement and review Alembic migrations, backups, restore drills, audit logging and end-to-end tests.
-- No production go-live should be declared until the deployment workflow, TLS smoke tests, first-admin setup and data recovery tests have all passed.
+- The initial web workspace includes tenant administration and starter Inventory and HR workflows.
+- Finance is now routed through the ERP gateway with tenant isolation, chart of accounts, balanced journals, reversals, partner contract records and idempotent settlement requests. The legacy `finance-service/` portal remains separate and is not the ERP ledger.
+- Parts Zarinpal confirmations are written to a transactional outbox and delivered through a signed, retrying HMAC integration. The Finance receiver currently stores events as `RECEIVED`; automatic journal posting, seller payout and bank reconciliation are not yet enabled.
+- The Parts outbox remains pending until the URL, tenant UUID and matching HMAC secret are configured. Do not treat successful payment callback handling as proof that the finance journal has been posted.
+- Finance, Core, Inventory and HR still require reviewed Alembic migrations, audit trails, backup/restore drills and end-to-end tests before business production data is entered.
+- No production go-live should be declared until the deployment workflow, TLS smoke tests, first-admin setup, payment event delivery and data recovery tests have all passed.
