@@ -15,7 +15,7 @@ END = "# END STATOUR ERP ROUTES"
 
 def render(stage: str) -> str:
     blocks = []
-    for host, port in HOSTS.items():
+    for host, (upstream, port) in HOSTS.items():
         blocks.append(f"""server {{
     listen 80;
     server_name {host};
@@ -37,7 +37,7 @@ def render(stage: str) -> str:
     add_header Strict-Transport-Security "max-age=31536000" always;
     client_max_body_size 25m;
     location / {{
-        proxy_pass http://127.0.0.1:{port};
+        proxy_pass http://{upstream}:{port};
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
