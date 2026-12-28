@@ -7,6 +7,7 @@ on:
       - "erp/**"
       - "finance-service/**"
       - ".github/workflows/erp-ci.yml"
+      - ".github/workflows/erp-deploy.yml"
   pull_request:
     branches: [main]
     paths:
@@ -33,6 +34,7 @@ jobs:
           python -m py_compile erp/services/inventory/app/main.py
           python -m py_compile erp/services/hr/app/main.py
           python -m py_compile erp/services/api-gateway/app/main.py
+          python -m py_compile erp/deploy/configure_nginx.py
       - name: Validate ERP web JavaScript syntax
         run: |
           python - <<'PY'
@@ -90,6 +92,25 @@ jobs:
           asyncio.run(main())
           PY
           )
+      - name: Test append-only ERP Nginx configurator
+        run: |
+          python - <<'PY'
+          import pathlib, subprocess, tempfile
+          with tempfile.TemporaryDirectory() as d:
+              cfg = pathlib.Path(d) / "nginx.conf"
+              cfg.write_text("server { listen 80; server_name existing.example; }\\n")
+              tool = "erp/deploy/configure_nginx.py"
+              subprocess.run(["python", tool, "--stage", "challenge", "--config", str(cfg)], check=True)
+              first = cfg.read_text()
+              assert "server_name existing.example" in first
+              assert first.count("# BEGIN STATOUR ERP ROUTES") == 1
+              subprocess.run(["python", tool, "--stage", "tls", "--config", str(cfg)], check=True)
+              second = cfg.read_text()
+              assert "proxy_pass http://127.0.0.1:18160" in second
+              assert "server_name existing.example" in second
+              assert second.count("# BEGIN STATOUR ERP ROUTES") == 1
+          print("PASS: Nginx configurator preserves unrelated vhosts and updates only its marker block")
+          PY
       - name: Validate isolated Compose configuration
         working-directory: erp
         env:
