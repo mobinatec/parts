@@ -20,7 +20,8 @@ Tenant/legal entity/branch registry, service-to-service auth, RBAC/permissions, 
 - [x] Bank statement import with exact manual journal-line reconciliation.
 - [x] Trial balance and date-range income statement management reports.
 - [x] Partner contract records.
-- [ ] Full receivables/payables subledgers, contract-driven settlement calculation, fiscal periods/locks, tax packs, payment execution, payroll/inventory journal adapters and database-enforced immutable ledger.
+- [x] Supplier invoice drafts/posting and partial accounts-payable payments with balanced journals and idempotency.
+- [ ] Customer receivables subledger, contract-driven marketplace settlement calculation, fiscal periods/locks, tax packs, actual payment execution, payroll/inventory journal adapters and database-enforced immutable ledger.
 
 ## Milestone 3 — Inventory
 - [x] Item master, warehouses, locations, stock movement ledger, reservations, release, transfers and physical counts with approval adjustments.
