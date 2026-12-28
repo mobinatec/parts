@@ -977,6 +977,41 @@ function PersonalUserProfile({user,go,onUserUpdate=()=>{},logout}){
   <section className="dash-card"><div className="dash-card-head"><h3>اطلاعات حساب و دسترسی</h3><I.ShieldCheck/></div><div className="profile-readonly-grid">{readonly.map(([label,value])=><div className="table-card" key={label}><small>{label}</small><b>{value===null||value===undefined||value===''?'ثبت نشده':String(value)}</b></div>)}</div><p className="panel-note">شماره موبایل / شناسه ورود، نقش و وضعیت دسترسی از این صفحه قابل تغییر نیستند. رمز عبور نیز نمایش داده نمی‌شود.</p></section>
  </main>;
 }
+
+function FinanceAdminWorkspace(){
+ const [report,setReport]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const load=async()=>{setLoading(true);setError('');try{const result=await api('/admin/finance/overview');setReport(result)}catch(e){setError(e.message||'دریافت اطلاعات مالی ناموفق بود')}finally{setLoading(false)}};
+ useEffect(()=>{load()},[]);
+ const fmt=value=>new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0}).format(Number(value)||0);
+ const total=(rows,key)=>rows.reduce((sum,row)=>sum+(Number(row[key])||0),0);
+ const paymentCount=total(report?.payment_summary||[],'count');
+ const ledgerCount=total(report?.ledger_summary||[],'count');
+ const payoutCount=total(report?.payout_summary||[],'count');
+ const capabilities=report?.capabilities||{};
+ return <div className="finance-admin" dir="rtl">
+  <div className="finance-admin-heading"><div><span className="eyebrow">STATOUR FINANCIAL NETWORK</span><h3>مرکز مدیریت مالی</h3><p>نمای یکپارچه پرداخت‌ها، دفتر مالی بازارگاه، کارمزد و تسویه شرکا</p></div><button type="button" className="table-action" onClick={load}>به‌روزرسانی</button></div>
+  {error&&<div className="panel-warning">{error}</div>}
+  {loading?<div className="panel-loading">در حال دریافت اطلاعات مالی…</div>:report&&<>
+   <div className="finance-admin-notice"><b>وضعیت زیرساخت:</b> این نسخه اطلاعات موجود پرداخت و دفتر مالی بازارگاه را تجمیع می‌کند. دفتر کل دوبل و تسویه خودکار چندطرفه هنوز فعال نیستند؛ بنابراین این صفحه دستور پرداخت یا انتقال وجه صادر نمی‌کند.</div>
+   <div className="finance-admin-kpis">
+    <article><small>تعداد سفارش‌ها</small><strong>{fmt(report.orders_total)}</strong><span>تمام سفارش‌های ثبت‌شده</span></article>
+    <article><small>تراکنش‌های پرداخت</small><strong>{fmt(paymentCount)}</strong><span>تمام وضعیت‌های ثبت‌شده</span></article>
+    <article><small>ردیف‌های دفتر بازارگاه</small><strong>{fmt(ledgerCount)}</strong><span>فروش، کارمزد و خالص فروشنده</span></article>
+    <article><small>سوابق تسویه</small><strong>{fmt(payoutCount)}</strong><span>درخواست‌ها و نتایج ثبت‌شده</span></article>
+   </div>
+   <div className="finance-admin-grid">
+    <section className="finance-admin-panel"><h4>وضعیت پرداخت‌ها</h4>{report.payment_summary?.length?report.payment_summary.map(x=><div className="finance-admin-row" key={x.status}><span>{x.status}</span><b>{fmt(x.count)} مورد · {fmt(x.amount)}</b></div>):<p>هنوز تراکنش پرداختی ثبت نشده است.</p>}</section>
+    <section className="finance-admin-panel"><h4>وضعیت دفتر مالی بازارگاه</h4>{report.ledger_summary?.length?report.ledger_summary.map(x=><div className="finance-admin-row" key={x.status}><span>{x.status}</span><b>{fmt(x.count)} ردیف · کارمزد {fmt(x.commission)}</b></div>):<p>هنوز ردیف دفتر مالی بازارگاه ثبت نشده است.</p>}</section>
+    <section className="finance-admin-panel"><h4>وضعیت تسویه‌ها</h4>{report.payout_summary?.length?report.payout_summary.map(x=><div className="finance-admin-row" key={x.status}><span>{x.status}</span><b>{fmt(x.count)} مورد · {fmt(x.amount)}</b></div>):<p>هنوز سابقه تسویه‌ای ثبت نشده است.</p>}</section>
+    <section className="finance-admin-panel"><h4>قابلیت‌های هسته مالی</h4>{[['دفتر کل دوبل',capabilities.double_entry_ledger],['تسویه خودکار چندطرفه',capabilities.automated_multi_party_payout],['تسهیم وجه درگاه',capabilities.gateway_split_settlement],['موتور قرارداد کارمزد',capabilities.commission_contract_engine]].map(([label,enabled])=><div className="finance-admin-row" key={label}><span>{label}</span><b className={enabled?'finance-ready':'finance-pending'}>{enabled?'فعال':'در برنامه پیاده‌سازی'}</b></div>)}</section>
+   </div>
+   <section className="finance-admin-panel"><h4>آخرین تراکنش‌های پرداخت</h4><div className="finance-admin-table-wrap"><table><thead><tr><th>شناسه</th><th>سفارش</th><th>درگاه</th><th>مبلغ ثبت‌شده</th><th>وضعیت</th><th>شناسه مرجع</th><th>تاریخ</th></tr></thead><tbody>{(report.payments||[]).map(x=><tr key={x.id}><td>{x.id}</td><td>{x.order_id}</td><td>{x.gateway}</td><td>{fmt(x.amount)}</td><td>{x.status}</td><td>{x.ref_id||'—'}</td><td>{x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—'}</td></tr>)}</tbody></table></div></section>
+   <section className="finance-admin-panel"><h4>آخرین ردیف‌های دفتر بازارگاه</h4><div className="finance-admin-table-wrap"><table><thead><tr><th>شناسه</th><th>فروشگاه</th><th>سفارش</th><th>مبلغ ناخالص</th><th>کارمزد</th><th>خالص فروشنده</th><th>وضعیت</th></tr></thead><tbody>{(report.ledger||[]).map(x=><tr key={x.id}><td>{x.id}</td><td>{x.store_id}</td><td>{x.order_id||'—'}</td><td>{fmt(x.gross)}</td><td>{fmt(x.commission)}</td><td>{fmt(x.net)}</td><td>{x.status}</td></tr>)}</tbody></table></div></section>
+   <section className="finance-admin-panel"><h4>شرکای بازارگاه و نرخ فعلی کارمزد</h4><div className="finance-admin-table-wrap"><table><thead><tr><th>شناسه فروشگاه</th><th>نام فروشگاه</th><th>وضعیت</th><th>طرح</th><th>کارمزد فعلی</th><th>حساب مقصد</th></tr></thead><tbody>{(report.partners||[]).map(x=><tr key={x.store_id}><td>{x.store_id}</td><td>{x.name}</td><td>{x.status}</td><td>{x.plan_code}</td><td>{fmt(x.commission_rate)}٪</td><td>{x.payout_iban_masked||'ثبت نشده'}</td></tr>)}</tbody></table></div></section>
+  </>}
+ </div>
+}
+
 function AdminAnalyticsDashboard({data}){
  const n=value=>new Intl.NumberFormat('fa-IR').format(Number(value)||0);
  const money=value=>n(value)+' تومان';
@@ -1022,7 +1057,7 @@ function RolePanel({role,go,page,logout,setToast=()=>{},siteMenus=null,setSiteMe
  ]:isStaff?[
   ['داشبورد عملیات',I.LayoutDashboard,'overview'],['CRM و تیکتینگ',I.Headset,'tickets'],['درخواست‌های صوتی قطعه‌یابی',I.Mic,'voice_requests'],['RFQ و استعلام‌ها',I.FileSearch,'rfqs'],['سفارش‌ها',I.ShoppingBag,'orders'],['گفتگوها',I.MessageCircle,'messages'],['اعلان‌ها',I.Bell,'notifications']
  ]:[
-  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['مدیریت مغازه‌دارها',I.Store,'shopkeepers'],['مدیریت فروشگاه استاتور',I.ShoppingBag,'store'],['هوشمندی بازار و پایش قیمت',I.BarChart3,'market'],['دستیار صوتی و آرشیو درخواست‌ها',I.Mic,'voice_archive'],['CRM و تیکتینگ',I.Headset,'tickets'],['کاربران',I.Users,'users'],['مدیریت پیام‌ها',I.MessagesSquare,'chat_management'],['تأمین‌کنندگان',I.Store,'suppliers'],['درگاه‌ها و پیامک (پلاگین‌ها)',I.Plug,'plugins'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['سازگاری قطعات',I.Wrench,'fitments'],['متون سایت',I.Type,'texts'],['تنظیمات سایت',I.Settings,'site_settings'],['مدیریت تصاویر',I.Images,'media'],['درخواست شناسایی با عکس',I.ScanSearch,'image_requests'],['رسیدگی به درخواست قطعات نایاب',I.PackageSearch,'missing_requests'],['درخواست VIN',I.CarFront,'vin_requests'],['تعمیرگاه‌ها',I.Wrench,'workshops'],['RFQ و Quote',I.FileSearch,'rfqs'],['مرجوعی‌ها',I.RefreshCcw,'returns'],['نقشه انفجاری قطعات',I.Layers,'diagrams'],['اعلان‌ها',I.Bell,'notifications'],['بازاریابی و کمپین‌ها',I.Megaphone,'marketing'],['مرکز مانیتورینگ',I.Activity,'audit'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports'],['نسخه‌های اپ اندروید',I.Smartphone,'android_releases']
+  ['داشبورد مدیریت',I.LayoutDashboard,'overview'],['مدیریت مغازه‌دارها',I.Store,'shopkeepers'],['مدیریت فروشگاه استاتور',I.ShoppingBag,'store'],['هوشمندی بازار و پایش قیمت',I.BarChart3,'market'],['دستیار صوتی و آرشیو درخواست‌ها',I.Mic,'voice_archive'],['CRM و تیکتینگ',I.Headset,'tickets'],['کاربران',I.Users,'users'],['مدیریت پیام‌ها',I.MessagesSquare,'chat_management'],['تأمین‌کنندگان',I.Store,'suppliers'],['درگاه‌ها و پیامک (پلاگین‌ها)',I.Plug,'plugins'],['دسته‌بندی‌ها',I.Folders,'categories'],['برندها',I.Tags,'brands'],['خودروها',I.CarFront,'vehicles'],['سازگاری قطعات',I.Wrench,'fitments'],['متون سایت',I.Type,'texts'],['تنظیمات سایت',I.Settings,'site_settings'],['مدیریت تصاویر',I.Images,'media'],['درخواست شناسایی با عکس',I.ScanSearch,'image_requests'],['رسیدگی به درخواست قطعات نایاب',I.PackageSearch,'missing_requests'],['درخواست VIN',I.CarFront,'vin_requests'],['تعمیرگاه‌ها',I.Wrench,'workshops'],['RFQ و Quote',I.FileSearch,'rfqs'],['مرجوعی‌ها',I.RefreshCcw,'returns'],['نقشه انفجاری قطعات',I.Layers,'diagrams'],['اعلان‌ها',I.Bell,'notifications'],['بازاریابی و کمپین‌ها',I.Megaphone,'marketing'],['مرکز مانیتورینگ',I.Activity,'audit'],['مدیریت مالی',I.Wallet,'finance'],['نقش‌ها و دسترسی‌ها',I.KeyRound,'roles'],['گزارش‌ها',I.BarChart3,'reports'],['نسخه‌های اپ اندروید',I.Smartphone,'android_releases']
  ];
  const [adminMenuConfig,setAdminMenuConfig]=useState(null);
  useEffect(()=>{if(prefix!=='admin')return;let alive=true;api('/admin/menu-config').then(result=>{if(alive&&result.configured&&Array.isArray(result.items))setAdminMenuConfig(result.items)}).catch(()=>{});return()=>{alive=false}},[prefix]);
@@ -1225,6 +1260,7 @@ function RolePanel({role,go,page,logout,setToast=()=>{},siteMenus=null,setSiteMe
     {!loading&&active==='notifications'&&<div className="table-card"><div className="dash-card-head"><h3>مرکز اعلان‌ها</h3><I.Bell/></div><p className="panel-note">اعلان‌ها در مرکز پیام پلتفرم مدیریت می‌شوند.</p><a className="primary" href="#/notifications"><I.Bell/> باز کردن اعلان‌ها</a></div>}
     {!loading&&active==='marketing'&&prefix==='admin'&&<MarketingCenter/>}
     {!loading&&active==='audit'&&prefix==='admin'&&<AdminMonitoringCenter/>}
+    {!loading&&active==='finance'&&prefix==='admin'&&<FinanceAdminWorkspace/>}
     {!loading&&active==='roles'&&<InfoPanel title="نقش‌ها و دسترسی‌ها" icon={I.KeyRound} items={['CUSTOMER — خرید، استعلام و پیام','SUPPLIER — مدیریت تأمین و پاسخ RFQ','SUPPLIER_ADMIN — مدیریت کامل شرکت تأمین‌کننده','STAFF — عملیات و پیگیری RFQ/Order','ADMIN — مدیریت پلتفرم','SUPER_ADMIN — کنترل کامل سیستم']}/>}
     {!loading&&active==='reports'&&<InfoPanel title="گزارش‌های مدیریتی" icon={I.BarChart3} items={[`تعداد کاربران: ${counts.users??'—'}`,`تعداد تأمین‌کنندگان: ${counts.suppliers??'—'}`,`تعداد RFQ: ${counts.rfqs??'—'}`,`تعداد سفارش: ${counts.orders??'—'}`]}/>}
     {!loading&&active==='profile'&&<InfoPanel title="پروفایل شرکت" icon={I.Building2} items={['اطلاعات شرکت تأمین‌کننده','اطلاعات تماس','وضعیت احراز هویت','تنظیمات همکاری']}/>}
