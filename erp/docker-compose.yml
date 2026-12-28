@@ -148,7 +148,7 @@ services:
     environment:
       SERVICE_NAME: erp-core
       DATABASE_URL: postgresql+psycopg://erp_core:${CORE_DB_PASSWORD}@core-db:5432/erp_core
-      OIDC_ISSUER: ${IAM_PUBLIC_URL}
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
       OPENFGA_API_URL: http://openfga:8080
       OPENFGA_API_TOKEN: ${OPENFGA_PRESHARED_KEY}
     depends_on:
@@ -224,7 +224,6 @@ services:
       OIDC_AUDIENCE: erp-api
       OIDC_ALLOWED_CLIENTS: erp-web
       CORE_API_URL: http://core-api:8000
-      FINANCE_API_URL: http://finance-api:8100
       INVENTORY_API_URL: http://inventory-api:8000
       HR_API_URL: http://hr-api:8000
     depends_on:
