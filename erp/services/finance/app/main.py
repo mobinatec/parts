@@ -273,6 +273,16 @@ def list_settlements(ctx=Depends(tenant_context),db:Session=Depends(db_session))
     rows=db.scalars(select(Settlement).where(Settlement.tenant_id==ctx["tenant_id"]).order_by(Settlement.id.desc())).all()
     return [{"id":x.id,"partner_id":x.partner_id,"amount_minor":x.amount_minor,"currency":x.currency,"status":x.status.value,"destination_ref":x.destination_ref,"created_at":x.created_at.isoformat()} for x in rows]
 
+@app.get("/api/v1/events")
+def list_events(ctx=Depends(tenant_context),db:Session=Depends(db_session),limit:int=100,status:str|None=None):
+    limit=max(1,min(limit,250))
+    query=select(IntegrationEvent).where(IntegrationEvent.tenant_id==ctx["tenant_id"])
+    if status:
+        query=query.where(IntegrationEvent.status==status.upper())
+    rows=db.scalars(query.order_by(IntegrationEvent.id.desc()).limit(limit)).all()
+    return [{"id":x.id,"event_id":x.event_id,"event_type":x.event_type,"status":x.status,"received_at":x.received_at.isoformat(),"payload":x.payload} for x in rows]
+
+
 @app.post("/api/v1/events",status_code=202)
 def receive_event(payload:dict,ctx=Depends(can_write),db:Session=Depends(db_session)):
     event_id=str(payload.get("event_id","")).strip(); event_type=str(payload.get("event_type","")).strip()
