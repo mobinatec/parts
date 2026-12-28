@@ -8,8 +8,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from database import engine
-from models import Base, Item, StockBalance, StockMovement, Warehouse
+from .database import engine
+from .models import Base, Item, StockBalance, StockMovement, Warehouse
 
 SERVICE = os.getenv("SERVICE_NAME", "erp-inventory")
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
