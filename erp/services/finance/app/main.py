@@ -13,7 +13,7 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import engine, SessionLocal
-from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, AccountType, JournalStatus, SettlementStatus
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus
 
 SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
@@ -96,6 +96,28 @@ class VendorBillPaymentIn(BaseModel):
     amount_minor: int = Field(gt=0)
     bank_account_code: str = Field(min_length=1, max_length=32)
     payment_reference: str = Field(default="", max_length=180)
+    idempotency_key: str = Field(min_length=8, max_length=140)
+
+
+
+
+class CustomerInvoiceIn(BaseModel):
+    customer_id: str = Field(min_length=1, max_length=120)
+    invoice_number: str = Field(min_length=1, max_length=120)
+    source_reference: str = Field(default="", max_length=140)
+    invoice_date: date
+    due_date: date | None = None
+    amount_minor: int = Field(gt=0)
+    currency: str = Field(default="IRR", min_length=3, max_length=3)
+    receivable_account_code: str = Field(min_length=1, max_length=32)
+    revenue_account_code: str = Field(min_length=1, max_length=32)
+    idempotency_key: str = Field(min_length=8, max_length=140)
+
+
+class CustomerReceiptIn(BaseModel):
+    amount_minor: int = Field(gt=0)
+    bank_account_code: str = Field(min_length=1, max_length=32)
+    receipt_reference: str = Field(default="", max_length=180)
     idempotency_key: str = Field(min_length=8, max_length=140)
 
 
@@ -789,3 +811,152 @@ def pay_vendor_bill(bill_id:int,payload:VendorBillPaymentIn,ctx=Depends(can_writ
         db.rollback(); raise HTTPException(409,"Duplicate payment key or payment could not be posted")
     return {"id":payment.id,"status":row.status,"paid_minor":row.paid_minor,
         "outstanding_minor":row.amount_minor-row.paid_minor,"journal_entry_id":entry.id,"duplicate":False}
+
+
+@app.post("/api/v1/customer-invoices", status_code=201)
+def create_customer_invoice(payload: CustomerInvoiceIn, ctx=Depends(can_write), db: Session=Depends(db_session)):
+    tenant_id=ctx["tenant_id"]
+    existing=db.scalar(select(CustomerInvoice).where(
+        CustomerInvoice.tenant_id==tenant_id, CustomerInvoice.idempotency_key==payload.idempotency_key))
+    if existing:
+        return {"id":existing.id,"status":existing.status,"duplicate":True}
+    currency=payload.currency.upper()
+    receivable=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==tenant_id, LedgerAccount.code==payload.receivable_account_code.strip(),
+        LedgerAccount.active.is_(True)))
+    revenue=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==tenant_id, LedgerAccount.code==payload.revenue_account_code.strip(),
+        LedgerAccount.active.is_(True)))
+    if not receivable or receivable.account_type!=AccountType.ASSET or receivable.currency!=currency:
+        raise HTTPException(422,"Accounts receivable must be an active asset account in the invoice currency")
+    if not revenue or revenue.account_type!=AccountType.REVENUE or revenue.currency!=currency:
+        raise HTTPException(422,"Revenue account must be active and match invoice currency")
+    row=CustomerInvoice(tenant_id=tenant_id,customer_id=payload.customer_id.strip(),
+        invoice_number=payload.invoice_number.strip(),source_reference=payload.source_reference.strip(),
+        invoice_date=datetime.combine(payload.invoice_date,datetime_time.min,tzinfo=timezone.utc),
+        due_date=datetime.combine(payload.due_date,datetime_time.min,tzinfo=timezone.utc) if payload.due_date else None,
+        amount_minor=payload.amount_minor,currency=currency,
+        receivable_account_code=receivable.code,revenue_account_code=revenue.code,
+        idempotency_key=payload.idempotency_key)
+    db.add(row)
+    try:
+        db.commit(); db.refresh(row)
+    except IntegrityError:
+        db.rollback()
+        old=db.scalar(select(CustomerInvoice).where(CustomerInvoice.tenant_id==tenant_id,
+            CustomerInvoice.idempotency_key==payload.idempotency_key))
+        if old: return {"id":old.id,"status":old.status,"duplicate":True}
+        raise HTTPException(409,"Customer invoice number already exists or invoice could not be created")
+    return {"id":row.id,"status":row.status,"duplicate":False}
+
+
+@app.get("/api/v1/customer-invoices")
+def list_customer_invoices(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(CustomerInvoice).where(
+        CustomerInvoice.tenant_id==ctx["tenant_id"]).order_by(CustomerInvoice.id.desc()).limit(500)).all()
+    today=date.today()
+    result=[]
+    for x in rows:
+        outstanding=x.amount_minor-x.received_minor
+        overdue_days=max(0,(today-x.due_date.date()).days) if x.due_date and outstanding else 0
+        result.append({"id":x.id,"customer_id":x.customer_id,"invoice_number":x.invoice_number,
+            "source_reference":x.source_reference,"invoice_date":x.invoice_date.date().isoformat(),
+            "due_date":x.due_date.date().isoformat() if x.due_date else None,
+            "amount_minor":x.amount_minor,"received_minor":x.received_minor,
+            "outstanding_minor":outstanding,"currency":x.currency,"status":x.status,
+            "overdue_days":overdue_days,"journal_entry_id":x.journal_entry_id})
+    return result
+
+
+@app.post("/api/v1/customer-invoices/{invoice_id}/post", status_code=201)
+def post_customer_invoice(invoice_id:int,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    row=db.scalar(select(CustomerInvoice).where(CustomerInvoice.id==invoice_id,
+        CustomerInvoice.tenant_id==ctx["tenant_id"]).with_for_update())
+    if not row: raise HTTPException(404,"Customer invoice not found")
+    if row.status in {"POSTED","PARTIALLY_RECEIVED","PAID"}:
+        return {"id":row.id,"status":row.status,"duplicate":True,"journal_entry_id":row.journal_entry_id}
+    if row.status!="DRAFT": raise HTTPException(409,"Only draft customer invoices can be posted")
+    receivable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
+        LedgerAccount.code==row.receivable_account_code,LedgerAccount.active.is_(True)))
+    revenue=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
+        LedgerAccount.code==row.revenue_account_code,LedgerAccount.active.is_(True)))
+    if not receivable or not revenue or receivable.currency!=row.currency or revenue.currency!=row.currency:
+        raise HTTPException(409,"Invoice posting accounts are unavailable or have mismatched currency")
+    if receivable.account_type!=AccountType.ASSET or revenue.account_type!=AccountType.REVENUE:
+        raise HTTPException(409,"Invoice posting account types are invalid")
+    entry=JournalEntry(tenant_id=ctx["tenant_id"],reference=f"CI-{row.id}",source="CUSTOMER_INVOICE",
+        source_id=str(row.id),description=f"Customer invoice {row.invoice_number} · {row.customer_id}",
+        currency=row.currency,actor_subject=ctx["subject"],lines=[
+            JournalLine(tenant_id=ctx["tenant_id"],account_id=receivable.id,debit=row.amount_minor,credit=0,memo="Accounts receivable"),
+            JournalLine(tenant_id=ctx["tenant_id"],account_id=revenue.id,debit=0,credit=row.amount_minor,memo="Recognize invoice revenue"),
+        ])
+    row.status="POSTED"; db.add(entry)
+    try:
+        db.flush(); row.journal_entry_id=entry.id; db.commit()
+    except IntegrityError:
+        db.rollback(); raise HTTPException(409,"Customer invoice journal already exists")
+    return {"id":row.id,"status":row.status,"journal_entry_id":entry.id,"duplicate":False}
+
+
+@app.post("/api/v1/customer-invoices/{invoice_id}/receipts", status_code=201)
+def receive_customer_invoice(invoice_id:int,payload:CustomerReceiptIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    tenant_id=ctx["tenant_id"]
+    existing=db.scalar(select(CustomerReceipt).where(
+        CustomerReceipt.tenant_id==tenant_id,CustomerReceipt.idempotency_key==payload.idempotency_key))
+    if existing:
+        if existing.invoice_id!=invoice_id:
+            raise HTTPException(409,"Receipt idempotency key already belongs to another customer invoice")
+        return {"id":existing.id,"status":"POSTED","duplicate":True,"journal_entry_id":existing.journal_entry_id}
+    row=db.scalar(select(CustomerInvoice).where(CustomerInvoice.id==invoice_id,
+        CustomerInvoice.tenant_id==tenant_id).with_for_update())
+    if not row: raise HTTPException(404,"Customer invoice not found")
+    if row.status not in {"POSTED","PARTIALLY_RECEIVED"}:
+        raise HTTPException(409,"Only posted customer invoices can receive payments")
+    if payload.amount_minor>row.amount_minor-row.received_minor:
+        raise HTTPException(422,"Receipt exceeds the outstanding customer balance")
+    receivable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==tenant_id,
+        LedgerAccount.code==row.receivable_account_code,LedgerAccount.active.is_(True)))
+    bank=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==tenant_id,
+        LedgerAccount.code==payload.bank_account_code.strip(),LedgerAccount.active.is_(True)))
+    if not receivable or receivable.account_type!=AccountType.ASSET or receivable.currency!=row.currency:
+        raise HTTPException(409,"Accounts receivable account is unavailable")
+    if not bank or bank.account_type!=AccountType.ASSET or bank.currency!=row.currency:
+        raise HTTPException(422,"Receipt requires an active bank/cash asset account in the invoice currency")
+    entry=JournalEntry(tenant_id=tenant_id,
+        reference=f"CIR-{hashlib.sha256(payload.idempotency_key.encode()).hexdigest()[:24]}",
+        source="CUSTOMER_INVOICE_RECEIPT",source_id=payload.idempotency_key,
+        description=f"Receipt from customer {row.customer_id} for invoice {row.invoice_number}; {payload.receipt_reference}",
+        currency=row.currency,actor_subject=ctx["subject"],lines=[
+            JournalLine(tenant_id=tenant_id,account_id=bank.id,debit=payload.amount_minor,credit=0,memo="Customer funds received"),
+            JournalLine(tenant_id=tenant_id,account_id=receivable.id,debit=0,credit=payload.amount_minor,memo="Reduce accounts receivable"),
+        ])
+    receipt=CustomerReceipt(tenant_id=tenant_id,invoice_id=row.id,amount_minor=payload.amount_minor,
+        bank_account_code=bank.code,receipt_reference=payload.receipt_reference,
+        idempotency_key=payload.idempotency_key,journal_entry_id=0)
+    row.received_minor+=payload.amount_minor
+    row.status="PAID" if row.received_minor==row.amount_minor else "PARTIALLY_RECEIVED"
+    db.add(entry); db.flush(); receipt.journal_entry_id=entry.id; db.add(receipt)
+    try:
+        db.commit(); db.refresh(receipt)
+    except IntegrityError:
+        db.rollback(); raise HTTPException(409,"Duplicate receipt key or receipt could not be posted")
+    return {"id":receipt.id,"status":row.status,"received_minor":row.received_minor,
+        "outstanding_minor":row.amount_minor-row.received_minor,"journal_entry_id":entry.id,"duplicate":False}
+
+
+@app.get("/api/v1/customer-invoices/aging")
+def customer_receivables_aging(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(CustomerInvoice).where(
+        CustomerInvoice.tenant_id==ctx["tenant_id"],
+        CustomerInvoice.status.in_(["POSTED","PARTIALLY_RECEIVED"]))).all()
+    today=date.today()
+    buckets={"not_due":{},"days_1_30":{},"days_31_60":{},"days_61_90":{},"days_over_90":{}}
+    for row in rows:
+        outstanding=row.amount_minor-row.received_minor
+        if outstanding<=0: continue
+        days=(today-row.due_date.date()).days if row.due_date else -1
+        key=("not_due" if days<=0 else "days_1_30" if days<=30 else
+             "days_31_60" if days<=60 else "days_61_90" if days<=90 else "days_over_90")
+        bucket=buckets[key].setdefault(row.currency,{"amount_minor":0,"invoice_count":0})
+        bucket["amount_minor"]+=outstanding; bucket["invoice_count"]+=1
+    return {"as_of":today.isoformat(),"buckets":buckets}
