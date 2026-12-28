@@ -22,6 +22,7 @@ JWKS = PyJWKClient(os.getenv("OIDC_JWKS_URL", f"{ISSUER}/protocol/openid-connect
 app = FastAPI(title="ERP Core Registry", version="0.2.0", docs_url=None, redoc_url=None)
 
 
+@app.on_event("startup")
 def initialize_schema():
     # Alembic runs before the production process; create_all remains a local-dev/test convenience.
     runtime = os.getenv("ERP_ENV", os.getenv("ENVIRONMENT", "development")).lower()
