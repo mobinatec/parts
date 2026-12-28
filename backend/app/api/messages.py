@@ -107,6 +107,12 @@ async def inbox(user=Depends(current_user), db:AsyncSession=Depends(get_db)):
     memberships=(await db.scalars(select(ConversationMember).where(ConversationMember.user_id==user.id))).all()
     out=[]
     for m in memberships:
+        # A recipient polling their inbox confirms server delivery; opening the thread confirms reading.
+        await db.execute(
+            Message.__table__.update()
+            .where(Message.conversation_id==m.conversation_id,Message.sender_id!=user.id,Message.delivered_at.is_(None))
+            .values(delivered_at=datetime.utcnow())
+        )
         c=await db.get(Conversation,m.conversation_id)
         if not c: continue
         other=await db.scalar(select(User).join(ConversationMember,ConversationMember.user_id==User.id).where(ConversationMember.conversation_id==c.id,User.id!=user.id))
@@ -120,10 +126,14 @@ async def conversation(conversation_id:int,user=Depends(current_user),db:AsyncSe
     member=await db.scalar(select(ConversationMember).where(ConversationMember.conversation_id==conversation_id,ConversationMember.user_id==user.id))
     if not member: raise HTTPException(403,'به این گفتگو دسترسی ندارید')
     rows=(await db.scalars(select(Message).where(Message.conversation_id==conversation_id).order_by(Message.created_at,Message.id))).all()
+    now=datetime.utcnow()
     for r in rows:
-        if r.sender_id!=user.id:r.is_read=True
-    member.last_read_at=datetime.utcnow(); await db.commit()
-    return [{'id':r.id,'conversation_id':r.conversation_id,'sender_id':r.sender_id,'body':r.body,'message_type':r.message_type,'media_url':r.media_url,'edited_at':r.edited_at.isoformat() if r.edited_at else None,'deleted':bool(r.deleted_at),'is_read':r.is_read,'created_at':r.created_at.isoformat()} for r in rows]
+        if r.sender_id!=user.id:
+            if not r.delivered_at:r.delivered_at=now
+            r.is_read=True
+            r.read_at=now
+    member.last_read_at=now; await db.commit()
+    return [{'id':r.id,'conversation_id':r.conversation_id,'sender_id':r.sender_id,'body':r.body,'message_type':r.message_type,'media_url':r.media_url,'edited_at':r.edited_at.isoformat() if r.edited_at else None,'deleted':bool(r.deleted_at),'is_read':r.is_read,'delivered_at':r.delivered_at.isoformat() if r.delivered_at else None,'read_at':r.read_at.isoformat() if r.read_at else None,'created_at':r.created_at.isoformat()} for r in rows]
 
 @router.post('/send')
 async def send(data:MessageCreate,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
