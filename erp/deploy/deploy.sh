@@ -7,6 +7,16 @@ EDGE_CONFIG=/srv/codesazan/deploy/nginx/default.conf
 NGINX_BACKUP=""
 DEPLOY_SUCCESS=0
 
+if [[ -z "${STATOUR_FINANCE_INTEGRATION_SECRET:-}" && -f /srv/auto-parts/app/.env.production ]]; then
+  STATOUR_FINANCE_INTEGRATION_SECRET="$(python3 - <<'PY'
+from pathlib import Path
+for line in Path("/srv/auto-parts/app/.env.production").read_text().splitlines():
+    if line.startswith("STATOUR_FINANCE_INTEGRATION_SECRET="):
+        print(line.split("=", 1)[1])
+        break
+PY
+  )"
+fi
 if [[ -z "${STATOUR_FINANCE_INTEGRATION_SECRET:-}" ]]; then
   read -rsp "Parts ↔ ERP integration secret (same value configured in Parts production): " STATOUR_FINANCE_INTEGRATION_SECRET
   printf '\n'
