@@ -2,6 +2,8 @@ import enum
 from datetime import datetime, timezone
 from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, Enum, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+ID_TYPE = BigInteger().with_variant(Integer, "sqlite")
 from .db import Base
 
 def utcnow():
@@ -26,7 +28,7 @@ class LedgerAccount(Base):
 
 class JournalEntry(Base):
     __tablename__="journal_entries"
-    id: Mapped[int]=mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int]=mapped_column(ID_TYPE, primary_key=True, autoincrement=True)
     reference: Mapped[str]=mapped_column(String(100), unique=True, nullable=False)
     source: Mapped[str]=mapped_column(String(40), nullable=False)
     source_id: Mapped[str]=mapped_column(String(120), nullable=False)
