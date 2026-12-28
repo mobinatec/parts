@@ -1,4 +1,7 @@
 import os
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault("DATABASE_URL","sqlite://")
 os.environ.setdefault("INTEGRATION_SECRET","test-integration-secret-at-least-32-bytes")
 os.environ.setdefault("FINANCE_ADMIN_TOKEN","test-admin-token-at-least-32-characters")
