@@ -79,6 +79,8 @@ def test_signed_parts_payment_event_is_tenant_scoped_and_idempotent():
     assert sum(line["debit"] for line in payment_journals[0]["lines"])==25000
     assert sum(line["credit"] for line in payment_journals[0]["lines"])==25000
     assert client.get("/api/v1/journal-entries",headers=HEADERS_B).json()==[]
+    listed=client.get("/api/v1/events?status=POSTED",headers=HEADERS_A).json()
+    assert any(x["event_id"]=="parts-payment-test-1" and x["status"]=="POSTED" for x in listed)
 
 
 def test_invalid_payment_event_is_retained_for_review_without_journal():
@@ -94,3 +96,7 @@ def test_invalid_payment_event_is_retained_for_review_without_journal():
     duplicate=client.post("/internal/v1/integrations/parts/events",content=raw,headers=headers)
     assert duplicate.json()["duplicate"] is True
     assert duplicate.json()["status"]=="NEEDS_REVIEW"
+    review=client.get("/api/v1/events?status=NEEDS_REVIEW",headers=HEADERS_A).json()
+    assert any(x["event_id"]=="parts-payment-invalid-1" for x in review)
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert not any(x["source_id"]=="parts-payment-invalid-1" for x in journals)
