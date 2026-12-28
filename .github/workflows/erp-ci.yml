@@ -70,7 +70,7 @@ jobs:
             cd erp/services/core
             OIDC_ISSUER=https://identity.ci.invalid/realms/statour ERP_INTERNAL_SERVICE_TOKEN=ci_internal_service_token DATABASE_URL=sqlite:// PYTHONPATH=. python - <<'PY'
           import uuid
-          from sqlalchemy import create_engine, select
+          from sqlalchemy import create_engine, select, inspect
           from sqlalchemy.orm import Session
           from app.models import Base, Tenant, TenantMembership
           engine = create_engine("sqlite://")
@@ -84,8 +84,13 @@ jobs:
               db.commit()
               membership = db.scalar(select(TenantMembership).where(TenantMembership.tenant_id == tenant_id))
               assert membership and membership.subject == "ci-user-subject" and membership.active
-          print("PASS: isolated Core tenant and membership schema")
+          assert "audit_events" in set(inspect(engine).get_table_names())
+          print("PASS: isolated Core tenant, membership and audit schema")
           PY
+          )
+          (
+            cd erp/services/core
+            PYTHONPATH=. pytest -q tests/test_audit.py
           )
           (
             cd erp/services/api-gateway
