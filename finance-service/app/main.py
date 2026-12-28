@@ -1,6 +1,6 @@
 import hashlib, hmac, json, time
-from datetime import datetime, timezone
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from datetime import datetime, timezone, timedelta
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, func, case
@@ -10,7 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import secrets
 from .config import settings
 from .db import SessionLocal
-from .models import IntegrationEvent, JournalEntry, JournalLine, LedgerAccount, PartnerContract, Settlement, AccountType, EntryStatus, PayoutStatus
+from .models import IntegrationEvent, JournalEntry, JournalLine, LedgerAccount, PartnerContract, Settlement, AccountType, EntryStatus, PayoutStatus, FinanceAdminUser, FinanceAdminSession
 from .ledger import post_entry, LedgerError
 
 if settings.environment.lower() == "production" and (len(settings.finance_admin_token) < 32 or settings.finance_admin_token.startswith("configure-") or len(settings.integration_secret) < 32 or settings.integration_secret.startswith("configure-")):
@@ -20,10 +20,6 @@ app=FastAPI(title=settings.service_name,version="1.1.0",docs_url=None if setting
 app.add_middleware(CORSMiddleware,allow_origins=[x.strip() for x in settings.allowed_origins.split(",") if x.strip()],allow_credentials=False,allow_methods=["GET","POST"],allow_headers=["Authorization","Content-Type","X-Statour-Timestamp","X-Statour-Signature","Idempotency-Key"])
 
 security=HTTPBearer(auto_error=False)
-def require_admin(credentials:HTTPAuthorizationCredentials|None=Depends(security)):
-    if credentials is None or credentials.scheme.lower()!="bearer" or not secrets.compare_digest(credentials.credentials,settings.finance_admin_token):
-        raise HTTPException(401,"Finance administrator authentication required")
-    return True
 
 def db_session():
     db=SessionLocal()
@@ -32,8 +28,80 @@ def db_session():
     finally:
         db.close()
 
+def _token_hash(value:str)->str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+def _password_hash(password:str)->str:
+    salt=secrets.token_bytes(16)
+    digest=hashlib.pbkdf2_hmac("sha256",password.encode(),salt,310000)
+    return salt.hex()+":"+digest.hex()
+
+def _password_matches(password:str,stored:str)->bool:
+    try:
+        salt_hex,digest_hex=stored.split(":",1)
+        actual=hashlib.pbkdf2_hmac("sha256",password.encode(),bytes.fromhex(salt_hex),310000).hex()
+        return hmac.compare_digest(actual,digest_hex)
+    except Exception:
+        return False
+
+def require_admin(request:Request,credentials:HTTPAuthorizationCredentials|None=Depends(security),db:Session=Depends(db_session)):
+    token=(credentials.credentials if credentials and credentials.scheme.lower()=="bearer" else request.cookies.get("finance_session",""))
+    if not token:
+        raise HTTPException(401,"ورود به سامانه الزامی است")
+    if credentials and secrets.compare_digest(token,settings.finance_admin_token):
+        return True
+    session=db.scalar(select(FinanceAdminSession).where(FinanceAdminSession.token_hash==_token_hash(token)))
+    if not session or session.expires_at < datetime.now(timezone.utc):
+        raise HTTPException(401,"نشست شما منقضی شده است؛ دوباره وارد شوید")
+    user=db.get(FinanceAdminUser,session.user_id)
+    if not user or not user.is_active:
+        raise HTTPException(401,"حساب کاربری غیرفعال است")
+    request.state.finance_user=user
+    return True
+
 def entry_json(x):
     return {"id":x.id,"reference":x.reference,"source":x.source,"source_id":x.source_id,"description":x.description,"currency":x.currency,"status":x.status.value,"reversal_of_id":x.reversal_of_id,"created_at":x.created_at.isoformat(),"lines":[{"account_id":l.account_id,"debit":l.debit,"credit":l.credit,"memo":l.memo} for l in x.lines]}
+
+@app.get("/api/v1/auth/status")
+def auth_status(db:Session=Depends(db_session)):
+    return {"initialized":(db.scalar(select(func.count(FinanceAdminUser.id))) or 0)>0}
+
+@app.post("/api/v1/auth/bootstrap")
+def bootstrap_admin(payload:dict,credentials:HTTPAuthorizationCredentials|None=Depends(security),db:Session=Depends(db_session)):
+    if not credentials or credentials.scheme.lower()!="bearer" or not secrets.compare_digest(credentials.credentials,settings.finance_admin_token):
+        raise HTTPException(401,"کلید راه‌اندازی معتبر نیست")
+    if db.scalar(select(func.count(FinanceAdminUser.id))):
+        raise HTTPException(409,"حساب مدیر قبلاً ساخته شده است")
+    username=str(payload.get("username","")).strip().lower()
+    password=str(payload.get("password",""))
+    if len(username)<3 or len(password)<12:
+        raise HTTPException(422,"نام کاربری حداقل ۳ و رمز عبور حداقل ۱۲ نویسه باشد")
+    user=FinanceAdminUser(username=username,password_hash=_password_hash(password),role="ADMIN")
+    db.add(user); db.commit()
+    return {"created":True,"message":"حساب مدیر ساخته شد؛ اکنون با نام کاربری و رمز عبور وارد شوید"}
+
+@app.post("/api/v1/auth/login")
+def login(payload:dict,response:Response,db:Session=Depends(db_session)):
+    username=str(payload.get("username","")).strip().lower()
+    password=str(payload.get("password",""))
+    user=db.scalar(select(FinanceAdminUser).where(FinanceAdminUser.username==username,FinanceAdminUser.is_active.is_(True)))
+    if not user or not _password_matches(password,user.password_hash):
+        raise HTTPException(401,"نام کاربری یا رمز عبور صحیح نیست")
+    raw=secrets.token_urlsafe(48)
+    db.add(FinanceAdminSession(user_id=user.id,token_hash=_token_hash(raw),expires_at=datetime.now(timezone.utc)+timedelta(days=14)))
+    db.commit()
+    response.set_cookie("finance_session",raw,httponly=True,secure=True,samesite="strict",max_age=14*24*3600,path="/")
+    return {"authenticated":True,"username":user.username,"role":user.role}
+
+@app.post("/api/v1/auth/logout")
+def logout(request:Request,response:Response,db:Session=Depends(db_session)):
+    raw=request.cookies.get("finance_session","")
+    if raw:
+        session=db.scalar(select(FinanceAdminSession).where(FinanceAdminSession.token_hash==_token_hash(raw)))
+        if session:
+            db.delete(session); db.commit()
+    response.delete_cookie("finance_session",path="/")
+    return {"logged_out":True}
 
 @app.get("/health")
 def health():
