@@ -19,6 +19,7 @@ SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
 app=FastAPI(title="ERP Finance",version="0.1.0",docs_url=None,redoc_url=None)
 
+@app.on_event("startup")
 def initialize_schema():
     # Alembic runs before the production process; create_all remains a local-dev/test convenience.
     runtime = os.getenv("ERP_ENV", os.getenv("ENVIRONMENT", "development")).lower()
