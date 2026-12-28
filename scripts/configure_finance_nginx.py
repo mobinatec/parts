@@ -55,8 +55,8 @@ https = """
 server {
     listen 443 ssl;
     server_name finance.partstator.ir;
-    ssl_certificate {os.environ.get("FINANCE_CERT_DIR", "/etc/letsencrypt/live/finance.partstator.ir")}/fullchain.pem;
-    ssl_certificate_key {os.environ.get("FINANCE_CERT_DIR", "/etc/letsencrypt/live/finance.partstator.ir")}/privkey.pem;
+    ssl_certificate __FINANCE_CERT_DIR__/fullchain.pem;
+    ssl_certificate_key __FINANCE_CERT_DIR__/privkey.pem;
     location / {
         proxy_pass http://autoparts-frontend:80;
         proxy_http_version 1.1;
@@ -71,6 +71,6 @@ if MODE not in ("http", "https"):
     raise SystemExit("Usage: configure_finance_nginx.py http|https")
 if MODE == "https":
     cert_dir = os.environ.get("FINANCE_CERT_DIR", "/etc/letsencrypt/live/finance.partstator.ir")
-    https = https.format(os=os)
+    https = https.replace("__FINANCE_CERT_DIR__", cert_dir)
 CONFIG.write_text("".join(kept) + (http if MODE == "http" else https))
 print(f"Replaced {removed} finance-only vhost block(s); preserved all other server blocks.")
