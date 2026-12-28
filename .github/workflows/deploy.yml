@@ -466,9 +466,9 @@ jobs:
             ensure_finance_secret() {
               key="$1"
               minimum="$2"
-              current="$(sed -n "s/^\${key}=//p" .env.production | tail -n 1)"
+              current="$(sed -n "s/^${key}=//p" .env.production | tail -n 1)"
               case "$current" in ""|replace-with*|configure-*) current="" ;; esac
-              if [ "\${#current}" -lt "$minimum" ]; then
+              if [ "${#current}" -lt "$minimum" ]; then
                 value="$(openssl rand -hex 32)"
                 tmp_file="$(mktemp)"
                 awk -v key="$key" -v value="$value" '
