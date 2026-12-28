@@ -18,6 +18,7 @@ All paths are relative to the gateway prefix `/api/v1/finance`:
 | GET/POST | `/journal-entries` | Read and post balanced journals |
 | GET/POST | `/contracts` | Partner settlement/commission models |
 | GET/POST | `/settlements` | Idempotent settlement requests |
+| GET | `/events` | Tenant-scoped event processing queue and status filter (`RECEIVED`, `POSTED`, `NEEDS_REVIEW`) |
 | POST | `/events` | Idempotent tenant-scoped event intake for authenticated ERP finance users |
 
 Money is represented as integer minor units, never binary floating point. A journal requires at least two lines, exactly one positive debit or credit per line, equal debit and credit totals, active accounts belonging to the same tenant, and matching currencies. Source + source ID uniqueness prevents duplicate financial postings. Posted journals have no update/delete API; corrections must use compensating entries.
@@ -30,7 +31,13 @@ Parts payment confirmations use a separate HMAC-authenticated ingress at `/inter
 
 The Parts callback writes its outbox row in the same transaction as the verified Zarinpal payment update. A background dispatcher sends signed events with retry/backoff and deduplication. See [payment-integration.md](payment-integration.md) for the deployment contract.
 
-The receiver currently records the event as `RECEIVED`; automatic journal generation from those events is a subsequent stage, not yet enabled.
+For `commerce.payment.confirmed`, Finance now validates a positive integer `data.amount_minor` and posts one balanced journal in the same database transaction as the event inbox record:
+- Debit account `1105` (gateway clearing; ASSET);
+- Credit account `2205` (customer order advances; LIABILITY).
+
+These system accounts are created per tenant on first use if absent. Existing accounts with those codes must have the expected type and currency and be active; otherwise the event is retained as `NEEDS_REVIEW` and no journal is posted. The journal source is `PARTS_PAYMENT` and its source ID is the immutable event ID, so a replay cannot create a second posting. Duplicate deliveries return the existing event status. Unknown event types and malformed payment amounts are retained in the tenant-scoped review queue, visible through `GET /api/v1/events?status=NEEDS_REVIEW`.
+
+This is a cash-receipt / customer-advance entry only. It deliberately does not recognize seller revenue or platform commission before fulfillment and contract calculation. Refund, shipment/fulfillment, revenue allocation, seller payable, settlement approval/execution and bank reconciliation are separate subsequent workflows.
 
 ## Tests
 
@@ -44,4 +51,4 @@ The receiver currently records the event as `RECEIVED`; automatic journal genera
 
 ## Remaining production work
 
-This is the first tenant-isolated finance foundation, not a finished accounting product. Before production, add reviewed Alembic migrations and database-level immutable-ledger protections; audit trails; fiscal periods and period locks; journal reversals; receivables/payables; bank accounts and reconciliation; contract versioning and settlement calculation; provider HMAC verification and transactional outbox/inbox worker with retries/dead-letter handling; automatic balanced postings for payment, refund, commission, payroll and inventory events; tax/statutory accounting configuration; reporting and backup/restore drills. No live bank payout is enabled.
+This is the first tenant-isolated finance foundation, not a finished accounting product. Before production, add reviewed Alembic migrations and database-level immutable-ledger protections; audit trails; fiscal periods and period locks; journal reversals; receivables/payables; bank accounts and reconciliation; contract versioning and settlement calculation; provider HMAC verification and transactional outbox/inbox worker with retries/dead-letter handling; automatic balanced postings for refund, fulfillment/revenue allocation, seller payable, commission, payroll and inventory events; tax/statutory accounting configuration; reporting and backup/restore drills. No live bank payout is enabled.
