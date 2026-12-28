@@ -165,11 +165,11 @@ services:
       retries: 10
     networks: [core-data, core-api-net, event-bus, identity-api, authorization-api]
   finance-api:
-    build: ../finance-service
+    build: ./services/finance
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg://erp_finance:${FINANCE_DB_PASSWORD}@finance-db:5432/erp_finance
-      INTEGRATION_SECRET: ${STATOUR_FINANCE_INTEGRATION_SECRET:?Set STATOUR_FINANCE_INTEGRATION_SECRET}
+      ERP_INTERNAL_SERVICE_TOKEN: ${ERP_INTERNAL_SERVICE_TOKEN:?Set ERP_INTERNAL_SERVICE_TOKEN}
       FINANCE_ADMIN_TOKEN: ${FINANCE_ADMIN_TOKEN:?Set FINANCE_ADMIN_TOKEN}
       ALLOWED_ORIGINS: ${FINANCE_ALLOWED_ORIGINS:-http://127.0.0.1:18110}
       ENVIRONMENT: ${ERP_ENV:-development}
@@ -227,6 +227,7 @@ services:
       CORE_API_URL: http://core-api:8000
       INVENTORY_API_URL: http://inventory-api:8000
       HR_API_URL: http://hr-api:8000
+      FINANCE_API_URL: http://finance-api:8000
     depends_on:
       keycloak: {condition: service_started}
       core-api: {condition: service_healthy}
