@@ -43,3 +43,10 @@ Use independent certificate paths, HTTP-to-HTTPS redirects and proxy headers. Ba
 ## Deployment gate
 
 Do not publish the DNS routes until all three origin listeners pass health checks and TLS is valid. The web shell, realm import, gateway and Compose wiring are committed to the ERP branch, but no production containers, CDN origin routes or Nginx server blocks have been deployed by this change.
+
+
+## Deployment automation
+
+A separate manual GitHub Actions workflow, `.github/workflows/erp-deploy.yml`, deploys the isolated checkout under `/srv/statour-erp`. It creates a private environment file only on first deployment, starts the dedicated Compose project, waits for local health checks, then adds only the three ERP vhosts inside a marker-delimited block. It backs up the shared Nginx config, validates with `nginx -t`, provisions individual certificates and runs HTTPS smoke tests. It does not replace the Parts/Forsat/Finance config blocks.
+
+The workflow has not been run from this session. It requires the existing `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PORT` and `DEPLOY_FINGERPRINT` repository secrets plus approval of the GitHub `production` environment. Do not treat the domains as live until that workflow completes successfully.
