@@ -9,7 +9,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import sessionmaker
 
 from .database import engine
-from .models import Base, Item, StockBalance, StockMovement, Warehouse, WarehouseLocation, StockReservation, StockCount
+from .models import Base, Item, StockBalance, StockMovement, Warehouse, WarehouseLocation, StockReservation, StockCount, Supplier, PurchaseOrder, PurchaseOrderLine, PurchaseReceipt, PurchaseReceiptLine
 
 SERVICE = os.getenv("SERVICE_NAME", "erp-inventory")
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
@@ -61,6 +61,39 @@ class StockCountInput(BaseModel):
     warehouse_id: uuid.UUID
     counted_quantity: Decimal = Field(ge=0, max_digits=20, decimal_places=6)
     note: str | None = Field(default=None, max_length=500)
+
+
+
+class SupplierInput(BaseModel):
+    code: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=200)
+    contact_name: str | None = Field(default=None, max_length=120)
+    phone: str | None = Field(default=None, max_length=40)
+    email: str | None = Field(default=None, max_length=254)
+
+
+class PurchaseOrderLineInput(BaseModel):
+    item_id: uuid.UUID
+    quantity: Decimal = Field(gt=0, max_digits=20, decimal_places=6)
+    unit_cost_minor: int = Field(default=0, ge=0)
+
+
+class PurchaseOrderInput(BaseModel):
+    supplier_id: uuid.UUID
+    reference: str = Field(min_length=1, max_length=100)
+    currency: str = Field(default="IRR", min_length=3, max_length=3)
+    lines: list[PurchaseOrderLineInput] = Field(min_length=1, max_length=250)
+
+
+class PurchaseReceiptLineInput(BaseModel):
+    purchase_order_line_id: uuid.UUID
+    quantity: Decimal = Field(gt=0, max_digits=20, decimal_places=6)
+
+
+class PurchaseReceiptInput(BaseModel):
+    warehouse_id: uuid.UUID
+    reference: str | None = Field(default=None, max_length=120)
+    lines: list[PurchaseReceiptLineInput] = Field(min_length=1, max_length=250)
 
 
 def tenant_uuid(value: str) -> uuid.UUID:
@@ -361,3 +394,156 @@ def list_movements(limit: int = 100, x_tenant_id: str = Header(...)):
             "destination_warehouse_id": str(x.destination_warehouse_id) if x.destination_warehouse_id else None,
             "quantity": str(x.quantity), "reference": x.reference, "created_at": x.created_at.isoformat(),
         } for x in rows]
+
+
+@app.post("/api/v1/suppliers", status_code=201)
+def create_supplier(payload: SupplierInput, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        row = Supplier(tenant_id=tenant_id, **payload.model_dump())
+        db.add(row)
+        try:
+            db.flush()
+        except Exception as exc:
+            raise HTTPException(409, "Supplier code already exists for this tenant") from exc
+        return {"id": str(row.id), "code": row.code, "name": row.name, "is_active": row.is_active}
+
+
+@app.get("/api/v1/suppliers")
+def list_suppliers(x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal() as db:
+        rows = db.scalars(select(Supplier).where(Supplier.tenant_id == tenant_id).order_by(Supplier.code)).all()
+        return [{"id": str(x.id), "code": x.code, "name": x.name, "contact_name": x.contact_name,
+                 "phone": x.phone, "email": x.email, "is_active": x.is_active} for x in rows]
+
+
+@app.post("/api/v1/purchase-orders", status_code=201)
+def create_purchase_order(payload: PurchaseOrderInput, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    if len(payload.currency) != 3 or not payload.currency.isalpha():
+        raise HTTPException(422, "A three-letter currency code is required")
+    if len({line.item_id for line in payload.lines}) != len(payload.lines):
+        raise HTTPException(422, "Each item may appear only once per purchase order")
+    with SessionLocal.begin() as db:
+        supplier = db.scalar(select(Supplier).where(
+            Supplier.id == payload.supplier_id, Supplier.tenant_id == tenant_id, Supplier.is_active.is_(True)))
+        if not supplier:
+            raise HTTPException(404, "Active supplier not found in this tenant")
+        item_ids = [line.item_id for line in payload.lines]
+        items = db.scalars(select(Item).where(
+            Item.tenant_id == tenant_id, Item.is_active.is_(True), Item.id.in_(item_ids))).all()
+        if len(items) != len(item_ids):
+            raise HTTPException(404, "One or more active items were not found in this tenant")
+        order = PurchaseOrder(tenant_id=tenant_id, supplier_id=supplier.id,
+                              reference=payload.reference.strip(), currency=payload.currency.upper(), status="draft")
+        db.add(order)
+        try:
+            db.flush()
+        except Exception as exc:
+            raise HTTPException(409, "Purchase order reference already exists in this tenant") from exc
+        for line in payload.lines:
+            db.add(PurchaseOrderLine(tenant_id=tenant_id, purchase_order_id=order.id,
+                item_id=line.item_id, ordered_quantity=line.quantity, received_quantity=Decimal("0"),
+                unit_cost_minor=line.unit_cost_minor))
+        db.flush()
+        return {"id": str(order.id), "reference": order.reference, "status": order.status,
+                "currency": order.currency, "lines": len(payload.lines)}
+
+
+@app.get("/api/v1/purchase-orders")
+def list_purchase_orders(x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal() as db:
+        orders = db.scalars(select(PurchaseOrder).where(
+            PurchaseOrder.tenant_id == tenant_id).order_by(PurchaseOrder.created_at.desc())).all()
+        result = []
+        for order in orders:
+            supplier = db.get(Supplier, order.supplier_id)
+            lines = db.scalars(select(PurchaseOrderLine).where(
+                PurchaseOrderLine.tenant_id == tenant_id,
+                PurchaseOrderLine.purchase_order_id == order.id)).all()
+            result.append({"id": str(order.id), "reference": order.reference,
+                "supplier_id": str(order.supplier_id), "supplier_name": supplier.name if supplier else None,
+                "status": order.status, "currency": order.currency,
+                "lines": [{"id": str(line.id), "item_id": str(line.item_id),
+                    "ordered_quantity": str(line.ordered_quantity), "received_quantity": str(line.received_quantity),
+                    "unit_cost_minor": line.unit_cost_minor} for line in lines]})
+        return result
+
+
+@app.post("/api/v1/purchase-orders/{order_id}/approve")
+def approve_purchase_order(order_id: uuid.UUID, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        order = db.scalar(select(PurchaseOrder).where(
+            PurchaseOrder.id == order_id, PurchaseOrder.tenant_id == tenant_id).with_for_update())
+        if not order:
+            raise HTTPException(404, "Purchase order not found")
+        if order.status != "draft":
+            raise HTTPException(409, "Only draft purchase orders can be approved")
+        order.status = "approved"
+        return {"id": str(order.id), "status": order.status}
+
+
+@app.post("/api/v1/purchase-orders/{order_id}/receipts", status_code=201)
+def receive_purchase_order(order_id: uuid.UUID, payload: PurchaseReceiptInput,
+                           idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=120),
+                           x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    if len({line.purchase_order_line_id for line in payload.lines}) != len(payload.lines):
+        raise HTTPException(422, "A purchase order line may appear only once per receipt")
+    with SessionLocal.begin() as db:
+        replay = db.scalar(select(PurchaseReceipt).where(
+            PurchaseReceipt.tenant_id == tenant_id, PurchaseReceipt.idempotency_key == idempotency_key))
+        if replay:
+            return {"id": str(replay.id), "status": "received", "duplicate": True}
+        order = db.scalar(select(PurchaseOrder).where(
+            PurchaseOrder.id == order_id, PurchaseOrder.tenant_id == tenant_id).with_for_update())
+        warehouse = db.scalar(select(Warehouse).where(
+            Warehouse.id == payload.warehouse_id, Warehouse.tenant_id == tenant_id, Warehouse.is_active.is_(True)))
+        if not order or not warehouse:
+            raise HTTPException(404, "Purchase order or active destination warehouse not found")
+        if order.status not in {"approved", "partially_received"}:
+            raise HTTPException(409, "Only approved or partially received orders can receive goods")
+        receipt = PurchaseReceipt(tenant_id=tenant_id, purchase_order_id=order.id,
+            warehouse_id=warehouse.id, idempotency_key=idempotency_key, reference=payload.reference)
+        db.add(receipt)
+        db.flush()
+        for requested in payload.lines:
+            line = db.scalar(select(PurchaseOrderLine).where(
+                PurchaseOrderLine.id == requested.purchase_order_line_id,
+                PurchaseOrderLine.tenant_id == tenant_id,
+                PurchaseOrderLine.purchase_order_id == order.id).with_for_update())
+            if not line:
+                raise HTTPException(404, "Purchase order line not found in this order")
+            if line.received_quantity + requested.quantity > line.ordered_quantity:
+                raise HTTPException(409, "Receipt quantity exceeds the outstanding purchase order quantity")
+            item = db.scalar(select(Item).where(
+                Item.id == line.item_id, Item.tenant_id == tenant_id, Item.is_active.is_(True)))
+            if not item:
+                raise HTTPException(409, "Purchase order item is no longer active")
+            balance = db.scalar(select(StockBalance).where(
+                StockBalance.tenant_id == tenant_id, StockBalance.item_id == item.id,
+                StockBalance.warehouse_id == warehouse.id).with_for_update())
+            if balance is None:
+                balance = StockBalance(tenant_id=tenant_id, item_id=item.id,
+                    warehouse_id=warehouse.id, quantity=Decimal("0"))
+                db.add(balance)
+                db.flush()
+            line.received_quantity += requested.quantity
+            balance.quantity += requested.quantity
+            receipt_line = PurchaseReceiptLine(tenant_id=tenant_id, purchase_receipt_id=receipt.id,
+                purchase_order_line_id=line.id, quantity=requested.quantity)
+            db.add(receipt_line)
+            db.add(StockMovement(tenant_id=tenant_id, movement_type="purchase_receipt",
+                item_id=item.id, source_warehouse_id=None, destination_warehouse_id=warehouse.id,
+                quantity=requested.quantity, reference=payload.reference or order.reference,
+                idempotency_key=f"po-receipt-{receipt.id}-{line.id}"))
+        db.flush()
+        all_lines = db.scalars(select(PurchaseOrderLine).where(
+            PurchaseOrderLine.tenant_id == tenant_id, PurchaseOrderLine.purchase_order_id == order.id)).all()
+        order.status = "received" if all(x.received_quantity == x.ordered_quantity for x in all_lines) else "partially_received"
+        return {"id": str(receipt.id), "purchase_order_id": str(order.id),
+                "status": order.status, "duplicate": False,
+                "received_lines": len(payload.lines)}
