@@ -158,7 +158,6 @@ services:
       events-broker: {condition: service_healthy}
       keycloak: {condition: service_started}
       openfga: {condition: service_started}
-    ports: ['127.0.0.1:18100:8000']
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
@@ -179,7 +178,6 @@ services:
       finance-db: {condition: service_healthy}
       events-broker: {condition: service_healthy}
       keycloak: {condition: service_started}
-    ports: ['127.0.0.1:18110:8100']
     networks: [finance-data, finance-api-net, event-bus, identity-api]
   inventory-api:
     build: ./services/inventory
@@ -192,7 +190,6 @@ services:
       inventory-db: {condition: service_healthy}
       events-broker: {condition: service_healthy}
       keycloak: {condition: service_started}
-    ports: ['127.0.0.1:18120:8000']
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
@@ -210,7 +207,6 @@ services:
       hr-db: {condition: service_healthy}
       events-broker: {condition: service_healthy}
       keycloak: {condition: service_started}
-    ports: ['127.0.0.1:18130:8000']
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
