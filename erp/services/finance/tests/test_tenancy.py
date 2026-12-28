@@ -1,6 +1,11 @@
 import os
+import hmac
+import hashlib
+import json
+import time
 os.environ.setdefault("DATABASE_URL","sqlite://")
 os.environ.setdefault("ERP_INTERNAL_SERVICE_TOKEN","finance-test-internal-token")
+os.environ.setdefault("STATOUR_FINANCE_INTEGRATION_SECRET","finance-parts-integration-test-secret-32-bytes")
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -52,3 +57,17 @@ def test_finance_write_role_and_settlement_idempotency():
     assert again.json()["duplicate"] is True
     assert len(client.get("/api/v1/settlements",headers=HEADERS_A).json())==1
     assert client.get("/api/v1/settlements",headers=HEADERS_B).json()==[]
+
+def test_signed_parts_payment_event_is_tenant_scoped_and_idempotent():
+    secret=os.environ["STATOUR_FINANCE_INTEGRATION_SECRET"].encode()
+    payload={"event_id":"parts-payment-test-1","event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],"data":{"order_id":77,"amount_minor":25000}}
+    raw=json.dumps(payload,separators=(",",":"),sort_keys=True).encode()
+    timestamp=str(int(time.time()))
+    signature=hmac.new(secret,timestamp.encode()+b"."+raw,hashlib.sha256).hexdigest()
+    headers={"X-Statour-Timestamp":timestamp,"X-Statour-Signature":signature,"Content-Type":"application/json"}
+    rejected=client.post("/internal/v1/integrations/parts/events",content=raw,headers={**headers,"X-Statour-Signature":"0"*64})
+    assert rejected.status_code==401
+    first=client.post("/internal/v1/integrations/parts/events",content=raw,headers=headers)
+    second=client.post("/internal/v1/integrations/parts/events",content=raw,headers=headers)
+    assert first.status_code==202 and first.json()["duplicate"] is False
+    assert second.status_code==202 and second.json()["duplicate"] is True
