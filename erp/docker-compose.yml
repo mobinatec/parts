@@ -149,6 +149,8 @@ services:
       SERVICE_NAME: erp-core
       DATABASE_URL: postgresql+psycopg://erp_core:${CORE_DB_PASSWORD}@core-db:5432/erp_core
       OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
+      OIDC_JWKS_URL: http://keycloak:8080/realms/statour/protocol/openid-connect/certs
+      ERP_INTERNAL_SERVICE_TOKEN: ${ERP_INTERNAL_SERVICE_TOKEN:?Set ERP_INTERNAL_SERVICE_TOKEN}
       OPENFGA_API_URL: http://openfga:8080
       OPENFGA_API_TOKEN: ${OPENFGA_PRESHARED_KEY}
     depends_on:
