@@ -9,12 +9,11 @@ services:
     volumes:
       - autoparts_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 20
-    networks:
-      - data
+    networks: [data]
 
   finance-db:
     profiles: [finance]
@@ -27,12 +26,11 @@ services:
     volumes:
       - statour_finance_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U $${FINANCE_POSTGRES_USER:-finance} -d $${FINANCE_POSTGRES_DB:-statour_finance}"]
       interval: 5s
       timeout: 5s
       retries: 20
-    networks:
-      - finance-data
+    networks: [finance-data]
 
   finance-api:
     profiles: [finance]
@@ -54,8 +52,9 @@ services:
       retries: 10
       start_period: 20s
     networks:
-      - proxy
-      - finance-data
+      proxy:
+        aliases: [statour-finance-api]
+      finance-data:
 
   redis:
     image: redis:7-alpine
@@ -63,15 +62,13 @@ services:
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?missing}
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$${REDIS_PASSWORD}\""]
-    volumes:
-      - autoparts_redis_data:/data
+    volumes: [autoparts_redis_data:/data]
     healthcheck:
-      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$${REDIS_PASSWORD} redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 20
-    networks:
-      - data
+    networks: [data]
 
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
@@ -79,15 +76,13 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?missing}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?missing}
-    volumes:
-      - autoparts_rabbitmq_data:/var/lib/rabbitmq
+    volumes: [autoparts_rabbitmq_data:/var/lib/rabbitmq]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
       retries: 20
-    networks:
-      - data
+    networks: [data]
 
   backend:
     build: ./backend
@@ -96,8 +91,7 @@ services:
       - autoparts_voice:/app/private_voice
       - autoparts_whisper:/app/model_cache
     restart: unless-stopped
-    env_file:
-      - .env.production
+    env_file: [.env.production]
     environment:
       UPLOAD_DIR: /app/uploads
       VOICE_UPLOAD_DIR: /app/private_voice
@@ -105,32 +99,22 @@ services:
       VOICE_LOCAL_MODEL: small
       VOICE_LOCAL_COMPUTE_TYPE: int8
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
     healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 10
       start_period: 40s
-    networks:
-      - app
-      - data
+    networks: [app, data]
 
   voice-worker:
     build: ./backend
     command: ["python", "-m", "app.voice_worker"]
     restart: unless-stopped
-    env_file:
-      - .env.production
+    env_file: [.env.production]
     environment:
       VOICE_UPLOAD_DIR: /app/private_voice
       HF_HOME: /app/model_cache
@@ -140,24 +124,18 @@ services:
       - autoparts_voice:/app/private_voice
       - autoparts_whisper:/app/model_cache
     depends_on:
-      backend:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-    networks:
-      - app
-      - data
+      backend: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    networks: [app, data]
 
   frontend:
     build: ./frontend
     restart: unless-stopped
     depends_on:
-      backend:
-        condition: service_healthy
+      backend: {condition: service_healthy}
     networks:
       proxy:
-        aliases:
-          - autoparts-frontend
+        aliases: [autoparts-frontend]
       app:
 
 volumes:
