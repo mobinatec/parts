@@ -508,7 +508,7 @@ jobs:
             FINANCE_CERT_DIR=""
             for CERT_FILE in /etc/letsencrypt/live/*/fullchain.pem; do
               [ -f "$CERT_FILE" ] || continue
-              if openssl x509 -in "$CERT_FILE" -noout -ext subjectAltName 2>/dev/null | grep -Eq 'DNS:finance\\.partstator\\.ir([,[:space:]]|$)'; then
+              if openssl x509 -in "$CERT_FILE" -noout -ext subjectAltName 2>/dev/null | grep -Eq 'DNS:finance\.partstator\.ir([,[:space:]]|$)'; then
                 FINANCE_CERT_DIR="$(dirname "$CERT_FILE")"
                 break
               fi
