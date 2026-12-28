@@ -51,3 +51,8 @@ Never use `docker compose down -v` on a data-bearing environment. Database migra
 ## Status
 
 This is an executable platform foundation, not a finished ERP. The static web shell, Keycloak realm import and OIDC API gateway are now included. Inventory has initial tenant-scoped warehouse/item/stock movement endpoints; Core and HR remain foundation services. The Finance API remains intentionally blocked at the gateway pending tenant isolation. Tenant membership provisioning, audited migrations, full domain workflows, event delivery, complete module UIs, and production deployment remain subsequent milestones.
+
+
+## First deployment
+
+See [the first-run operator guide](docs/first-run.md) for deployment prerequisites, secure retrieval of the bootstrap Keycloak administrator credential, first platform administrator creation, tenant provisioning and current module limitations.
