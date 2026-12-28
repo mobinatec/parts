@@ -3,8 +3,9 @@ import secrets
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from datetime import datetime, timedelta
+from decimal import Decimal, ROUND_HALF_UP
 from ..db import get_db
-from ..models import User, Part, Supplier, RFQ, Order, AuditLog, MarketplaceStore, PaymentTransaction, PageView
+from ..models import User, Part, Supplier, RFQ, Order, OrderItem, AuditLog, MarketplaceStore, PaymentTransaction, FinanceOutboxEvent, PageView
 from ..core.deps import require_roles
 from ..core.security import hash_password
 
@@ -240,10 +241,44 @@ async def update_order(order_id: int, data: dict, user=Depends(require_roles('AD
     row = await db.get(Order, order_id)
     if not row:
         raise HTTPException(status_code=404, detail='سفارش پیدا نشد')
+    previous_status = row.status
     if 'status' in data:
         status = str(data['status']).upper()
         if status not in {'PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED','CANCELLED','COMPLETED'}:
             raise HTTPException(status_code=422, detail='وضعیت سفارش معتبر نیست')
+        if status in {'DELIVERED','COMPLETED'} and previous_status not in {'DELIVERED','COMPLETED'}:
+            if row.payment_status != 'PAID':
+                raise HTTPException(status_code=409, detail='ثبت تحویل مالی فقط پس از تأیید پرداخت مجاز است')
+            payment_tx = await db.scalar(select(PaymentTransaction).where(
+                PaymentTransaction.order_id == row.id, PaymentTransaction.status == 'PAID'
+            ).order_by(PaymentTransaction.id.desc()))
+            if not payment_tx:
+                raise HTTPException(status_code=409, detail='تراکنش پرداخت تأییدشده برای این سفارش پیدا نشد')
+            order_items = (await db.scalars(select(OrderItem).where(OrderItem.order_id == row.id).order_by(OrderItem.id))).all()
+            to_minor = lambda value: int((Decimal(str(value or 0)) * 10).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+            event_id = f'parts-fulfillment-order-{row.id}'
+            tenant_id = __import__('os').getenv('ERP_FINANCE_TENANT_ID', '').strip() or None
+            event_payload = {
+                'event_id': event_id, 'event_type': 'commerce.order.fulfilled',
+                'schema_version': 1, 'producer': 'parts-commerce', 'tenant_id': tenant_id,
+                'occurred_at': datetime.utcnow().isoformat() + 'Z', 'correlation_id': f'order-{row.id}',
+                'data': {
+                    'order_id': row.id, 'payment_event_id': f'parts-payment-{payment_tx.id}',
+                    'currency': 'IRR', 'amount_minor': to_minor(row.total),
+                    'subtotal_minor': to_minor(row.subtotal), 'discount_minor': to_minor(row.discount),
+                    'shipping_cost_minor': to_minor(row.shipping_cost),
+                    'items': [{
+                        'order_item_id': item.id, 'seller_store_id': item.seller_store_id,
+                        'gross_minor': to_minor(Decimal(str(item.unit_price or 0)) * int(item.quantity)),
+                        'platform_commission_minor': to_minor(item.platform_commission),
+                        'seller_net_minor': to_minor(item.seller_net),
+                    } for item in order_items],
+                },
+            }
+            existing_outbox = await db.scalar(select(FinanceOutboxEvent).where(FinanceOutboxEvent.event_id == event_id))
+            if not existing_outbox:
+                db.add(FinanceOutboxEvent(event_id=event_id, event_type='commerce.order.fulfilled',
+                    tenant_id=tenant_id, payload=event_payload, status='PENDING'))
         row.status = status
     if 'payment_status' in data:
         payment = str(data['payment_status']).upper()
