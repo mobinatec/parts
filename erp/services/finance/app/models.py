@@ -1,8 +1,7 @@
 import enum
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, Enum, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, Enum, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 class Base(DeclarativeBase):
@@ -19,7 +18,7 @@ class SettlementStatus(str, enum.Enum):
     PENDING="PENDING"; APPROVED="APPROVED"; PAID="PAID"; CANCELLED="CANCELLED"
 
 class TenantScoped:
-    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
 
 class LedgerAccount(TenantScoped, Base):
     __tablename__="erp_ledger_accounts"
