@@ -427,21 +427,41 @@ jobs:
           fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
           command_timeout: 10m
           script: |
-            set -eu
+            set -eux
             cd /srv/auto-parts/app
             COMPOSE="docker compose --env-file .env.production -p autoparts -f docker-compose.production.yml"
+            echo "Checking production backend container"
+            $COMPOSE ps backend
             BACKEND_CID=""
             for attempt in $(seq 1 60); do
-              BACKEND_CID=$($COMPOSE ps -q backend)
-              if [ -n "$BACKEND_CID" ] && [ "$(docker inspect -f '{{.State.Health.Status}}' "$BACKEND_CID" 2>/dev/null || true)" = "healthy" ]; then
-                break
+              BACKEND_CID=$($COMPOSE ps -q backend | head -n 1)
+              if [ -n "$BACKEND_CID" ]; then
+                HEALTH=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' "$BACKEND_CID" 2>/dev/null || true)
+                echo "Backend container $BACKEND_CID health: $HEALTH (attempt $attempt/60)"
+                if [ "$HEALTH" = "healthy" ]; then break; fi
+              else
+                echo "Backend container is not created yet (attempt $attempt/60)"
               fi
               sleep 5
             done
-            test -n "$BACKEND_CID"
-            test -s /srv/auto-parts/app/Statour-Android-v1.0.36.apk
+            if [ -z "$BACKEND_CID" ]; then
+              echo "ERROR: production backend container was not found"
+              $COMPOSE ps -a
+              exit 1
+            fi
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' "$BACKEND_CID" 2>/dev/null || true)" != "healthy" ]; then
+              echo "ERROR: production backend did not become healthy"
+              docker logs --tail 120 "$BACKEND_CID" || true
+              exit 1
+            fi
+            APK_SOURCE=/srv/auto-parts/app/Statour-Android-v1.0.36.apk
+            if [ ! -s "$APK_SOURCE" ]; then
+              echo "ERROR: APK file missing from persistent storage"
+              ls -lah /srv/auto-parts/app
+              exit 1
+            fi
             docker exec "$BACKEND_CID" mkdir -p /app/uploads/android-releases
-            docker cp /srv/auto-parts/app/Statour-Android-v1.0.36.apk "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.36.apk"
+            docker cp "$APK_SOURCE" "$BACKEND_CID:/app/uploads/android-releases/statour-1.0.36.apk"
             docker exec -i "$BACKEND_CID" python - <<'PY'
             import asyncio, hashlib, uuid
             from pathlib import Path
