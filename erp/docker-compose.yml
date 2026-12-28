@@ -85,7 +85,7 @@ services:
       retries: 20
     networks: [authorization-data]
   openfga-migrate:
-    image: ${OPENFGA_IMAGE:-openfga/openfga:v1.8.2}
+    image: ${OPENFGA_IMAGE:-openfga/openfga:v1.23.1}
     restart: 'no'
     command: migrate
     environment:
@@ -95,7 +95,7 @@ services:
       authorization-db: {condition: service_healthy}
     networks: [authorization-data]
   openfga:
-    image: ${OPENFGA_IMAGE:-openfga/openfga:v1.8.2}
+    image: ${OPENFGA_IMAGE:-openfga/openfga:v1.23.1}
     restart: unless-stopped
     command: run
     environment:
