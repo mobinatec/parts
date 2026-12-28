@@ -57,7 +57,7 @@ jobs:
           node --check /tmp/erp-web.js
       - name: Test Core tenant registry and gateway fail-closed behavior
         run: |
-          pip install -r erp/services/core/requirements.txt -r erp/services/api-gateway/requirements.txt pyyaml==6.0.2
+          pip install -r erp/services/core/requirements.txt -r erp/services/api-gateway/requirements.txt pyyaml==6.0.2 pytest==8.3.4
           (
             cd erp/services/core
             OIDC_ISSUER=https://identity.ci.invalid/realms/statour ERP_INTERNAL_SERVICE_TOKEN=ci_internal_service_token DATABASE_URL=sqlite:// PYTHONPATH=. python - <<'PY'
@@ -121,6 +121,14 @@ jobs:
           assert expected <= tables, expected - tables
           print("PASS: isolated inventory warehouse, transfer, reservation and stock-count schema")
           PY
+          )
+          (
+            cd erp/services/hr
+            PYTHONPATH=. pytest -q tests/test_workflows.py
+          )
+          (
+            cd erp/services/inventory
+            PYTHONPATH=. pytest -q tests/test_workflows.py
           )
       - name: Validate ERP deployment workflow YAML
         run: python -c "import yaml; d=yaml.safe_load(open('.github/workflows/erp-deploy.yml')); assert isinstance(d, dict) and isinstance(d.get('jobs'), dict)"
