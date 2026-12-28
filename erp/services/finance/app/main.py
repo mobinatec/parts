@@ -93,7 +93,7 @@ def create_account(payload:AccountIn,ctx=Depends(can_write),db:Session=Depends(d
 def list_journals(ctx=Depends(tenant_context),db:Session=Depends(db_session),limit:int=100):
     limit=max(1,min(limit,250))
     rows=db.scalars(select(JournalEntry).where(JournalEntry.tenant_id==ctx["tenant_id"]).order_by(JournalEntry.id.desc()).limit(limit)).all()
-    return [{"id":x.id,"reference":x.reference,"source":x.source,"source_id":x.source_id,"description":x.description,"currency":x.currency,"status":x.status.value,"created_at":x.created_at.isoformat(),"lines":[{"account_id":l.account_id,"debit":l.debit,"credit":l.credit,"memo":l.memo} for l in x.lines]} for x in rows]
+    return [{"id":x.id,"reference":x.reference,"source":x.source,"source_id":x.source_id,"description":x.description,"currency":x.currency,"status":x.status.value,"reversal_of_id":x.reversal_of_id,"created_at":x.created_at.isoformat(),"lines":[{"account_id":l.account_id,"debit":l.debit,"credit":l.credit,"memo":l.memo} for l in x.lines]} for x in rows]
 
 @app.post("/api/v1/journal-entries",status_code=201)
 def post_journal(payload:JournalIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
@@ -112,6 +112,29 @@ def post_journal(payload:JournalIn,ctx=Depends(can_write),db:Session=Depends(db_
     try: db.commit(); db.refresh(row)
     except IntegrityError: db.rollback(); raise HTTPException(409,"Duplicate journal reference or source event")
     return {"id":row.id,"reference":row.reference,"status":row.status.value,"total_debit":debit,"total_credit":credit}
+
+@app.post("/api/v1/journal-entries/{entry_id}/reverse",status_code=201)
+def reverse_journal(entry_id:int,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    original=db.scalar(select(JournalEntry).where(JournalEntry.id==entry_id,JournalEntry.tenant_id==ctx["tenant_id"]).with_for_update())
+    if not original: raise HTTPException(404,"Journal entry not found")
+    if original.status!=JournalStatus.POSTED: raise HTTPException(409,"Only posted journals can be reversed")
+    reversal=JournalEntry(
+        tenant_id=ctx["tenant_id"],
+        reference=f"REV-{original.reference}",
+        source="REVERSAL",
+        source_id=str(original.id),
+        description=f"Reversal of {original.reference}",
+        currency=original.currency,
+        reversal_of_id=original.id,
+        actor_subject=ctx["subject"],
+    )
+    reversal.lines=[JournalLine(tenant_id=ctx["tenant_id"],account_id=line.account_id,debit=line.credit,credit=line.debit,memo=("Reversal: "+line.memo)[:250]) for line in original.lines]
+    original.status=JournalStatus.REVERSED
+    db.add(reversal)
+    try: db.commit(); db.refresh(reversal)
+    except IntegrityError: db.rollback(); raise HTTPException(409,"Journal already reversed or reversal reference conflicts")
+    return {"id":reversal.id,"reference":reversal.reference,"reversal_of_id":original.id,"status":reversal.status.value}
+
 
 @app.post("/api/v1/contracts",status_code=201)
 def create_contract(payload:ContractIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
@@ -143,7 +166,7 @@ def list_settlements(ctx=Depends(tenant_context),db:Session=Depends(db_session))
     return [{"id":x.id,"partner_id":x.partner_id,"amount_minor":x.amount_minor,"currency":x.currency,"status":x.status.value,"destination_ref":x.destination_ref,"created_at":x.created_at.isoformat()} for x in rows]
 
 @app.post("/api/v1/events",status_code=202)
-def receive_event(payload:dict,ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+def receive_event(payload:dict,ctx=Depends(can_write),db:Session=Depends(db_session)):
     event_id=str(payload.get("event_id","")).strip(); event_type=str(payload.get("event_type","")).strip()
     if not event_id or not event_type or len(event_id)>140 or len(event_type)>100: raise HTTPException(422,"event_id and event_type are required")
     existing=db.scalar(select(IntegrationEvent).where(IntegrationEvent.tenant_id==ctx["tenant_id"],IntegrationEvent.event_id==event_id))
