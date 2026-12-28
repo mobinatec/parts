@@ -6,13 +6,14 @@ import hmac
 import json
 import time
 from typing import Literal
+from datetime import date, datetime, time, timezone
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import engine, SessionLocal
-from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, AccountType, JournalStatus, SettlementStatus
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, AccountType, JournalStatus, SettlementStatus
 
 SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
@@ -63,6 +64,21 @@ class ContractIn(BaseModel):
     model:Literal["marketplace","reseller","hybrid","partnership","commission","fixed_fee","revenue_share"]="marketplace"
     commission_bps:int=Field(default=0,ge=0,le=10000)
     fixed_fee_minor:int=Field(default=0,ge=0)
+class StatementLineIn(BaseModel):
+    external_line_id:str=Field(min_length=1,max_length=160)
+    value_date:date
+    amount_minor:int
+    currency:str=Field(default="IRR",min_length=3,max_length=3)
+    external_reference:str=Field(default="",max_length=180)
+    description:str=Field(default="",max_length=500)
+
+class StatementImportIn(BaseModel):
+    bank_account_code:str=Field(min_length=1,max_length=32)
+    lines:list[StatementLineIn]=Field(min_length=1,max_length=500)
+
+class ReconciliationMatchIn(BaseModel):
+    journal_line_id:int=Field(gt=0)
+
 class SettlementIn(BaseModel):
     partner_id:str=Field(min_length=1,max_length=120)
     amount_minor:int=Field(gt=0)
@@ -449,7 +465,88 @@ def mark_settlement_paid(settlement_id:int,bank_account_code:str,ctx=Depends(can
     except IntegrityError: db.rollback(); raise HTTPException(409,"Settlement payment journal already exists or could not be posted")
     return {"id":row.id,"status":row.status.value,"journal_reference":entry.reference,"duplicate":False}
 
-@app.get("/api/v1/events")
+
+
+@app.post("/api/v1/bank-reconciliation/import",status_code=201)
+def import_bank_statement(payload:StatementImportIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    bank=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==payload.bank_account_code.strip(),
+        LedgerAccount.active.is_(True)))
+    if not bank or bank.account_type!=AccountType.ASSET:
+        raise HTTPException(422,"An active bank/cash asset account is required")
+    imported=0; duplicates=0
+    for item in payload.lines:
+        currency=item.currency.upper()
+        if currency!=bank.currency: raise HTTPException(422,"Statement currency must match the bank account")
+        if item.amount_minor==0: raise HTTPException(422,"Statement amount must be non-zero; use positive for inflow and negative for outflow")
+        line=db.scalar(select(BankStatementLine).where(
+            BankStatementLine.tenant_id==ctx["tenant_id"],BankStatementLine.bank_account_id==bank.id,
+            BankStatementLine.external_line_id==item.external_line_id.strip()))
+        if line:
+            duplicates+=1
+            if line.amount_minor!=item.amount_minor or line.currency!=currency or line.value_date.date()!=item.value_date:
+                raise HTTPException(409,"An existing external statement ID has conflicting data")
+            continue
+        db.add(BankStatementLine(tenant_id=ctx["tenant_id"],bank_account_id=bank.id,
+            external_line_id=item.external_line_id.strip(),
+            value_date=datetime.combine(item.value_date,time.min,tzinfo=timezone.utc),
+            amount_minor=item.amount_minor,currency=currency,
+            external_reference=item.external_reference.strip(),description=item.description.strip()))
+        imported+=1
+    try: db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409,"Statement import conflicts with an existing line; retry to inspect duplicates")
+    return {"bank_account_code":bank.code,"imported":imported,"duplicates":duplicates}
+
+@app.get("/api/v1/bank-reconciliation/lines")
+def list_bank_statement_lines(status:str="UNMATCHED",bank_account_code:str|None=None,limit:int=100,
+                              ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    status=status.upper()
+    if status not in {"UNMATCHED","MATCHED","ALL"}: raise HTTPException(422,"status must be UNMATCHED, MATCHED or ALL")
+    query=select(BankStatementLine).where(BankStatementLine.tenant_id==ctx["tenant_id"])
+    if status=="UNMATCHED": query=query.where(BankStatementLine.matched_journal_line_id.is_(None))
+    elif status=="MATCHED": query=query.where(BankStatementLine.matched_journal_line_id.is_not(None))
+    if bank_account_code:
+        bank=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==bank_account_code))
+        if not bank: raise HTTPException(404,"Bank account not found")
+        query=query.where(BankStatementLine.bank_account_id==bank.id)
+    rows=db.scalars(query.order_by(BankStatementLine.value_date.desc(),BankStatementLine.id.desc()).limit(max(1,min(limit,500)))).all()
+    return [{"id":x.id,"bank_account_id":x.bank_account_id,"external_line_id":x.external_line_id,
+        "value_date":x.value_date.date().isoformat(),"amount_minor":x.amount_minor,"currency":x.currency,
+        "external_reference":x.external_reference,"description":x.description,
+        "status":"MATCHED" if x.matched_journal_line_id else "UNMATCHED",
+        "matched_journal_line_id":x.matched_journal_line_id} for x in rows]
+
+@app.post("/api/v1/bank-reconciliation/lines/{statement_line_id}/match")
+def match_bank_statement_line(statement_line_id:int,payload:ReconciliationMatchIn,
+                              ctx=Depends(can_write),db:Session=Depends(db_session)):
+    statement=db.scalar(select(BankStatementLine).where(
+        BankStatementLine.id==statement_line_id,BankStatementLine.tenant_id==ctx["tenant_id"]).with_for_update())
+    if not statement: raise HTTPException(404,"Statement line not found")
+    if statement.matched_journal_line_id: raise HTTPException(409,"Statement line is already matched")
+    journal_line=db.scalar(select(JournalLine).where(
+        JournalLine.id==payload.journal_line_id,JournalLine.tenant_id==ctx["tenant_id"]))
+    if not journal_line: raise HTTPException(404,"Journal line not found")
+    entry=db.scalar(select(JournalEntry).where(
+        JournalEntry.id==journal_line.entry_id,JournalEntry.tenant_id==ctx["tenant_id"]))
+    if not entry or entry.status!=JournalStatus.POSTED:
+        raise HTTPException(409,"Only lines in a currently POSTED journal can be reconciled")
+    if journal_line.account_id!=statement.bank_account_id:
+        raise HTTPException(422,"Journal line must use the same bank account")
+    if entry.currency!=statement.currency:
+        raise HTTPException(422,"Journal currency does not match statement currency")
+    ledger_amount=int(journal_line.debit)-int(journal_line.credit)
+    if ledger_amount!=statement.amount_minor:
+        raise HTTPException(422,"Statement amount does not equal the journal line's signed bank movement")
+    statement.matched_journal_line_id=journal_line.id
+    try: db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409,"Journal line has already been matched to another statement line")
+    return {"id":statement.id,"status":"MATCHED","journal_line_id":journal_line.id,"journal_reference":entry.reference}
+
+\n@app.get("/api/v1/events")
 def list_events(ctx=Depends(tenant_context),db:Session=Depends(db_session),limit:int=100,status:str|None=None):
     limit=max(1,min(limit,250))
     query=select(IntegrationEvent).where(IntegrationEvent.tenant_id==ctx["tenant_id"])
