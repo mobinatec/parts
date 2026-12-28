@@ -83,3 +83,15 @@ These are management reports, not a country-specific statutory financial stateme
 - APIs: POST/GET /api/v1/vendor-bills, POST /api/v1/vendor-bills/{id}/post, POST /api/v1/vendor-bills/{id}/payments.
 
 This module records the supplier invoice and accounting settlement; it does not initiate a bank transfer. Matching invoices to specific purchase order/receipt quantities, tax/VAT line handling, credit notes/returns, payment approvals, aging reports and automatic invoice import remain future work.
+
+
+## Customer invoices and accounts receivable
+
+- Create tenant-scoped customer invoices with invoice/due dates, contract/source reference, currency, receivables asset account and revenue account.
+- Explicit posting records a balanced journal: debit accounts receivable and credit revenue.
+- Receipts may be partial or final. Each receipt records debit bank/cash and credit accounts receivable; receipt idempotency keys are tenant-scoped and bound to one invoice.
+- Over-receipts, cross-tenant access, inactive accounts, wrong account types and currency mismatches are rejected.
+- Invoice listing includes received/outstanding amounts, due date and overdue days. GET /api/v1/customer-invoices/aging groups open balances into not-due, 1–30, 31–60, 61–90 and over-90 day buckets, separately by currency.
+- APIs: POST/GET /api/v1/customer-invoices, POST /api/v1/customer-invoices/{id}/post, POST /api/v1/customer-invoices/{id}/receipts, GET /api/v1/customer-invoices/aging.
+
+This is the first receivables subledger. Credit notes, customer deposits, installment schedules, automated reminders, dispute/collection workflows, write-offs, contract-rated billing and automated bank-feed matching remain future work.
