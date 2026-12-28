@@ -115,3 +115,12 @@ The ERP web shell uses the public Keycloak realm `statour` and client `erp-web` 
 The realm export defines `erp-user` and `finance-admin` roles and an `ERP Administrators` group. After the first deployment, an operator must sign in to the Keycloak administration console, create named user accounts, require MFA for privileged users, assign each user to the correct group/roles, and establish tenant membership through the Core registry. No default business user or password is included in source control.
 
 Finance is intentionally not exposed through the gateway until Finance records and authorization become tenant-scoped. The separate Finance portal remains a distinct application during this stage.
+
+
+## Tenant registry lifecycle
+
+Core is the authoritative owner of tenant records and user memberships. Platform administrators receive the `platform-admin` realm role (through the `ERP Platform Administrators` group). They create a tenant through `POST /api/v1/platform/tenants`, then add a Keycloak user by immutable OIDC `sub` through `POST /api/v1/platform/tenants/{tenant_id}/members`. The creator is automatically assigned the owner membership. Users see their active organizations through `GET /api/v1/me/tenants`.
+
+For every module request, the API gateway verifies the access token and checks the selected `X-Tenant-ID` against Core's membership endpoint using a separate internal service token. A caller cannot access another tenant by changing the header. Membership revocation takes effect on the next request. The internal service token is shared only by Core and the gateway and must be rotated as a deployment secret.
+
+The initial Core schema currently bootstraps with SQLAlchemy `create_all` for the foundation milestone. Before production, replace this with reviewed Alembic migrations and add migration/backup/restore tests.
