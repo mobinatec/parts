@@ -106,7 +106,7 @@ def list_tenants(_: dict = Depends(platform_admin), db: Session = Depends(db_ses
 
 
 @app.post("/api/v1/platform/tenants", status_code=201)
-def create_tenant(payload: TenantInput, _: dict = Depends(platform_admin), db: Session = Depends(db_session)):
+def create_tenant(payload: TenantInput, claims: dict = Depends(platform_admin), db: Session = Depends(db_session)):
     row = Tenant(slug=payload.slug, name=payload.name.strip())
     db.add(row)
     try:
