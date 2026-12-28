@@ -35,6 +35,7 @@ jobs:
           python -m py_compile erp/services/inventory/app/main.py
           python -m py_compile erp/services/inventory/app/models.py
           python -m py_compile erp/services/hr/app/main.py
+          python -m py_compile erp/services/hr/app/database.py
           python -m py_compile erp/services/hr/app/models.py
           python -m py_compile erp/services/api-gateway/app/main.py
           python -m py_compile erp/deploy/configure_nginx.py
