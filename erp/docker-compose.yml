@@ -232,14 +232,13 @@ services:
       core-api: {condition: service_healthy}
       inventory-api: {condition: service_healthy}
       hr-api: {condition: service_healthy}
-      finance-api: {condition: service_started}
     ports: ['127.0.0.1:18150:8000']
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [core-api-net, finance-api-net, inventory-api-net, hr-api-net, identity-api]
+    networks: [core-api-net, inventory-api-net, hr-api-net, identity-api]
   erp-web:
     build: ./apps/web
     restart: unless-stopped
