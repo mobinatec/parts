@@ -18,11 +18,19 @@ All paths are relative to the gateway prefix `/api/v1/finance`:
 | GET/POST | `/journal-entries` | Read and post balanced journals |
 | GET/POST | `/contracts` | Partner settlement/commission models |
 | GET/POST | `/settlements` | Idempotent settlement requests |
-| POST | `/events` | Idempotent tenant-scoped event intake |
+| POST | `/events` | Idempotent tenant-scoped event intake for authenticated ERP finance users |
 
 Money is represented as integer minor units, never binary floating point. A journal requires at least two lines, exactly one positive debit or credit per line, equal debit and credit totals, active accounts belonging to the same tenant, and matching currencies. Source + source ID uniqueness prevents duplicate financial postings. Posted journals have no update/delete API; corrections must use compensating entries.
 
 Supported contract model identifiers include marketplace, reseller, hybrid, partnership, commission, fixed fee and revenue share. The current model stores the contract configuration; settlement calculation and execution are not yet implemented.
+
+## Signed commerce integration
+
+Parts payment confirmations use a separate HMAC-authenticated ingress at `/internal/v1/integrations/parts/events`, exposed through the gateway as `/internal/v1/finance/parts/events`. It validates the exact raw-body signature, a five-minute timestamp window and a tenant UUID from the signed envelope, then stores the event under a tenant-scoped unique event ID. The receiver never trusts a tenant ID from an unsigned browser header.
+
+The Parts callback writes its outbox row in the same transaction as the verified Zarinpal payment update. A background dispatcher sends signed events with retry/backoff and deduplication. See [payment-integration.md](payment-integration.md) for the deployment contract.
+
+The receiver currently records the event as `RECEIVED`; automatic journal generation from those events is a subsequent stage, not yet enabled.
 
 ## Tests
 
