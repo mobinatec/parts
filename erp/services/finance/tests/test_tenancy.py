@@ -202,3 +202,71 @@ def test_fulfillment_cannot_reference_another_orders_payment():
             "items":[{"order_item_id":5,"seller_store_id":None,"gross_minor":1000,"platform_commission_minor":0,"seller_net_minor":0}]}
     })
     assert response.status_code==202 and response.json()["status"]=="NEEDS_REVIEW"
+
+
+def test_partial_and_full_refunds_reverse_only_unfulfilled_customer_advance():
+    payment_id="parts-payment-refund-1"
+    payment=_post_signed_parts_event({
+        "event_id":payment_id,"event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":701,"payment_transaction_id":801,"gateway":"zarinpal","currency":"IRR","amount_minor":5000}
+    })
+    assert payment.json()["status"]=="POSTED"
+    first=_post_signed_parts_event({
+        "event_id":"parts-refund-1a","event_type":"commerce.payment.refunded","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":701,"payment_event_id":payment_id,"currency":"IRR","amount_minor":2000,"refund_reference":"gateway-ref-1"}
+    })
+    assert first.json()["status"]=="POSTED"
+    second=_post_signed_parts_event({
+        "event_id":"parts-refund-1b","event_type":"commerce.payment.refunded","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":701,"payment_event_id":payment_id,"currency":"IRR","amount_minor":3000,"refund_reference":"gateway-ref-2"}
+    })
+    assert second.json()["status"]=="POSTED"
+    excessive=_post_signed_parts_event({
+        "event_id":"parts-refund-1c","event_type":"commerce.payment.refunded","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":701,"payment_event_id":payment_id,"currency":"IRR","amount_minor":1,"refund_reference":"gateway-ref-3"}
+    })
+    assert excessive.json()["status"]=="NEEDS_REVIEW"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    refunds=[x for x in journals if x["source"]=="PARTS_REFUND" and x["source_id"] in {"parts-refund-1a","parts-refund-1b"}]
+    assert len(refunds)==2
+    assert sum(line["debit"] for entry in refunds for line in entry["lines"])==5000
+    assert sum(line["credit"] for entry in refunds for line in entry["lines"])==5000
+    review=client.get("/api/v1/events?status=NEEDS_REVIEW",headers=HEADERS_A).json()
+    assert any(x["event_id"]=="parts-refund-1c" for x in review)
+
+
+def test_refund_after_fulfillment_is_held_for_manual_review():
+    payment_id="parts-payment-refund-delivered-1"
+    paid=_post_signed_parts_event({
+        "event_id":payment_id,"event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":702,"payment_transaction_id":802,"gateway":"zarinpal","currency":"IRR","amount_minor":4000}
+    })
+    assert paid.json()["status"]=="POSTED"
+    fulfilled=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-refund-delivered-1","event_type":"commerce.order.fulfilled","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":702,"payment_event_id":payment_id,"currency":"IRR","amount_minor":4000,
+            "subtotal_minor":4000,"discount_minor":0,"shipping_cost_minor":0,
+            "items":[{"order_item_id":2,"seller_store_id":None,"gross_minor":4000,"platform_commission_minor":0,"seller_net_minor":0}]}
+    })
+    assert fulfilled.json()["status"]=="POSTED"
+    refund=_post_signed_parts_event({
+        "event_id":"parts-refund-after-delivery-1","event_type":"commerce.payment.refunded","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":702,"payment_event_id":payment_id,"currency":"IRR","amount_minor":4000,"refund_reference":"gateway-ref-delivered"}
+    })
+    assert refund.json()["status"]=="NEEDS_REVIEW"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert not any(x["source"]=="PARTS_REFUND" and x["source_id"]=="parts-refund-after-delivery-1" for x in journals)
+
+
+def test_refund_cannot_reference_another_orders_payment():
+    payment_id="parts-payment-refund-binding-1"
+    paid=_post_signed_parts_event({
+        "event_id":payment_id,"event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":703,"payment_transaction_id":803,"gateway":"zarinpal","currency":"IRR","amount_minor":2500}
+    })
+    assert paid.json()["status"]=="POSTED"
+    refund=_post_signed_parts_event({
+        "event_id":"parts-refund-wrong-order-1","event_type":"commerce.payment.refunded","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":704,"payment_event_id":payment_id,"currency":"IRR","amount_minor":2500,"refund_reference":"gateway-ref-wrong-order"}
+    })
+    assert refund.json()["status"]=="NEEDS_REVIEW"
