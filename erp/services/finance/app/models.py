@@ -90,3 +90,23 @@ class IntegrationEvent(TenantScoped, Base):
     status: Mapped[str]=mapped_column(String(24),default="RECEIVED",nullable=False)
     received_at: Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow,nullable=False)
     __table_args__=(UniqueConstraint("tenant_id","event_id",name="uq_erp_finance_event"),)
+
+
+class BankStatementLine(TenantScoped, Base):
+    __tablename__="erp_bank_statement_lines"
+    id: Mapped[int]=mapped_column(BigInteger().with_variant(Integer,"sqlite"),primary_key=True,autoincrement=True)
+    bank_account_id: Mapped[int]=mapped_column(ForeignKey("erp_ledger_accounts.id",ondelete="RESTRICT"),nullable=False)
+    external_line_id: Mapped[str]=mapped_column(String(160),nullable=False)
+    value_date: Mapped[datetime]=mapped_column(DateTime(timezone=True),nullable=False)
+    amount_minor: Mapped[int]=mapped_column(BigInteger,nullable=False)
+    currency: Mapped[str]=mapped_column(String(3),nullable=False)
+    external_reference: Mapped[str]=mapped_column(String(180),default="",nullable=False)
+    description: Mapped[str]=mapped_column(String(500),default="",nullable=False)
+    matched_journal_line_id: Mapped[int|None]=mapped_column(ForeignKey("erp_journal_lines.id",ondelete="RESTRICT"),nullable=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow,nullable=False)
+    __table_args__=(
+        UniqueConstraint("tenant_id","bank_account_id","external_line_id",name="uq_erp_statement_external_line"),
+        UniqueConstraint("tenant_id","matched_journal_line_id",name="uq_erp_statement_matched_journal_line"),
+        CheckConstraint("amount_minor != 0",name="ck_erp_statement_nonzero_amount"),
+        Index("ix_erp_statement_reconciliation","tenant_id","bank_account_id","matched_journal_line_id"),
+    )
