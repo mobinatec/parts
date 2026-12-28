@@ -336,6 +336,60 @@ def list_settlements(ctx=Depends(tenant_context),db:Session=Depends(db_session))
     rows=db.scalars(select(Settlement).where(Settlement.tenant_id==ctx["tenant_id"]).order_by(Settlement.id.desc())).all()
     return [{"id":x.id,"partner_id":x.partner_id,"amount_minor":x.amount_minor,"currency":x.currency,"status":x.status.value,"destination_ref":x.destination_ref,"created_at":x.created_at.isoformat()} for x in rows]
 
+@app.post("/api/v1/settlements/{settlement_id}/approve")
+def approve_settlement(settlement_id:int,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    row=db.scalar(select(Settlement).where(Settlement.id==settlement_id,Settlement.tenant_id==ctx["tenant_id"]).with_for_update())
+    if not row: raise HTTPException(404,"Settlement not found")
+    if row.status==SettlementStatus.APPROVED: return {"id":row.id,"status":row.status.value,"duplicate":True}
+    if row.status!=SettlementStatus.PENDING: raise HTTPException(409,"Only pending settlements can be approved")
+    partner_code=f"21S{row.partner_id}" if str(row.partner_id).isdigit() else ""
+    payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==partner_code,LedgerAccount.active.is_(True))) if partner_code else None
+    if not payable or payable.account_type!=AccountType.LIABILITY or payable.currency!=row.currency:
+        raise HTTPException(409,"No matching seller payable account exists for this partner and currency")
+    balance=db.scalar(select(func.coalesce(func.sum(JournalLine.credit-JournalLine.debit),0)).join(JournalEntry,JournalEntry.id==JournalLine.entry_id).where(
+        JournalLine.tenant_id==ctx["tenant_id"],JournalLine.account_id==payable.id,
+        JournalEntry.tenant_id==ctx["tenant_id"],JournalEntry.status==JournalStatus.POSTED,
+    )) or 0
+    reserved=db.scalar(select(func.coalesce(func.sum(Settlement.amount_minor),0)).where(
+        Settlement.tenant_id==ctx["tenant_id"],Settlement.partner_id==row.partner_id,
+        Settlement.currency==row.currency,Settlement.status==SettlementStatus.APPROVED,
+    )) or 0
+    if int(balance)-int(reserved)<row.amount_minor: raise HTTPException(409,"Insufficient unreserved seller payable balance")
+    row.status=SettlementStatus.APPROVED
+    db.commit()
+    return {"id":row.id,"status":row.status.value,"duplicate":False}
+
+
+@app.post("/api/v1/settlements/{settlement_id}/paid")
+def mark_settlement_paid(settlement_id:int,bank_account_code:str,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    row=db.scalar(select(Settlement).where(Settlement.id==settlement_id,Settlement.tenant_id==ctx["tenant_id"]).with_for_update())
+    if not row: raise HTTPException(404,"Settlement not found")
+    if row.status==SettlementStatus.PAID: return {"id":row.id,"status":row.status.value,"duplicate":True}
+    if row.status!=SettlementStatus.APPROVED: raise HTTPException(409,"Settlement must be approved before it can be marked paid")
+    partner_code=f"21S{row.partner_id}" if str(row.partner_id).isdigit() else ""
+    payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==partner_code,LedgerAccount.active.is_(True))) if partner_code else None
+    bank=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==bank_account_code.strip(),LedgerAccount.active.is_(True)))
+    if not payable or payable.account_type!=AccountType.LIABILITY or payable.currency!=row.currency:
+        raise HTTPException(409,"Seller payable account is unavailable")
+    if not bank or bank.account_type!=AccountType.ASSET or bank.currency!=row.currency:
+        raise HTTPException(409,"An active bank/cash asset account with matching currency is required")
+    balance=db.scalar(select(func.coalesce(func.sum(JournalLine.credit-JournalLine.debit),0)).join(JournalEntry,JournalEntry.id==JournalLine.entry_id).where(
+        JournalLine.tenant_id==ctx["tenant_id"],JournalLine.account_id==payable.id,
+        JournalEntry.tenant_id==ctx["tenant_id"],JournalEntry.status==JournalStatus.POSTED,
+    )) or 0
+    if int(balance)<row.amount_minor: raise HTTPException(409,"Seller payable balance is insufficient")
+    entry=JournalEntry(tenant_id=ctx["tenant_id"],reference=f"SET-{row.id}",source="SETTLEMENT_PAID",source_id=str(row.id),
+        description=f"Seller settlement paid to {row.partner_id}; destination={row.destination_ref}",currency=row.currency,actor_subject=ctx["subject"],
+        lines=[
+            JournalLine(tenant_id=ctx["tenant_id"],account_id=payable.id,debit=row.amount_minor,credit=0,memo="Settle seller payable"),
+            JournalLine(tenant_id=ctx["tenant_id"],account_id=bank.id,debit=0,credit=row.amount_minor,memo="Bank/cash disbursement recorded"),
+        ])
+    row.status=SettlementStatus.PAID
+    db.add(entry)
+    try: db.commit()
+    except IntegrityError: db.rollback(); raise HTTPException(409,"Settlement payment journal already exists or could not be posted")
+    return {"id":row.id,"status":row.status.value,"journal_reference":entry.reference,"duplicate":False}
+
 @app.get("/api/v1/events")
 def list_events(ctx=Depends(tenant_context),db:Session=Depends(db_session),limit:int=100,status:str|None=None):
     limit=max(1,min(limit,250))
