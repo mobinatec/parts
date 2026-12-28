@@ -79,7 +79,7 @@ class CommissionEntry(Base):
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="IRR")
     source_type: Mapped[str] = mapped_column(String(40), nullable=False, default="manual")
     source_reference: Mapped[str | None] = mapped_column(String(120))
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="approved")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
 
 
 class PayrollRun(Base):
