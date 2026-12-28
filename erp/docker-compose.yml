@@ -111,7 +111,7 @@ services:
   keycloak:
     image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.8.0}
     restart: unless-stopped
-    command: [start, --http-enabled=true, --health-enabled=true, --metrics-enabled=true]
+    command: [start, --import-realm, --http-enabled=true, --health-enabled=true, --metrics-enabled=true]
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://identity-db:5432/keycloak
@@ -126,6 +126,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${IAM_BOOTSTRAP_ADMIN_PASSWORD:?Set IAM_BOOTSTRAP_ADMIN_PASSWORD}
     depends_on:
       identity-db: {condition: service_healthy}
+    volumes: [./identity/keycloak:/opt/keycloak/data/import:ro]
     ports: ['127.0.0.1:18140:8080']
     networks: [identity-data, identity-api]
   events-broker:
@@ -161,7 +162,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [core-data, event-bus, identity-api, authorization-api]
+    networks: [core-data, core-api-net, event-bus, identity-api, authorization-api]
   finance-api:
     build: ../finance-service
     restart: unless-stopped
@@ -177,7 +178,7 @@ services:
       events-broker: {condition: service_healthy}
       keycloak: {condition: service_started}
     ports: ['127.0.0.1:18110:8100']
-    networks: [finance-data, event-bus, identity-api]
+    networks: [finance-data, finance-api-net, event-bus, identity-api]
   inventory-api:
     build: ./services/inventory
     restart: unless-stopped
@@ -195,7 +196,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [inventory-data, event-bus, identity-api]
+    networks: [inventory-data, inventory-api-net, event-bus, identity-api]
   hr-api:
     build: ./services/hr
     restart: unless-stopped
@@ -213,7 +214,42 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [hr-data, event-bus, identity-api]
+    networks: [hr-data, hr-api-net, event-bus, identity-api]
+
+  api-gateway:
+    build: ./services/api-gateway
+    restart: unless-stopped
+    environment:
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
+      OIDC_AUDIENCE: erp-api
+      OIDC_ALLOWED_CLIENTS: erp-web
+      CORE_API_URL: http://core-api:8000
+      FINANCE_API_URL: http://finance-api:8100
+      INVENTORY_API_URL: http://inventory-api:8000
+      HR_API_URL: http://hr-api:8000
+    depends_on:
+      keycloak: {condition: service_started}
+      core-api: {condition: service_healthy}
+      inventory-api: {condition: service_healthy}
+      hr-api: {condition: service_healthy}
+      finance-api: {condition: service_started}
+    ports: ['127.0.0.1:18150:8000']
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [core-api-net, finance-api-net, inventory-api-net, hr-api-net, identity-api]
+  erp-web:
+    build: ./apps/web
+    restart: unless-stopped
+    ports: ['127.0.0.1:18160:8080']
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [web-edge]
 volumes:
   erp_core_data:
   erp_finance_data:
@@ -224,11 +260,16 @@ volumes:
   erp_events_data:
 networks:
   core-data: {internal: true}
+  core-api-net: {internal: true}
   finance-data: {internal: true}
+  finance-api-net: {internal: true}
   inventory-data: {internal: true}
+  inventory-api-net: {internal: true}
   hr-data: {internal: true}
+  hr-api-net: {internal: true}
   identity-data: {internal: true}
   authorization-data: {internal: true}
   identity-api: {internal: true}
   authorization-api: {internal: true}
   event-bus: {internal: true}
+  web-edge: {internal: true}
