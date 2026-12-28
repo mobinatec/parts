@@ -38,6 +38,9 @@ jobs:
           python -m py_compile erp/services/hr/app/database.py
           python -m py_compile erp/services/hr/app/models.py
           python -m py_compile erp/services/api-gateway/app/main.py
+          python -m py_compile erp/services/finance/app/main.py
+          python -m py_compile erp/services/finance/app/models.py
+          python -m py_compile erp/services/finance/app/database.py
           python -m py_compile erp/deploy/configure_nginx.py
           python -m json.tool erp/identity/keycloak/statour-realm.json >/dev/null
       - name: Validate ERP web JavaScript syntax
@@ -58,7 +61,7 @@ jobs:
           node --check /tmp/erp-web.js
       - name: Test Core tenant registry and gateway fail-closed behavior
         run: |
-          pip install -r erp/services/core/requirements.txt -r erp/services/api-gateway/requirements.txt pyyaml==6.0.2 pytest==8.3.4
+          pip install -r erp/services/core/requirements.txt -r erp/services/api-gateway/requirements.txt -r erp/services/finance/requirements.txt pyyaml==6.0.2 pytest==8.3.4
           (
             cd erp/services/core
             OIDC_ISSUER=https://identity.ci.invalid/realms/statour ERP_INTERNAL_SERVICE_TOKEN=ci_internal_service_token DATABASE_URL=sqlite:// PYTHONPATH=. python - <<'PY'
@@ -122,6 +125,10 @@ jobs:
           assert expected <= tables, expected - tables
           print("PASS: isolated inventory warehouse, transfer, reservation and stock-count schema")
           PY
+          )
+          (
+            cd erp/services/finance
+            ERP_INTERNAL_SERVICE_TOKEN=finance-test-internal-token DATABASE_URL=sqlite:// PYTHONPATH=. pytest -q tests/test_tenancy.py
           )
           (
             cd erp/services/hr
