@@ -128,7 +128,7 @@ services:
       identity-db: {condition: service_healthy}
     volumes: [./identity/keycloak:/opt/keycloak/data/import:ro]
     ports: ['127.0.0.1:18140:8080']
-    networks: [identity-data, identity-api, identity-edge]
+    networks: [identity-edge, identity-data, identity-api]
   events-broker-volume-init:
     image: rabbitmq:3.13-alpine
     user: "0:0"
@@ -258,7 +258,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [core-api-net, inventory-api-net, hr-api-net, finance-api-net, identity-api, gateway-edge]
+    networks: [gateway-edge, core-api-net, inventory-api-net, hr-api-net, finance-api-net, identity-api]
   erp-web:
     build: ./apps/web
     restart: unless-stopped
@@ -291,6 +291,6 @@ networks:
   identity-api: {internal: true}
   authorization-api: {internal: true}
   event-bus: {internal: true}
-  web-edge: {internal: true}
-  identity-edge: {internal: true}
-  gateway-edge: {internal: true}
+  web-edge: {internal: false}
+  identity-edge: {internal: false}
+  gateway-edge: {internal: false}
