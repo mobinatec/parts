@@ -30,6 +30,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${FINANCE_POSTGRES_USER}:${FINANCE_POSTGRES_PASSWORD}@finance-db:5432/${FINANCE_POSTGRES_DB}
       INTEGRATION_SECRET: ${STATOUR_FINANCE_INTEGRATION_SECRET:?missing}
+      FINANCE_ADMIN_TOKEN: ${FINANCE_ADMIN_TOKEN:?missing}
       ALLOWED_ORIGINS: ${FINANCE_ALLOWED_ORIGINS:-https://finance.partstator.ir,https://partstator.ir}
       ENVIRONMENT: production
     depends_on:
