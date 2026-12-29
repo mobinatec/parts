@@ -150,7 +150,7 @@ jobs:
           )
           (
             cd erp/services/api-gateway
-            PYTHONPATH=. pytest -q tests/test_parts_inventory_bridge.py
+            OIDC_ISSUER=https://identity.ci.invalid/realms/statour ERP_INTERNAL_SERVICE_TOKEN=ci_internal_service_token PYTHONPATH=. pytest -q tests/test_parts_inventory_bridge.py
           )
           (
             cd erp/services/hr
