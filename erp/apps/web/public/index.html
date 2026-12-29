@@ -205,9 +205,11 @@ async function loadIntegrationStatus(){
   $("projectionSent").textContent=counts.SENT??0;
   $("projectionFailed").textContent=counts.FAILED??0;
   const latest=data.latest_event;
+  const failed=data.latest_failed;
   $("projectionLatestEvent").textContent=latest
-    ?("SKU: "+latest.sku+" · موجودی قابل فروش: "+latest.available_quantity+" · نسخه: "+latest.source_version+" · وضعیت: "+latest.status+(latest.last_error?" · خطا: "+latest.last_error:""))
+    ?("SKU: "+latest.sku+" · موجودی قابل فروش: "+latest.available_quantity+" · نسخه: "+latest.source_version+" · وضعیت: "+latest.status)
     :"هنوز رویدادی در صف موجودی ثبت نشده است.";
+  if(failed)$("projectionLatestEvent").textContent+=" · آخرین خطای ارسال ("+failed.sku+"): "+failed.last_error;
   $("retryStockProjections").disabled=!data.enabled||!(counts.FAILED>0);
   $("integrationStatusMessage").textContent=data.enabled
     ?(data.worker_ready?"ارسال موجودی فعال و تنظیمات پایه موجود است. وضعیت تحویل رویدادها را بررسی کنید.":"ارسال موجودی فعال شده اما URL، شناسه مستأجر یا کلید مشترک کامل نیست.")
