@@ -146,6 +146,50 @@ def test_parts_snapshot_import_is_idempotent_and_advances_resource_cursor(monkey
         assert record.status == "staged"
 
 
+
+
+def test_parts_snapshot_partial_page_does_not_advance_cursor(monkeypatch):
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id = uuid.uuid4()
+    claims = {"sub": "platform-admin-subject"}
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", str(tenant_id))
+    monkeypatch.setenv("PARTS_SNAPSHOT_URL", "https://parts.test.invalid/integrations/erp/snapshot")
+    monkeypatch.setenv("STATOUR_FINANCE_INTEGRATION_SECRET", "test-shared-secret")
+    from app import main as core_main
+
+    monkeypatch.setattr(core_main, "_parts_snapshot", lambda resource, after_id, limit: {
+        "resource": "products",
+        "items": [
+            {"external_id": "101", "sku": "OEM-101", "name": "Valid product"},
+            {"name": "Missing external ID"},
+        ],
+        "next_after_id": 102,
+        "has_more": False,
+    })
+
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="parts-partial-test", name="Parts Partial Test"))
+        db.commit()
+        result = sync_parts_snapshot(
+            "products", PartsSnapshotSyncInput(tenant_id=tenant_id, limit=100), claims, db
+        )
+        state = db.scalar(select(IntegrationSyncState).where(
+            IntegrationSyncState.tenant_id == tenant_id,
+            IntegrationSyncState.resource == "products",
+        ))
+        run = db.get(IntegrationSyncRun, uuid.UUID(result["run_id"]))
+        staged = db.query(IntegrationSnapshotRecord).filter_by(tenant_id=tenant_id).count()
+        assert result["status"] == "partial"
+        assert result["failed_count"] >= 1
+        assert result["cursor_after"] == 0
+        assert result["has_more"] is True
+        assert state.cursor == 0
+        assert state.status == "partial"
+        assert run.status == "partial"
+        assert run.error_summary
+        assert staged == 1
+
 def test_parts_snapshot_import_rejects_unconfigured_or_wrong_tenant(monkeypatch):
     from fastapi import HTTPException
     engine = create_engine("sqlite://")
