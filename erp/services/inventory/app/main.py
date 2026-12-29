@@ -32,7 +32,8 @@ def enqueue_parts_stock_projection(db, tenant_id, item_id):
     item = db.scalar(select(Item).where(
         Item.id == item_id, Item.tenant_id == tenant_id, Item.is_active.is_(True)
     ).with_for_update())
-    if not item or not item.sku:
+    if not item or not item.sku or item.unit not in {"piece", "pcs", "unit"}:
+        # Parts currently exposes integer stock per SKU; non-piece units require an explicit conversion mapping.
         return
     state = db.scalar(select(StockProjectionState).where(
         StockProjectionState.tenant_id == tenant_id,
