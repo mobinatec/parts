@@ -601,6 +601,53 @@ def approve_stock_count(count_id: uuid.UUID, x_tenant_id: str = Header(...)):
         return {"id": str(count.id), "status": count.status, "variance": str(variance), "adjustment_created": variance != 0}
 
 
+@app.get("/api/v1/parts-catalog-sync/status")
+def parts_catalog_sync_status(x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal() as db:
+        state = db.get(PartsCatalogSyncState, (tenant_id, "products"))
+        enabled = os.getenv("ERP_PARTS_PRODUCT_SYNC_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        try:
+            configured_tenant = uuid.UUID(os.getenv("ERP_INVENTORY_TENANT_ID", "").strip())
+            tenant_ready = configured_tenant == tenant_id
+        except (ValueError, TypeError):
+            tenant_ready = False
+        worker_ready = bool(
+            enabled and tenant_ready
+            and os.getenv("PARTS_SNAPSHOT_URL", "").strip()
+            and os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip()
+        )
+        return {
+            "enabled": enabled,
+            "worker_ready": worker_ready,
+            "status": state.status if state else "NOT_STARTED",
+            "cursor": state.cursor if state else 0,
+            "skipped_count": state.skipped_count if state else 0,
+            "last_synced_at": state.last_synced_at.isoformat() if state and state.last_synced_at else None,
+            "last_error": state.last_error if state else "",
+        }
+
+
+@app.post("/api/v1/parts-catalog-sync/retry")
+def retry_parts_catalog_sync(x_tenant_id: str = Header(...)):
+    if os.getenv("ERP_PARTS_PRODUCT_SYNC_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise HTTPException(409, "Parts product catalog sync is disabled")
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        state = db.get(PartsCatalogSyncState, (tenant_id, "products"))
+        if state is None:
+            state = PartsCatalogSyncState(tenant_id=tenant_id, resource="products", cursor=0, status="PENDING")
+            db.add(state)
+        else:
+            if state.status in {"SYNCED", "SYNCED_WITH_WARNINGS"}:
+                state.cursor = 0
+                state.skipped_count = 0
+            state.status = "PENDING"
+            state.last_error = ""
+            state.updated_at = datetime.now(timezone.utc)
+        return {"status": state.status, "cursor": state.cursor}
+
+
 @app.get("/api/v1/stock-projections/status")
 def stock_projection_status(x_tenant_id: str = Header(...)):
     tenant_id = tenant_uuid(x_tenant_id)
