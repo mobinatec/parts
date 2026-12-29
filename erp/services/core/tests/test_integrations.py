@@ -14,8 +14,11 @@ from app.main import (
     upsert_parts_mapping,
     list_parts_mappings,
     deactivate_parts_mapping,
+    sync_parts_snapshot,
+    PartsSnapshotSyncInput,
+    list_parts_snapshot_records,
 )
-from app.models import Base, Tenant, AuditEvent, IntegrationMapping
+from app.models import Base, Tenant, AuditEvent, IntegrationMapping, IntegrationSnapshotRecord, IntegrationSyncRun
 
 
 def test_parts_mapping_upsert_is_idempotent_audited_and_tenant_scoped():
@@ -95,3 +98,52 @@ def test_integration_status_never_exposes_secret_values(monkeypatch):
     assert status["stock_projection_target_configured"] is True
     assert "must-never-be-returned" not in repr(status)
     assert "tenant-configured" not in repr(status)
+
+
+def test_parts_snapshot_import_is_idempotent_and_advances_resource_cursor(monkeypatch):
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id = uuid.uuid4()
+    claims = {"sub": "platform-admin-subject"}
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", str(tenant_id))
+    monkeypatch.setenv("PARTS_SNAPSHOT_URL", "https://parts.test.invalid/integrations/erp/snapshot")
+    monkeypatch.setenv("STATOUR_FINANCE_INTEGRATION_SECRET", "test-shared-secret")
+    from app import main as core_main
+    calls = []
+    def fake_snapshot(resource, after_id, limit):
+        calls.append((resource, after_id, limit))
+        return {"items": [
+            {"external_id": "101", "sku": "OEM-101", "name": "Brake pad", "is_active": True},
+            {"external_id": "102", "sku": "OEM-102", "name": "Oil filter", "is_active": True},
+        ], "next_after_id": 102, "has_more": False}
+    monkeypatch.setattr(core_main, "_parts_snapshot", fake_snapshot)
+
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="parts-snapshot-test", name="Parts Snapshot Test"))
+        db.commit()
+        first = sync_parts_snapshot("products", PartsSnapshotSyncInput(tenant_id=tenant_id, limit=100), claims, db)
+        second = sync_parts_snapshot("products", PartsSnapshotSyncInput(tenant_id=tenant_id, limit=100), claims, db)
+        records = list_parts_snapshot_records(tenant_id=tenant_id, entity_type="product", status="staged",
+                                              limit=100, _=claims, db=db)
+        assert first["applied_count"] == 2 and first["cursor_after"] == 102
+        assert second["applied_count"] == 2 and second["cursor_before"] == 102
+        assert len(records) == 2
+        assert db.query(IntegrationSnapshotRecord).filter_by(tenant_id=tenant_id).count() == 2
+        assert db.query(IntegrationSyncRun).filter_by(tenant_id=tenant_id, status="succeeded").count() == 2
+        assert calls == [("products", 0, 100), ("products", 102, 100)]
+
+
+def test_parts_snapshot_import_rejects_unconfigured_or_wrong_tenant(monkeypatch):
+    from fastapi import HTTPException
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id = uuid.uuid4()
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", str(uuid.uuid4()))
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="parts-wrong-tenant", name="Wrong Tenant"))
+        db.commit()
+        try:
+            sync_parts_snapshot("customers", PartsSnapshotSyncInput(tenant_id=tenant_id), {"sub": "admin"}, db)
+            assert False, "tenant mismatch must fail closed"
+        except HTTPException as error:
+            assert error.status_code == 409
