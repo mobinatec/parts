@@ -224,11 +224,13 @@ jobs:
           manual = open('erp/deploy/deploy.sh', encoding='utf-8').read()
           parsed = yaml.safe_load(workflow)
           assert isinstance(parsed, dict) and isinstance(parsed.get('jobs'), dict)
-          assert '--renew-with-new-domains' in workflow
-          assert '--renew-with-new-domains' in manual
-          assert '--force-renewal' not in workflow
-          assert '--force-renewal' not in manual
-          print('PASS: deployment YAML valid; certificate issuance is not force-renewed')
+          assert '--force-renewal --no-directory-hooks' in workflow
+          assert '--force-renewal --no-directory-hooks' in manual
+          assert 'if openssl x509 -in "$cert_file"' in workflow
+          assert 'if openssl x509 -in "$cert_file"' in manual
+          assert 'EDGE_CERT_SOURCE="$(docker inspect' in workflow
+          assert 'EDGE_CERT_SOURCE="$(docker inspect' in manual
+          print('PASS: deployment YAML valid; SAN mismatch is reissued into the edge-mounted certificate volume')
           PY
       - name: Test append-only ERP Nginx configurator
         run: |
