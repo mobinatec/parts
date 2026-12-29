@@ -196,7 +196,7 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
     except httpx.HTTPError:
         await record_failed_snapshot("Parts product snapshot is unavailable")
         raise HTTPException(502, "Parts product snapshot is unavailable")
-    if source_response.status_code >= 400:
+    if not 200 <= source_response.status_code < 300:
         await record_failed_snapshot(f"Parts product snapshot returned HTTP {source_response.status_code}")
         raise HTTPException(502, f"Parts product snapshot returned HTTP {source_response.status_code}")
     try:
@@ -221,6 +221,9 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
     mapping_headers["Content-Type"] = "application/json"
 
     for item in items:
+        if not isinstance(item, dict):
+            failed.append("source record: item is not an object")
+            continue
         external_id = str(item.get("external_id") or "").strip()
         sku = str(item.get("sku") or "").strip()
         name = str(item.get("name") or "").strip()
@@ -240,7 +243,7 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
                 json=upsert_payload,
                 headers=internal_headers,
             )
-            if item_response.status_code >= 400:
+            if not 200 <= item_response.status_code < 300:
                 failed.append(f"SKU {sku}: ERP inventory HTTP {item_response.status_code}")
                 continue
             internal_item = item_response.json()
@@ -255,7 +258,7 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
                 },
                 headers=mapping_headers,
             )
-            if mapping_response.status_code >= 400:
+            if not 200 <= mapping_response.status_code < 300:
                 failed.append(f"SKU {sku}: ERP mapping HTTP {mapping_response.status_code}")
                 continue
             applied_count += 1
@@ -286,7 +289,7 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
             json=run_payload,
             headers={"X-ERP-Service-Token": INTERNAL_TOKEN},
         )
-        if run_response.status_code >= 400:
+        if not 200 <= run_response.status_code < 300:
             raise HTTPException(502, "ERP could not persist the Parts sync checkpoint")
         run_data = run_response.json()
     except httpx.TimeoutException:
