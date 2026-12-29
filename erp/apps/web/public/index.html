@@ -165,7 +165,10 @@ table{font-size:11px}td,th{padding:9px 10px}
  <div class="metric">در حال انجام<b id="wfProgress">—</b></div>
  <div class="metric">متوقف<b id="wfBlocked">—</b></div>
  <div class="metric">عقب‌افتاده<b id="wfOverdue">—</b></div>
+ <div class="metric">رخدادهای قطعه‌یار<b id="wfPartsEvents">—</b></div>
+ <div class="metric">نیازمند اقدام از قطعه‌یار<b id="wfPartsOpen">—</b></div>
 </div>
+<div class="status" id="wfIntegrationStatus">وضعیت اتصال قطعه‌یار پس از بارگذاری صف عملیات نمایش داده می‌شود.</div>
 <div class="subpanel"><h3>ایجاد و ارجاع کار</h3>
 <form id="workflowTaskForm">
  <div class="form-grid">
@@ -179,7 +182,7 @@ table{font-size:11px}td,th{padding:9px 10px}
 </form>
 </div>
 <div class="subpanel"><div class="rowline"><h3 style="margin:0">صف کارهای شرکت</h3><select id="wfFilter" class="field" style="max-width:220px"><option value="">همه وضعیت‌ها</option><option value="open">باز</option><option value="in_progress">در حال انجام</option><option value="blocked">متوقف</option><option value="completed">تکمیل‌شده</option><option value="cancelled">لغوشده</option></select><button id="wfRefresh" type="button" class="btn secondary">به‌روزرسانی</button></div>
-<div class="tablewrap"><table><thead><tr><th>کار</th><th>مسئول</th><th>اولویت</th><th>مهلت</th><th>وضعیت</th><th>اقدام</th></tr></thead><tbody id="workflowTaskRows"><tr><td colspan="6">در حال بارگذاری…</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>کار</th><th>مسئول</th><th>اولویت</th><th>مهلت</th><th>وضعیت</th><th>منبع</th><th>اقدام</th></tr></thead><tbody id="workflowTaskRows"><tr><td colspan="7">در حال بارگذاری…</td></tr></tbody></table></div>
 </div>
 </section>
 <section id="financePanel" class="panel hidden">
@@ -358,10 +361,18 @@ async function loadWorkflow(){
  const tasks=await api("/api/v1/workflow/tasks"+(filter?"?status="+encodeURIComponent(filter):""));
  const counts={open:0,in_progress:0,blocked:0,overdue:0};
  const now=Date.now();
+ const partsTasks=tasks.filter(t=>t.source_system==="parts");
+ const partsOpen=partsTasks.filter(t=>!["completed","cancelled"].includes(t.status));
  tasks.forEach(t=>{if(counts[t.status]!==undefined)counts[t.status]++;if(t.due_at&&new Date(t.due_at).getTime()<now&&!["completed","cancelled"].includes(t.status))counts.overdue++});
- $("wfOpen").textContent=counts.open;$("wfProgress").textContent=counts.in_progress;$("wfBlocked").textContent=counts.blocked;$("wfOverdue").textContent=counts.overdue;$("homeWorkflowState").textContent=tasks.length+" کار · "+counts.open+" باز";
+ $("wfOpen").textContent=counts.open;$("wfProgress").textContent=counts.in_progress;$("wfBlocked").textContent=counts.blocked;$("wfOverdue").textContent=counts.overdue;
+ $("wfPartsEvents").textContent=partsTasks.length;$("wfPartsOpen").textContent=partsOpen.length;
+ $("wfIntegrationStatus").textContent=partsTasks.length
+  ? "اتصال رویدادهای قطعه‌یار فعال است؛ "+partsTasks.length+" رخداد ثبت‌شده و "+partsOpen.length+" مورد باز در صف عملیات وجود دارد."
+  : "هنوز رویدادی از قطعه‌یار در این شرکت دریافت نشده است؛ تنظیم شناسه شرکت ERP و آدرس وب‌هوک در محیط تولید ضروری است.";
+ $("homeCommerceState").textContent=partsTasks.length?partsTasks.length+" رخداد متصل":"بدون رخداد دریافتی";
+ $("homeWorkflowState").textContent=tasks.length+" کار · "+counts.open+" باز";
  const body=$("workflowTaskRows");body.replaceChildren();
- if(!tasks.length){const tr=document.createElement("tr");const td=cell(tr,"در این صف کاری ثبت نشده است.");td.colSpan=6;body.appendChild(tr);return}
+ if(!tasks.length){const tr=document.createElement("tr");const td=cell(tr,"در این صف کاری ثبت نشده است.");td.colSpan=7;body.appendChild(tr);return}
  const role=tenantList.find(t=>t.id===activeTenantId)?.role||"";
  const canManage=["owner","admin"].includes(role);
  const mySub=jwtPayload(accessToken||"").sub;
@@ -374,6 +385,7 @@ async function loadWorkflow(){
   cell(tr,priority[t.priority]||t.priority);
   cell(tr,t.due_at?new Date(t.due_at).toLocaleDateString("fa-IR"):"بدون مهلت");
   cell(tr,labels[t.status]||t.status);
+  cell(tr,t.source_system==="parts"?"قطعه‌یار":(t.source_system||"دستی"));
   const td=cell(tr,"");
   if((canManage||t.assignee_subject===mySub)&&!["completed","cancelled"].includes(t.status)){
    const choices=t.status==="open"?[["شروع","in_progress"],["توقف","blocked"],["تکمیل","completed"]]:t.status==="in_progress"?[["باز","open"],["توقف","blocked"],["تکمیل","completed"]]:[["ادامه","in_progress"],["باز","open"]];
