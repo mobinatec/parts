@@ -224,11 +224,13 @@ jobs:
           manual = open('erp/deploy/deploy.sh', encoding='utf-8').read()
           parsed = yaml.safe_load(workflow)
           assert isinstance(parsed, dict) and isinstance(parsed.get('jobs'), dict)
-          assert '--force-renewal --no-directory-hooks' in workflow
+          assert '--expand --no-directory-hooks' in workflow
+          assert '--force-renewal' not in workflow
           assert '0 7 30 12 *' in workflow
           assert '2026-12-30' in workflow
           assert "steps.retry.outputs.should_deploy" in workflow
-          assert '--force-renewal --no-directory-hooks' in manual
+          assert '--expand --no-directory-hooks' in manual
+          assert '--force-renewal' not in manual
           assert 'if openssl x509 -in "$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in workflow
           assert 'if openssl x509 -in "$cert_file"' in manual
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in workflow
