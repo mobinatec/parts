@@ -169,6 +169,73 @@ td{vertical-align:middle}
 @media(max-width:360px){.grid{grid-template-columns:1fr}.command-strip{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
 
+
+/* Release polish: consistent navigation, hierarchy, responsive work surfaces */
+:root{color-scheme:light;--st-shadow:0 12px 32px rgba(23,47,53,.075);--st-focus:#c58d62}
+body{min-height:100vh;background:radial-gradient(ellipse at 92% 0%,rgba(183,123,80,.075),transparent 34%),#f2f1ec}
+.top{padding-inline:max(18px,calc((100vw - 1580px)/2));backdrop-filter:saturate(130%) blur(12px)}
+.brand-lockup{min-width:0}.brand-lockup img{filter:drop-shadow(0 2px 5px #0002)}
+#userbox{display:flex;align-items:center;gap:8px;min-height:36px;border:1px solid #ffffff20;background:#ffffff12}
+#userbox:before{content:"";width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#d2a27a;box-shadow:0 0 0 3px #d2a27a22}
+.app-shell{width:100%;max-width:1680px}
+.app-sidebar{box-shadow:var(--st-shadow);border-radius:16px}
+.sidebar-caption{letter-spacing:.35px}
+.side-link{min-height:42px;font-size:12px}
+.side-link:focus-visible{outline:2px solid #e5c4a4;outline-offset:2px}
+.main-content{animation:st-enter .22s ease-out}
+@keyframes st-enter{from{opacity:.82;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.hero{box-shadow:0 18px 42px rgba(24,54,60,.16);border:1px solid #ffffff12}
+.hero h1{line-height:1.55}
+.hero p{line-height:2.2}
+.hero .btn{box-shadow:0 5px 14px #0b202522}
+.grid .card{cursor:pointer;min-height:138px;display:flex;flex-direction:column;justify-content:center;padding-inline:22px}
+.grid .card:after{content:"مشاهده ماژول ←";margin-top:13px;color:var(--st-copper);font-size:10px;font-weight:700}
+.grid .card:focus-visible{outline:3px solid var(--st-focus);outline-offset:3px}
+.workspace-head{gap:16px}
+.workspace-head .rowline{margin:0}
+.command-strip{align-items:stretch}
+.command-intro,.command-stat{box-shadow:0 3px 12px #253c3c07}
+.command-stat{display:flex;flex-direction:column;justify-content:center;min-height:86px}
+.command-stat em{margin-top:3px;line-height:1.7}
+.panel{box-shadow:0 8px 26px rgba(23,47,53,.045)}
+.panel>h2{line-height:1.7}
+.subpanel{scroll-margin-top:94px}
+.form-grid{gap:12px}
+.field{transition:border-color .15s,box-shadow .15s}
+.field:focus{box-shadow:0 0 0 3px rgba(183,123,80,.12)}
+.btn{box-shadow:0 2px 5px #293e4410}
+.btn.secondary{border:1px solid #ded7ca}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.tablewrap{box-shadow:0 2px 8px #293e4406}
+thead th{background:#f4f1eb}
+tbody tr:last-child td{border-bottom:0}
+.metric{min-height:76px;display:flex;flex-direction:column;justify-content:center;gap:5px}
+.metric b{font-variant-numeric:tabular-nums}
+.status{border-radius:12px;padding:13px 16px}
+.foot{letter-spacing:.2px}
+.hidden{display:none!important}
+@media(min-width:981px){
+ .authenticated .app-shell{grid-template-columns:252px minmax(0,1fr);gap:22px}
+ .app-sidebar{top:94px}
+ .main-content>.hero,.main-content>.grid{max-width:none}
+}
+@media(max-width:980px){
+ .authenticated .app-shell{grid-template-columns:minmax(0,1fr)}
+ .app-sidebar{box-shadow:none}
+ .app-sidebar nav{scrollbar-width:thin}
+}
+@media(max-width:600px){
+ .top{padding-inline:13px}
+ .brand-lockup img{max-width:42vw}
+ .hero .btn{min-width:0}
+ .grid .card{min-height:128px;padding:14px}
+ .grid .card:after{font-size:9px}
+ .command-stat{min-height:78px}
+ .metricgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ table{min-width:560px}
+}
+@media(prefers-reduced-motion:reduce){.main-content{animation:none}}
+
 </style></head>
 <body>
 <header class="top"><div class="brand-lockup"><img src="/statour-logo.svg" alt="استاتور؛ شبکه تأمین قطعات صنعتی"><div class="brand-meta">اتاق فرمان کسب‌وکار<br>سامانه اتوماسیون یکپارچه</div></div><div id="userbox" class="tag">ورود انجام نشده</div></header>
@@ -195,10 +262,10 @@ td{vertical-align:middle}
 
 <section class="hero"><div><div style="font-size:11px;color:#d2a27a;font-weight:700;letter-spacing:.4px;margin-bottom:12px">STATOUR BUSINESS OPERATIONS</div><h1>اتاق فرمان استاتور</h1><p>کنترل یکپارچه زنجیره تأمین قطعات؛ از ارتباط با بازارگاه قطعه‌یار و مدیریت تأمین‌کنندگان تا گردش مالی، موجودی، کارکنان و اجرای فرایندهای روزانه. یک مرکز عملیات برای اداره کسب‌وکار استاتور.</p></div><div><button id="login" class="btn">ورود به اتاق فرمان</button><button id="logout" class="btn secondary hidden">خروج</button></div></section>
 <section class="grid">
-<article class="card"><h3>بازارگاه و عملیات قطعه‌یار</h3><p>درگاه عملیاتی کسب‌وکار استاتور؛ اتصال رویدادهای پرداخت برقرار شده و تکمیل چرخه سفارش، تحویل و مرجوعی در مسیر توسعه است.</p></article>
-<article class="card"><h3>مالی و تسویه شرکا</h3><p>دفتر کل، دریافت و پرداخت، مطالبات، بدهی تأمین‌کنندگان، تسویه فروشندگان و کنترل مغایرت‌ها.</p></article>
-<article class="card"><h3>زنجیره تأمین و انبار</h3><p>کالا، تأمین‌کننده، سفارش خرید، دریافت، رزرو، انتقال و کنترل موجودی.</p></article>
-<article class="card"><h3>نیروی انسانی و اجرای کار</h3><p>کارکنان، بازاریاب‌ها، قراردادها، پورسانت، حقوق و گردش‌کارهای قابل پیگیری.</p></article>
+<article class="card" role="button" tabindex="0" data-view="workflowPanel" aria-label="رفتن به بازارگاه و عملیات قطعه‌یار"><h3>بازارگاه و عملیات قطعه‌یار</h3><p>درگاه عملیاتی کسب‌وکار استاتور؛ اتصال رویدادهای پرداخت برقرار شده و تکمیل چرخه سفارش، تحویل و مرجوعی در مسیر توسعه است.</p></article>
+<article class="card" role="button" tabindex="0" data-view="financePanel" aria-label="رفتن به مالی و تسویه شرکا"><h3>مالی و تسویه شرکا</h3><p>دفتر کل، دریافت و پرداخت، مطالبات، بدهی تأمین‌کنندگان، تسویه فروشندگان و کنترل مغایرت‌ها.</p></article>
+<article class="card" role="button" tabindex="0" data-view="inventoryPanel" aria-label="رفتن به زنجیره تأمین و انبار"><h3>زنجیره تأمین و انبار</h3><p>کالا، تأمین‌کننده، سفارش خرید، دریافت، رزرو، انتقال و کنترل موجودی.</p></article>
+<article class="card" role="button" tabindex="0" data-view="hrPanel" aria-label="رفتن به نیروی انسانی و اجرای کار"><h3>نیروی انسانی و اجرای کار</h3><p>کارکنان، بازاریاب‌ها، قراردادها، پورسانت، حقوق و گردش‌کارهای قابل پیگیری.</p></article>
 </section>
 <section id="workspace" class="panel hidden">
 <div class="workspace-head"><div><h2>مرکز عملیات شرکت</h2><p class="hint">نمای یکپارچه واحدهای اجرایی استاتور و شرکت فعال</p></div><div class="rowline"><label for="tenantSelect">شرکت / واحد:</label><select id="tenantSelect" class="field" style="max-width:360px"></select><button id="refreshInventory" class="btn secondary">همگام‌سازی داده‌ها</button></div></div>
@@ -554,6 +621,10 @@ function activateView(view){
 }
 document.querySelectorAll(".navtabs button").forEach(b=>b.addEventListener("click",()=>activateView(b.dataset.panel)));
 document.querySelectorAll(".side-link").forEach(b=>b.addEventListener("click",()=>activateView(b.dataset.view)));
+document.querySelectorAll(".grid .card[data-view]").forEach(card=>{
+ card.addEventListener("click",()=>activateView(card.dataset.view));
+ card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();activateView(card.dataset.view)}});
+});
 
 
 async function loadPayslips(runId){try{const slips=await api("/api/v1/hr/payroll/runs/"+runId+"/payslips");$("payslipRows").replaceChildren();slips.forEach(x=>{const tr=document.createElement("tr");[x.employee_id,x.base_salary,x.commission_total,x.additions,x.deductions,x.net_pay+" "+x.currency].forEach(v=>cell(tr,v));const td=cell(tr,"");const a=document.createElement("input");a.className="field";a.type="number";a.min="0";a.step="0.01";a.placeholder="اضافات";a.style.maxWidth="95px";const d=document.createElement("input");d.className="field";d.type="number";d.min="0";d.step="0.01";d.placeholder="کسورات";d.style.maxWidth="95px";const b=document.createElement("button");b.className="btn secondary";b.textContent="ذخیره اصلاحات";b.onclick=async()=>{try{await api("/api/v1/hr/payroll/payslips/"+x.id+"/adjustments",{method:"PATCH",body:JSON.stringify({additions:a.value===""?x.additions:Number(a.value),deductions:d.value===""?x.deductions:Number(d.value)})});await loadPayslips(runId)}catch(e){$("status").textContent=e.message}};td.append(a,d,b);$("payslipRows").appendChild(tr)})}catch(e){$("status").textContent=e.message}}
