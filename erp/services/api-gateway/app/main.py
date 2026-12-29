@@ -143,6 +143,22 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
         raise HTTPException(422, "tenant_id, non-negative after_id and limit 1..250 are required")
 
     started_cursor = after_id
+    mapping_headers = bearer_headers(authorization or "", claims)
+    try:
+        tenant_response = await request.app.state.http.get(
+            CORE_URL + "/api/v1/platform/tenants", headers=mapping_headers
+        )
+    except httpx.HTTPError:
+        raise HTTPException(502, "ERP tenant registry is unavailable")
+    if tenant_response.status_code >= 400:
+        raise HTTPException(502, "ERP could not validate the target tenant")
+    try:
+        tenants = tenant_response.json()
+        tenant = next((row for row in tenants if row.get("id") == tenant_id), None)
+    except (ValueError, TypeError):
+        raise HTTPException(502, "ERP tenant registry returned an invalid response")
+    if not tenant or tenant.get("status") != "active":
+        raise HTTPException(404, "Active ERP tenant not found")
 
     async def record_failed_snapshot(error: str):
         try:
@@ -201,7 +217,7 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
         "X-Tenant-ID": tenant_id,
         "X-ERP-Service-Token": INTERNAL_TOKEN,
     }
-    mapping_headers = bearer_headers(authorization or "", claims)
+    mapping_headers = dict(mapping_headers)
     mapping_headers["Content-Type"] = "application/json"
 
     for item in items:
