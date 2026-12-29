@@ -276,8 +276,9 @@ jobs:
               assert '-v "$EDGE_CERT_SOURCE:/etc/letsencrypt"' in source
               assert 'cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in source
               assert 'grep -Fq "DNS:$host"' in source
-              assert '--expand --no-directory-hooks' in source
-              assert '--force-renewal' not in source
+              assert '--force-renewal --no-directory-hooks' in source
+              assert '--expand' not in source
+              assert source.index('--force-renewal') > source.index('Certificate missing or SAN mismatch') if 'Certificate missing or SAN mismatch' in source else source.index('--force-renewal') > source.index('Issuing certificate into the edge proxy')
           assert "erp/modular-foundation" not in manual
           print("PASS: automated and manual deployments write certificates to the edge proxy's actual mounted volume and verify SANs")
           print("PASS: Nginx configurator preserves unrelated vhosts and updates only its marker block")
