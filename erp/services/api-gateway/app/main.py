@@ -211,6 +211,8 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
             last_external_id = int(items[-1]["external_id"])
             if last_external_id <= after_id or last_external_id != next_after_id:
                 raise ValueError("snapshot cursor does not match the last exported record")
+        elif next_after_id != after_id:
+            raise ValueError("empty snapshot page cannot advance the cursor")
     except (ValueError, TypeError, KeyError):
         await record_failed_snapshot("Parts product snapshot response has an invalid schema")
         raise HTTPException(502, "Parts product snapshot response has an invalid schema")
