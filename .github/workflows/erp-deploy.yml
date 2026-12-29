@@ -99,7 +99,7 @@ jobs:
             if grep -q '^STATOUR_FINANCE_INTEGRATION_SECRET=' .env; then
               sed -i "s|^STATOUR_FINANCE_INTEGRATION_SECRET=.*|STATOUR_FINANCE_INTEGRATION_SECRET=$ERP_FINANCE_SECRET|" .env
             else
-              printf '\\nSTATOUR_FINANCE_INTEGRATION_SECRET=%s\\n' "$ERP_FINANCE_SECRET" >> .env
+              printf '\nSTATOUR_FINANCE_INTEGRATION_SECRET=%s\n' "$ERP_FINANCE_SECRET" >> .env
             fi
             unset ERP_FINANCE_SECRET
             # The SSH action exports this variable even when its GitHub secret is empty.
