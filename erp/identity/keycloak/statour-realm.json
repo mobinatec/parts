@@ -80,6 +80,22 @@
             "introspection.token.claim": "true",
             "lightweight.claim": "true"
           }
+        },
+        {
+          "name": "erp-realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "usermodel.realmRoleMapping.rolePrefix": "",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false",
+            "lightweight.claim": "true"
+          }
         }
       ]
     }
