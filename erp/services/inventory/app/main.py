@@ -612,7 +612,16 @@ def stock_projection_status(x_tenant_id: str = Header(...)):
         latest = db.scalar(select(StockProjectionOutbox).where(
             StockProjectionOutbox.tenant_id == tenant_id,
         ).order_by(StockProjectionOutbox.id.desc()).limit(1))
+        projection_enabled = os.getenv("ERP_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        worker_ready = bool(
+            projection_enabled
+            and os.getenv("PARTS_STOCK_PROJECTION_URL", "").strip()
+            and os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip()
+            and os.getenv("ERP_INVENTORY_TENANT_ID", "").strip()
+        )
         return {
+            "enabled": projection_enabled,
+            "worker_ready": worker_ready,
             "counts": counts,
             "latest_event": None if latest is None else {
                 "event_id": latest.event_id,
