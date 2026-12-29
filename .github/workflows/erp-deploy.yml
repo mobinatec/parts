@@ -146,17 +146,37 @@ jobs:
             docker exec "$EDGE_CONTAINER" nginx -t
             docker exec "$EDGE_CONTAINER" nginx -s reload
 
+            # Certbot must write into the exact host directory mounted by the edge Nginx
+            # container. Writing to a different /etc/letsencrypt directory can produce
+            # a valid certificate on the host while Nginx continues serving an old one.
+            EDGE_CERT_DIR="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/etc/letsencrypt"}}{{.Source}}{{end}}{{end}}' "$EDGE_CONTAINER")"
+            if [ -z "$EDGE_CERT_DIR" ] || [ ! -d "$EDGE_CERT_DIR" ]; then
+              echo "FATAL: could not locate the host certificate directory mounted at /etc/letsencrypt in $EDGE_CONTAINER."
+              docker inspect "$EDGE_CONTAINER" --format '{{json .Mounts}}'
+              exit 1
+            fi
+            echo "Using edge-mounted certificate directory: $EDGE_CERT_DIR"
+
             for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
-              if openssl x509 -in "/etc/letsencrypt/live/$host/fullchain.pem" -noout -ext subjectAltName 2>/dev/null | grep -Fq "DNS:$host"; then
+              if openssl x509 -in "$EDGE_CERT_DIR/live/$host/fullchain.pem" -noout -ext subjectAltName 2>/dev/null | grep -Fq "DNS:$host"; then
                 echo "Existing certificate SAN covers $host; no renewal needed."
               else
                 echo "Certificate missing or SAN mismatch for $host; issuing a corrected certificate."
                 docker run --rm \
-                  -v /etc/letsencrypt:/etc/letsencrypt \
+                  -v "$EDGE_CERT_DIR:/etc/letsencrypt" \
                   -v /srv/codesazan/certbot/www:/var/www/certbot \
                   certbot/certbot:latest certonly --webroot -w /var/www/certbot \
                   --cert-name "$host" -d "$host" --non-interactive --agree-tos \
                   --register-unsafely-without-email --force-renewal --no-directory-hooks
+              fi
+              if ! openssl x509 -in "$EDGE_CERT_DIR/live/$host/fullchain.pem" -noout -ext subjectAltName 2>/dev/null | grep -Fq "DNS:$host"; then
+                echo "FATAL: host certificate directory still lacks a SAN for $host."
+                exit 1
+              fi
+              container_cert="$(docker exec "$EDGE_CONTAINER" cat "/etc/letsencrypt/live/$host/fullchain.pem")"
+              if ! printf '%s\n' "$container_cert" | openssl x509 -noout -ext subjectAltName 2>/dev/null | grep -Fq "DNS:$host"; then
+                echo "FATAL: edge container does not see the corrected certificate for $host."
+                exit 1
               fi
             done
 
