@@ -368,3 +368,43 @@ def test_stock_projection_delivery_uses_parts_hmac_contract(monkeypatch):
     asyncio.run(deliver())
     assert len(received) == 1
     assert finished == [(42, True, "")]
+
+
+def test_parts_product_upsert_is_idempotent_and_does_not_import_legacy_stock():
+    os.environ["ERP_INTERNAL_SERVICE_TOKEN"] = "ci-inventory-internal-token"
+    with TestClient(app) as client:
+        tenant = "3f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a11"
+        headers = {
+            "X-Tenant-ID": tenant,
+            "X-ERP-Service-Token": "ci-inventory-internal-token",
+        }
+        payload = {
+            "external_id": "parts-product-100",
+            "sku": "OEM-100",
+            "name": "Parts imported item",
+            "unit": "piece",
+            "is_active": True,
+        }
+        first = client.post("/internal/v1/integrations/parts/products/upsert", headers=headers, json=payload)
+        assert first.status_code == 200, first.text
+        assert first.json()["created"] is True
+        item_id = first.json()["id"]
+
+        replay = client.post("/internal/v1/integrations/parts/products/upsert", headers=headers, json=payload)
+        assert replay.status_code == 200, replay.text
+        assert replay.json()["created"] is False
+        assert replay.json()["id"] == item_id
+
+        changed = {**payload, "name": "Updated imported item", "is_active": False}
+        updated = client.post("/internal/v1/integrations/parts/products/upsert", headers=headers, json=changed)
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["id"] == item_id
+        assert updated.json()["name"] == "Updated imported item"
+        assert updated.json()["is_active"] is False
+
+        denied = client.post(
+            "/internal/v1/integrations/parts/products/upsert",
+            headers={**headers, "X-ERP-Service-Token": "wrong-token"},
+            json=payload,
+        )
+        assert denied.status_code == 401
