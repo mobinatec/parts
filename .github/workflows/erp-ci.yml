@@ -207,7 +207,19 @@ jobs:
             PYTHONPATH=. pytest -q tests/test_workflows.py
           )
       - name: Validate ERP deployment workflow YAML
-        run: python -c "import yaml; d=yaml.safe_load(open('.github/workflows/erp-deploy.yml')); assert isinstance(d, dict) and isinstance(d.get('jobs'), dict)"
+        run: |
+          python - <<'PY'
+          import yaml
+          workflow = open('.github/workflows/erp-deploy.yml', encoding='utf-8').read()
+          manual = open('erp/deploy/deploy.sh', encoding='utf-8').read()
+          parsed = yaml.safe_load(workflow)
+          assert isinstance(parsed, dict) and isinstance(parsed.get('jobs'), dict)
+          assert '--renew-with-new-domains' in workflow
+          assert '--renew-with-new-domains' in manual
+          assert '--force-renewal' not in workflow
+          assert '--force-renewal' not in manual
+          print('PASS: deployment YAML valid; certificate issuance is not force-renewed')
+          PY
       - name: Test append-only ERP Nginx configurator
         run: |
           python - <<'PY'
