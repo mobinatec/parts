@@ -213,6 +213,10 @@ def parts_integration_status(tenant_id: uuid.UUID | None = None,
             os.getenv("INVENTORY_API_URL", "").strip() and
             os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "").strip()
         ),
+        "finance_partner_import_configured": bool(
+            os.getenv("FINANCE_API_URL", "").strip() and
+            os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "").strip()
+        ),
         "staged_records": db.query(IntegrationSnapshotRecord).filter(
             IntegrationSnapshotRecord.source_system == "parts",
             IntegrationSnapshotRecord.status == "staged",
