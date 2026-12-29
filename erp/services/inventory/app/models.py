@@ -224,6 +224,7 @@ class PartsCatalogSyncState(Base):
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     resource: Mapped[str] = mapped_column(String(30), primary_key=True, default="products")
     cursor: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    skipped_count: Mapped[int] = mapped_column(default=0, nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="IDLE", nullable=False)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
