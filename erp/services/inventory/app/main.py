@@ -1,5 +1,6 @@
 import os
 import uuid
+import asyncio
 import hmac
 import hashlib
 from decimal import Decimal
@@ -11,11 +12,59 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import sessionmaker
 
 from .database import engine
-from .models import Base, Item, StockBalance, StockMovement, Warehouse, WarehouseLocation, StockReservation, StockCount, Supplier, PurchaseOrder, PurchaseOrderLine, PurchaseReceipt, PurchaseReceiptLine
+from .models import Base, Item, StockBalance, StockMovement, Warehouse, WarehouseLocation, StockReservation, StockCount, Supplier, PurchaseOrder, PurchaseOrderLine, PurchaseReceipt, PurchaseReceiptLine, StockProjectionOutbox
+
+from .stock_projection import stock_projection_worker
 
 SERVICE = os.getenv("SERVICE_NAME", "erp-inventory")
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 app = FastAPI(title="ERP Inventory", version="0.2.0", docs_url="/docs")
+
+
+def enqueue_stock_projection(db, tenant_id: uuid.UUID, item_id: uuid.UUID):
+    enabled = os.getenv("ERP_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if not enabled:
+        return None
+    item = db.scalar(select(Item).where(Item.id == item_id, Item.tenant_id == tenant_id))
+    if not item:
+        return None
+    on_hand = db.scalar(select(func.coalesce(func.sum(StockBalance.quantity), 0)).where(
+        StockBalance.tenant_id == tenant_id, StockBalance.item_id == item_id,
+    )) or Decimal("0")
+    reserved = db.scalar(select(func.coalesce(func.sum(StockReservation.quantity), 0)).where(
+        StockReservation.tenant_id == tenant_id, StockReservation.item_id == item_id,
+        StockReservation.status == "reserved",
+    )) or Decimal("0")
+    available_quantity = max(0, int(on_hand - reserved))
+    event = StockProjectionOutbox(
+        tenant_id=tenant_id,
+        sku=item.sku,
+        available_quantity=available_quantity,
+        source_version=0,
+        event_id=f"erp-stock-{uuid.uuid4()}",
+        status="PENDING",
+    )
+    db.add(event)
+    db.flush()
+    event.source_version = event.id
+    return event
+
+
+@app.on_event("startup")
+async def start_stock_projection_worker():
+    app.state.stock_projection_task = asyncio.create_task(stock_projection_worker())
+
+
+@app.on_event("shutdown")
+async def stop_stock_projection_worker():
+    task = getattr(app.state, "stock_projection_task", None)
+    if task:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
 
 
 class WarehouseInput(BaseModel):
