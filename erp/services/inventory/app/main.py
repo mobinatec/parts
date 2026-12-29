@@ -597,6 +597,52 @@ def approve_stock_count(count_id: uuid.UUID, x_tenant_id: str = Header(...)):
         return {"id": str(count.id), "status": count.status, "variance": str(variance), "adjustment_created": variance != 0}
 
 
+@app.get("/api/v1/stock-projections/status")
+def stock_projection_status(x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal() as db:
+        rows = list(db.scalars(select(StockProjectionOutbox).where(
+            StockProjectionOutbox.tenant_id == tenant_id,
+        )).all())
+        counts = {status: sum(1 for row in rows if row.status == status)
+                  for status in ("PENDING", "PROCESSING", "SENT", "FAILED")}
+        latest = max(rows, key=lambda row: row.id, default=None)
+        return {
+            "counts": counts,
+            "latest_event": None if latest is None else {
+                "event_id": latest.event_id,
+                "sku": latest.sku,
+                "available_quantity": latest.available_quantity,
+                "source_version": latest.source_version,
+                "status": latest.status,
+                "last_error": latest.last_error,
+            },
+        }
+
+
+@app.post("/api/v1/stock-projections/retry")
+def retry_failed_stock_projections(x_tenant_id: str = Header(...), sku: str | None = None):
+    if os.getenv("ERP_STOCK_PROJECTION_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise HTTPException(409, "Stock projection delivery is disabled")
+    tenant_id = tenant_uuid(x_tenant_id)
+    now = datetime.now(timezone.utc)
+    with SessionLocal.begin() as db:
+        query = select(StockProjectionOutbox).where(
+            StockProjectionOutbox.tenant_id == tenant_id,
+            StockProjectionOutbox.status == "FAILED",
+        )
+        if sku:
+            query = query.where(StockProjectionOutbox.sku == sku)
+        rows = list(db.scalars(query.with_for_update()).all())
+        for row in rows:
+            row.status = "PENDING"
+            row.attempts = 0
+            row.available_at = now
+            row.locked_at = None
+            row.last_error = ""
+        return {"retried": len(rows), "tenant_id": str(tenant_id), "sku": sku}
+
+
 @app.get("/api/v1/stock")
 def stock_levels(x_tenant_id: str = Header(...)):
     tenant_id = tenant_uuid(x_tenant_id)
