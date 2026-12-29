@@ -152,12 +152,18 @@ jobs:
                 -v /srv/codesazan/certbot/www:/var/www/certbot \
                 certbot/certbot:latest certonly --webroot -w /var/www/certbot \
                 --cert-name "$host" -d "$host" --non-interactive --agree-tos \
-                --register-unsafely-without-email --keep-until-expiring
+                --register-unsafely-without-email --force-renewal
             done
 
             python3 "$ROOT/erp/deploy/configure_nginx.py" --stage tls --config "$EDGE_CONFIG"
             docker exec "$EDGE_CONTAINER" nginx -t
             docker exec "$EDGE_CONTAINER" nginx -s reload
+
+            # Diagnose the exact certificate presented by the edge proxy before smoke tests.
+            for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
+              echo "Certificate presented for $host:"
+              docker run --rm --network host certbot/certbot:latest sh -c "echo | openssl s_client -connect 127.0.0.1:443 -servername $host 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName"
+            done
 
             # Public smoke tests. Existing virtual hosts are never edited.
             for url in \
