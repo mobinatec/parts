@@ -49,15 +49,18 @@ The projection updates the Parts product stock field only after HMAC verificatio
 
 Implemented in this change:
 - Signed, paginated snapshot export for customer, seller, product, order, and payment records.
+- Manual, platform-admin initiated, paginated product import from Parts into ERP inventory, with HMAC verification, tenant-scoped external-ID mapping, idempotent SKU upsert, conflict detection, and persisted sync runs/checkpoints.
+- Product imports deliberately ignore `legacy_site_quantity`; ERP stock remains separate and authoritative only after warehouse mappings and sellable-quantity projection are configured.
 - Signed stock projection receiver in Parts.
 - Event idempotency and per-SKU source-version protection.
 - Reuse of the existing integration secret; no new credential is introduced.
 
 Still required before declaring live two-way sync:
-- ERP-side scheduled snapshot importer and external-ID mapping tables.
+- Extend the manual product importer to customers, sellers/stores, suppliers, orders, and payments; add scheduled/background execution and per-record reconciliation.
 - ERP-side transactional outbox for stock projection delivery with retry/dead-letter handling.
 - Reservation, cancellation, fulfillment, return, and reconciliation event round-trips.
-- Integration Center UI and live smoke tests against the production tenant/warehouse.
+- Live signed snapshot smoke tests against the production Parts API and a production ERP tenant.
+- Integration Center review workflows for partial failures, SKU collisions and unit mismatches.
 - Production deployment of the Parts API and ERP services after CI passes and the ERP PR is approved/merged.
 
 Until those steps are complete, Parts and ERP are not yet continuously synchronized. The adapter is a secured integration boundary, not a claim that live sync is active.
