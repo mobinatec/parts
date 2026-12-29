@@ -220,9 +220,10 @@ async function login(){
 }
 async function loadIntegrationStatus(){
  try{
-  const [data,catalog]=await Promise.all([
+  const [data,catalog,partners]=await Promise.all([
    api("/api/v1/inventory/stock-projections/status"),
-   api("/api/v1/inventory/parts-catalog-sync/status")
+   api("/api/v1/inventory/parts-catalog-sync/status"),
+   api("/api/v1/finance/parts-partners-sync/status")
   ]);
   const counts=data.counts||{};
   $("projectionEnabled").textContent=data.enabled?"فعال":"خاموش";
@@ -247,10 +248,21 @@ async function loadIntegrationStatus(){
   $("catalogSyncLast").textContent=catalog.last_synced_at?new Date(catalog.last_synced_at).toLocaleString("fa-IR"):"هنوز انجام نشده";
   $("catalogSyncError").textContent=catalog.last_error||"خطای ثبت‌شده‌ای وجود ندارد.";
   $("retryPartsCatalogSync").disabled=!catalog.enabled||!(catalog.status==="FAILED"||catalog.status==="SYNCED_WITH_WARNINGS");
+  const partnerCounts=partners.partner_counts||{};
+  const resources=partners.resources||{};
+  $("partnerCustomerCount").textContent=partnerCounts.customer??0;
+  $("partnerStoreCount").textContent=partnerCounts.marketplace_store??0;
+  $("partnerSupplierCount").textContent=partnerCounts.supplier??0;
+  $("partnerCustomerStatus").textContent=resources.customers?.status||"NOT_STARTED";
+  $("partnerSellerStatus").textContent=resources.sellers?.status||"NOT_STARTED";
+  $("partnerSyncReady").textContent=partners.enabled?(partners.worker_ready?"آماده":"نیازمند تنظیمات"):"خاموش";
+  $("partnerSyncError").textContent=[resources.customers?.last_error,resources.sellers?.last_error].filter(Boolean).join(" · ")||"خطای ثبت‌شده‌ای وجود ندارد.";
+  $("retryPartsPartnerSync").disabled=!partners.enabled||!(resources.customers?.status==="FAILED"||resources.sellers?.status==="FAILED");
  }catch(error){
   $("integrationStatusMessage").textContent="دریافت وضعیت اتصال ناموفق بود: "+error.message;
   $("retryStockProjections").disabled=true;
   $("retryPartsCatalogSync").disabled=true;
+  $("retryPartsPartnerSync").disabled=true;
  }
 }
 async function api(path, options={}){
