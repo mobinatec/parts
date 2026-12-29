@@ -400,6 +400,12 @@ def parts_partners_sync_status(ctx=Depends(tenant_context), db: Session = Depend
         )) or 0
         for partner_type in ("customer", "marketplace_store", "supplier")
     }
+    latest_order = db.scalar(select(ExternalCommerceOrder).where(
+        ExternalCommerceOrder.tenant_id == tenant_id,
+    ).order_by(ExternalCommerceOrder.id.desc()).limit(1))
+    latest_payment = db.scalar(select(ExternalCommercePayment).where(
+        ExternalCommercePayment.tenant_id == tenant_id,
+    ).order_by(ExternalCommercePayment.id.desc()).limit(1))
     return {
         "enabled": enabled,
         "worker_ready": worker_ready,
@@ -407,6 +413,20 @@ def parts_partners_sync_status(ctx=Depends(tenant_context), db: Session = Depend
             **partner_counts,
             "orders": db.scalar(select(func.count(ExternalCommerceOrder.id)).where(ExternalCommerceOrder.tenant_id == tenant_id)) or 0,
             "payments": db.scalar(select(func.count(ExternalCommercePayment.id)).where(ExternalCommercePayment.tenant_id == tenant_id)) or 0,
+        },
+        "latest_order": None if latest_order is None else {
+            "external_id": latest_order.external_id,
+            "status": latest_order.status,
+            "payment_status": latest_order.payment_status,
+            "total": str(latest_order.total),
+            "customer_external_id": latest_order.customer_external_id,
+        },
+        "latest_payment": None if latest_payment is None else {
+            "external_id": latest_payment.external_id,
+            "order_external_id": latest_payment.order_external_id,
+            "status": latest_payment.status,
+            "amount": str(latest_payment.amount),
+            "gateway": latest_payment.gateway,
         },
         "resources": {
             resource: {
