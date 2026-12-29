@@ -21,10 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - name: Checkout ERP branch
+      - name: Checkout merged main branch
         uses: actions/checkout@v4
         with:
-          ref: erp/modular-foundation
+          ref: main
 
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
@@ -51,10 +51,10 @@ jobs:
             trap cleanup EXIT
             ROOT=/srv/statour-erp
             if [ -d "$ROOT/.git" ]; then
-              git -C "$ROOT" fetch https://github.com/mobinatec/parts.git erp/modular-foundation
-              git -C "$ROOT" checkout -B erp/modular-foundation FETCH_HEAD
+              git -C "$ROOT" fetch https://github.com/mobinatec/parts.git main
+              git -C "$ROOT" checkout -B main FETCH_HEAD
             else
-              git clone --single-branch --branch erp/modular-foundation https://github.com/mobinatec/parts.git "$ROOT"
+              git clone --single-branch --branch main https://github.com/mobinatec/parts.git "$ROOT"
             fi
 
             cd "$ROOT/erp"
