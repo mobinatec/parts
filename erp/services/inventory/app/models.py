@@ -41,12 +41,17 @@ class Item(Base):
     __tablename__ = "items"
     __table_args__ = (
         UniqueConstraint("tenant_id", "sku", name="uq_item_tenant_sku"),
+        UniqueConstraint("tenant_id", "source_system", "source_external_id", name="uq_item_external_source"),
     )
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_id)
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
     sku: Mapped[str] = mapped_column(String(80), nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     unit: Mapped[str] = mapped_column(String(24), default="piece", nullable=False)
+    category: Mapped[str | None] = mapped_column(String(120))
+    brand: Mapped[str | None] = mapped_column(String(120))
+    source_system: Mapped[str] = mapped_column(String(20), default="manual", nullable=False)
+    source_external_id: Mapped[str | None] = mapped_column(String(120))
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -212,3 +217,14 @@ class StockProjectionOutbox(Base):
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
+
+
+class PartsCatalogSyncState(Base):
+    __tablename__ = "parts_catalog_sync_state"
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    resource: Mapped[str] = mapped_column(String(30), primary_key=True, default="products")
+    cursor: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="IDLE", nullable=False)
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
