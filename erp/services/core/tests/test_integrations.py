@@ -92,6 +92,7 @@ def test_integration_status_never_exposes_secret_values(monkeypatch):
     monkeypatch.setenv("PARTS_STOCK_PROJECTION_ENABLED", "true")
     monkeypatch.setenv("PARTS_STOCK_PROJECTION_URL", "https://api.partstator.ir/internal/stock")
     monkeypatch.setenv("PARTS_SNAPSHOT_URL", "https://api.partstator.ir/integrations/erp/snapshot")
+    monkeypatch.setenv("INVENTORY_API_URL", "http://inventory-api:8000")
     with Session(engine) as db:
         status = parts_integration_status(_={"sub": "platform-admin"}, db=db)
     assert status["secret_configured"] is True
@@ -99,6 +100,7 @@ def test_integration_status_never_exposes_secret_values(monkeypatch):
     assert status["stock_projection_enabled"] is True
     assert status["stock_projection_target_configured"] is True
     assert status["snapshot_source_configured"] is True
+    assert status["inventory_product_import_configured"] is True
     assert "must-never-be-returned" not in repr(status)
     assert "tenant-configured" not in repr(status)
 
