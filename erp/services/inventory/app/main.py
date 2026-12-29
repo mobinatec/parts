@@ -398,15 +398,20 @@ def upsert_parts_product(
             Item.tenant_id == tenant_id, Item.sku == sku
         ).with_for_update())
         created = item is None
+        requested_unit = payload.unit.strip()
+        if item is not None and item.unit != requested_unit:
+            raise HTTPException(
+                409,
+                f"Unit mismatch for SKU {sku}: ERP uses '{item.unit}' while Parts exports '{requested_unit}'. Configure an explicit unit mapping before syncing.",
+            )
         if item is None:
             item = Item(
                 tenant_id=tenant_id, sku=sku, name=payload.name.strip(),
-                unit=payload.unit.strip(), is_active=payload.is_active,
+                unit=requested_unit, is_active=payload.is_active,
             )
             db.add(item)
         else:
             item.name = payload.name.strip()
-            item.unit = payload.unit.strip()
             item.is_active = payload.is_active
         db.flush()
         return {
