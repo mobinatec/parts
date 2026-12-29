@@ -16,10 +16,11 @@ The inventory integration is implemented but intentionally disabled by default. 
 
 1. Configure the Parts product snapshot URL and shared HMAC secret, then enable `ERP_PARTS_PRODUCT_SYNC_ENABLED=true` for the configured tenant.
 2. Review the Integration Center product sync status. The worker imports products by stable external ID and SKU, adopts an existing manual ERP item only when its SKU matches exactly, and never overwrites stock balances.
-3. Resolve missing OEM/SKU records and any conflicting ERP SKU assignments. Products without a SKU are skipped and counted as warnings.
-4. Import opening stock into ERP by warehouse, preserving the agreed unit of measure.
-5. Compare per-SKU available quantity in Parts with ERP aggregate on-hand minus active reservations.
-6. Record an approved reconciliation snapshot and sign-off before enabling projection or reservation.
+3. Enable `ERP_PARTS_PARTNER_SYNC_ENABLED=true` after reviewing customer and seller fields. The finance service imports customers, marketplace stores and suppliers; marketplace commission percentages are mirrored into seller contracts. Payout bank details are deliberately not copied by this sync.
+4. Resolve missing OEM/SKU records and any conflicting ERP SKU assignments. Products without a SKU are skipped and counted as warnings.
+5. Import opening stock into ERP by warehouse, preserving the agreed unit of measure.
+6. Compare per-SKU available quantity in Parts with ERP aggregate on-hand minus active reservations.
+7. Record an approved reconciliation snapshot and sign-off before enabling projection or reservation.
 
 The projection receiver rejects duplicate OEM matches and missing SKUs. Missing/ambiguous mappings remain visible in the ERP projection outbox and can be retried after correction.
 

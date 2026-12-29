@@ -41,6 +41,7 @@ jobs:
           python -m py_compile erp/services/api-gateway/app/main.py
           python -m py_compile erp/services/finance/app/main.py
           python -m py_compile erp/services/finance/app/models.py
+          python -m py_compile erp/services/finance/app/parts_partner_sync.py
           python -m py_compile erp/services/finance/app/database.py
           python -m py_compile backend/app/finance_outbox.py
           python -m py_compile backend/app/inventory_outbox.py
@@ -193,7 +194,20 @@ jobs:
           )
           (
             cd erp/services/finance
-            ERP_INTERNAL_SERVICE_TOKEN=finance-test-internal-token DATABASE_URL=sqlite:// PYTHONPATH=. pytest -q tests/test_tenancy.py
+            rm -f /tmp/erp-finance-existing.db
+            DATABASE_URL=sqlite:////tmp/erp-finance-existing.db PYTHONPATH=. alembic stamp 0001_baseline
+            DATABASE_URL=sqlite:////tmp/erp-finance-existing.db PYTHONPATH=. alembic upgrade head
+            DATABASE_URL=sqlite:////tmp/erp-finance-existing.db PYTHONPATH=. python - <<'PY'
+          from sqlalchemy import create_engine, inspect
+          engine = create_engine("sqlite:////tmp/erp-finance-existing.db")
+          tables = set(inspect(engine).get_table_names())
+          assert {"erp_business_partners", "erp_parts_partner_sync_state"} <= tables
+          print("PASS: existing finance database receives Parts partner sync migration")
+          PY
+          )
+          (
+            cd erp/services/finance
+            ERP_INTERNAL_SERVICE_TOKEN=finance-test-internal-token DATABASE_URL=sqlite:// PYTHONPATH=. pytest -q tests/test_tenancy.py tests/test_parts_partner_sync.py
           )
           (
             cd erp/services/api-gateway
