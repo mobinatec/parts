@@ -238,14 +238,30 @@ jobs:
             python3 - <<'PY'
             from pathlib import Path
             from urllib.parse import urlparse
+            import hmac
             import uuid
-            env_file = Path("/srv/auto-parts/app/.env.production")
-            values = {}
-            if env_file.exists():
-                for line in env_file.read_text().splitlines():
-                    if "=" in line and not line.lstrip().startswith("#"):
-                        key, value = line.split("=", 1)
-                        values[key.strip()] = value.strip().strip('"').strip("'")
+            def read_env(path):
+                values = {}
+                if path.exists():
+                    for line in path.read_text().splitlines():
+                        if "=" in line and not line.lstrip().startswith("#"):
+                            key, value = line.split("=", 1)
+                            values[key.strip()] = value.strip().strip('"').strip("'")
+                return values
+            values = read_env(Path("/srv/auto-parts/app/.env.production"))
+            erp_values = read_env(Path(".env"))
+            erp_tenant = erp_values.get("PARTS_INTEGRATION_TENANT_ID", "")
+            erp_secret = erp_values.get("STATOUR_FINANCE_INTEGRATION_SECRET", "")
+            parts_secret = values.get("STATOUR_FINANCE_INTEGRATION_SECRET", "")
+            print("ERP/Parts shared HMAC keys match:", bool(
+                erp_secret and parts_secret and hmac.compare_digest(erp_secret, parts_secret)
+            ))
+            print("Parts finance tenant matches ERP tenant:", bool(
+                erp_tenant and values.get("ERP_FINANCE_TENANT_ID") == erp_tenant
+            ))
+            print("Parts inventory tenant matches ERP tenant:", bool(
+                erp_tenant and values.get("ERP_INVENTORY_TENANT_ID") == erp_tenant
+            ))
             parts_secret = values.get("STATOUR_FINANCE_INTEGRATION_SECRET", "")
             print("Parts shared HMAC secret configured:", bool(parts_secret))
             print("Parts shared HMAC key length valid:", len(parts_secret) >= 32)
