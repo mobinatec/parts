@@ -14,7 +14,7 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import engine, SessionLocal
-from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner, PartsPartnerSyncState
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner, PartsPartnerSyncState, ExternalCommerceOrder, ExternalCommercePayment
 
 SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
@@ -403,7 +403,11 @@ def parts_partners_sync_status(ctx=Depends(tenant_context), db: Session = Depend
     return {
         "enabled": enabled,
         "worker_ready": worker_ready,
-        "partner_counts": partner_counts,
+        "partner_counts": {
+            **partner_counts,
+            "orders": db.scalar(select(func.count(ExternalCommerceOrder.id)).where(ExternalCommerceOrder.tenant_id == tenant_id)) or 0,
+            "payments": db.scalar(select(func.count(ExternalCommercePayment.id)).where(ExternalCommercePayment.tenant_id == tenant_id)) or 0,
+        },
         "resources": {
             resource: {
                 "status": by_resource[resource].status if resource in by_resource else "NOT_STARTED",
@@ -412,17 +416,17 @@ def parts_partners_sync_status(ctx=Depends(tenant_context), db: Session = Depend
                 "last_synced_at": by_resource[resource].last_synced_at.isoformat() if resource in by_resource and by_resource[resource].last_synced_at else None,
                 "last_error": by_resource[resource].last_error if resource in by_resource else "",
             }
-            for resource in ("customers", "sellers")
+            for resource in ("customers", "sellers", "orders", "payments")
         },
     }
 
 
 @app.post("/api/v1/parts-partners-sync/retry")
-def retry_parts_partners_sync(resource: Literal["customers", "sellers", "all"] = "all", ctx=Depends(can_write), db: Session = Depends(db_session)):
+def retry_parts_partners_sync(resource: Literal["customers", "sellers", "orders", "payments", "all"] = "all", ctx=Depends(can_write), db: Session = Depends(db_session)):
     if os.getenv("ERP_PARTS_PARTNER_SYNC_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         raise HTTPException(409, "Parts partner sync is disabled")
     tenant_id = ctx["tenant_id"]
-    resources = ("customers", "sellers") if resource == "all" else (resource,)
+    resources = ("customers", "sellers", "orders", "payments") if resource == "all" else (resource,)
     queued = []
     for name in resources:
         state = db.scalar(select(PartsPartnerSyncState).where(
