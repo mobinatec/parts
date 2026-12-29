@@ -83,12 +83,16 @@ td{font-size:13px;line-height:1.9}
 <div class="subpanel" id="partsIntegrationPanel">
  <h3>مرکز اتصال به استاتور</h3>
  <p class="hint">وضعیت اتصال و نگاشت شناسه‌ها. این بخش هیچ کلید یا مقدار محرمانه‌ای را نمایش نمی‌دهد؛ وضعیت همگام‌سازی فقط زمانی موفق تلقی می‌شود که اجرای واقعی ثبت شده باشد.</p>
- <button id="partsIntegrationRefresh" class="btn secondary" type="button">به‌روزرسانی وضعیت اتصال</button>
+ <div class="form-grid">
+  <button id="partsIntegrationRefresh" class="btn secondary" type="button">به‌روزرسانی وضعیت اتصال</button>
+  <button id="partsProductSync" class="btn" type="button">همگام‌سازی کالاها از استاتور</button>
+ </div>
  <div class="metricgrid">
   <div class="metric">کلید اتصال<b id="partsSecretStatus">—</b></div>
   <div class="metric">شناسه شرکت<b id="partsTenantStatus">—</b></div>
   <div class="metric">ارسال موجودی<b id="partsStockStatus">—</b></div>
-  <div class="metric">نشانی مقصد<b id="partsTargetStatus">—</b></div>
+  <div class="metric">مقصد موجودی<b id="partsTargetStatus">—</b></div>
+  <div class="metric">دریافت کاتالوگ<b id="partsSnapshotStatus">—</b></div>
  </div>
  <div class="tablewrap"><table><thead><tr><th>منبع</th><th>وضعیت</th><th>مکان‌نما</th><th>آخرین خطا</th></tr></thead><tbody id="partsSyncRows"></tbody></table></div>
  <h4>ثبت یا اصلاح نگاشت شناسه</h4>
