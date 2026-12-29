@@ -23,9 +23,22 @@ All routes are tenant-scoped through the API Gateway. The gateway checks OIDC me
 
 Transfers lock balances in a stable warehouse-ID order and apply both sides in one database transaction. Active reservations are deducted from available quantity when issuing, transferring or reserving. Physical-count approval is rejected if the counted quantity would fall below active reservations.
 
+## Parts catalog integration
+
+The ERP inventory module now exposes tenant-scoped catalog mapping between a Parts `part_id` and an ERP item plus destination warehouse:
+
+- `POST /api/v1/inventory/parts-product-mappings` creates or updates the mapping for a Parts product.
+- `GET /api/v1/inventory/parts-product-mappings` lists active mappings for the selected tenant.
+- The ERP inventory workspace exposes the same mapping workflow to operators.
+- On `commerce.payment.confirmed`, the gateway forwards the signed event's order lines to Inventory using the private service token. Inventory reserves the mapped quantities with deterministic order-line idempotency keys.
+- Missing mappings are returned as `needs_mapping` for operator action. Insufficient stock returns a conflict; the gateway preserves the financial event and continues creating the Core inventory task for manual resolution.
+- `ERP_INTERNAL_SERVICE_TOKEN` and `ERP_FINANCE_TENANT_ID` are injected into the Inventory container by Compose. The mapping table is created by Alembic revision `0002_parts_product_mapping`.
+
+The mapping is not inferred from product names or SKU. An operator must explicitly map every Parts product to the correct ERP item and warehouse before automatic reservation can occur.
+
 ## Current limitations
 
-This is an initial operational inventory slice. It does not yet include procurement and purchase orders, supplier receipts/invoices, returns, serial/lot/batch tracking, expiry dates, multi-unit conversions, barcode scanning, FIFO/weighted-average valuation, landed costs, accounting integration, or a full audit/event outbox. The current schema is bootstrapped with SQLAlchemy metadata creation; versioned migrations and restore testing remain required before production.
+This is an initial operational inventory slice. It does not yet include returns, serial/lot/batch tracking, expiry dates, multi-unit conversions, barcode scanning, FIFO/weighted-average valuation, landed costs, inventory-to-ledger posting, or a full audit/event outbox. Versioned migrations exist for the Parts mapping addition; production restore testing and live reservation verification remain outstanding.
 
 
 ## Procurement and supplier receiving
