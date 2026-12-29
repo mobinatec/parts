@@ -90,6 +90,7 @@ td{font-size:13px;line-height:1.9}
   <div class="metric">ارسال موجودی<b id="partsStockStatus">—</b></div>
   <div class="metric">نشانی مقصد موجودی<b id="partsTargetStatus">—</b></div>
   <div class="metric">منبع دریافت اطلاعات<b id="partsSnapshotStatus">—</b></div>
+  <div class="metric">اعمال کالا در انبار<b id="partsProductApplyStatus">—</b></div>
   <div class="metric">رکوردهای در انتظار نگاشت<b id="partsStagedCount">—</b></div>
  </div>
  <div class="tablewrap"><table><thead><tr><th>منبع</th><th>وضعیت</th><th>مکان‌نما</th><th>آخرین خطا</th></tr></thead><tbody id="partsSyncRows"></tbody></table></div>
@@ -405,6 +406,7 @@ async function loadPartsIntegration(){
  $("partsStockStatus").textContent=status.stock_projection_enabled?"فعال":"غیرفعال";
  $("partsTargetStatus").textContent=yesNo(status.stock_projection_target_configured);
  $("partsSnapshotStatus").textContent=yesNo(status.snapshot_source_configured);
+ $("partsProductApplyStatus").textContent=yesNo(status.inventory_product_import_configured);
  $("partsStagedCount").textContent=String(status.staged_records??0);
  const body=$("partsSyncRows");body.replaceChildren();
  (status.sync_states||[]).forEach(item=>{
