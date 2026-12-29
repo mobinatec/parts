@@ -4,6 +4,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
+import jdatetime
+
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select, or_
@@ -239,23 +241,46 @@ def decide_commission(commission_id: uuid.UUID, approved: bool, x_tenant_id: str
 
 
 @app.post("/api/v1/payroll/runs", status_code=201)
-def create_payroll_run(period_key: str, x_tenant_id: str = Header(...)):
+def create_payroll_run(
+    period_key: str,
+    calendar_system: Literal["gregorian", "jalali"] = "gregorian",
+    x_tenant_id: str = Header(...),
+):
     tenant_id = tenant_uuid(x_tenant_id)
     if len(period_key) != 7 or period_key[4] != "-" or not period_key[:4].isdigit() or not (1 <= int(period_key[5:]) <= 12):
         raise HTTPException(400, "period_key must use YYYY-MM")
-    period_start = date.fromisoformat(period_key + "-01")
-    period_end = (period_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+    year, month = int(period_key[:4]), int(period_key[5:])
+    if calendar_system == "jalali":
+        try:
+            jalali_start = jdatetime.date(year, month, 1)
+            jalali_next = jdatetime.date(year + 1, 1, 1) if month == 12 else jdatetime.date(year, month + 1, 1)
+        except ValueError as exc:
+            raise HTTPException(400, "Invalid Jalali payroll period") from exc
+        period_start = jalali_start.togregorian()
+        period_end = jalali_next.togregorian()
+        stored_period_key = f"J{period_key}"
+    else:
+        period_start = date.fromisoformat(period_key + "-01")
+        period_end = (period_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        stored_period_key = period_key
+    period_last_day = period_end - timedelta(days=1)
     with SessionLocal.begin() as db:
-        existing = db.scalar(select(PayrollRun).where(PayrollRun.tenant_id == tenant_id, PayrollRun.period_key == period_key))
+        existing = db.scalar(select(PayrollRun).where(PayrollRun.tenant_id == tenant_id, PayrollRun.period_key == stored_period_key))
         if existing:
             raise HTTPException(409, "Payroll run already exists for this period")
-        run = PayrollRun(tenant_id=tenant_id, period_key=period_key)
+        run = PayrollRun(
+            tenant_id=tenant_id,
+            period_key=stored_period_key,
+            calendar_system=calendar_system,
+            period_start=period_start,
+            period_end=period_end,
+        )
         db.add(run)
         db.flush()
         employees = db.scalars(select(Employee).where(Employee.tenant_id == tenant_id, Employee.is_active.is_(True))).all()
         payslips_created = 0
         for employee in employees:
-            contract = db.scalar(select(EmploymentContract).where(EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee.id, EmploymentContract.is_active.is_(True), EmploymentContract.starts_on <= period_start, or_(EmploymentContract.ends_on.is_(None), EmploymentContract.ends_on >= period_end)).order_by(EmploymentContract.starts_on.desc()))
+            contract = db.scalar(select(EmploymentContract).where(EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee.id, EmploymentContract.is_active.is_(True), EmploymentContract.starts_on <= period_start, or_(EmploymentContract.ends_on.is_(None), EmploymentContract.ends_on >= period_last_day)).order_by(EmploymentContract.starts_on.desc()))
             if not contract:
                 continue
             if contract.pay_frequency not in {"monthly", "commission_only"}:
@@ -268,15 +293,27 @@ def create_payroll_run(period_key: str, x_tenant_id: str = Header(...)):
             db.add(Payslip(tenant_id=tenant_id, payroll_run_id=run.id, employee_id=employee.id, base_salary=base, commission_total=commission_total, additions=Decimal("0"), deductions=Decimal("0"), net_pay=base + commission_total, currency=contract.currency))
             payslips_created += 1
         db.flush()
-        return {"id": str(run.id), "period_key": run.period_key, "status": run.status, "payslips_created": payslips_created}
+        return {
+            "id": str(run.id), "period_key": period_key, "calendar_system": calendar_system,
+            "period_start": period_start.isoformat(), "period_end": (period_end - timedelta(days=1)).isoformat(),
+            "status": run.status, "payslips_created": payslips_created,
+        }
 
 
 @app.get("/api/v1/payroll/runs")
 def list_payroll_runs(x_tenant_id: str = Header(...)):
     tenant_id = tenant_uuid(x_tenant_id)
     with SessionLocal() as db:
-        rows = db.scalars(select(PayrollRun).where(PayrollRun.tenant_id == tenant_id).order_by(PayrollRun.period_key.desc())).all()
-        return [{"id": str(x.id), "period_key": x.period_key, "status": x.status, "created_at": x.created_at.isoformat()} for x in rows]
+        rows = db.scalars(select(PayrollRun).where(PayrollRun.tenant_id == tenant_id).order_by(PayrollRun.period_start.desc())).all()
+        return [{
+            "id": str(x.id),
+            "period_key": x.period_key[1:] if x.calendar_system == "jalali" and x.period_key.startswith("J") else x.period_key,
+            "calendar_system": x.calendar_system,
+            "period_start": x.period_start.isoformat(),
+            "period_end": (x.period_end - timedelta(days=1)).isoformat(),
+            "status": x.status,
+            "created_at": x.created_at.isoformat(),
+        } for x in rows]
 
 
 @app.get("/api/v1/payroll/runs/{run_id}/payslips")
@@ -314,8 +351,8 @@ def finalize_payroll(run_id: uuid.UUID, x_tenant_id: str = Header(...)):
             raise HTTPException(404, "Payroll run not found")
         if run.status != "draft":
             raise HTTPException(409, "Only draft payroll runs can be finalized")
-        period_start = date.fromisoformat(run.period_key + "-01")
-        period_end = (period_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        period_start = run.period_start
+        period_end = run.period_end
         slips = db.scalars(select(Payslip).where(Payslip.tenant_id == tenant_id, Payslip.payroll_run_id == run.id)).all()
         for slip in slips:
             if slip.net_pay < 0:
