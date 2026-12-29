@@ -346,6 +346,12 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
  document.querySelectorAll('input[type="date"]').forEach((original,index)=>{
   const wasRequired=original.required;
   const picker=document.createElement("statour-date-picker");
+  if(original.id){
+   picker.id=original.id+"Picker";
+   document.querySelectorAll("label[for]").forEach(label=>{
+    if(label.htmlFor===original.id)label.htmlFor=picker.id;
+   });
+  }
   picker.setAttribute("type","date");
   picker.setAttribute("calendar",initialMode);
   picker.setAttribute("placeholder",original.getAttribute("aria-label")||original.placeholder||"انتخاب تاریخ");
