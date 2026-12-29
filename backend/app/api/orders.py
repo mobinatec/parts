@@ -204,6 +204,46 @@ async def tracking(order_id:int,user=Depends(current_user),db:AsyncSession=Depen
     rows=(await db.scalars(select(OrderTrackingEvent).where(OrderTrackingEvent.order_id==order_id).order_by(OrderTrackingEvent.id))).all()
     return [{'id':x.id,'status':x.status,'title':x.title,'description':x.description,'carrier':x.carrier,'tracking_code':x.tracking_code,'created_at':x.created_at.isoformat() if x.created_at else None} for x in rows]
 
+@router.post('/{order_id}/inventory/retry')
+async def retry_inventory_events(order_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    if user.role not in {'ADMIN','SUPER_ADMIN','STAFF'}:
+        raise HTTPException(403,'فقط کاربران مجاز می‌توانند همگام‌سازی موجودی را دوباره اجرا کنند.')
+    tenant_id=os.getenv('ERP_INVENTORY_TENANT_ID','').strip()
+    if not tenant_id:
+        raise HTTPException(503,'شناسه مستأجر ERP پیکربندی نشده است.')
+    order=await db.scalar(select(Order).where(Order.id==order_id).with_for_update())
+    if not order:
+        raise HTTPException(404,'سفارش پیدا نشد')
+    rows=(await db.scalars(select(FinanceOutboxEvent).where(
+        FinanceOutboxEvent.tenant_id==tenant_id,
+        FinanceOutboxEvent.event_type.like('inventory.%'),
+        FinanceOutboxEvent.status=='FAILED',
+    ))).all()
+    failed=[row for row in rows if str((row.payload or {}).get('order_id'))==str(order.id)]
+    if not failed:
+        return {'order_id':order.id,'retried':0,'status':order.status}
+    now=datetime.utcnow()
+    for row in failed:
+        row.status='PENDING'
+        row.attempts=0
+        row.available_at=now
+        row.locked_at=None
+        row.last_error=''
+    event_types={row.event_type for row in failed}
+    if 'inventory.reservation.requested' in event_types and order.status=='STOCK_REVIEW':
+        order.status='PENDING'
+    if 'inventory.reservation.fulfill_requested' in event_types and order.status=='FULFILLMENT_REVIEW':
+        order.status='FULFILLMENT_PENDING'
+    db.add(OrderTrackingEvent(
+        order_id=order.id,
+        status='INVENTORY_RETRY_QUEUED',
+        title='ارسال مجدد رویدادهای موجودی ERP',
+        description=f'{len(failed)} رویداد ناموفق برای ارسال مجدد در صف قرار گرفت.',
+    ))
+    await db.commit()
+    return {'order_id':order.id,'retried':len(failed),'status':order.status}
+
+
 @router.post('/{order_id}/fulfill')
 async def fulfill_order(order_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
     if user.role not in {'ADMIN','SUPER_ADMIN','STAFF'}:
