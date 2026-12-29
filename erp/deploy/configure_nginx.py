@@ -29,7 +29,8 @@ def render(stage: str) -> str:
 }}""")
         if stage == "tls":
             blocks.append(f"""server {{
-    listen 443 ssl http2;
+    listen 443 ssl;
+    http2 on;
     server_name {host};
     ssl_certificate /etc/letsencrypt/live/{host}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/{host}/privkey.pem;
