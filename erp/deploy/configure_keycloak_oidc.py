@@ -158,22 +158,25 @@ def main():
               f"access.token.claim={m['config'].get('access.token.claim')} "
               f"lightweight.claim={m['config'].get('lightweight.claim')}")
 
-    # Verify the effective mapper set for erp-web, not just the mapper's stored config.
+    # Inspect the effective mapper response for diagnostics, but do not treat
+    # its representation as proof that the generated token lacks the claim.
     effective = request(
         root + f"/clients/{client_uuid}/evaluate-scopes/protocol-mappers", token
     )
-    effective_audience = next(
-        (m for m in effective
-         if m.get("protocolMapper") == "oidc-audience-mapper"
-         and m.get("config", {}).get("included.custom.audience") == "erp-api"),
-        None,
+    mapper_names = [
+        str(m.get("name") or m.get("mapperId") or m.get("protocolMapper") or "unnamed")
+        for m in effective
+    ]
+    audience_mapper_listed = any(
+        m.get("name") == "erp-api-audience"
+        or m.get("config", {}).get("included.custom.audience") == "erp-api"
+        for m in effective
     )
-    if not effective_audience:
-        raise KeycloakError(
-            "The erp-api audience mapper is not in erp-web's effective mapper set. "
-            "The default client-scope attachment is not taking effect."
-        )
-    print("VERIFY effective mapper set: erp-api audience mapper is applied to erp-web")
+    print(f"VERIFY effective mapper endpoint: {len(effective)} mapper(s); "
+          f"erp-api mapper listed={audience_mapper_listed}")
+    if not audience_mapper_listed:
+        print("Effective mapper names returned by Keycloak: " +
+              (", ".join(mapper_names[:40]) if mapper_names else "<none>"))
 
     # Ask Keycloak itself to simulate an access token for mobina using erp-web's
     # effective default scopes. This returns claims as JSON, not a bearer JWT.
