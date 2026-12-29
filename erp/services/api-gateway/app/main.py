@@ -22,6 +22,7 @@ JWKS = PyJWKClient(os.getenv("OIDC_JWKS_URL", f"{ISSUER}/protocol/openid-connect
 CORE_URL = os.getenv("CORE_API_URL", "http://core-api:8000").rstrip("/")
 INTERNAL_TOKEN = os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET = os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip()
+PARTS_SNAPSHOT_URL = os.getenv("PARTS_INTEGRATION_SNAPSHOT_URL", "").strip()
 UPSTREAMS = {
     "core": CORE_URL,
     "inventory": os.getenv("INVENTORY_API_URL", "http://inventory-api:8000"),
@@ -118,6 +119,158 @@ async def my_tenants(request: Request, authorization: str | None = Header(defaul
     except httpx.HTTPError:
         raise HTTPException(503, "Core tenant registry is unavailable")
     return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
+
+
+@app.post("/api/v1/platform/integrations/parts/sync/products")
+async def sync_parts_products(request: Request, authorization: str | None = Header(default=None)):
+    """Platform-admin initiated, paginated Parts product import; legacy stock is deliberately ignored."""
+    claims = verify_access_token(authorization)
+    if "platform-admin" not in claims.get("realm_access", {}).get("roles", []):
+        raise HTTPException(403, "Platform administrator role is required")
+    if not PARTS_INTEGRATION_SECRET:
+        raise HTTPException(503, "Parts integration secret is not configured")
+    if not PARTS_SNAPSHOT_URL:
+        raise HTTPException(503, "Parts snapshot endpoint is not configured")
+
+    try:
+        body = await request.json()
+        tenant_id = str(uuid.UUID(str(body.get("tenant_id"))))
+        after_id = int(body.get("after_id", 0))
+        limit = int(body.get("limit", 100))
+        if after_id < 0 or limit < 1 or limit > 250:
+            raise ValueError("Invalid cursor or page size")
+    except (ValueError, TypeError, AttributeError):
+        raise HTTPException(422, "tenant_id, non-negative after_id and limit 1..250 are required")
+
+    started_cursor = after_id
+    snapshot_payload = {"resource": "products", "after_id": after_id, "limit": limit}
+    raw = json.dumps(snapshot_payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    timestamp = str(int(time.time()))
+    signature = hmac.new(
+        PARTS_INTEGRATION_SECRET.encode("utf-8"),
+        timestamp.encode("ascii") + b"." + raw,
+        hashlib.sha256,
+    ).hexdigest()
+    signed_headers = {
+        "Content-Type": "application/json",
+        "X-Statour-Timestamp": timestamp,
+        "X-Statour-Signature": signature,
+    }
+    try:
+        source_response = await request.app.state.http.post(PARTS_SNAPSHOT_URL, content=raw, headers=signed_headers)
+    except httpx.TimeoutException:
+        raise HTTPException(504, "Parts product snapshot timed out")
+    except httpx.HTTPError:
+        raise HTTPException(502, "Parts product snapshot is unavailable")
+    if source_response.status_code >= 400:
+        raise HTTPException(502, f"Parts product snapshot returned HTTP {source_response.status_code}")
+    try:
+        snapshot = source_response.json()
+        items = snapshot["items"]
+        if not isinstance(items, list):
+            raise ValueError("items must be an array")
+        next_after_id = int(snapshot.get("next_after_id", after_id))
+    except (ValueError, TypeError, KeyError):
+        raise HTTPException(502, "Parts product snapshot response has an invalid schema")
+
+    fetched_count = len(items)
+    applied_count = 0
+    failed = []
+    internal_headers = {
+        "Content-Type": "application/json",
+        "X-Tenant-ID": tenant_id,
+        "X-ERP-Service-Token": INTERNAL_TOKEN,
+    }
+    mapping_headers = bearer_headers(authorization or "", claims)
+    mapping_headers["Content-Type"] = "application/json"
+
+    for item in items:
+        external_id = str(item.get("external_id") or "").strip()
+        sku = str(item.get("sku") or "").strip()
+        name = str(item.get("name") or "").strip()
+        if not external_id or not sku or not name:
+            failed.append(f"source record {external_id or 'unknown'}: missing external_id, SKU or name")
+            continue
+        upsert_payload = {
+            "external_id": external_id,
+            "sku": sku,
+            "name": name,
+            "unit": str(item.get("unit") or "piece"),
+            "is_active": bool(item.get("is_active", True)),
+        }
+        try:
+            item_response = await request.app.state.http.post(
+                UPSTREAMS["inventory"].rstrip("/") + "/internal/v1/integrations/parts/products/upsert",
+                json=upsert_payload,
+                headers=internal_headers,
+            )
+            if item_response.status_code >= 400:
+                failed.append(f"SKU {sku}: ERP inventory HTTP {item_response.status_code}")
+                continue
+            internal_item = item_response.json()
+            mapping_response = await request.app.state.http.post(
+                CORE_URL + "/api/v1/platform/integrations/parts/mappings",
+                json={
+                    "tenant_id": tenant_id,
+                    "entity_type": "product",
+                    "external_id": external_id,
+                    "internal_id": str(internal_item["id"]),
+                    "metadata": {"sku": sku},
+                },
+                headers=mapping_headers,
+            )
+            if mapping_response.status_code >= 400:
+                failed.append(f"SKU {sku}: ERP mapping HTTP {mapping_response.status_code}")
+                continue
+            applied_count += 1
+        except httpx.TimeoutException:
+            failed.append(f"SKU {sku}: upstream timeout")
+        except httpx.HTTPError:
+            failed.append(f"SKU {sku}: upstream service unavailable")
+        except (ValueError, KeyError, TypeError):
+            failed.append(f"SKU {sku}: invalid upstream response")
+
+    failed_count = len(failed)
+    sync_status = "succeeded" if failed_count == 0 else "partial"
+    error_summary = "; ".join(failed[:10])[:1000]
+    run_payload = {
+        "tenant_id": tenant_id,
+        "resource": "products",
+        "cursor_before": started_cursor,
+        "cursor_after": next_after_id,
+        "fetched_count": fetched_count,
+        "applied_count": applied_count,
+        "failed_count": failed_count,
+        "status": sync_status,
+        "error_summary": error_summary,
+    }
+    try:
+        run_response = await request.app.state.http.post(
+            CORE_URL + "/internal/v1/integrations/parts/sync-runs",
+            json=run_payload,
+            headers={"X-ERP-Service-Token": INTERNAL_TOKEN},
+        )
+        if run_response.status_code >= 400:
+            raise HTTPException(502, "ERP could not persist the Parts sync checkpoint")
+        run_data = run_response.json()
+    except httpx.TimeoutException:
+        raise HTTPException(504, "ERP sync checkpoint persistence timed out; safely retry the same cursor")
+    except httpx.HTTPError:
+        raise HTTPException(502, "ERP sync checkpoint service is unavailable")
+    return {
+        "resource": "products",
+        "tenant_id": tenant_id,
+        "status": sync_status,
+        "fetched_count": fetched_count,
+        "applied_count": applied_count,
+        "failed_count": failed_count,
+        "errors": failed[:20],
+        "cursor": run_data.get("cursor", started_cursor),
+        "next_after_id": next_after_id,
+        "has_more": bool(snapshot.get("has_more", False)),
+        "run_id": run_data.get("id"),
+        "legacy_site_quantity_imported": False,
+    }
 
 
 @app.api_route("/api/v1/platform/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
