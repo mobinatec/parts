@@ -163,18 +163,32 @@ jobs:
             rm -f /tmp/erp-inventory-existing.db
             DATABASE_URL=sqlite:////tmp/erp-inventory-existing.db PYTHONPATH=. python - <<'PY'
           from sqlalchemy import create_engine
-          from app.models import Base, StockProjectionOutbox
           engine = create_engine("sqlite:////tmp/erp-inventory-existing.db")
-          Base.metadata.create_all(engine)
-          StockProjectionOutbox.__table__.drop(engine, checkfirst=True)
+          with engine.begin() as connection:
+              connection.exec_driver_sql("""
+                  CREATE TABLE items (
+                      id CHAR(32) NOT NULL PRIMARY KEY,
+                      tenant_id CHAR(32) NOT NULL,
+                      sku VARCHAR(80) NOT NULL,
+                      name VARCHAR(200) NOT NULL,
+                      unit VARCHAR(24) NOT NULL,
+                      is_active BOOLEAN NOT NULL,
+                      created_at DATETIME NOT NULL,
+                      CONSTRAINT uq_item_tenant_sku UNIQUE (tenant_id, sku)
+                  )
+              """)
           PY
             DATABASE_URL=sqlite:////tmp/erp-inventory-existing.db PYTHONPATH=. alembic stamp 0001_baseline
             DATABASE_URL=sqlite:////tmp/erp-inventory-existing.db PYTHONPATH=. alembic upgrade head
             DATABASE_URL=sqlite:////tmp/erp-inventory-existing.db PYTHONPATH=. python - <<'PY'
           from sqlalchemy import create_engine, inspect
           engine = create_engine("sqlite:////tmp/erp-inventory-existing.db")
-          assert "stock_projection_outbox" in inspect(engine).get_table_names()
-          print("PASS: existing inventory database receives the outbox migration")
+          inspector = inspect(engine)
+          columns = {column["name"] for column in inspector.get_columns("items")}
+          assert {"category", "brand", "source_system", "source_external_id"} <= columns
+          assert "stock_projection_outbox" in inspector.get_table_names()
+          assert "parts_catalog_sync_state" in inspector.get_table_names()
+          print("PASS: existing inventory database receives projection and Parts catalog migrations")
           PY
           )
           (
