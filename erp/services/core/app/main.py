@@ -235,6 +235,7 @@ def task_payload(task: WorkflowTask):
         "due_at": task.due_at.isoformat() if task.due_at else None,
         "source_system": task.source_system, "source_ref": task.source_ref,
         "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+        "escalated_at": task.escalated_at.isoformat() if task.escalated_at else None,
         "created_at": task.created_at.isoformat(), "updated_at": task.updated_at.isoformat()
     }
 
@@ -247,6 +248,36 @@ TASK_TRANSITIONS = {
     "cancelled": set(),
 }
 
+
+def escalate_overdue_tasks(db: Session, now: datetime | None = None) -> list[WorkflowTask]:
+    """Escalate each overdue open task once; safe for repeated scheduler invocations."""
+    now = now or datetime.now(timezone.utc)
+    priority_next = {"low": "normal", "normal": "high", "high": "urgent", "urgent": "urgent"}
+    rows = db.scalars(select(WorkflowTask).where(
+        WorkflowTask.due_at.is_not(None), WorkflowTask.due_at < now,
+        WorkflowTask.status.in_({"open", "in_progress", "blocked"}),
+        WorkflowTask.escalated_at.is_(None),
+    ).with_for_update()).all()
+    for row in rows:
+        previous = row.priority
+        row.priority = priority_next.get(row.priority, "urgent")
+        row.escalated_at = now
+        audit_event(db, "system:workflow-sla", "workflow.task.sla_escalated",
+                    "workflow_task", row.id, row.tenant_id,
+                    {"previous_priority": previous, "priority": row.priority,
+                     "due_at": row.due_at.isoformat() if row.due_at else None})
+    if rows:
+        db.commit()
+    return rows
+
+
+@app.post("/internal/v1/workflow/escalate-overdue")
+def run_workflow_sla_escalation(x_erp_service_token: str | None = Header(default=None),
+                                db: Session = Depends(db_session)):
+    if not x_erp_service_token or not secrets.compare_digest(x_erp_service_token, SERVICE_TOKEN):
+        raise HTTPException(401, "Service authentication failed")
+    rows = escalate_overdue_tasks(db)
+    return {"escalated": len(rows), "tasks": [task_payload(row) for row in rows]}
 
 @app.get("/api/v1/workflow/tasks")
 def list_workflow_tasks(status: str | None = None, assignee: str | None = None,
@@ -374,9 +405,11 @@ def parts_commerce_workflow_event(
     ))
     if existing:
         return {**task_payload(existing), "duplicate": True}
+    sla_hours = {"urgent": 1, "high": 4, "normal": 24}
     row = WorkflowTask(
         tenant_id=payload.tenant_id, title=title, description=description,
         priority=priority, status="open", created_by="system:parts-integration",
+        due_at=datetime.now(timezone.utc) + __import__("datetime").timedelta(hours=sla_hours[priority]),
         source_system="parts", source_ref=payload.event_id,
     )
     db.add(row)
