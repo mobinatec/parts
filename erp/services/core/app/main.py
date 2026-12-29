@@ -1,17 +1,18 @@
 import os
 import secrets
 import uuid
+from datetime import datetime, timezone
 from typing import Generator
 
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException
 from jwt import PyJWKClient
-from pydantic import BaseModel, Field
-from sqlalchemy import select
+from pydantic import BaseModel, Field, ConfigDict
+from sqlalchemy import select, desc
 from sqlalchemy.orm import Session
 
 from .database import SessionLocal, engine
-from .models import Base, Tenant, TenantMembership, AuditEvent
+from .models import Base, Tenant, TenantMembership, AuditEvent, WorkflowTask
 
 ISSUER = os.environ["OIDC_ISSUER"].rstrip("/")
 AUDIENCE = os.getenv("OIDC_AUDIENCE", "erp-api")
@@ -173,6 +174,162 @@ def check_membership(tenant_id: uuid.UUID, subject: str, x_erp_service_token: st
         TenantMembership.active.is_(True), Tenant.status == "active"
     ))
     return {"allowed": bool(row), "role": row.role if row else None}
+
+
+
+
+class WorkflowTaskCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=240)
+    description: str = Field(default="", max_length=4000)
+    assignee_subject: str | None = Field(default=None, min_length=8, max_length=160)
+    priority: str = Field(default="normal", pattern=r"^(low|normal|high|urgent)$")
+    due_at: datetime | None = None
+    source_system: str | None = Field(default=None, max_length=80)
+    source_ref: str | None = Field(default=None, max_length=180)
+
+
+class WorkflowTaskUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: str | None = Field(default=None, pattern=r"^(open|in_progress|blocked|completed|cancelled)$")
+    priority: str | None = Field(default=None, pattern=r"^(low|normal|high|urgent)$")
+    assignee_subject: str | None = Field(default=None, min_length=8, max_length=160)
+    due_at: datetime | None = None
+
+
+def tenant_workflow_context(x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+                             claims: dict = Depends(current_user),
+                             db: Session = Depends(db_session)):
+    try:
+        tenant_id = uuid.UUID(str(x_tenant_id))
+    except (ValueError, TypeError, AttributeError):
+        raise HTTPException(400, "A valid X-Tenant-ID is required")
+    tenant = db.get(Tenant, tenant_id)
+    membership = db.scalar(select(TenantMembership).where(
+        TenantMembership.tenant_id == tenant_id,
+        TenantMembership.subject == claims["sub"],
+        TenantMembership.active.is_(True)
+    ))
+    if not tenant or tenant.status != "active" or not membership:
+        raise HTTPException(403, "Active tenant membership is required")
+    return tenant_id, membership, claims
+
+
+def ensure_task_assignee(db: Session, tenant_id: uuid.UUID, subject: str | None):
+    if subject is None:
+        return
+    member = db.scalar(select(TenantMembership).where(
+        TenantMembership.tenant_id == tenant_id,
+        TenantMembership.subject == subject,
+        TenantMembership.active.is_(True)
+    ))
+    if not member:
+        raise HTTPException(422, "Assignee must be an active member of this company")
+
+
+def task_payload(task: WorkflowTask):
+    return {
+        "id": str(task.id), "tenant_id": str(task.tenant_id),
+        "title": task.title, "description": task.description,
+        "status": task.status, "priority": task.priority,
+        "assignee_subject": task.assignee_subject, "created_by": task.created_by,
+        "due_at": task.due_at.isoformat() if task.due_at else None,
+        "source_system": task.source_system, "source_ref": task.source_ref,
+        "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+        "created_at": task.created_at.isoformat(), "updated_at": task.updated_at.isoformat()
+    }
+
+
+TASK_TRANSITIONS = {
+    "open": {"in_progress", "blocked", "completed", "cancelled"},
+    "in_progress": {"open", "blocked", "completed", "cancelled"},
+    "blocked": {"open", "in_progress", "cancelled"},
+    "completed": set(),
+    "cancelled": set(),
+}
+
+
+@app.get("/api/v1/workflow/tasks")
+def list_workflow_tasks(status: str | None = None, assignee: str | None = None,
+                        limit: int = 100, context=Depends(tenant_workflow_context),
+                        db: Session = Depends(db_session)):
+    tenant_id, membership, claims = context
+    if status and status not in TASK_TRANSITIONS:
+        raise HTTPException(422, "Invalid task status")
+    limit = max(1, min(limit, 250))
+    query = select(WorkflowTask).where(WorkflowTask.tenant_id == tenant_id)
+    if status:
+        query = query.where(WorkflowTask.status == status)
+    if assignee == "me":
+        query = query.where(WorkflowTask.assignee_subject == claims["sub"])
+    elif assignee:
+        query = query.where(WorkflowTask.assignee_subject == assignee)
+    rows = db.scalars(query.order_by(desc(WorkflowTask.created_at)).limit(limit)).all()
+    return [task_payload(row) for row in rows]
+
+
+@app.post("/api/v1/workflow/tasks", status_code=201)
+def create_workflow_task(payload: WorkflowTaskCreate,
+                         context=Depends(tenant_workflow_context),
+                         db: Session = Depends(db_session)):
+    tenant_id, membership, claims = context
+    ensure_task_assignee(db, tenant_id, payload.assignee_subject)
+    if bool(payload.source_system) != bool(payload.source_ref):
+        raise HTTPException(422, "source_system and source_ref must be supplied together")
+    if payload.source_system and payload.source_ref:
+        existing = db.scalar(select(WorkflowTask).where(
+            WorkflowTask.tenant_id == tenant_id,
+            WorkflowTask.source_system == payload.source_system,
+            WorkflowTask.source_ref == payload.source_ref
+        ))
+        if existing:
+            return {**task_payload(existing), "duplicate": True}
+    row = WorkflowTask(
+        tenant_id=tenant_id, title=payload.title.strip(),
+        description=payload.description, priority=payload.priority,
+        assignee_subject=payload.assignee_subject, created_by=claims["sub"],
+        due_at=payload.due_at, source_system=payload.source_system,
+        source_ref=payload.source_ref
+    )
+    db.add(row)
+    db.flush()
+    audit_event(db, claims["sub"], "workflow.task.created", "workflow_task", row.id,
+                tenant_id, {"priority": row.priority, "assignee_subject": row.assignee_subject,
+                            "source_system": row.source_system})
+    db.commit()
+    db.refresh(row)
+    return task_payload(row)
+
+
+@app.patch("/api/v1/workflow/tasks/{task_id}")
+def update_workflow_task(task_id: uuid.UUID, payload: WorkflowTaskUpdate,
+                         context=Depends(tenant_workflow_context),
+                         db: Session = Depends(db_session)):
+    tenant_id, membership, claims = context
+    row = db.scalar(select(WorkflowTask).where(
+        WorkflowTask.id == task_id, WorkflowTask.tenant_id == tenant_id
+    ))
+    if not row:
+        raise HTTPException(404, "Workflow task not found")
+    is_manager = membership.role in {"owner", "admin"}
+    if not is_manager and row.assignee_subject != claims["sub"]:
+        raise HTTPException(403, "Only the assignee or a company administrator can update this task")
+    changes = payload.model_dump(exclude_unset=True)
+    if "assignee_subject" in changes:
+        ensure_task_assignee(db, tenant_id, changes["assignee_subject"])
+    if "status" in changes and changes["status"] != row.status:
+        if changes["status"] not in TASK_TRANSITIONS[row.status]:
+            raise HTTPException(409, f"Task cannot move from {row.status} to {changes['status']}")
+        row.status = changes["status"]
+        row.completed_at = datetime.now(timezone.utc) if row.status == "completed" else None
+    for field in ("priority", "assignee_subject", "due_at"):
+        if field in changes:
+            setattr(row, field, changes[field])
+    audit_event(db, claims["sub"], "workflow.task.updated", "workflow_task", row.id,
+                tenant_id, {"changed_fields": sorted(changes), "status": row.status})
+    db.commit()
+    db.refresh(row)
+    return task_payload(row)
+
 
 
 @app.get("/api/v1/platform/audit-events")
