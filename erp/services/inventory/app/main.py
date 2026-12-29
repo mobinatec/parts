@@ -304,6 +304,7 @@ def reserve_parts_order(payload: PartsReservationInput, x_tenant_id: str = Heade
         row = StockReservation(tenant_id=tenant_id, item_id=item.id, warehouse_id=warehouse.id, quantity=payload.quantity, reference=reference, idempotency_key=payload.event_id)
         db.add(row)
         db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, item.id)
         return {"reservation_id": str(row.id), "status": row.status, "available_after_reservation": str(on_hand - reserved - payload.quantity), "replayed": False}
 
 
@@ -334,6 +335,8 @@ def release_parts_reservation(event_id: str, payload: PartsReservationTransition
         if row.status != "reserved":
             raise HTTPException(409, "Only active reservations can be released")
         row.status = "released"
+        db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, row.item_id)
         return {"reservation_id": str(row.id), "status": row.status, "replayed": False}
 
 
@@ -364,6 +367,7 @@ def fulfill_parts_reservation(event_id: str, payload: PartsReservationTransition
         movement = StockMovement(tenant_id=tenant_id, movement_type="issue", item_id=row.item_id, source_warehouse_id=row.warehouse_id, destination_warehouse_id=None, quantity=row.quantity, reference=f"reservation:{row.id}", idempotency_key=fulfillment_key)
         db.add(movement)
         db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, row.item_id)
         return {"reservation_id": str(row.id), "movement_id": str(movement.id), "status": row.status, "replayed": False}
 
 
@@ -474,6 +478,7 @@ def create_movement(
         )
         db.add(movement)
         db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, item.id)
         return {"id": str(movement.id), "movement_type": movement.movement_type, "quantity": str(movement.quantity), "balance": str(balance.quantity), "replayed": False}
 
 
@@ -531,6 +536,7 @@ def transfer_stock(payload: TransferInput, idempotency_key: str = Header(..., al
         movement = StockMovement(tenant_id=tenant_id, movement_type="transfer", item_id=item.id, source_warehouse_id=payload.source_warehouse_id, destination_warehouse_id=payload.destination_warehouse_id, quantity=payload.quantity, reference=payload.reference, idempotency_key=idempotency_key)
         db.add(movement)
         db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, item.id)
         return {"id": str(movement.id), "movement_type": "transfer", "quantity": str(payload.quantity), "source_balance": str(source.quantity), "destination_balance": str(balances[payload.destination_warehouse_id].quantity), "replayed": False}
 
 
@@ -584,6 +590,8 @@ def release_reservation(reservation_id: uuid.UUID, x_tenant_id: str = Header(...
         if row.status != "reserved":
             raise HTTPException(409, "Only active reservations can be released")
         row.status = "released"
+        db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, row.item_id)
         return {"id": str(row.id), "status": row.status}
 
 
@@ -638,6 +646,7 @@ def fulfill_reservation(
         )
         db.add(movement)
         db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, reservation.item_id)
         return {"id": str(movement.id), "reservation_id": str(reservation.id),
                 "status": reservation.status, "quantity": str(reservation.quantity),
                 "balance": str(balance.quantity), "replayed": False}
@@ -681,6 +690,8 @@ def approve_stock_count(count_id: uuid.UUID, x_tenant_id: str = Header(...)):
             movement = StockMovement(tenant_id=tenant_id, movement_type="adjustment_in" if variance > 0 else "adjustment_out", item_id=count.item_id, source_warehouse_id=count.warehouse_id if variance < 0 else None, destination_warehouse_id=count.warehouse_id if variance > 0 else None, quantity=abs(variance), reference=f"stock-count:{count.id}", idempotency_key=f"count-{count.id}")
             db.add(movement)
             balance.quantity = count.counted_quantity
+            db.flush()
+            enqueue_parts_stock_projection(db, tenant_id, count.item_id)
         count.status = "approved"
         return {"id": str(count.id), "status": count.status, "variance": str(variance), "adjustment_created": variance != 0}
 
@@ -864,6 +875,7 @@ def receive_purchase_order(order_id: uuid.UUID, payload: PurchaseReceiptInput,
                 db.flush()
             line.received_quantity += requested.quantity
             balance.quantity += requested.quantity
+            enqueue_parts_stock_projection(db, tenant_id, item.id)
             receipt_line = PurchaseReceiptLine(tenant_id=tenant_id, purchase_receipt_id=receipt.id,
                 purchase_order_line_id=line.id, quantity=requested.quantity)
             db.add(receipt_line)
