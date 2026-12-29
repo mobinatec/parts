@@ -302,6 +302,7 @@ def test_stock_projection_outbox_tracks_available_quantity_across_reservation_li
 
         status = client.get("/api/v1/stock-projections/status", headers=headers)
         assert status.status_code == 200 and status.json()["counts"]["FAILED"] == 1
+        assert status.json()["latest_failed"]["sku"] == "PROJ-SKU-" + suffix
         retried = client.post("/api/v1/stock-projections/retry", headers=headers)
         assert retried.status_code == 200 and retried.json()["retried"] == 1
         with SessionLocal() as db:
