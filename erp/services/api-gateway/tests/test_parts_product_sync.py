@@ -126,6 +126,16 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                 assert result["has_more"] is True
                 assert result["legacy_site_quantity_imported"] is False
                 assert seen == {"tenant_lookup": 1, "source": 1, "inventory": 1, "mapping": 1, "checkpoint": 1}
+                monkeypatch.setattr(gateway, "verify_access_token", lambda _: {
+                    "sub": "ordinary-user", "realm_access": {"roles": ["member"]},
+                })
+                denied = await client.post(
+                    "/api/v1/platform/integrations/parts/sync/products",
+                    headers={"Authorization": "Bearer ordinary-user-token"},
+                    json={"tenant_id": tenant_id, "after_id": 0, "limit": 10},
+                )
+                assert denied.status_code == 403
+                assert seen == {"tenant_lookup": 1, "source": 1, "inventory": 1, "mapping": 1, "checkpoint": 1}
         finally:
             await gateway.app.state.http.aclose()
 
