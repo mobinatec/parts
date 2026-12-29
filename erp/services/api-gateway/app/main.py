@@ -137,6 +137,34 @@ async def parts_finance_event_ingress(request: Request):
     data = event.get("data") if isinstance(event, dict) else None
     data = data if isinstance(data, dict) else {}
     event_type = str(event.get("event_type", "")) if isinstance(event, dict) else ""
+    if event_type == "commerce.payment.confirmed" and isinstance(data.get("items"), list):
+        inventory_event = {
+            "event_id": event.get("event_id"),
+            "order_id": data.get("order_id", event.get("order_id")),
+            "items": [
+                {
+                    "order_item_id": str(line.get("order_item_id", "")),
+                    "part_id": str(line.get("part_id", "")),
+                    "quantity": line.get("quantity"),
+                }
+                for line in data["items"] if isinstance(line, dict)
+            ],
+        }
+        if inventory_event["items"] and all(line["order_item_id"] and line["part_id"] and isinstance(line["quantity"], int) and line["quantity"] > 0 for line in inventory_event["items"]):
+            try:
+                inventory_response = await request.app.state.http.post(
+                    UPSTREAMS["inventory"].rstrip("/") + "/internal/v1/integrations/parts/payment-confirmed",
+                    json=inventory_event,
+                    headers={"X-ERP-Service-Token": INTERNAL_TOKEN},
+                )
+            except httpx.TimeoutException:
+                raise HTTPException(504, "Inventory reservation integration timed out; Parts should retry the event")
+            except httpx.HTTPError:
+                raise HTTPException(502, "Inventory reservation integration is unavailable")
+            # Stock shortage or missing catalog mapping is a business exception:
+            # keep the payment durable and let the Core workflow assign an exception task.
+            if inventory_response.status_code >= 500 or inventory_response.status_code in {401, 403, 422}:
+                raise HTTPException(502, "Inventory integration did not accept the paid order")
     if event_type in {"commerce.payment.confirmed", "commerce.order.fulfilled", "commerce.payment.refunded"}:
         workflow_event = {
             "event_id": event.get("event_id"),
