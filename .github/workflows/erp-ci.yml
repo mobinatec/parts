@@ -250,6 +250,16 @@ jobs:
               assert "proxy_pass http://api-gateway:8000" in second
               assert "server_name existing.example" in second
               assert second.count("# BEGIN STATOUR ERP ROUTES") == 1
+          workflow = pathlib.Path(".github/workflows/erp-deploy.yml").read_text()
+          manual = pathlib.Path("erp/deploy/deploy.sh").read_text()
+          for source in (workflow, manual):
+              assert 'docker inspect "$EDGE_CONTAINER" --format' in source
+              assert 'eq .Destination "/etc/letsencrypt"' in source
+              assert '-v "$EDGE_CERT_SOURCE:/etc/letsencrypt"' in source
+              assert 'cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in source
+              assert 'grep -Fq "DNS:$host"' in source
+          assert "erp/modular-foundation" not in manual
+          print("PASS: automated and manual deployments write certificates to the edge proxy's actual mounted volume and verify SANs")
           print("PASS: Nginx configurator preserves unrelated vhosts and updates only its marker block")
           PY
       - name: Validate isolated Compose configuration
