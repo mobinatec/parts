@@ -1,4 +1,5 @@
 import os
+import hmac
 import uuid
 from decimal import Decimal
 from typing import Literal
@@ -9,7 +10,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import sessionmaker
 
 from .database import engine
-from .models import Base, Item, StockBalance, StockMovement, Warehouse, WarehouseLocation, StockReservation, StockCount, Supplier, PurchaseOrder, PurchaseOrderLine, PurchaseReceipt, PurchaseReceiptLine
+from .models import Base, Item, StockBalance, StockMovement, Warehouse, WarehouseLocation, StockReservation, StockCount, Supplier, PurchaseOrder, PurchaseOrderLine, PurchaseReceipt, PurchaseReceiptLine, PartsProductMapping
 
 SERVICE = os.getenv("SERVICE_NAME", "erp-inventory")
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
@@ -558,3 +559,122 @@ def receive_purchase_order(order_id: uuid.UUID, payload: PurchaseReceiptInput,
         return {"id": str(receipt.id), "purchase_order_id": str(order.id),
                 "status": order.status, "duplicate": False,
                 "received_lines": len(payload.lines)}
+
+
+class PartsProductMappingInput(BaseModel):
+    parts_part_id: str = Field(min_length=1, max_length=80)
+    item_id: uuid.UUID
+    warehouse_id: uuid.UUID
+
+
+class PartsPaymentItem(BaseModel):
+    order_item_id: str = Field(min_length=1, max_length=80)
+    part_id: str = Field(min_length=1, max_length=80)
+    quantity: int = Field(gt=0, le=100000)
+
+
+class PartsPaymentConfirmedInput(BaseModel):
+    event_id: str = Field(min_length=1, max_length=120)
+    order_id: str = Field(min_length=1, max_length=80)
+    items: list[PartsPaymentItem] = Field(min_length=1, max_length=250)
+
+
+@app.post("/api/v1/parts-product-mappings", status_code=201)
+def create_parts_product_mapping(payload: PartsProductMappingInput, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        item = db.scalar(select(Item).where(Item.id == payload.item_id, Item.tenant_id == tenant_id, Item.is_active.is_(True)))
+        warehouse = db.scalar(select(Warehouse).where(Warehouse.id == payload.warehouse_id, Warehouse.tenant_id == tenant_id, Warehouse.is_active.is_(True)))
+        if not item or not warehouse:
+            raise HTTPException(404, "Active ERP item and warehouse must belong to this tenant")
+        existing = db.scalar(select(PartsProductMapping).where(
+            PartsProductMapping.tenant_id == tenant_id,
+            PartsProductMapping.parts_part_id == payload.parts_part_id))
+        if existing:
+            existing.item_id = item.id
+            existing.warehouse_id = warehouse.id
+            existing.is_active = True
+            return {"id": str(existing.id), "parts_part_id": existing.parts_part_id,
+                    "item_id": str(existing.item_id), "warehouse_id": str(existing.warehouse_id), "updated": True}
+        row = PartsProductMapping(tenant_id=tenant_id, **payload.model_dump())
+        db.add(row)
+        db.flush()
+        return {"id": str(row.id), "parts_part_id": row.parts_part_id,
+                "item_id": str(row.item_id), "warehouse_id": str(row.warehouse_id), "updated": False}
+
+
+@app.get("/api/v1/parts-product-mappings")
+def list_parts_product_mappings(x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal() as db:
+        rows = db.scalars(select(PartsProductMapping).where(
+            PartsProductMapping.tenant_id == tenant_id,
+            PartsProductMapping.is_active.is_(True)).order_by(PartsProductMapping.parts_part_id)).all()
+        result = []
+        for row in rows:
+            item = db.get(Item, row.item_id)
+            warehouse = db.get(Warehouse, row.warehouse_id)
+            result.append({"id": str(row.id), "parts_part_id": row.parts_part_id,
+                "item_id": str(row.item_id), "sku": item.sku if item else None,
+                "item_name": item.name if item else None, "warehouse_id": str(row.warehouse_id),
+                "warehouse": warehouse.name if warehouse else None})
+        return result
+
+
+@app.post("/internal/v1/integrations/parts/payment-confirmed")
+def reserve_parts_order_stock(payload: PartsPaymentConfirmedInput,
+                              x_erp_service_token: str | None = Header(default=None)):
+    expected = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "")
+    if not expected or not x_erp_service_token or not hmac.compare_digest(expected, x_erp_service_token):
+        raise HTTPException(401, "Internal service authentication required")
+    tenant_value = os.getenv("ERP_FINANCE_TENANT_ID", "").strip()
+    if not tenant_value:
+        raise HTTPException(503, "ERP_FINANCE_TENANT_ID is not configured for inventory integration")
+    tenant_id = tenant_uuid(tenant_value)
+    if len({line.order_item_id for line in payload.items}) != len(payload.items):
+        raise HTTPException(422, "Duplicate Parts order item identifiers")
+    with SessionLocal.begin() as db:
+        mappings = db.scalars(select(PartsProductMapping).where(
+            PartsProductMapping.tenant_id == tenant_id,
+            PartsProductMapping.is_active.is_(True),
+            PartsProductMapping.parts_part_id.in_([line.part_id for line in payload.items]))).all()
+        by_part = {row.parts_part_id: row for row in mappings}
+        reserved, unmapped = [], []
+        for line in payload.items:
+            mapping = by_part.get(line.part_id)
+            if not mapping:
+                unmapped.append({"order_item_id": line.order_item_id, "part_id": line.part_id, "quantity": line.quantity})
+                continue
+            item = db.scalar(select(Item).where(
+                Item.id == mapping.item_id, Item.tenant_id == tenant_id, Item.is_active.is_(True)))
+            warehouse = db.scalar(select(Warehouse).where(
+                Warehouse.id == mapping.warehouse_id, Warehouse.tenant_id == tenant_id, Warehouse.is_active.is_(True)))
+            if not item or not warehouse:
+                raise HTTPException(409, f"Parts mapping for part {line.part_id} points to an inactive ERP item or warehouse")
+            key = f"parts-order-item-{line.order_item_id}"
+            existing = db.scalar(select(StockReservation).where(
+                StockReservation.tenant_id == tenant_id, StockReservation.idempotency_key == key))
+            if existing:
+                if existing.item_id != item.id or existing.warehouse_id != warehouse.id or existing.quantity != Decimal(line.quantity):
+                    raise HTTPException(409, "Existing Parts reservation does not match the replayed order item")
+                reserved.append({"order_item_id": line.order_item_id, "reservation_id": str(existing.id), "status": existing.status, "replayed": True})
+                continue
+            balance = db.scalar(select(StockBalance).where(
+                StockBalance.tenant_id == tenant_id, StockBalance.item_id == item.id,
+                StockBalance.warehouse_id == warehouse.id).with_for_update())
+            on_hand = balance.quantity if balance else Decimal("0")
+            active_reserved = db.scalar(select(func.coalesce(func.sum(StockReservation.quantity), 0)).where(
+                StockReservation.tenant_id == tenant_id, StockReservation.item_id == item.id,
+                StockReservation.warehouse_id == warehouse.id, StockReservation.status == "reserved")) or Decimal("0")
+            quantity = Decimal(line.quantity)
+            if on_hand - active_reserved < quantity:
+                raise HTTPException(409, f"Insufficient stock for Parts order item {line.order_item_id}")
+            reservation = StockReservation(tenant_id=tenant_id, item_id=item.id, warehouse_id=warehouse.id,
+                quantity=quantity, reference=f"parts-order:{payload.order_id}:{line.order_item_id}",
+                idempotency_key=key, status="reserved")
+            db.add(reservation)
+            db.flush()
+            reserved.append({"order_item_id": line.order_item_id, "reservation_id": str(reservation.id), "status": "reserved", "replayed": False})
+        return {"event_id": payload.event_id, "order_id": payload.order_id,
+                "status": "needs_mapping" if unmapped else "reserved",
+                "reserved": reserved, "unmapped": unmapped}
