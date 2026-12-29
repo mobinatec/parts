@@ -8,7 +8,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select, String, DateTime, func, UniqueConstraint
+from sqlalchemy import select, String, DateTime, BigInteger, func, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +27,14 @@ class ERPIntegrationInbox(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="APPLIED")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     __table_args__ = (UniqueConstraint("event_id", name="uq_erp_integration_event_id"),)
+
+
+class ERPStockProjectionState(Base):
+    __tablename__ = "erp_stock_projection_state"
+    sku: Mapped[str] = mapped_column(String(80), primary_key=True)
+    source_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    event_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
 def _verify(raw: bytes, timestamp: str, signature: str):
@@ -65,7 +73,7 @@ class StockProjection(BaseModel):
     event_id: str = Field(min_length=8, max_length=120)
     sku: str = Field(min_length=1, max_length=80)
     available_quantity: int = Field(ge=0)
-    source_version: str = Field(min_length=1, max_length=80)
+    source_version: int = Field(ge=1)
 
 
 @router.post("/snapshot")
@@ -144,10 +152,18 @@ async def apply_stock_projection(
         if existing.payload_hash != digest:
             raise HTTPException(409, "Event ID was already used with a different payload")
         return {"ok": True, "duplicate": True, "event_id": event.event_id, "status": existing.status}
-    product = await db.scalar(select(Part).where(Part.oem == event.sku))
+    product = await db.scalar(select(Part).where(Part.oem == event.sku).with_for_update())
     if not product:
         raise HTTPException(404, "Product SKU is not mapped in Parts")
+    state = await db.scalar(select(ERPStockProjectionState).where(ERPStockProjectionState.sku == event.sku).with_for_update())
+    if state and event.source_version <= state.source_version:
+        raise HTTPException(409, "Stale stock projection version")
     product.stock = event.available_quantity
+    if state:
+        state.source_version = event.source_version
+        state.event_id = event.event_id
+    else:
+        db.add(ERPStockProjectionState(sku=event.sku, source_version=event.source_version, event_id=event.event_id))
     db.add(ERPIntegrationInbox(event_id=event.event_id, event_type="inventory.stock.projected", payload_hash=digest, status="APPLIED"))
     await db.commit()
     return {"ok": True, "duplicate": False, "event_id": event.event_id, "sku": event.sku, "available_quantity": product.stock, "source_version": event.source_version}
