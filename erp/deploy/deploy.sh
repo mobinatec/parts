@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT=/srv/statour-erp
+EDGE_CONTAINER=codesazan-edge-1
+EDGE_CONFIG=/srv/codesazan/deploy/nginx/default.conf
+NGINX_BACKUP=""
+DEPLOY_SUCCESS=0
+
+if [[ -z "${STATOUR_FINANCE_INTEGRATION_SECRET:-}" && -f /srv/auto-parts/app/.env.production ]]; then
+  STATOUR_FINANCE_INTEGRATION_SECRET="$(python3 - <<'PY'
+from pathlib import Path
+for line in Path("/srv/auto-parts/app/.env.production").read_text().splitlines():
+    if line.startswith("STATOUR_FINANCE_INTEGRATION_SECRET="):
+        print(line.split("=", 1)[1])
+        break
+PY
+  )"
+fi
+if [[ -z "${STATOUR_FINANCE_INTEGRATION_SECRET:-}" ]]; then
+  read -rsp "Parts ↔ ERP integration secret (same value configured in Parts production): " STATOUR_FINANCE_INTEGRATION_SECRET
+  printf '\n'
+fi
+if [[ "${#STATOUR_FINANCE_INTEGRATION_SECRET}" -lt 32 || "$STATOUR_FINANCE_INTEGRATION_SECRET" == *$'\n'* ]]; then
+  echo "Integration secret must be at least 32 characters and contain no newline." >&2
+  exit 2
+fi
+export STATOUR_FINANCE_INTEGRATION_SECRET
+
+cleanup() {
+  if [[ -n "$NGINX_BACKUP" && "$DEPLOY_SUCCESS" != 1 ]]; then
+    echo "Deployment failed; restoring only the previous shared Nginx config." >&2
+    cp -p "$NGINX_BACKUP" "$EDGE_CONFIG" || true
+    docker exec "$EDGE_CONTAINER" nginx -t && docker exec "$EDGE_CONTAINER" nginx -s reload || true
+  fi
+}
+trap cleanup EXIT
+
+command -v docker >/dev/null
+command -v git >/dev/null
+command -v curl >/dev/null
+command -v python3 >/dev/null
+docker inspect "$EDGE_CONTAINER" >/dev/null
+test -f "$EDGE_CONFIG"
+
+if [[ -d "$ROOT/.git" ]]; then
+  git -C "$ROOT" fetch https://github.com/mobinatec/parts.git erp/modular-foundation
+  git -C "$ROOT" checkout -B erp/modular-foundation FETCH_HEAD
+else
+  mkdir -p "$(dirname "$ROOT")"
+  git clone --single-branch --branch erp/modular-foundation https://github.com/mobinatec/parts.git "$ROOT"
+fi
+
+cd "$ROOT/erp"
+if [[ ! -s .env ]]; then
+  umask 077
+  cat > .env <<EOF
+ERP_ENV=production
+CORE_DB_PASSWORD=$(openssl rand -hex 32)
+FINANCE_DB_PASSWORD=$(openssl rand -hex 32)
+INVENTORY_DB_PASSWORD=$(openssl rand -hex 32)
+HR_DB_PASSWORD=$(openssl rand -hex 32)
+IAM_DB_PASSWORD=$(openssl rand -hex 32)
+AUTHZ_DB_PASSWORD=$(openssl rand -hex 32)
+ERP_INTERNAL_SERVICE_TOKEN=$(openssl rand -hex 48)
+IAM_PUBLIC_URL=https://identity.partstator.ir
+IAM_BOOTSTRAP_ADMIN_USERNAME=erp-bootstrap-admin
+IAM_BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -base64 36 | tr -d '\n')
+KEYCLOAK_IMAGE=docker.io/keycloak/keycloak:26.8.0
+OPENFGA_IMAGE=openfga/openfga:v1.23.1
+OPENFGA_PRESHARED_KEY=$(openssl rand -hex 48)
+FINANCE_ADMIN_TOKEN=$(openssl rand -hex 48)
+STATOUR_FINANCE_INTEGRATION_SECRET=$STATOUR_FINANCE_INTEGRATION_SECRET
+FINANCE_ALLOWED_ORIGINS=https://finance.partstator.ir
+ERP_RABBITMQ_USER=erp_events
+ERP_RABBITMQ_PASSWORD=$(openssl rand -hex 32)
+EOF
+  chmod 600 .env
+fi
+
+# Migrate only the known upstream default away from the failing Quay CDN.
+# Preserve any operator-supplied custom Keycloak image.
+python3 - <<'PY'
+from pathlib import Path
+path = Path(".env")
+lines = path.read_text().splitlines()
+old = "KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.0"
+new = "KEYCLOAK_IMAGE=docker.io/keycloak/keycloak:26.8.0"
+updated = False
+normalized = []
+for line in lines:
+    if line.split("=", 1)[0].strip() == "KEYCLOAK_IMAGE":
+        normalized.append(new)
+        updated = True
+    else:
+        normalized.append(line)
+if not updated:
+    normalized.append(new)
+path.write_text("\n".join(normalized) + "\n")
+path.chmod(0o600)
+PY
+
+# Update only the shared integration secret; retain all other generated credentials.
+python3 - <<'PY'
+import os
+from pathlib import Path
+path = Path(".env")
+lines = path.read_text().splitlines()
+key = "STATOUR_FINANCE_INTEGRATION_SECRET"
+value = os.environ[key]
+lines = [line for line in lines if not line.startswith(key + "=")]
+lines.append(key + "=" + value)
+path.write_text("\n".join(lines) + "\n")
+path.chmod(0o600)
+PY
+
+docker compose --env-file .env config --quiet
+
+# Registry/CDN downloads can time out on this VPS. Pull one image at a time,
+# retry transient failures, and do not start a partial stack.
+pull_with_retry() {
+  local service="$1" attempt delay
+  delay=10
+  for attempt in 1 2 3 4 5 6; do
+    echo "Pulling image for $service (attempt $attempt/6)..."
+    if docker compose --env-file .env pull "$service"; then
+      return 0
+    fi
+    if [[ "$attempt" -lt 6 ]]; then
+      echo "Image pull failed for $service; retrying in ${delay}s..." >&2
+      sleep "$delay"
+      delay=$((delay * 2))
+    fi
+  done
+  echo "Could not pull image for $service after six attempts." >&2
+  return 1
+}
+for service in core-db finance-db inventory-db hr-db identity-db authorization-db openfga-migrate openfga keycloak events-broker; do
+  pull_with_retry "$service"
+done
+# Certbot is also pulled before Nginx is modified, so registry failures remain harmless.
+for attempt in 1 2 3 4 5 6; do
+  if docker pull certbot/certbot:latest; then break; fi
+  if [[ "$attempt" -eq 6 ]]; then
+    echo "Could not pull certbot image; Nginx has not been changed." >&2
+    exit 1
+  fi
+  sleep $((10 * (2 ** (attempt - 1))))
+done
+
+docker compose --env-file .env up -d --build
+docker compose --env-file .env ps
+
+# Join the shared proxy only to the three dedicated ERP ingress networks.
+for net in statour-erp_web-edge statour-erp_identity-edge statour-erp_gateway-edge; do
+  docker network inspect "$net" >/dev/null
+  if ! docker inspect "$EDGE_CONTAINER" --format '{{range $name, $cfg := .NetworkSettings.Networks}}{{println $name}}{{end}}' | grep -Fxq "$net"; then
+    docker network connect "$net" "$EDGE_CONTAINER"
+  fi
+done
+
+# Verify local upstreams before changing the shared Nginx configuration.
+for spec in "18160|http://127.0.0.1:18160/" "18150|http://127.0.0.1:18150/health" "18140|http://127.0.0.1:18140/realms/statour/.well-known/openid-configuration"; do
+  port="${spec%%|*}"
+  url="${spec#*|}"
+  ok=0
+  for attempt in $(seq 1 60); do
+    if curl --fail --silent --show-error "$url" >/dev/null 2>&1; then ok=1; break; fi
+    sleep 5
+  done
+  if [[ "$ok" != 1 ]]; then
+    echo "ERP upstream on port $port failed readiness; Nginx has not been changed." >&2
+    docker compose --env-file .env logs --tail=100
+    exit 1
+  fi
+done
+
+NGINX_BACKUP="$EDGE_CONFIG.backup.erp.$(date +%Y%m%d%H%M%S)"
+cp -p "$EDGE_CONFIG" "$NGINX_BACKUP"
+python3 "$ROOT/erp/deploy/configure_nginx.py" --stage challenge --config "$EDGE_CONFIG"
+docker exec "$EDGE_CONTAINER" nginx -t
+docker exec "$EDGE_CONTAINER" nginx -s reload
+
+for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
+  docker run --rm \
+    -v /etc/letsencrypt:/etc/letsencrypt \
+    -v /srv/codesazan/certbot/www:/var/www/certbot \
+    certbot/certbot:latest certonly --webroot -w /var/www/certbot \
+    --cert-name "$host" -d "$host" --non-interactive --agree-tos \
+    --register-unsafely-without-email --keep-until-expiring
+done
+
+python3 "$ROOT/erp/deploy/configure_nginx.py" --stage tls --config "$EDGE_CONFIG"
+docker exec "$EDGE_CONTAINER" nginx -t
+docker exec "$EDGE_CONTAINER" nginx -s reload
+
+for url in \
+  https://erp.partstator.ir/ \
+  https://identity.partstator.ir/realms/statour/.well-known/openid-configuration \
+  https://api.erp.partstator.ir/health; do
+  curl --fail --silent --show-error "$url" >/dev/null
+done
+
+DEPLOY_SUCCESS=1
+echo "ERP containers are healthy; all three public HTTPS endpoints passed smoke tests."
+echo "Bootstrap admin credentials remain in the root-owned ERP .env; retrieve them over SSH and rotate after first login."

@@ -1,0 +1,457 @@
+import os
+import hmac
+import hashlib
+import json
+import time
+os.environ.setdefault("DATABASE_URL","sqlite://")
+os.environ.setdefault("ERP_INTERNAL_SERVICE_TOKEN","finance-test-internal-token")
+os.environ.setdefault("STATOUR_FINANCE_INTEGRATION_SECRET","finance-parts-integration-test-secret-32-bytes")
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+from app import main
+from app.models import Base
+
+engine=create_engine("sqlite://",connect_args={"check_same_thread":False},poolclass=StaticPool)
+TestingSession=sessionmaker(bind=engine,autoflush=False,expire_on_commit=False)
+Base.metadata.create_all(engine)
+main.SessionLocal=TestingSession
+client=TestClient(main.app)
+HEADERS_A={"X-ERP-Service-Token":"finance-test-internal-token","X-Tenant-ID":"11111111-1111-4111-8111-111111111111","X-ERP-Subject":"user-a","X-Tenant-Role":"owner"}
+HEADERS_B={"X-ERP-Service-Token":"finance-test-internal-token","X-Tenant-ID":"22222222-2222-4222-8222-222222222222","X-ERP-Subject":"user-b","X-Tenant-Role":"owner"}
+
+def test_gateway_authentication_required():
+    response=client.get("/api/v1/accounts",headers={"X-Tenant-ID":HEADERS_A["X-Tenant-ID"]})
+    assert response.status_code==401
+
+def test_tenant_data_isolation_and_balanced_journal():
+    a=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"1000","name":"Cash A","account_type":"ASSET"})
+    b=client.post("/api/v1/accounts",headers=HEADERS_B,json={"code":"1000","name":"Cash B","account_type":"ASSET"})
+    assert a.status_code==201 and b.status_code==201
+    assert a.json()["id"]!=b.json()["id"]
+    assert len(client.get("/api/v1/accounts",headers=HEADERS_A).json())==1
+    assert client.get("/api/v1/accounts",headers=HEADERS_A).json()[0]["name"]=="Cash A"
+    assert client.get("/api/v1/accounts",headers=HEADERS_B).json()[0]["name"]=="Cash B"
+    foreign=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={"reference":"foreign","source":"test","source_id":"1","lines":[{"account_id":b.json()["id"],"debit":100,"credit":0},{"account_id":a.json()["id"],"debit":0,"credit":100}]})
+    assert foreign.status_code==422
+    posted=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={"reference":"sale-1","source":"order","source_id":"evt-1","lines":[{"account_id":a.json()["id"],"debit":100,"credit":0},{"account_id":a.json()["id"],"debit":0,"credit":100}]})
+    assert posted.status_code==201
+    reversed_entry=client.post(f"/api/v1/journal-entries/{posted.json()['id']}/reverse",headers=HEADERS_A)
+    assert reversed_entry.status_code==201
+    assert reversed_entry.json()["reversal_of_id"]==posted.json()["id"]
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert len(journals)==2
+    assert any(x["status"]=="REVERSED" for x in journals)
+    duplicate=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={"reference":"sale-2","source":"order","source_id":"evt-1","lines":[{"account_id":a.json()["id"],"debit":100,"credit":0},{"account_id":a.json()["id"],"debit":0,"credit":100}]})
+    assert duplicate.status_code==409
+
+def test_finance_write_role_and_settlement_idempotency():
+    viewer={**HEADERS_A,"X-Tenant-Role":"viewer"}
+    denied=client.post("/api/v1/accounts",headers=viewer,json={"code":"2000","name":"Payable","account_type":"LIABILITY"})
+    assert denied.status_code==403
+    payload={"partner_id":"p-1","amount_minor":500,"destination_ref":"bank-ref","idempotency_key":"settlement-0001"}
+    first=client.post("/api/v1/settlements",headers=HEADERS_A,json=payload)
+    again=client.post("/api/v1/settlements",headers=HEADERS_A,json=payload)
+    assert first.status_code==201 and again.status_code==201
+    assert again.json()["duplicate"] is True
+    assert len(client.get("/api/v1/settlements",headers=HEADERS_A).json())==1
+    assert client.get("/api/v1/settlements",headers=HEADERS_B).json()==[]
+
+def test_signed_parts_payment_event_is_tenant_scoped_and_idempotent():
+    secret=os.environ["STATOUR_FINANCE_INTEGRATION_SECRET"].encode()
+    payload={"event_id":"parts-payment-test-1","event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],"data":{"order_id":77,"payment_transaction_id":91,"gateway":"zarinpal","currency":"IRR","amount_minor":25000}}
+    raw=json.dumps(payload,separators=(",",":"),sort_keys=True).encode()
+    timestamp=str(int(time.time()))
+    signature=hmac.new(secret,timestamp.encode()+b"."+raw,hashlib.sha256).hexdigest()
+    headers={"X-Statour-Timestamp":timestamp,"X-Statour-Signature":signature,"Content-Type":"application/json"}
+    rejected=client.post("/internal/v1/integrations/parts/events",content=raw,headers={**headers,"X-Statour-Signature":"0"*64})
+    assert rejected.status_code==401
+    first=client.post("/internal/v1/integrations/parts/events",content=raw,headers=headers)
+    second=client.post("/internal/v1/integrations/parts/events",content=raw,headers=headers)
+    assert first.status_code==202 and first.json()["duplicate"] is False
+    assert first.json()["status"]=="POSTED"
+    assert second.status_code==202 and second.json()["duplicate"] is True
+    assert second.json()["status"]=="POSTED"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    payment_journals=[j for j in journals if j["source"]=="PARTS_PAYMENT" and j["source_id"]=="parts-payment-test-1"]
+    assert len(payment_journals)==1
+    assert sum(line["debit"] for line in payment_journals[0]["lines"])==25000
+    assert sum(line["credit"] for line in payment_journals[0]["lines"])==25000
+    assert client.get("/api/v1/journal-entries",headers=HEADERS_B).json()==[]
+    listed=client.get("/api/v1/events?status=POSTED",headers=HEADERS_A).json()
+    assert any(x["event_id"]=="parts-payment-test-1" and x["status"]=="POSTED" for x in listed)
+
+
+def test_invalid_payment_event_is_retained_for_review_without_journal():
+    secret=os.environ["STATOUR_FINANCE_INTEGRATION_SECRET"].encode()
+    payload={"event_id":"parts-payment-invalid-1","event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],"data":{"order_id":78,"currency":"IRR","amount_minor":0}}
+    raw=json.dumps(payload,separators=(",",":"),sort_keys=True).encode()
+    timestamp=str(int(time.time()))
+    signature=hmac.new(secret,timestamp.encode()+b"."+raw,hashlib.sha256).hexdigest()
+    headers={"X-Statour-Timestamp":timestamp,"X-Statour-Signature":signature,"Content-Type":"application/json"}
+    response=client.post("/internal/v1/integrations/parts/events",content=raw,headers=headers)
+    assert response.status_code==202
+    assert response.json()["status"]=="NEEDS_REVIEW"
+    duplicate=client.post("/internal/v1/integrations/parts/events",content=raw,headers=headers)
+    assert duplicate.json()["duplicate"] is True
+    assert duplicate.json()["status"]=="NEEDS_REVIEW"
+    review=client.get("/api/v1/events?status=NEEDS_REVIEW",headers=HEADERS_A).json()
+    assert any(x["event_id"]=="parts-payment-invalid-1" for x in review)
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert not any(x["source_id"]=="parts-payment-invalid-1" for x in journals)
+
+
+def _post_signed_parts_event(payload):
+    secret=os.environ["STATOUR_FINANCE_INTEGRATION_SECRET"].encode()
+    raw=json.dumps(payload,separators=(",",":"),sort_keys=True).encode()
+    timestamp=str(int(time.time()))
+    signature=hmac.new(secret,timestamp.encode()+b"."+raw,hashlib.sha256).hexdigest()
+    return client.post("/internal/v1/integrations/parts/events",content=raw,headers={
+        "X-Statour-Timestamp":timestamp,"X-Statour-Signature":signature,"Content-Type":"application/json"
+    })
+
+
+def test_fulfillment_recognizes_direct_sale_only_after_verified_payment():
+    payment_id="parts-payment-fulfill-direct-1"
+    payment=_post_signed_parts_event({
+        "event_id":payment_id,"event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":501,"payment_transaction_id":601,"gateway":"zarinpal","currency":"IRR","amount_minor":10000}
+    })
+    assert payment.json()["status"]=="POSTED"
+    fulfilled=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-direct-1","event_type":"commerce.order.fulfilled","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":501,"payment_event_id":payment_id,"currency":"IRR","amount_minor":10000,
+            "subtotal_minor":10000,"discount_minor":0,"shipping_cost_minor":0,
+            "items":[{"order_item_id":1,"seller_store_id":None,"gross_minor":10000,"platform_commission_minor":0,"seller_net_minor":0}]}
+    })
+    assert fulfilled.status_code==202 and fulfilled.json()["status"]=="POSTED"
+    duplicate=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-direct-1","event_type":"commerce.order.fulfilled","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":501,"payment_event_id":payment_id,"currency":"IRR","amount_minor":10000,
+            "subtotal_minor":10000,"discount_minor":0,"shipping_cost_minor":0,
+            "items":[{"order_item_id":1,"seller_store_id":None,"gross_minor":10000,"platform_commission_minor":0,"seller_net_minor":0}]}
+    })
+    assert duplicate.json()["duplicate"] is True
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    entries=[x for x in journals if x["source"]=="ORDER_FULFILLMENT" and x["source_id"]=="parts-fulfillment-direct-1"]
+    assert len(entries)==1
+    assert sum(line["debit"] for line in entries[0]["lines"])==10000
+    assert sum(line["credit"] for line in entries[0]["lines"])==10000
+
+
+def test_marketplace_fulfillment_creates_seller_payable_and_settlement_journal():
+    payment_id="parts-payment-marketplace-1"
+    paid=_post_signed_parts_event({
+        "event_id":payment_id,"event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":502,"payment_transaction_id":602,"gateway":"zarinpal","currency":"IRR","amount_minor":10000}
+    })
+    assert paid.json()["status"]=="POSTED"
+    fulfilled=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-marketplace-1","event_type":"commerce.order.fulfilled","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":502,"payment_event_id":payment_id,"currency":"IRR","amount_minor":10000,
+            "subtotal_minor":10000,"discount_minor":0,"shipping_cost_minor":0,
+            "items":[{"order_item_id":2,"seller_store_id":55,"gross_minor":10000,"platform_commission_minor":1000,"seller_net_minor":9000}]}
+    })
+    assert fulfilled.json()["status"]=="POSTED"
+    accounts=client.get("/api/v1/accounts",headers=HEADERS_A).json()
+    payable=next(x for x in accounts if x["code"]=="21S55")
+    assert payable["account_type"]=="LIABILITY" and payable["balance_minor"]==-9000
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"1055","name":"Bank","account_type":"ASSET"})
+    assert bank.status_code==201
+    request=client.post("/api/v1/settlements",headers=HEADERS_A,json={
+        "partner_id":"55","amount_minor":9000,"currency":"IRR","destination_ref":"IBAN-REF","idempotency_key":"marketplace-settle-55-1"
+    })
+    settlement_id=request.json()["id"]
+    approved=client.post(f"/api/v1/settlements/{settlement_id}/approve",headers=HEADERS_A)
+    assert approved.status_code==200 and approved.json()["status"]=="APPROVED"
+    premature=client.post(f"/api/v1/settlements/{settlement_id}/paid?bank_account_code=1055",headers=HEADERS_A)
+    assert premature.status_code==200 and premature.json()["status"]=="PAID"
+    again=client.post(f"/api/v1/settlements/{settlement_id}/paid?bank_account_code=1000",headers=HEADERS_A)
+    assert again.json()["duplicate"] is True
+    accounts=client.get("/api/v1/accounts",headers=HEADERS_A).json()
+    payable=next(x for x in accounts if x["code"]=="21S55")
+    assert payable["balance_minor"]==0
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert len([x for x in journals if x["source"]=="SETTLEMENT_PAID" and x["source_id"]==str(settlement_id)])==1
+
+
+def test_fulfillment_without_posted_payment_is_retained_for_review():
+    response=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-no-payment-1","event_type":"commerce.order.fulfilled","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":503,"payment_event_id":"missing-payment","currency":"IRR","amount_minor":1000,
+            "subtotal_minor":1000,"discount_minor":0,"shipping_cost_minor":0,
+            "items":[{"order_item_id":3,"seller_store_id":None,"gross_minor":1000,"platform_commission_minor":0,"seller_net_minor":0}]}
+    })
+    assert response.status_code==202 and response.json()["status"]=="NEEDS_REVIEW"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert not any(x["source_id"]=="parts-fulfillment-no-payment-1" for x in journals)
+
+
+def test_fulfillment_cannot_reference_another_orders_payment():
+    payment_id="parts-payment-order-binding-1"
+    payment=_post_signed_parts_event({
+        "event_id":payment_id,"event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":504,"payment_transaction_id":604,"gateway":"zarinpal","currency":"IRR","amount_minor":1000}
+    })
+    assert payment.json()["status"]=="POSTED"
+    response=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-wrong-order-1","event_type":"commerce.order.fulfilled","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":505,"payment_event_id":payment_id,"currency":"IRR","amount_minor":1000,
+            "subtotal_minor":1000,"discount_minor":0,"shipping_cost_minor":0,
+            "items":[{"order_item_id":5,"seller_store_id":None,"gross_minor":1000,"platform_commission_minor":0,"seller_net_minor":0}]}
+    })
+    assert response.status_code==202 and response.json()["status"]=="NEEDS_REVIEW"
+
+
+def test_partial_and_full_refunds_reverse_only_unfulfilled_customer_advance():
+    payment_id="parts-payment-refund-1"
+    payment=_post_signed_parts_event({
+        "event_id":payment_id,"event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":701,"payment_transaction_id":801,"gateway":"zarinpal","currency":"IRR","amount_minor":5000}
+    })
+    assert payment.json()["status"]=="POSTED"
+    first=_post_signed_parts_event({
+        "event_id":"parts-refund-1a","event_type":"commerce.payment.refunded","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":701,"payment_event_id":payment_id,"currency":"IRR","amount_minor":2000,"refund_reference":"gateway-ref-1"}
+    })
+    assert first.json()["status"]=="POSTED"
+    second=_post_signed_parts_event({
+        "event_id":"parts-refund-1b","event_type":"commerce.payment.refunded","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":701,"payment_event_id":payment_id,"currency":"IRR","amount_minor":3000,"refund_reference":"gateway-ref-2"}
+    })
+    assert second.json()["status"]=="POSTED"
+    excessive=_post_signed_parts_event({
+        "event_id":"parts-refund-1c","event_type":"commerce.payment.refunded","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":701,"payment_event_id":payment_id,"currency":"IRR","amount_minor":1,"refund_reference":"gateway-ref-3"}
+    })
+    assert excessive.json()["status"]=="NEEDS_REVIEW"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    refunds=[x for x in journals if x["source"]=="PARTS_REFUND" and x["source_id"] in {"parts-refund-1a","parts-refund-1b"}]
+    assert len(refunds)==2
+    assert sum(line["debit"] for entry in refunds for line in entry["lines"])==5000
+    assert sum(line["credit"] for entry in refunds for line in entry["lines"])==5000
+    review=client.get("/api/v1/events?status=NEEDS_REVIEW",headers=HEADERS_A).json()
+    assert any(x["event_id"]=="parts-refund-1c" for x in review)
+
+
+def test_refund_after_fulfillment_is_held_for_manual_review():
+    payment_id="parts-payment-refund-delivered-1"
+    paid=_post_signed_parts_event({
+        "event_id":payment_id,"event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":702,"payment_transaction_id":802,"gateway":"zarinpal","currency":"IRR","amount_minor":4000}
+    })
+    assert paid.json()["status"]=="POSTED"
+    fulfilled=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-refund-delivered-1","event_type":"commerce.order.fulfilled","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":702,"payment_event_id":payment_id,"currency":"IRR","amount_minor":4000,
+            "subtotal_minor":4000,"discount_minor":0,"shipping_cost_minor":0,
+            "items":[{"order_item_id":2,"seller_store_id":None,"gross_minor":4000,"platform_commission_minor":0,"seller_net_minor":0}]}
+    })
+    assert fulfilled.json()["status"]=="POSTED"
+    refund=_post_signed_parts_event({
+        "event_id":"parts-refund-after-delivery-1","event_type":"commerce.payment.refunded","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":702,"payment_event_id":payment_id,"currency":"IRR","amount_minor":4000,"refund_reference":"gateway-ref-delivered"}
+    })
+    assert refund.json()["status"]=="NEEDS_REVIEW"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert not any(x["source"]=="PARTS_REFUND" and x["source_id"]=="parts-refund-after-delivery-1" for x in journals)
+
+
+def test_refund_cannot_reference_another_orders_payment():
+    payment_id="parts-payment-refund-binding-1"
+    paid=_post_signed_parts_event({
+        "event_id":payment_id,"event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":703,"payment_transaction_id":803,"gateway":"zarinpal","currency":"IRR","amount_minor":2500}
+    })
+    assert paid.json()["status"]=="POSTED"
+    refund=_post_signed_parts_event({
+        "event_id":"parts-refund-wrong-order-1","event_type":"commerce.payment.refunded","tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":704,"payment_event_id":payment_id,"currency":"IRR","amount_minor":2500,"refund_reference":"gateway-ref-wrong-order"}
+    })
+    assert refund.json()["status"]=="NEEDS_REVIEW"
+
+
+def test_bank_reconciliation_import_and_exact_match():
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"1060","name":"Operating bank","account_type":"ASSET"})
+    expense=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"6100","name":"Bank fees","account_type":"EXPENSE"})
+    bank_id=bank.json()["id"]
+    expense_id=expense.json()["id"]
+    posted=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={
+        "reference":"bank-fee-001","source":"manual","source_id":"bank-fee-001",
+        "lines":[{"account_id":expense_id,"debit":700,"credit":0},{"account_id":bank_id,"debit":0,"credit":700}]
+    })
+    assert posted.status_code==201
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    bank_line=next(line for entry in journals if entry["id"]==posted.json()["id"] for line in entry["lines"] if line["account_id"]==bank_id)
+    imported=client.post("/api/v1/bank-reconciliation/import",headers=HEADERS_A,json={
+        "bank_account_code":"1060","lines":[
+            {"external_line_id":"stmt-001","value_date":"2026-12-20","amount_minor":-700,"currency":"IRR"},
+            {"external_line_id":"stmt-001","value_date":"2026-12-20","amount_minor":-700,"currency":"IRR"}
+        ]})
+    assert imported.status_code==201
+    assert imported.json()["imported"]==1 and imported.json()["duplicates"]==1
+    stmt=client.get("/api/v1/bank-reconciliation/lines?bank_account_code=1060",headers=HEADERS_A).json()[0]
+    matched=client.post(f"/api/v1/bank-reconciliation/lines/{stmt['id']}/match",headers=HEADERS_A,json={"journal_line_id":bank_line["id"]})
+    assert matched.status_code==200 and matched.json()["status"]=="MATCHED"
+    repeated=client.post(f"/api/v1/bank-reconciliation/lines/{stmt['id']}/match",headers=HEADERS_A,json={"journal_line_id":bank_line["id"]})
+    assert repeated.status_code==409
+    assert client.get("/api/v1/bank-reconciliation/lines?status=UNMATCHED",headers=HEADERS_B).json()==[]
+
+
+def test_bank_reconciliation_rejects_amount_and_account_mismatches():
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"1062","name":"Main bank","account_type":"ASSET"})
+    other=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"1063","name":"Other bank","account_type":"ASSET"})
+    income=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"4102","name":"Income","account_type":"REVENUE"})
+    bank_id=bank.json()["id"]; other_id=other.json()["id"]; income_id=income.json()["id"]
+    posted=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={
+        "reference":"bank-in-002","source":"manual","source_id":"bank-in-002",
+        "lines":[{"account_id":bank_id,"debit":900,"credit":0},{"account_id":income_id,"debit":0,"credit":900}]
+    })
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    bank_line=next(line for entry in journals if entry["id"]==posted.json()["id"] for line in entry["lines"] if line["account_id"]==bank_id)
+    imported=client.post("/api/v1/bank-reconciliation/import",headers=HEADERS_A,json={
+        "bank_account_code":"1062","lines":[{"external_line_id":"stmt-amount","value_date":"2026-12-21","amount_minor":901}]})
+    assert imported.status_code==201
+    stmt=client.get("/api/v1/bank-reconciliation/lines?bank_account_code=1062",headers=HEADERS_A).json()[0]
+    mismatch=client.post(f"/api/v1/bank-reconciliation/lines/{stmt['id']}/match",headers=HEADERS_A,json={"journal_line_id":bank_line["id"]})
+    assert mismatch.status_code==422
+    other_journal=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={
+        "reference":"bank-other-002","source":"manual","source_id":"bank-other-002",
+        "lines":[{"account_id":other_id,"debit":900,"credit":0},{"account_id":income_id,"debit":0,"credit":900}]
+    })
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    other_line=next(line for entry in journals if entry["id"]==other_journal.json()["id"] for line in entry["lines"] if line["account_id"]==other_id)
+    imported2=client.post("/api/v1/bank-reconciliation/import",headers=HEADERS_A,json={
+        "bank_account_code":"1062","lines":[{"external_line_id":"stmt-other","value_date":"2026-12-21","amount_minor":900}]})
+    stmt2=next(x for x in client.get("/api/v1/bank-reconciliation/lines?bank_account_code=1062",headers=HEADERS_A).json() if x["external_line_id"]=="stmt-other")
+    wrong_account=client.post(f"/api/v1/bank-reconciliation/lines/{stmt2['id']}/match",headers=HEADERS_A,json={"journal_line_id":other_line["id"]})
+    assert wrong_account.status_code==422
+
+
+def test_trial_balance_and_income_statement_reports():
+    cash=client.post("/api/v1/accounts",headers=HEADERS_A,json={
+        "code":"REPORT-CASH-1","name":"Report cash","account_type":"ASSET"})
+    revenue=client.post("/api/v1/accounts",headers=HEADERS_A,json={
+        "code":"REPORT-REV-1","name":"Report revenue","account_type":"REVENUE"})
+    expense=client.post("/api/v1/accounts",headers=HEADERS_A,json={
+        "code":"REPORT-EXP-1","name":"Report expense","account_type":"EXPENSE"})
+    assert cash.status_code==201 and revenue.status_code==201 and expense.status_code==201
+    posted=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={
+        "reference":"report-journal-1","source":"report-test","source_id":"report-journal-1",
+        "description":"Trial balance and income statement fixture","currency":"IRR",
+        "lines":[
+            {"account_id":cash.json()["id"],"debit":1000,"credit":0},
+            {"account_id":expense.json()["id"],"debit":500,"credit":0},
+            {"account_id":revenue.json()["id"],"debit":0,"credit":1500},
+        ]})
+    assert posted.status_code==201, posted.text
+    trial=client.get("/api/v1/reports/trial-balance",headers=HEADERS_A)
+    assert trial.status_code==200, trial.text
+    irr=next(x for x in trial.json()["totals_by_currency"] if x["currency"]=="IRR")
+    assert irr["debit_total"]==irr["credit_total"] and irr["balanced"] is True
+    revenue_row=next(x for x in trial.json()["accounts"] if x["code"]=="REPORT-REV-1")
+    assert revenue_row["normal_balance_minor"]==1500
+    income=client.get("/api/v1/reports/income-statement?start_date=2020-01-01&end_date=2030-01-01",headers=HEADERS_A)
+    assert income.status_code==200, income.text
+    result=next(x for x in income.json()["totals_by_currency"] if x["currency"]=="IRR")
+    income_accounts={x["code"]:x["activity_minor"] for x in income.json()["accounts"]}
+    assert income_accounts["REPORT-REV-1"]==1500
+    assert income_accounts["REPORT-EXP-1"]==500
+    assert result["revenue_minor"] >= 1500
+    assert result["expense_minor"] >= 500
+    assert result["net_income_minor"] == result["revenue_minor"] - result["expense_minor"]
+    foreign=client.get("/api/v1/reports/trial-balance",headers=HEADERS_B).json()
+    assert not any(x["code"]=="REPORT-REV-1" for x in foreign["accounts"])
+
+
+def test_supplier_invoice_posting_and_partial_payments():
+    expense=client.post("/api/v1/accounts",headers=HEADERS_A,json={
+        "code":"AP-EXP-001","name":"Office supplies expense","account_type":"EXPENSE"})
+    payable=client.post("/api/v1/accounts",headers=HEADERS_A,json={
+        "code":"AP-LIAB-001","name":"Accounts payable","account_type":"LIABILITY"})
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={
+        "code":"AP-BANK-001","name":"Operating bank","account_type":"ASSET"})
+    assert all(x.status_code==201 for x in (expense,payable,bank))
+    payload={
+        "supplier_id":"supplier-42","invoice_number":"INV-2026-0042",
+        "source_reference":"PO-2026-008","invoice_date":"2026-12-01",
+        "due_date":"2026-12-31","amount_minor":10000,"currency":"IRR",
+        "expense_account_code":"AP-EXP-001","payable_account_code":"AP-LIAB-001",
+        "idempotency_key":"vendor-bill-create-0042"}
+    created=client.post("/api/v1/vendor-bills",headers=HEADERS_A,json=payload)
+    repeated=client.post("/api/v1/vendor-bills",headers=HEADERS_A,json=payload)
+    assert created.status_code==201 and repeated.json()["duplicate"] is True
+    bill_id=created.json()["id"]
+    assert client.get("/api/v1/vendor-bills",headers=HEADERS_B).json()==[]
+    posted=client.post(f"/api/v1/vendor-bills/{bill_id}/post",headers=HEADERS_A)
+    assert posted.status_code==201 and posted.json()["status"]=="POSTED"
+    assert client.post(f"/api/v1/vendor-bills/{bill_id}/post",headers=HEADERS_A).json()["duplicate"] is True
+    payment_payload={"amount_minor":4000,"bank_account_code":"AP-BANK-001",
+        "payment_reference":"transfer-001","idempotency_key":"vendor-bill-payment-0042a"}
+    payment=client.post(f"/api/v1/vendor-bills/{bill_id}/payments",headers=HEADERS_A,json=payment_payload)
+    assert payment.status_code==201, payment.text
+    assert payment.json()["status"]=="PARTIALLY_PAID"
+    assert payment.json()["outstanding_minor"]==6000
+    duplicate=client.post(f"/api/v1/vendor-bills/{bill_id}/payments",headers=HEADERS_A,json=payment_payload)
+    assert duplicate.status_code==201 and duplicate.json()["duplicate"] is True
+    excess=client.post(f"/api/v1/vendor-bills/{bill_id}/payments",headers=HEADERS_A,json={
+        "amount_minor":6001,"bank_account_code":"AP-BANK-001","idempotency_key":"vendor-bill-payment-excess"})
+    assert excess.status_code==422
+    final=client.post(f"/api/v1/vendor-bills/{bill_id}/payments",headers=HEADERS_A,json={
+        "amount_minor":6000,"bank_account_code":"AP-BANK-001","idempotency_key":"vendor-bill-payment-0042b"})
+    assert final.status_code==201 and final.json()["status"]=="PAID"
+    listed=client.get("/api/v1/vendor-bills",headers=HEADERS_A).json()
+    row=next(x for x in listed if x["id"]==bill_id)
+    assert row["paid_minor"]==10000 and row["outstanding_minor"]==0 and row["status"]=="PAID"
+
+
+def test_customer_invoice_posting_receipts_and_aging():
+    receivable=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"AR-REC-001","name":"Accounts receivable","account_type":"ASSET"})
+    revenue=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"AR-REV-001","name":"Service revenue","account_type":"REVENUE"})
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"AR-BANK-001","name":"Customer receipts bank","account_type":"ASSET"})
+    assert all(x.status_code==201 for x in (receivable,revenue,bank))
+    payload={"customer_id":"customer-77","invoice_number":"AR-2026-0077","source_reference":"CONTRACT-77",
+        "invoice_date":"2026-12-01","due_date":"2026-12-31","amount_minor":12000,"currency":"IRR",
+        "receivable_account_code":"AR-REC-001","revenue_account_code":"AR-REV-001","idempotency_key":"customer-invoice-create-0077"}
+    created=client.post("/api/v1/customer-invoices",headers=HEADERS_A,json=payload)
+    repeated=client.post("/api/v1/customer-invoices",headers=HEADERS_A,json=payload)
+    assert created.status_code==201 and repeated.json()["duplicate"] is True
+    invoice_id=created.json()["id"]
+    assert client.get("/api/v1/customer-invoices",headers=HEADERS_B).json()==[]
+    assert client.post(f"/api/v1/customer-invoices/{invoice_id}/post",headers=HEADERS_A).status_code==201
+    assert client.post(f"/api/v1/customer-invoices/{invoice_id}/post",headers=HEADERS_A).json()["duplicate"] is True
+    receipt_payload={"amount_minor":5000,"bank_account_code":"AR-BANK-001","receipt_reference":"customer-transfer-0077a","idempotency_key":"customer-receipt-0077a"}
+    receipt=client.post(f"/api/v1/customer-invoices/{invoice_id}/receipts",headers=HEADERS_A,json=receipt_payload)
+    assert receipt.status_code==201, receipt.text
+    assert receipt.json()["status"]=="PARTIALLY_RECEIVED" and receipt.json()["outstanding_minor"]==7000
+    duplicate=client.post(f"/api/v1/customer-invoices/{invoice_id}/receipts",headers=HEADERS_A,json=receipt_payload)
+    assert duplicate.status_code==201 and duplicate.json()["duplicate"] is True
+    over=client.post(f"/api/v1/customer-invoices/{invoice_id}/receipts",headers=HEADERS_A,json={"amount_minor":7001,"bank_account_code":"AR-BANK-001","idempotency_key":"customer-receipt-excess"})
+    assert over.status_code==422
+    final=client.post(f"/api/v1/customer-invoices/{invoice_id}/receipts",headers=HEADERS_A,json={"amount_minor":7000,"bank_account_code":"AR-BANK-001","idempotency_key":"customer-receipt-0077b"})
+    assert final.status_code==201 and final.json()["status"]=="PAID"
+    row=next(x for x in client.get("/api/v1/customer-invoices",headers=HEADERS_A).json() if x["id"]==invoice_id)
+    assert row["received_minor"]==12000 and row["outstanding_minor"]==0
+    aging=client.get("/api/v1/customer-invoices/aging",headers=HEADERS_A)
+    assert aging.status_code==200 and aging.json()["as_of"]
+
+
+def test_customer_invoice_rejects_foreign_receipt_idempotency_key():
+    rec=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"AR-REC-002","name":"Receivables","account_type":"ASSET"})
+    rev=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"AR-REV-002","name":"Revenue","account_type":"REVENUE"})
+    bank=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"AR-BANK-002","name":"Bank","account_type":"ASSET"})
+    assert all(x.status_code==201 for x in (rec,rev,bank))
+    def create(customer, invoice, key):
+        return client.post("/api/v1/customer-invoices",headers=HEADERS_A,json={"customer_id":customer,"invoice_number":invoice,
+            "invoice_date":"2026-12-01","amount_minor":1000,"currency":"IRR","receivable_account_code":"AR-REC-002",
+            "revenue_account_code":"AR-REV-002","idempotency_key":key})
+    one=create("customer-a","INV-A","customer-invoice-a-0001").json()["id"]
+    two=create("customer-b","INV-B","customer-invoice-b-0001").json()["id"]
+    for invoice_id in (one,two):
+        assert client.post(f"/api/v1/customer-invoices/{invoice_id}/post",headers=HEADERS_A).status_code==201
+    payload={"amount_minor":100,"bank_account_code":"AR-BANK-002","idempotency_key":"receipt-global-key-0001"}
+    first=client.post(f"/api/v1/customer-invoices/{one}/receipts",headers=HEADERS_A,json=payload)
+    assert first.status_code==201
+    conflict=client.post(f"/api/v1/customer-invoices/{two}/receipts",headers=HEADERS_A,json=payload)
+    assert conflict.status_code==409

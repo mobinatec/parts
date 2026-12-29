@@ -1,0 +1,117 @@
+import os
+import tempfile
+
+DB_FILE = tempfile.NamedTemporaryFile(prefix="erp-inventory-test-", suffix=".db", delete=False).name
+os.environ["DATABASE_URL"] = f"sqlite:///{DB_FILE}"
+
+from fastapi.testclient import TestClient
+from app.main import app
+
+
+def test_transfer_reservations_and_count_adjustments():
+    with TestClient(app) as client:
+        tenant = "2f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
+        headers = {"X-Tenant-ID": tenant}
+        warehouse_a = client.post("/api/v1/warehouses", headers=headers, json={"code": "A", "name": "Main"})
+        warehouse_b = client.post("/api/v1/warehouses", headers=headers, json={"code": "B", "name": "Secondary"})
+        assert warehouse_a.status_code == 201 and warehouse_b.status_code == 201
+        a, b = warehouse_a.json()["id"], warehouse_b.json()["id"]
+
+        item = client.post("/api/v1/items", headers=headers, json={"sku": "SKU-1", "name": "Test item", "unit": "piece"})
+        assert item.status_code == 201
+        item_id = item.json()["id"]
+
+        receipt = client.post("/api/v1/movements", headers={**headers, "Idempotency-Key": "receipt-0001"}, json={
+            "item_id": item_id, "quantity": "10", "movement_type": "receipt", "warehouse_id": a
+        })
+        assert receipt.status_code == 201, receipt.text
+
+        reservation = client.post("/api/v1/reservations", headers={**headers, "Idempotency-Key": "reserve-0001"}, json={
+            "item_id": item_id, "warehouse_id": a, "quantity": "6"
+        })
+        assert reservation.status_code == 201, reservation.text
+        blocked = client.post("/api/v1/movements", headers={**headers, "Idempotency-Key": "issue-0001"}, json={
+            "item_id": item_id, "quantity": "5", "movement_type": "issue", "warehouse_id": a
+        })
+        assert blocked.status_code == 409
+
+        transfer = client.post("/api/v1/transfers", headers={**headers, "Idempotency-Key": "transfer-0001"}, json={
+            "item_id": item_id, "source_warehouse_id": a, "destination_warehouse_id": b, "quantity": "5"
+        })
+        assert transfer.status_code == 409
+        released = client.post(f"/api/v1/reservations/{reservation.json()['id']}/release", headers=headers)
+        assert released.status_code == 200
+
+        transfer = client.post("/api/v1/transfers", headers={**headers, "Idempotency-Key": "transfer-0002"}, json={
+            "item_id": item_id, "source_warehouse_id": a, "destination_warehouse_id": b, "quantity": "4"
+        })
+        assert transfer.status_code == 201, transfer.text
+
+        count = client.post("/api/v1/counts", headers=headers, json={
+            "item_id": item_id, "warehouse_id": b, "counted_quantity": "5", "note": "physical count"
+        })
+        assert count.status_code == 201, count.text
+        approved = client.post(f"/api/v1/counts/{count.json()['id']}/approve", headers=headers)
+        assert approved.status_code == 200, approved.text
+        stock = client.get("/api/v1/stock", headers=headers)
+        assert stock.status_code == 200
+        assert any(row["warehouse_id"] == b and row["quantity"] == "5.000000" for row in stock.json())
+
+
+def test_purchase_order_partial_receipt_and_tenant_isolation():
+    import uuid
+    suffix = uuid.uuid4().hex[:8]
+    with TestClient(app) as client:
+        tenant = "9a7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
+        other_tenant = "8a7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
+        headers = {"X-Tenant-ID": tenant}
+        warehouse = client.post("/api/v1/warehouses", headers=headers,
+            json={"code": "PO-" + suffix, "name": "Purchasing warehouse"})
+        assert warehouse.status_code == 201, warehouse.text
+        item = client.post("/api/v1/items", headers=headers,
+            json={"sku": "PO-SKU-" + suffix, "name": "Purchased item", "unit": "piece"})
+        assert item.status_code == 201, item.text
+        supplier = client.post("/api/v1/suppliers", headers=headers,
+            json={"code": "SUP-" + suffix, "name": "Test supplier"})
+        assert supplier.status_code == 201, supplier.text
+        order = client.post("/api/v1/purchase-orders", headers=headers, json={
+            "supplier_id": supplier.json()["id"], "reference": "PO-REF-" + suffix,
+            "currency": "IRR", "lines": [{"item_id": item.json()["id"],
+                "quantity": "10", "unit_cost_minor": 1250}],
+        })
+        assert order.status_code == 201, order.text
+        order_id = order.json()["id"]
+        line_id = client.get("/api/v1/purchase-orders", headers=headers).json()[0]["lines"][0]["id"]
+        draft_receipt = client.post(f"/api/v1/purchase-orders/{order_id}/receipts",
+            headers={**headers, "Idempotency-Key": "po-draft-" + suffix},
+            json={"warehouse_id": warehouse.json()["id"], "lines": [
+                {"purchase_order_line_id": line_id, "quantity": "4"}]})
+        assert draft_receipt.status_code == 409
+        approved = client.post(f"/api/v1/purchase-orders/{order_id}/approve", headers=headers)
+        assert approved.status_code == 200 and approved.json()["status"] == "approved"
+
+        receipt_payload = {"warehouse_id": warehouse.json()["id"], "reference": "GRN-" + suffix,
+            "lines": [{"purchase_order_line_id": line_id, "quantity": "4"}]}
+        receipt_headers = {**headers, "Idempotency-Key": "po-receipt-" + suffix}
+        first = client.post(f"/api/v1/purchase-orders/{order_id}/receipts",
+            headers=receipt_headers, json=receipt_payload)
+        assert first.status_code == 201, first.text
+        assert first.json()["status"] == "partially_received"
+        replay = client.post(f"/api/v1/purchase-orders/{order_id}/receipts",
+            headers=receipt_headers, json=receipt_payload)
+        assert replay.status_code == 201 and replay.json()["duplicate"] is True
+        changed_replay = client.post(f"/api/v1/purchase-orders/{order_id}/receipts",
+            headers=receipt_headers, json={"warehouse_id": warehouse.json()["id"],
+                "lines": [{"purchase_order_line_id": line_id, "quantity": "3"}]})
+        assert changed_replay.status_code == 409
+
+        second = client.post(f"/api/v1/purchase-orders/{order_id}/receipts",
+            headers={**headers, "Idempotency-Key": "po-receipt2-" + suffix},
+            json={"warehouse_id": warehouse.json()["id"],
+                "lines": [{"purchase_order_line_id": line_id, "quantity": "6"}]})
+        assert second.status_code == 201 and second.json()["status"] == "received"
+        stock = client.get("/api/v1/stock", headers=headers)
+        assert any(row["item_id"] == item.json()["id"] and row["quantity"] == "10.000000"
+                   for row in stock.json())
+        assert client.get("/api/v1/purchase-orders", headers={"X-Tenant-ID": other_tenant}).json() == []
+        assert client.get("/api/v1/suppliers", headers={"X-Tenant-ID": other_tenant}).json() == []

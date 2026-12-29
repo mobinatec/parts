@@ -1,0 +1,145 @@
+{
+  "realm": "statour",
+  "enabled": true,
+  "displayName": "Statour ERP",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": true,
+  "rememberMe": true,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 600,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "clients": [
+    {
+      "clientId": "erp-web",
+      "name": "Statour ERP Web",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "https://erp.partstator.ir",
+      "baseUrl": "https://erp.partstator.ir/",
+      "redirectUris": [
+        "https://erp.partstator.ir/*"
+      ],
+      "webOrigins": [
+        "https://erp.partstator.ir"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://erp.partstator.ir/*"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email",
+        "erp-api-audience"
+      ]
+    }
+  ],
+  "clientScopes": [
+    {
+      "name": "erp-api-audience",
+      "description": "Audience for the ERP API gateway",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "erp-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "erp-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "lightweight.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "basic",
+      "description": "OpenID Connect basic subject claims required by ERP resource servers",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "subject",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "lightweight.claim": "true"
+          }
+        },
+        {
+          "name": "erp-realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "usermodel.realmRoleMapping.rolePrefix": "",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false",
+            "lightweight.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "name": "ERP Administrators",
+      "path": "/ERP Administrators",
+      "realmRoles": [
+        "erp-user",
+        "finance-admin"
+      ]
+    },
+    {
+      "name": "ERP Platform Administrators",
+      "path": "/ERP Platform Administrators",
+      "realmRoles": [
+        "erp-user",
+        "platform-admin"
+      ]
+    },
+    {
+      "name": "ERP Users",
+      "path": "/ERP Users",
+      "realmRoles": [
+        "erp-user"
+      ]
+    }
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "erp-user",
+        "description": "Base ERP user"
+      },
+      {
+        "name": "finance-admin",
+        "description": "Finance module administrator"
+      },
+      {
+        "name": "platform-admin",
+        "description": "ERP platform and tenant registry administrator"
+      }
+    ]
+  },
+  "users": []
+}

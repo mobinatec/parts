@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, Integer, Boolean, DateTime, ForeignKey, Text, Numeric, Float, func, UniqueConstraint
+from sqlalchemy import String, Integer, Boolean, DateTime, ForeignKey, Text, Numeric, Float, JSON, func, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 class Base(DeclarativeBase): pass
@@ -186,6 +186,21 @@ class PaymentTransaction(Base):
     message: Mapped[str]=mapped_column(Text, default='')
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
     verified_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+
+class FinanceOutboxEvent(Base):
+    __tablename__='finance_outbox_events'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    event_id: Mapped[str]=mapped_column(String(64), unique=True, index=True)
+    event_type: Mapped[str]=mapped_column(String(100), index=True)
+    tenant_id: Mapped[str|None]=mapped_column(String(36), nullable=True, index=True)
+    payload: Mapped[dict]=mapped_column(JSON, nullable=False)
+    status: Mapped[str]=mapped_column(String(20), default='PENDING', index=True)
+    attempts: Mapped[int]=mapped_column(Integer, default=0)
+    available_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), index=True)
+    locked_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    delivered_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    last_error: Mapped[str]=mapped_column(Text, default='')
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
 
 class StoreCoupon(Base):
     __tablename__='store_coupons'

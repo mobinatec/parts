@@ -1,0 +1,965 @@
+import os
+import secrets
+import uuid
+import hashlib
+import hmac
+import json
+import time
+from typing import Literal
+from datetime import date, datetime, time as datetime_time, timedelta, timezone
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import select, func
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from .database import engine, SessionLocal
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus
+
+SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
+PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
+app=FastAPI(title="ERP Finance",version="0.1.0",docs_url=None,redoc_url=None)
+
+@app.on_event("startup")
+def initialize_schema():
+    # Alembic runs before the production process; create_all remains a local-dev/test convenience.
+    runtime = os.getenv("ERP_ENV", os.getenv("ENVIRONMENT", "development")).lower()
+    if runtime != "production":
+        Base.metadata.create_all(bind=engine)
+
+
+def db_session():
+    db=SessionLocal()
+    try: yield db
+    finally: db.close()
+
+def tenant_context(x_erp_service_token:str|None=Header(default=None),x_tenant_id:str|None=Header(default=None),x_erp_subject:str|None=Header(default=None),x_tenant_role:str|None=Header(default=None)):
+    if not x_erp_service_token or not secrets.compare_digest(x_erp_service_token,SERVICE_TOKEN):
+        raise HTTPException(401,"Trusted ERP gateway required")
+    try: tenant_id=uuid.UUID(str(x_tenant_id))
+    except (ValueError,TypeError,AttributeError): raise HTTPException(400,"Valid tenant context required")
+    if not x_erp_subject or len(x_erp_subject)>160: raise HTTPException(401,"Verified user context required")
+    return {"tenant_id":tenant_id,"subject":x_erp_subject,"role":x_tenant_role or "viewer"}
+
+def can_write(ctx=Depends(tenant_context)):
+    if ctx["role"] not in {"owner","admin","finance"}: raise HTTPException(403,"Finance write permission required")
+    return ctx
+
+class AccountIn(BaseModel):
+    code:str=Field(min_length=1,max_length=32)
+    name:str=Field(min_length=1,max_length=160)
+    account_type:Literal["ASSET","LIABILITY","EQUITY","REVENUE","EXPENSE"]
+    currency:str=Field(default="IRR",min_length=3,max_length=3)
+class LineIn(BaseModel):
+    account_id:int=Field(gt=0)
+    debit:int=Field(default=0,ge=0)
+    credit:int=Field(default=0,ge=0)
+    memo:str=Field(default="",max_length=250)
+class JournalIn(BaseModel):
+    reference:str=Field(min_length=1,max_length=100)
+    source:str=Field(min_length=1,max_length=50)
+    source_id:str=Field(min_length=1,max_length=140)
+    description:str=Field(default="",max_length=4000)
+    currency:str=Field(default="IRR",min_length=3,max_length=3)
+    lines:list[LineIn]=Field(min_length=2,max_length=100)
+class ContractIn(BaseModel):
+    partner_id:str=Field(min_length=1,max_length=120)
+    name:str=Field(min_length=1,max_length=180)
+    model:Literal["marketplace","reseller","hybrid","partnership","commission","fixed_fee","revenue_share"]="marketplace"
+    commission_bps:int=Field(default=0,ge=0,le=10000)
+    fixed_fee_minor:int=Field(default=0,ge=0)
+class StatementLineIn(BaseModel):
+    external_line_id:str=Field(min_length=1,max_length=160)
+    value_date:date
+    amount_minor:int
+    currency:str=Field(default="IRR",min_length=3,max_length=3)
+    external_reference:str=Field(default="",max_length=180)
+    description:str=Field(default="",max_length=500)
+
+class StatementImportIn(BaseModel):
+    bank_account_code:str=Field(min_length=1,max_length=32)
+    lines:list[StatementLineIn]=Field(min_length=1,max_length=500)
+
+class ReconciliationMatchIn(BaseModel):
+    journal_line_id:int=Field(gt=0)
+
+class VendorBillIn(BaseModel):
+    supplier_id: str = Field(min_length=1, max_length=120)
+    invoice_number: str = Field(min_length=1, max_length=120)
+    source_reference: str = Field(default="", max_length=140)
+    invoice_date: date
+    due_date: date | None = None
+    amount_minor: int = Field(gt=0)
+    currency: str = Field(default="IRR", min_length=3, max_length=3)
+    expense_account_code: str = Field(min_length=1, max_length=32)
+    payable_account_code: str = Field(min_length=1, max_length=32)
+    idempotency_key: str = Field(min_length=8, max_length=140)
+
+
+class VendorBillPaymentIn(BaseModel):
+    amount_minor: int = Field(gt=0)
+    bank_account_code: str = Field(min_length=1, max_length=32)
+    payment_reference: str = Field(default="", max_length=180)
+    idempotency_key: str = Field(min_length=8, max_length=140)
+
+
+
+
+class CustomerInvoiceIn(BaseModel):
+    customer_id: str = Field(min_length=1, max_length=120)
+    invoice_number: str = Field(min_length=1, max_length=120)
+    source_reference: str = Field(default="", max_length=140)
+    invoice_date: date
+    due_date: date | None = None
+    amount_minor: int = Field(gt=0)
+    currency: str = Field(default="IRR", min_length=3, max_length=3)
+    receivable_account_code: str = Field(min_length=1, max_length=32)
+    revenue_account_code: str = Field(min_length=1, max_length=32)
+    idempotency_key: str = Field(min_length=8, max_length=140)
+
+
+class CustomerReceiptIn(BaseModel):
+    amount_minor: int = Field(gt=0)
+    bank_account_code: str = Field(min_length=1, max_length=32)
+    receipt_reference: str = Field(default="", max_length=180)
+    idempotency_key: str = Field(min_length=8, max_length=140)
+
+
+class SettlementIn(BaseModel):
+    partner_id:str=Field(min_length=1,max_length=120)
+    amount_minor:int=Field(gt=0)
+    currency:str=Field(default="IRR",min_length=3,max_length=3)
+    destination_ref:str=Field(min_length=1,max_length=180)
+    idempotency_key:str=Field(min_length=8,max_length=140)
+
+def _ensure_system_account(db:Session, tenant_id:uuid.UUID, code:str, name:str, account_type:AccountType, currency:str):
+    account=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==tenant_id,
+        LedgerAccount.code==code,
+    ))
+    if account:
+        if account.account_type!=account_type or account.currency!=currency:
+            raise ValueError(f"Configured account {code} has an incompatible type or currency")
+        if not account.active:
+            raise ValueError(f"Configured account {code} is inactive")
+        return account
+    account=LedgerAccount(
+        tenant_id=tenant_id,code=code,name=name,
+        account_type=account_type,currency=currency,active=True,
+    )
+    db.add(account)
+    db.flush()
+    return account
+
+
+
+def _minor(data:dict,key:str)->int:
+    value=data.get(key)
+    if isinstance(value,bool) or not isinstance(value,int) or value<0:
+        raise ValueError(f"{key} must be a non-negative integer")
+    return value
+
+
+def _post_fulfilled_order(db:Session,tenant_id:uuid.UUID,event_id:str,payload:dict):
+    data=payload.get("data") or {}
+    if not isinstance(data,dict): raise ValueError("Fulfillment data must be an object")
+    order_id=data.get("order_id")
+    if isinstance(order_id,bool) or not isinstance(order_id,int) or order_id<=0: raise ValueError("A valid order_id is required")
+    payment_event_id=str(data.get("payment_event_id","")).strip()
+    if not payment_event_id: raise ValueError("payment_event_id is required")
+    payment_event=db.scalar(select(IntegrationEvent).where(IntegrationEvent.tenant_id==tenant_id,IntegrationEvent.event_id==payment_event_id,IntegrationEvent.status=="POSTED"))
+    payment_journal=db.scalar(select(JournalEntry).where(JournalEntry.tenant_id==tenant_id,JournalEntry.source=="PARTS_PAYMENT",JournalEntry.source_id==payment_event_id,JournalEntry.status==JournalStatus.POSTED))
+    if not payment_event or not payment_journal: raise ValueError("Verified payment journal is not posted; fulfillment requires review")
+    payment_data=(payment_event.payload or {}).get("data") or {}
+    if payment_data.get("order_id")!=order_id: raise ValueError("Referenced payment belongs to a different order")
+    amount=_minor(data,"amount_minor")
+    if amount<=0 or amount!=sum(line.debit for line in payment_journal.lines): raise ValueError("Fulfillment amount does not match the confirmed payment")
+    subtotal=_minor(data,"subtotal_minor"); discount=_minor(data,"discount_minor"); shipping=_minor(data,"shipping_cost_minor")
+    if shipping!=0: raise ValueError("Shipping revenue allocation is not configured")
+    if subtotal-discount!=amount: raise ValueError("Order subtotal, discount and paid amount do not reconcile")
+    items=data.get("items")
+    if not isinstance(items,list) or not items: raise ValueError("Fulfillment requires order items")
+    gross_total=0; marketplace=False; payable_by_store={}; revenue_minor=0
+    for item in items:
+        if not isinstance(item,dict): raise ValueError("Each fulfillment item must be an object")
+        gross=_minor(item,"gross_minor"); commission=_minor(item,"platform_commission_minor"); seller_net=_minor(item,"seller_net_minor")
+        if gross<=0: raise ValueError("Item gross must be positive")
+        store_id=item.get("seller_store_id")
+        if store_id is None:
+            if commission or seller_net: raise ValueError("Direct-sale item cannot contain marketplace allocation")
+            revenue_minor+=gross
+        else:
+            marketplace=True
+            if isinstance(store_id,bool) or not isinstance(store_id,int) or store_id<=0: raise ValueError("Invalid seller_store_id")
+            if commission+seller_net!=gross: raise ValueError("Seller net plus platform commission must equal item gross")
+            payable_by_store[store_id]=payable_by_store.get(store_id,0)+seller_net
+            revenue_minor+=commission
+        gross_total+=gross
+    if marketplace and discount: raise ValueError("Marketplace discount allocation requires an approved policy")
+    if gross_total!=subtotal: raise ValueError("Fulfillment item gross total does not match order subtotal")
+    if not marketplace: revenue_minor=subtotal-discount
+    if revenue_minor+sum(payable_by_store.values())!=amount: raise ValueError("Fulfillment allocations do not reconcile to the paid amount")
+    currency=str(data.get("currency","IRR")).upper()
+    if len(currency)!=3 or not currency.isalpha(): raise ValueError("Invalid fulfillment currency")
+    if payment_journal.currency!=currency or str(payment_data.get("currency","IRR")).upper()!=currency:
+        raise ValueError("Fulfillment currency does not match the confirmed payment")
+    advances=_ensure_system_account(db,tenant_id,"2205","Customer order advances",AccountType.LIABILITY,currency)
+    revenue=_ensure_system_account(db,tenant_id,"4100","Sales and marketplace commission revenue",AccountType.REVENUE,currency)
+    lines=[JournalLine(tenant_id=tenant_id,account_id=advances.id,debit=amount,credit=0,memo=f"Release customer advance for order {order_id}")]
+    if revenue_minor: lines.append(JournalLine(tenant_id=tenant_id,account_id=revenue.id,debit=0,credit=revenue_minor,memo="Recognized sales and marketplace commission"))
+    for store_id,net in sorted(payable_by_store.items()):
+        if not net: continue
+        account=_ensure_system_account(db,tenant_id,f"21S{store_id}",f"Marketplace seller payable - store {store_id}",AccountType.LIABILITY,currency)
+        lines.append(JournalLine(tenant_id=tenant_id,account_id=account.id,debit=0,credit=net,memo=f"Seller settlement payable - store {store_id}"))
+    digest=hashlib.sha256(event_id.encode()).hexdigest()[:24].upper()
+    db.add(JournalEntry(tenant_id=tenant_id,reference=f"FUL-{digest}",source="ORDER_FULFILLMENT",source_id=event_id,
+        description=f"Recognize fulfilled order {order_id}",currency=currency,actor_subject="system:parts-integration",lines=lines))
+
+
+
+def _post_refund(db:Session,tenant_id:uuid.UUID,event_id:str,payload:dict):
+    data=payload.get("data") or {}
+    if not isinstance(data,dict): raise ValueError("Refund data must be an object")
+    order_id=data.get("order_id")
+    if isinstance(order_id,bool) or not isinstance(order_id,int) or order_id<=0: raise ValueError("A valid order_id is required")
+    payment_event_id=str(data.get("payment_event_id","")).strip()
+    refund_reference=str(data.get("refund_reference","")).strip()
+    if not payment_event_id or not refund_reference: raise ValueError("Payment event and external refund reference are required")
+    payment_event=db.scalar(select(IntegrationEvent).where(
+        IntegrationEvent.tenant_id==tenant_id,IntegrationEvent.event_id==payment_event_id,
+        IntegrationEvent.event_type=="commerce.payment.confirmed",IntegrationEvent.status=="POSTED").with_for_update())
+    payment_journal=db.scalar(select(JournalEntry).where(
+        JournalEntry.tenant_id==tenant_id,JournalEntry.source=="PARTS_PAYMENT",
+        JournalEntry.source_id==payment_event_id,JournalEntry.status==JournalStatus.POSTED))
+    if not payment_event or not payment_journal: raise ValueError("Original verified payment is not posted")
+    payment_data=(payment_event.payload or {}).get("data") or {}
+    if payment_data.get("order_id")!=order_id: raise ValueError("Refund payment belongs to a different order")
+    fulfillment_events=db.scalars(select(IntegrationEvent).where(
+        IntegrationEvent.tenant_id==tenant_id,
+        IntegrationEvent.event_type=="commerce.order.fulfilled",
+        IntegrationEvent.status=="POSTED")).all()
+    if any(((row.payload or {}).get("data") or {}).get("order_id")==order_id for row in fulfillment_events):
+        raise ValueError("Delivered/fulfilled order refunds require seller and revenue reversal review")
+    amount=_minor(data,"amount_minor")
+    paid_amount=payment_data.get("amount_minor")
+    if isinstance(paid_amount,bool) or not isinstance(paid_amount,int) or paid_amount<=0: raise ValueError("Original payment amount is invalid")
+    currency=str(data.get("currency","IRR")).upper()
+    if currency!=payment_journal.currency or currency!=str(payment_data.get("currency","IRR")).upper():
+        raise ValueError("Refund currency does not match the original payment")
+    prior=db.scalars(select(IntegrationEvent).where(
+        IntegrationEvent.tenant_id==tenant_id,
+        IntegrationEvent.event_type=="commerce.payment.refunded",
+        IntegrationEvent.status=="POSTED")).all()
+    already_refunded=0
+    for prior_event in prior:
+        prior_data=(prior_event.payload or {}).get("data") or {}
+        if prior_data.get("payment_event_id")==payment_event_id:
+            already_refunded+=int(prior_data.get("amount_minor") or 0)
+    if amount<=0 or already_refunded+amount>paid_amount:
+        raise ValueError("Refund amount must be positive and cumulative refunds cannot exceed the confirmed payment")
+    clearing=_ensure_system_account(db,tenant_id,"1105","Gateway clearing",AccountType.ASSET,currency)
+    advances=_ensure_system_account(db,tenant_id,"2205","Customer order advances",AccountType.LIABILITY,currency)
+    digest=hashlib.sha256(event_id.encode()).hexdigest()[:24].upper()
+    db.add(JournalEntry(tenant_id=tenant_id,reference=f"REF-{digest}",source="PARTS_REFUND",source_id=event_id,
+        description=f"Verified external refund for order {order_id}; reference={refund_reference}",
+        currency=currency,actor_subject="system:parts-integration",lines=[
+            JournalLine(tenant_id=tenant_id,account_id=advances.id,debit=amount,credit=0,memo="Reverse unfulfilled customer advance"),
+            JournalLine(tenant_id=tenant_id,account_id=clearing.id,debit=0,credit=amount,memo="Verified refund paid through gateway"),
+        ]))
+
+
+def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, payload:dict):
+    data=payload.get("data") or {}
+    if not isinstance(data,dict):
+        raise ValueError("Payment event data must be an object")
+    amount=data.get("amount_minor")
+    if isinstance(amount,bool) or not isinstance(amount,int) or amount<=0:
+        raise ValueError("Payment amount_minor must be a positive integer")
+    currency=str(data.get("currency","IRR")).upper()
+    if len(currency)!=3 or not currency.isalpha():
+        raise ValueError("Payment currency must be a three-letter code")
+    gateway=str(data.get("gateway","zarinpal"))[:40]
+    clearing=_ensure_system_account(db,tenant_id,"1105",f"Gateway clearing - {gateway}",AccountType.ASSET,currency)
+    advances=_ensure_system_account(db,tenant_id,"2205","Customer order advances",AccountType.LIABILITY,currency)
+    digest=hashlib.sha256(event_id.encode()).hexdigest()[:24].upper()
+    entry=JournalEntry(
+        tenant_id=tenant_id,
+        reference=f"PAY-{digest}",
+        source="PARTS_PAYMENT",
+        source_id=event_id,
+        description=f"Confirmed customer payment; order={data.get('order_id','unknown')}; payment={data.get('payment_transaction_id','unknown')}",
+        currency=currency,
+        actor_subject="system:parts-integration",
+    )
+    entry.lines=[
+        JournalLine(tenant_id=tenant_id,account_id=clearing.id,debit=amount,credit=0,memo="Verified gateway receipt"),
+        JournalLine(tenant_id=tenant_id,account_id=advances.id,debit=0,credit=amount,memo="Customer advance pending fulfillment"),
+    ]
+    db.add(entry)
+    return entry
+
+
+@app.post("/internal/v1/integrations/parts/events",status_code=202)
+async def ingest_parts_event(
+    request:Request,
+    x_statour_timestamp:str=Header(...),
+    x_statour_signature:str=Header(...),
+    db:Session=Depends(db_session),
+):
+    if len(PARTS_INTEGRATION_SECRET)<32:
+        raise HTTPException(503,"Parts integration secret is not configured")
+    raw=await request.body()
+    if len(raw)>1_000_000: raise HTTPException(413,"Event payload too large")
+    try: timestamp=int(x_statour_timestamp)
+    except ValueError: raise HTTPException(401,"Invalid event timestamp")
+    if abs(int(time.time())-timestamp)>300: raise HTTPException(401,"Expired integration request")
+    expected=hmac.new(PARTS_INTEGRATION_SECRET.encode(),x_statour_timestamp.encode()+b"."+raw,hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected,x_statour_signature): raise HTTPException(401,"Invalid integration signature")
+    try: payload=json.loads(raw)
+    except Exception: raise HTTPException(400,"Invalid event JSON")
+    if not isinstance(payload,dict): raise HTTPException(422,"Event must be a JSON object")
+    event_id=str(payload.get("event_id","")).strip()
+    event_type=str(payload.get("event_type","")).strip()
+    try: tenant_id=uuid.UUID(str(payload.get("tenant_id","")))
+    except (ValueError,TypeError,AttributeError): raise HTTPException(422,"A valid tenant_id is required")
+    if not event_id or not event_type or len(event_id)>140 or len(event_type)>100:
+        raise HTTPException(422,"event_id and event_type are required")
+    existing=db.scalar(select(IntegrationEvent).where(IntegrationEvent.tenant_id==tenant_id,IntegrationEvent.event_id==event_id))
+    if existing: return {"accepted":True,"duplicate":True,"event_id":event_id,"status":existing.status}
+    event=IntegrationEvent(tenant_id=tenant_id,event_id=event_id,event_type=event_type,payload=payload,status="RECEIVED")
+    db.add(event)
+    try:
+        if event_type=="commerce.payment.confirmed":
+            _post_confirmed_payment(db,tenant_id,event_id,payload)
+            event.status="POSTED"
+        elif event_type=="commerce.order.fulfilled":
+            _post_fulfilled_order(db,tenant_id,event_id,payload)
+            event.status="POSTED"
+        elif event_type=="commerce.payment.refunded":
+            _post_refund(db,tenant_id,event_id,payload)
+            event.status="POSTED"
+        else:
+            event.status="NEEDS_REVIEW"
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        # Preserve the authenticated event for manual review; never silently drop it.
+        event=IntegrationEvent(tenant_id=tenant_id,event_id=event_id,event_type=event_type,payload=payload,status="NEEDS_REVIEW")
+        db.add(event)
+        try: db.commit()
+        except IntegrityError: db.rollback()
+        return {"accepted":True,"duplicate":False,"event_id":event_id,"status":"NEEDS_REVIEW","reason":str(exc)}
+    except IntegrityError:
+        db.rollback()
+        existing=db.scalar(select(IntegrationEvent).where(IntegrationEvent.tenant_id==tenant_id,IntegrationEvent.event_id==event_id))
+        if existing: return {"accepted":True,"duplicate":True,"event_id":event_id,"status":existing.status}
+        raise HTTPException(409,"Finance event could not be committed")
+    return {"accepted":True,"duplicate":False,"event_id":event_id,"status":event.status}
+
+
+@app.get("/health")
+def health():
+    with engine.connect() as c: c.exec_driver_sql("SELECT 1")
+    return {"status":"ok","service":"erp-finance","database":"ok"}
+
+@app.get("/api/v1/meta")
+def metadata(ctx=Depends(tenant_context)):
+    return {"service":"erp-finance","module":"finance","tenant_id":str(ctx["tenant_id"])}
+
+@app.get("/api/v1/accounts")
+def list_accounts(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"]).order_by(LedgerAccount.code)).all()
+    totals=db.execute(select(JournalLine.account_id,func.coalesce(func.sum(JournalLine.debit-JournalLine.credit),0)).join(JournalEntry,JournalEntry.id==JournalLine.entry_id).where(JournalLine.tenant_id==ctx["tenant_id"],JournalEntry.tenant_id==ctx["tenant_id"],JournalEntry.status==JournalStatus.POSTED).group_by(JournalLine.account_id)).all()
+    balances={k:int(v) for k,v in totals}
+    return [{"id":x.id,"code":x.code,"name":x.name,"account_type":x.account_type.value,"currency":x.currency,"active":x.active,"balance_minor":balances.get(x.id,0)} for x in rows]
+
+@app.post("/api/v1/accounts",status_code=201)
+def create_account(payload:AccountIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    row=LedgerAccount(tenant_id=ctx["tenant_id"],code=payload.code.strip(),name=payload.name.strip(),account_type=AccountType(payload.account_type),currency=payload.currency.upper())
+    db.add(row)
+    try: db.commit(); db.refresh(row)
+    except IntegrityError: db.rollback(); raise HTTPException(409,"Account code already exists in this tenant")
+    return {"id":row.id,"code":row.code,"name":row.name,"account_type":row.account_type.value}
+
+@app.get("/api/v1/journal-entries")
+def list_journals(ctx=Depends(tenant_context),db:Session=Depends(db_session),limit:int=100):
+    limit=max(1,min(limit,250))
+    rows=db.scalars(select(JournalEntry).where(JournalEntry.tenant_id==ctx["tenant_id"]).order_by(JournalEntry.id.desc()).limit(limit)).all()
+    return [{"id":x.id,"reference":x.reference,"source":x.source,"source_id":x.source_id,"description":x.description,"currency":x.currency,"status":x.status.value,"reversal_of_id":x.reversal_of_id,"created_at":x.created_at.isoformat(),"lines":[{"id":l.id,"account_id":l.account_id,"debit":l.debit,"credit":l.credit,"memo":l.memo} for l in x.lines]} for x in rows]
+
+@app.post("/api/v1/journal-entries",status_code=201)
+def post_journal(payload:JournalIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    debit=sum(x.debit for x in payload.lines); credit=sum(x.credit for x in payload.lines)
+    if debit<=0 or debit!=credit: raise HTTPException(422,"Journal must balance: total debit must equal total credit")
+    for line in payload.lines:
+        if (line.debit>0)==(line.credit>0): raise HTTPException(422,"Each line must have exactly one positive debit or credit")
+    ids={x.account_id for x in payload.lines}
+    accounts=db.scalars(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.id.in_(ids),LedgerAccount.active.is_(True))).all()
+    by_id={x.id:x for x in accounts}
+    if len(by_id)!=len(ids): raise HTTPException(422,"One or more accounts are inactive or outside this tenant")
+    if any(x.currency!=payload.currency.upper() for x in accounts): raise HTTPException(422,"Journal currency must match every account currency")
+    row=JournalEntry(tenant_id=ctx["tenant_id"],reference=payload.reference,source=payload.source,source_id=payload.source_id,description=payload.description,currency=payload.currency.upper(),actor_subject=ctx["subject"])
+    row.lines=[JournalLine(tenant_id=ctx["tenant_id"],account_id=x.account_id,debit=x.debit,credit=x.credit,memo=x.memo) for x in payload.lines]
+    db.add(row)
+    try: db.commit(); db.refresh(row)
+    except IntegrityError: db.rollback(); raise HTTPException(409,"Duplicate journal reference or source event")
+    return {"id":row.id,"reference":row.reference,"status":row.status.value,"total_debit":debit,"total_credit":credit}
+
+@app.post("/api/v1/journal-entries/{entry_id}/reverse",status_code=201)
+def reverse_journal(entry_id:int,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    original=db.scalar(select(JournalEntry).where(JournalEntry.id==entry_id,JournalEntry.tenant_id==ctx["tenant_id"]).with_for_update())
+    if not original: raise HTTPException(404,"Journal entry not found")
+    if original.status!=JournalStatus.POSTED: raise HTTPException(409,"Only posted journals can be reversed")
+    reversal=JournalEntry(
+        tenant_id=ctx["tenant_id"],
+        reference=f"REV-{original.reference}",
+        source="REVERSAL",
+        source_id=str(original.id),
+        description=f"Reversal of {original.reference}",
+        currency=original.currency,
+        reversal_of_id=original.id,
+        actor_subject=ctx["subject"],
+    )
+    reversal.lines=[JournalLine(tenant_id=ctx["tenant_id"],account_id=line.account_id,debit=line.credit,credit=line.debit,memo=("Reversal: "+line.memo)[:250]) for line in original.lines]
+    original.status=JournalStatus.REVERSED
+    db.add(reversal)
+    try: db.commit(); db.refresh(reversal)
+    except IntegrityError: db.rollback(); raise HTTPException(409,"Journal already reversed or reversal reference conflicts")
+    return {"id":reversal.id,"reference":reversal.reference,"reversal_of_id":original.id,"status":reversal.status.value}
+
+
+@app.post("/api/v1/contracts",status_code=201)
+def create_contract(payload:ContractIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    row=PartnerContract(tenant_id=ctx["tenant_id"],partner_id=payload.partner_id,name=payload.name,model=payload.model,commission_bps=payload.commission_bps,fixed_fee_minor=payload.fixed_fee_minor)
+    db.add(row); db.commit(); db.refresh(row)
+    return {"id":row.id,"partner_id":row.partner_id,"model":row.model,"commission_bps":row.commission_bps}
+
+@app.get("/api/v1/contracts")
+def list_contracts(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(PartnerContract).where(PartnerContract.tenant_id==ctx["tenant_id"]).order_by(PartnerContract.id.desc())).all()
+    return [{"id":x.id,"partner_id":x.partner_id,"name":x.name,"model":x.model,"commission_bps":x.commission_bps,"fixed_fee_minor":x.fixed_fee_minor,"active":x.active} for x in rows]
+
+@app.post("/api/v1/settlements",status_code=201)
+def create_settlement(payload:SettlementIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    old=db.scalar(select(Settlement).where(Settlement.tenant_id==ctx["tenant_id"],Settlement.idempotency_key==payload.idempotency_key))
+    if old: return {"id":old.id,"status":old.status.value,"duplicate":True}
+    row=Settlement(tenant_id=ctx["tenant_id"],partner_id=payload.partner_id,amount_minor=payload.amount_minor,currency=payload.currency.upper(),destination_ref=payload.destination_ref,idempotency_key=payload.idempotency_key)
+    db.add(row)
+    try: db.commit(); db.refresh(row)
+    except IntegrityError:
+        db.rollback(); old=db.scalar(select(Settlement).where(Settlement.tenant_id==ctx["tenant_id"],Settlement.idempotency_key==payload.idempotency_key))
+        if old: return {"id":old.id,"status":old.status.value,"duplicate":True}
+        raise HTTPException(409,"Settlement could not be created")
+    return {"id":row.id,"status":row.status.value,"duplicate":False}
+
+@app.get("/api/v1/settlements")
+def list_settlements(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(Settlement).where(Settlement.tenant_id==ctx["tenant_id"]).order_by(Settlement.id.desc())).all()
+    return [{"id":x.id,"partner_id":x.partner_id,"amount_minor":x.amount_minor,"currency":x.currency,"status":x.status.value,"destination_ref":x.destination_ref,"created_at":x.created_at.isoformat()} for x in rows]
+
+@app.post("/api/v1/settlements/{settlement_id}/approve")
+def approve_settlement(settlement_id:int,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    row=db.scalar(select(Settlement).where(Settlement.id==settlement_id,Settlement.tenant_id==ctx["tenant_id"]).with_for_update())
+    if not row: raise HTTPException(404,"Settlement not found")
+    if row.status==SettlementStatus.APPROVED: return {"id":row.id,"status":row.status.value,"duplicate":True}
+    if row.status!=SettlementStatus.PENDING: raise HTTPException(409,"Only pending settlements can be approved")
+    partner_code=f"21S{row.partner_id}" if str(row.partner_id).isdigit() else ""
+    payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==partner_code,LedgerAccount.active.is_(True))) if partner_code else None
+    if not payable or payable.account_type!=AccountType.LIABILITY or payable.currency!=row.currency:
+        raise HTTPException(409,"No matching seller payable account exists for this partner and currency")
+    balance=db.scalar(select(func.coalesce(func.sum(JournalLine.credit-JournalLine.debit),0)).join(JournalEntry,JournalEntry.id==JournalLine.entry_id).where(
+        JournalLine.tenant_id==ctx["tenant_id"],JournalLine.account_id==payable.id,
+        JournalEntry.tenant_id==ctx["tenant_id"],JournalEntry.status==JournalStatus.POSTED,
+    )) or 0
+    reserved=db.scalar(select(func.coalesce(func.sum(Settlement.amount_minor),0)).where(
+        Settlement.tenant_id==ctx["tenant_id"],Settlement.partner_id==row.partner_id,
+        Settlement.currency==row.currency,Settlement.status==SettlementStatus.APPROVED,
+    )) or 0
+    if int(balance)-int(reserved)<row.amount_minor: raise HTTPException(409,"Insufficient unreserved seller payable balance")
+    row.status=SettlementStatus.APPROVED
+    db.commit()
+    return {"id":row.id,"status":row.status.value,"duplicate":False}
+
+
+@app.post("/api/v1/settlements/{settlement_id}/paid")
+def mark_settlement_paid(settlement_id:int,bank_account_code:str,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    row=db.scalar(select(Settlement).where(Settlement.id==settlement_id,Settlement.tenant_id==ctx["tenant_id"]).with_for_update())
+    if not row: raise HTTPException(404,"Settlement not found")
+    if row.status==SettlementStatus.PAID: return {"id":row.id,"status":row.status.value,"duplicate":True}
+    if row.status!=SettlementStatus.APPROVED: raise HTTPException(409,"Settlement must be approved before it can be marked paid")
+    partner_code=f"21S{row.partner_id}" if str(row.partner_id).isdigit() else ""
+    payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==partner_code,LedgerAccount.active.is_(True))) if partner_code else None
+    bank=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==bank_account_code.strip(),LedgerAccount.active.is_(True)))
+    if not payable or payable.account_type!=AccountType.LIABILITY or payable.currency!=row.currency:
+        raise HTTPException(409,"Seller payable account is unavailable")
+    if not bank or bank.account_type!=AccountType.ASSET or bank.currency!=row.currency:
+        raise HTTPException(409,"An active bank/cash asset account with matching currency is required")
+    balance=db.scalar(select(func.coalesce(func.sum(JournalLine.credit-JournalLine.debit),0)).join(JournalEntry,JournalEntry.id==JournalLine.entry_id).where(
+        JournalLine.tenant_id==ctx["tenant_id"],JournalLine.account_id==payable.id,
+        JournalEntry.tenant_id==ctx["tenant_id"],JournalEntry.status==JournalStatus.POSTED,
+    )) or 0
+    if int(balance)<row.amount_minor: raise HTTPException(409,"Seller payable balance is insufficient")
+    entry=JournalEntry(tenant_id=ctx["tenant_id"],reference=f"SET-{row.id}",source="SETTLEMENT_PAID",source_id=str(row.id),
+        description=f"Seller settlement paid to {row.partner_id}; destination={row.destination_ref}",currency=row.currency,actor_subject=ctx["subject"],
+        lines=[
+            JournalLine(tenant_id=ctx["tenant_id"],account_id=payable.id,debit=row.amount_minor,credit=0,memo="Settle seller payable"),
+            JournalLine(tenant_id=ctx["tenant_id"],account_id=bank.id,debit=0,credit=row.amount_minor,memo="Bank/cash disbursement recorded"),
+        ])
+    row.status=SettlementStatus.PAID
+    db.add(entry)
+    try: db.commit()
+    except IntegrityError: db.rollback(); raise HTTPException(409,"Settlement payment journal already exists or could not be posted")
+    return {"id":row.id,"status":row.status.value,"journal_reference":entry.reference,"duplicate":False}
+
+
+
+@app.post("/api/v1/bank-reconciliation/import",status_code=201)
+def import_bank_statement(payload:StatementImportIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    bank=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==payload.bank_account_code.strip(),
+        LedgerAccount.active.is_(True)))
+    if not bank or bank.account_type!=AccountType.ASSET:
+        raise HTTPException(422,"An active bank/cash asset account is required")
+    imported=0; duplicates=0; seen={}
+    for item in payload.lines:
+        currency=item.currency.upper()
+        if currency!=bank.currency: raise HTTPException(422,"Statement currency must match the bank account")
+        if item.amount_minor==0: raise HTTPException(422,"Statement amount must be non-zero; use positive for inflow and negative for outflow")
+        external_id=item.external_line_id.strip()
+        if not external_id: raise HTTPException(422,"external_line_id cannot be blank")
+        if external_id in seen:
+            if seen[external_id]!=(item.amount_minor,currency,item.value_date): raise HTTPException(409,"Duplicate external ID has conflicting rows in this import")
+            duplicates+=1
+            continue
+        seen[external_id]=(item.amount_minor,currency,item.value_date)
+        line=db.scalar(select(BankStatementLine).where(
+            BankStatementLine.tenant_id==ctx["tenant_id"],BankStatementLine.bank_account_id==bank.id,
+            BankStatementLine.external_line_id==external_id))
+        if line:
+            duplicates+=1
+            if line.amount_minor!=item.amount_minor or line.currency!=currency or line.value_date.date()!=item.value_date:
+                raise HTTPException(409,"An existing external statement ID has conflicting data")
+            continue
+        db.add(BankStatementLine(tenant_id=ctx["tenant_id"],bank_account_id=bank.id,
+            external_line_id=external_id,
+            value_date=datetime.combine(item.value_date,datetime_time.min,tzinfo=timezone.utc),
+            amount_minor=item.amount_minor,currency=currency,
+            external_reference=item.external_reference.strip(),description=item.description.strip()))
+        imported+=1
+    try: db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409,"Statement import conflicts with an existing line; retry to inspect duplicates")
+    return {"bank_account_code":bank.code,"imported":imported,"duplicates":duplicates}
+
+@app.get("/api/v1/bank-reconciliation/lines")
+def list_bank_statement_lines(status:str="UNMATCHED",bank_account_code:str|None=None,limit:int=100,
+                              ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    status=status.upper()
+    if status not in {"UNMATCHED","MATCHED","ALL"}: raise HTTPException(422,"status must be UNMATCHED, MATCHED or ALL")
+    query=select(BankStatementLine).where(BankStatementLine.tenant_id==ctx["tenant_id"])
+    if status=="UNMATCHED": query=query.where(BankStatementLine.matched_journal_line_id.is_(None))
+    elif status=="MATCHED": query=query.where(BankStatementLine.matched_journal_line_id.is_not(None))
+    if bank_account_code:
+        bank=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==bank_account_code))
+        if not bank: raise HTTPException(404,"Bank account not found")
+        query=query.where(BankStatementLine.bank_account_id==bank.id)
+    rows=db.scalars(query.order_by(BankStatementLine.value_date.desc(),BankStatementLine.id.desc()).limit(max(1,min(limit,500)))).all()
+    return [{"id":x.id,"bank_account_id":x.bank_account_id,"external_line_id":x.external_line_id,
+        "value_date":x.value_date.date().isoformat(),"amount_minor":x.amount_minor,"currency":x.currency,
+        "external_reference":x.external_reference,"description":x.description,
+        "status":"MATCHED" if x.matched_journal_line_id else "UNMATCHED",
+        "matched_journal_line_id":x.matched_journal_line_id} for x in rows]
+
+@app.post("/api/v1/bank-reconciliation/lines/{statement_line_id}/match")
+def match_bank_statement_line(statement_line_id:int,payload:ReconciliationMatchIn,
+                              ctx=Depends(can_write),db:Session=Depends(db_session)):
+    statement=db.scalar(select(BankStatementLine).where(
+        BankStatementLine.id==statement_line_id,BankStatementLine.tenant_id==ctx["tenant_id"]).with_for_update())
+    if not statement: raise HTTPException(404,"Statement line not found")
+    if statement.matched_journal_line_id: raise HTTPException(409,"Statement line is already matched")
+    journal_line=db.scalar(select(JournalLine).where(
+        JournalLine.id==payload.journal_line_id,JournalLine.tenant_id==ctx["tenant_id"]))
+    if not journal_line: raise HTTPException(404,"Journal line not found")
+    entry=db.scalar(select(JournalEntry).where(
+        JournalEntry.id==journal_line.entry_id,JournalEntry.tenant_id==ctx["tenant_id"]))
+    if not entry or entry.status!=JournalStatus.POSTED:
+        raise HTTPException(409,"Only lines in a currently POSTED journal can be reconciled")
+    if journal_line.account_id!=statement.bank_account_id:
+        raise HTTPException(422,"Journal line must use the same bank account")
+    if entry.currency!=statement.currency:
+        raise HTTPException(422,"Journal currency does not match statement currency")
+    ledger_amount=int(journal_line.debit)-int(journal_line.credit)
+    if ledger_amount!=statement.amount_minor:
+        raise HTTPException(422,"Statement amount does not equal the journal line's signed bank movement")
+    statement.matched_journal_line_id=journal_line.id
+    try: db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409,"Journal line has already been matched to another statement line")
+    return {"id":statement.id,"status":"MATCHED","journal_line_id":journal_line.id,"journal_reference":entry.reference}
+
+
+@app.get("/api/v1/events")
+def list_events(ctx=Depends(tenant_context),db:Session=Depends(db_session),limit:int=100,status:str|None=None):
+    limit=max(1,min(limit,250))
+    query=select(IntegrationEvent).where(IntegrationEvent.tenant_id==ctx["tenant_id"])
+    if status:
+        query=query.where(IntegrationEvent.status==status.upper())
+    rows=db.scalars(query.order_by(IntegrationEvent.id.desc()).limit(limit)).all()
+    return [{"id":x.id,"event_id":x.event_id,"event_type":x.event_type,"status":x.status,"received_at":x.received_at.isoformat(),"payload":x.payload} for x in rows]
+
+
+@app.post("/api/v1/events",status_code=202)
+def receive_event(payload:dict,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    event_id=str(payload.get("event_id","")).strip(); event_type=str(payload.get("event_type","")).strip()
+    if not event_id or not event_type or len(event_id)>140 or len(event_type)>100: raise HTTPException(422,"event_id and event_type are required")
+    existing=db.scalar(select(IntegrationEvent).where(IntegrationEvent.tenant_id==ctx["tenant_id"],IntegrationEvent.event_id==event_id))
+    if existing: return {"accepted":True,"duplicate":True,"event_id":event_id}
+    db.add(IntegrationEvent(tenant_id=ctx["tenant_id"],event_id=event_id,event_type=event_type,payload=payload))
+    try: db.commit()
+    except IntegrityError: db.rollback(); return {"accepted":True,"duplicate":True,"event_id":event_id}
+    return {"accepted":True,"duplicate":False,"event_id":event_id}
+
+
+@app.get("/api/v1/reports/trial-balance")
+def trial_balance(ctx=Depends(tenant_context), db: Session = Depends(db_session)):
+    tenant_id = ctx["tenant_id"]
+    accounts = db.scalars(select(LedgerAccount).where(
+        LedgerAccount.tenant_id == tenant_id).order_by(LedgerAccount.code)).all()
+    aggregates = db.execute(
+        select(JournalLine.account_id, func.coalesce(func.sum(JournalLine.debit), 0),
+               func.coalesce(func.sum(JournalLine.credit), 0))
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .where(JournalLine.tenant_id == tenant_id, JournalEntry.tenant_id == tenant_id,
+               JournalEntry.status == JournalStatus.POSTED)
+        .group_by(JournalLine.account_id)
+    ).all()
+    totals = {account_id: (int(debit), int(credit)) for account_id, debit, credit in aggregates}
+    rows = []
+    by_currency = {}
+    for account in accounts:
+        debit, credit = totals.get(account.id, (0, 0))
+        normal_debit = account.account_type in {AccountType.ASSET, AccountType.EXPENSE}
+        row = {"account_id": account.id, "code": account.code, "name": account.name,
+               "account_type": account.account_type.value, "currency": account.currency,
+               "debit_total": debit, "credit_total": credit,
+               "normal_balance_minor": debit - credit if normal_debit else credit - debit}
+        rows.append(row)
+        bucket = by_currency.setdefault(account.currency, {"debit_total": 0, "credit_total": 0})
+        bucket["debit_total"] += debit
+        bucket["credit_total"] += credit
+    return {"accounts": rows, "totals_by_currency": [
+        {"currency": currency, **values, "balanced": values["debit_total"] == values["credit_total"]}
+        for currency, values in sorted(by_currency.items())
+    ]}
+
+
+@app.get("/api/v1/reports/income-statement")
+def income_statement(start_date: date, end_date: date, ctx=Depends(tenant_context),
+                     db: Session = Depends(db_session)):
+    if end_date < start_date or (end_date - start_date).days > 3660:
+        raise HTTPException(422, "Date range must be valid and no longer than ten years")
+    start_at = datetime.combine(start_date, datetime_time.min, tzinfo=timezone.utc)
+    end_at = datetime.combine(end_date + timedelta(days=1),
+                              datetime_time.min, tzinfo=timezone.utc)
+    aggregates = db.execute(
+        select(JournalLine.account_id, func.coalesce(func.sum(JournalLine.debit), 0),
+               func.coalesce(func.sum(JournalLine.credit), 0))
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .where(JournalLine.tenant_id == ctx["tenant_id"], JournalEntry.tenant_id == ctx["tenant_id"],
+               JournalEntry.status == JournalStatus.POSTED,
+               JournalEntry.created_at >= start_at, JournalEntry.created_at < end_at)
+        .group_by(JournalLine.account_id)
+    ).all()
+    totals = {account_id: (int(debit), int(credit)) for account_id, debit, credit in aggregates}
+    account_ids = list(totals)
+    accounts = db.scalars(select(LedgerAccount).where(
+        LedgerAccount.tenant_id == ctx["tenant_id"], LedgerAccount.id.in_(account_ids),
+        LedgerAccount.account_type.in_([AccountType.REVENUE, AccountType.EXPENSE]))).all() if account_ids else []
+    rows = []
+    by_currency = {}
+    for account in accounts:
+        debit, credit = totals.get(account.id, (0, 0))
+        amount = credit - debit if account.account_type == AccountType.REVENUE else debit - credit
+        rows.append({"account_id": account.id, "code": account.code, "name": account.name,
+                     "account_type": account.account_type.value, "currency": account.currency,
+                     "activity_minor": amount})
+        bucket = by_currency.setdefault(account.currency, {"revenue_minor": 0, "expense_minor": 0})
+        bucket["revenue_minor" if account.account_type == AccountType.REVENUE else "expense_minor"] += amount
+    return {"start_date": start_date.isoformat(), "end_date": end_date.isoformat(),
+            "accounts": rows, "totals_by_currency": [
+                {"currency": currency, **values,
+                 "net_income_minor": values["revenue_minor"] - values["expense_minor"]}
+                for currency, values in sorted(by_currency.items())
+            ]}
+
+
+@app.post("/api/v1/vendor-bills", status_code=201)
+def create_vendor_bill(payload: VendorBillIn, ctx=Depends(can_write), db: Session=Depends(db_session)):
+    tenant_id=ctx["tenant_id"]
+    existing=db.scalar(select(VendorBill).where(
+        VendorBill.tenant_id==tenant_id, VendorBill.idempotency_key==payload.idempotency_key))
+    if existing:
+        return {"id":existing.id,"status":existing.status,"duplicate":True}
+    currency=payload.currency.upper()
+    expense=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==tenant_id, LedgerAccount.code==payload.expense_account_code.strip(),
+        LedgerAccount.active.is_(True)))
+    payable=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==tenant_id, LedgerAccount.code==payload.payable_account_code.strip(),
+        LedgerAccount.active.is_(True)))
+    if not expense or expense.account_type not in {AccountType.EXPENSE,AccountType.ASSET} or expense.currency!=currency:
+        raise HTTPException(422,"Expense or inventory asset account is invalid for this tenant/currency")
+    if not payable or payable.account_type!=AccountType.LIABILITY or payable.currency!=currency:
+        raise HTTPException(422,"Accounts payable must be an active liability account in the bill currency")
+    row=VendorBill(tenant_id=tenant_id,supplier_id=payload.supplier_id.strip(),
+        invoice_number=payload.invoice_number.strip(),source_reference=payload.source_reference.strip(),
+        invoice_date=datetime.combine(payload.invoice_date,datetime_time.min,tzinfo=timezone.utc),
+        due_date=datetime.combine(payload.due_date,datetime_time.min,tzinfo=timezone.utc) if payload.due_date else None,
+        amount_minor=payload.amount_minor,currency=currency,
+        expense_account_code=expense.code,payable_account_code=payable.code,
+        idempotency_key=payload.idempotency_key)
+    db.add(row)
+    try:
+        db.commit(); db.refresh(row)
+    except IntegrityError:
+        db.rollback()
+        old=db.scalar(select(VendorBill).where(VendorBill.tenant_id==tenant_id,
+            VendorBill.idempotency_key==payload.idempotency_key))
+        if old: return {"id":old.id,"status":old.status,"duplicate":True}
+        raise HTTPException(409,"Supplier invoice number already exists or bill could not be created")
+    return {"id":row.id,"status":row.status,"duplicate":False}
+
+
+@app.get("/api/v1/vendor-bills")
+def list_vendor_bills(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(VendorBill).where(VendorBill.tenant_id==ctx["tenant_id"]).order_by(VendorBill.id.desc()).limit(250)).all()
+    return [{"id":x.id,"supplier_id":x.supplier_id,"invoice_number":x.invoice_number,
+        "source_reference":x.source_reference,"invoice_date":x.invoice_date.date().isoformat(),
+        "due_date":x.due_date.date().isoformat() if x.due_date else None,
+        "amount_minor":x.amount_minor,"paid_minor":x.paid_minor,
+        "outstanding_minor":x.amount_minor-x.paid_minor,"currency":x.currency,
+        "status":x.status,"journal_entry_id":x.journal_entry_id} for x in rows]
+
+
+@app.post("/api/v1/vendor-bills/{bill_id}/post", status_code=201)
+def post_vendor_bill(bill_id:int,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    row=db.scalar(select(VendorBill).where(VendorBill.id==bill_id,
+        VendorBill.tenant_id==ctx["tenant_id"]).with_for_update())
+    if not row: raise HTTPException(404,"Supplier bill not found")
+    if row.status in {"POSTED","PARTIALLY_PAID","PAID"}:
+        return {"id":row.id,"status":row.status,"duplicate":True,"journal_entry_id":row.journal_entry_id}
+    if row.status!="DRAFT": raise HTTPException(409,"Only draft supplier bills can be posted")
+    expense=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
+        LedgerAccount.code==row.expense_account_code,LedgerAccount.active.is_(True)))
+    payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
+        LedgerAccount.code==row.payable_account_code,LedgerAccount.active.is_(True)))
+    if not expense or not payable or expense.currency!=row.currency or payable.currency!=row.currency:
+        raise HTTPException(409,"Bill posting accounts are unavailable or have mismatched currency")
+    if expense.account_type not in {AccountType.EXPENSE,AccountType.ASSET} or payable.account_type!=AccountType.LIABILITY:
+        raise HTTPException(409,"Bill posting account types are invalid")
+    entry=JournalEntry(tenant_id=ctx["tenant_id"],reference=f"VB-{row.id}",source="VENDOR_BILL",
+        source_id=str(row.id),description=f"Supplier invoice {row.invoice_number} · {row.supplier_id}",
+        currency=row.currency,actor_subject=ctx["subject"],lines=[
+            JournalLine(tenant_id=ctx["tenant_id"],account_id=expense.id,debit=row.amount_minor,credit=0,memo="Supplier invoice expense / inventory"),
+            JournalLine(tenant_id=ctx["tenant_id"],account_id=payable.id,debit=0,credit=row.amount_minor,memo="Accounts payable"),
+        ])
+    row.status="POSTED"; db.add(entry)
+    try:
+        db.flush(); row.journal_entry_id=entry.id; db.commit()
+    except IntegrityError:
+        db.rollback(); raise HTTPException(409,"Supplier bill journal already exists")
+    return {"id":row.id,"status":row.status,"journal_entry_id":entry.id,"duplicate":False}
+
+
+@app.post("/api/v1/vendor-bills/{bill_id}/payments", status_code=201)
+def pay_vendor_bill(bill_id:int,payload:VendorBillPaymentIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    tenant_id=ctx["tenant_id"]
+    existing=db.scalar(select(VendorBillPayment).where(
+        VendorBillPayment.tenant_id==tenant_id,VendorBillPayment.idempotency_key==payload.idempotency_key))
+    if existing:
+        if existing.bill_id != bill_id:
+            raise HTTPException(409,"Payment idempotency key already belongs to another supplier bill")
+        return {"id":existing.id,"status":"POSTED","duplicate":True,"journal_entry_id":existing.journal_entry_id}
+    row=db.scalar(select(VendorBill).where(VendorBill.id==bill_id,
+        VendorBill.tenant_id==tenant_id).with_for_update())
+    if not row: raise HTTPException(404,"Supplier bill not found")
+    if row.status not in {"POSTED","PARTIALLY_PAID"}: raise HTTPException(409,"Only posted supplier bills can be paid")
+    if payload.amount_minor>row.amount_minor-row.paid_minor:
+        raise HTTPException(422,"Payment exceeds the outstanding supplier balance")
+    payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==tenant_id,
+        LedgerAccount.code==row.payable_account_code,LedgerAccount.active.is_(True)))
+    bank=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==tenant_id,
+        LedgerAccount.code==payload.bank_account_code.strip(),LedgerAccount.active.is_(True)))
+    if not payable or payable.account_type!=AccountType.LIABILITY or payable.currency!=row.currency:
+        raise HTTPException(409,"Accounts payable account is unavailable")
+    if not bank or bank.account_type!=AccountType.ASSET or bank.currency!=row.currency:
+        raise HTTPException(422,"Payment requires an active bank/cash asset account in the bill currency")
+    entry=JournalEntry(tenant_id=tenant_id,reference=f"VBP-{hashlib.sha256(payload.idempotency_key.encode()).hexdigest()[:24]}",
+        source="VENDOR_BILL_PAYMENT",source_id=payload.idempotency_key,
+        description=f"Payment to supplier {row.supplier_id} for invoice {row.invoice_number}; {payload.payment_reference}",
+        currency=row.currency,actor_subject=ctx["subject"],lines=[
+            JournalLine(tenant_id=tenant_id,account_id=payable.id,debit=payload.amount_minor,credit=0,memo="Reduce accounts payable"),
+            JournalLine(tenant_id=tenant_id,account_id=bank.id,debit=0,credit=payload.amount_minor,memo="Supplier bank payment"),
+        ])
+    payment=VendorBillPayment(tenant_id=tenant_id,bill_id=row.id,amount_minor=payload.amount_minor,
+        bank_account_code=bank.code,payment_reference=payload.payment_reference,
+        idempotency_key=payload.idempotency_key,journal_entry_id=0)
+    row.paid_minor+=payload.amount_minor
+    row.status="PAID" if row.paid_minor==row.amount_minor else "PARTIALLY_PAID"
+    db.add(entry); db.flush(); payment.journal_entry_id=entry.id; db.add(payment)
+    try:
+        db.commit(); db.refresh(payment)
+    except IntegrityError:
+        db.rollback(); raise HTTPException(409,"Duplicate payment key or payment could not be posted")
+    return {"id":payment.id,"status":row.status,"paid_minor":row.paid_minor,
+        "outstanding_minor":row.amount_minor-row.paid_minor,"journal_entry_id":entry.id,"duplicate":False}
+
+
+@app.post("/api/v1/customer-invoices", status_code=201)
+def create_customer_invoice(payload: CustomerInvoiceIn, ctx=Depends(can_write), db: Session=Depends(db_session)):
+    tenant_id=ctx["tenant_id"]
+    existing=db.scalar(select(CustomerInvoice).where(
+        CustomerInvoice.tenant_id==tenant_id, CustomerInvoice.idempotency_key==payload.idempotency_key))
+    if existing:
+        return {"id":existing.id,"status":existing.status,"duplicate":True}
+    currency=payload.currency.upper()
+    receivable=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==tenant_id, LedgerAccount.code==payload.receivable_account_code.strip(),
+        LedgerAccount.active.is_(True)))
+    revenue=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==tenant_id, LedgerAccount.code==payload.revenue_account_code.strip(),
+        LedgerAccount.active.is_(True)))
+    if not receivable or receivable.account_type!=AccountType.ASSET or receivable.currency!=currency:
+        raise HTTPException(422,"Accounts receivable must be an active asset account in the invoice currency")
+    if not revenue or revenue.account_type!=AccountType.REVENUE or revenue.currency!=currency:
+        raise HTTPException(422,"Revenue account must be active and match invoice currency")
+    row=CustomerInvoice(tenant_id=tenant_id,customer_id=payload.customer_id.strip(),
+        invoice_number=payload.invoice_number.strip(),source_reference=payload.source_reference.strip(),
+        invoice_date=datetime.combine(payload.invoice_date,datetime_time.min,tzinfo=timezone.utc),
+        due_date=datetime.combine(payload.due_date,datetime_time.min,tzinfo=timezone.utc) if payload.due_date else None,
+        amount_minor=payload.amount_minor,currency=currency,
+        receivable_account_code=receivable.code,revenue_account_code=revenue.code,
+        idempotency_key=payload.idempotency_key)
+    db.add(row)
+    try:
+        db.commit(); db.refresh(row)
+    except IntegrityError:
+        db.rollback()
+        old=db.scalar(select(CustomerInvoice).where(CustomerInvoice.tenant_id==tenant_id,
+            CustomerInvoice.idempotency_key==payload.idempotency_key))
+        if old: return {"id":old.id,"status":old.status,"duplicate":True}
+        raise HTTPException(409,"Customer invoice number already exists or invoice could not be created")
+    return {"id":row.id,"status":row.status,"duplicate":False}
+
+
+@app.get("/api/v1/customer-invoices")
+def list_customer_invoices(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(CustomerInvoice).where(
+        CustomerInvoice.tenant_id==ctx["tenant_id"]).order_by(CustomerInvoice.id.desc()).limit(500)).all()
+    today=date.today()
+    result=[]
+    for x in rows:
+        outstanding=x.amount_minor-x.received_minor
+        overdue_days=max(0,(today-x.due_date.date()).days) if x.due_date and outstanding else 0
+        result.append({"id":x.id,"customer_id":x.customer_id,"invoice_number":x.invoice_number,
+            "source_reference":x.source_reference,"invoice_date":x.invoice_date.date().isoformat(),
+            "due_date":x.due_date.date().isoformat() if x.due_date else None,
+            "amount_minor":x.amount_minor,"received_minor":x.received_minor,
+            "outstanding_minor":outstanding,"currency":x.currency,"status":x.status,
+            "overdue_days":overdue_days,"journal_entry_id":x.journal_entry_id})
+    return result
+
+
+@app.post("/api/v1/customer-invoices/{invoice_id}/post", status_code=201)
+def post_customer_invoice(invoice_id:int,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    row=db.scalar(select(CustomerInvoice).where(CustomerInvoice.id==invoice_id,
+        CustomerInvoice.tenant_id==ctx["tenant_id"]).with_for_update())
+    if not row: raise HTTPException(404,"Customer invoice not found")
+    if row.status in {"POSTED","PARTIALLY_RECEIVED","PAID"}:
+        return {"id":row.id,"status":row.status,"duplicate":True,"journal_entry_id":row.journal_entry_id}
+    if row.status!="DRAFT": raise HTTPException(409,"Only draft customer invoices can be posted")
+    receivable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
+        LedgerAccount.code==row.receivable_account_code,LedgerAccount.active.is_(True)))
+    revenue=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
+        LedgerAccount.code==row.revenue_account_code,LedgerAccount.active.is_(True)))
+    if not receivable or not revenue or receivable.currency!=row.currency or revenue.currency!=row.currency:
+        raise HTTPException(409,"Invoice posting accounts are unavailable or have mismatched currency")
+    if receivable.account_type!=AccountType.ASSET or revenue.account_type!=AccountType.REVENUE:
+        raise HTTPException(409,"Invoice posting account types are invalid")
+    entry=JournalEntry(tenant_id=ctx["tenant_id"],reference=f"CI-{row.id}",source="CUSTOMER_INVOICE",
+        source_id=str(row.id),description=f"Customer invoice {row.invoice_number} · {row.customer_id}",
+        currency=row.currency,actor_subject=ctx["subject"],lines=[
+            JournalLine(tenant_id=ctx["tenant_id"],account_id=receivable.id,debit=row.amount_minor,credit=0,memo="Accounts receivable"),
+            JournalLine(tenant_id=ctx["tenant_id"],account_id=revenue.id,debit=0,credit=row.amount_minor,memo="Recognize invoice revenue"),
+        ])
+    row.status="POSTED"; db.add(entry)
+    try:
+        db.flush(); row.journal_entry_id=entry.id; db.commit()
+    except IntegrityError:
+        db.rollback(); raise HTTPException(409,"Customer invoice journal already exists")
+    return {"id":row.id,"status":row.status,"journal_entry_id":entry.id,"duplicate":False}
+
+
+@app.post("/api/v1/customer-invoices/{invoice_id}/receipts", status_code=201)
+def receive_customer_invoice(invoice_id:int,payload:CustomerReceiptIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    tenant_id=ctx["tenant_id"]
+    existing=db.scalar(select(CustomerReceipt).where(
+        CustomerReceipt.tenant_id==tenant_id,CustomerReceipt.idempotency_key==payload.idempotency_key))
+    if existing:
+        if existing.invoice_id!=invoice_id:
+            raise HTTPException(409,"Receipt idempotency key already belongs to another customer invoice")
+        return {"id":existing.id,"status":"POSTED","duplicate":True,"journal_entry_id":existing.journal_entry_id}
+    row=db.scalar(select(CustomerInvoice).where(CustomerInvoice.id==invoice_id,
+        CustomerInvoice.tenant_id==tenant_id).with_for_update())
+    if not row: raise HTTPException(404,"Customer invoice not found")
+    if row.status not in {"POSTED","PARTIALLY_RECEIVED"}:
+        raise HTTPException(409,"Only posted customer invoices can receive payments")
+    if payload.amount_minor>row.amount_minor-row.received_minor:
+        raise HTTPException(422,"Receipt exceeds the outstanding customer balance")
+    receivable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==tenant_id,
+        LedgerAccount.code==row.receivable_account_code,LedgerAccount.active.is_(True)))
+    bank=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==tenant_id,
+        LedgerAccount.code==payload.bank_account_code.strip(),LedgerAccount.active.is_(True)))
+    if not receivable or receivable.account_type!=AccountType.ASSET or receivable.currency!=row.currency:
+        raise HTTPException(409,"Accounts receivable account is unavailable")
+    if not bank or bank.account_type!=AccountType.ASSET or bank.currency!=row.currency:
+        raise HTTPException(422,"Receipt requires an active bank/cash asset account in the invoice currency")
+    entry=JournalEntry(tenant_id=tenant_id,
+        reference=f"CIR-{hashlib.sha256(payload.idempotency_key.encode()).hexdigest()[:24]}",
+        source="CUSTOMER_INVOICE_RECEIPT",source_id=payload.idempotency_key,
+        description=f"Receipt from customer {row.customer_id} for invoice {row.invoice_number}; {payload.receipt_reference}",
+        currency=row.currency,actor_subject=ctx["subject"],lines=[
+            JournalLine(tenant_id=tenant_id,account_id=bank.id,debit=payload.amount_minor,credit=0,memo="Customer funds received"),
+            JournalLine(tenant_id=tenant_id,account_id=receivable.id,debit=0,credit=payload.amount_minor,memo="Reduce accounts receivable"),
+        ])
+    receipt=CustomerReceipt(tenant_id=tenant_id,invoice_id=row.id,amount_minor=payload.amount_minor,
+        bank_account_code=bank.code,receipt_reference=payload.receipt_reference,
+        idempotency_key=payload.idempotency_key,journal_entry_id=0)
+    row.received_minor+=payload.amount_minor
+    row.status="PAID" if row.received_minor==row.amount_minor else "PARTIALLY_RECEIVED"
+    db.add(entry); db.flush(); receipt.journal_entry_id=entry.id; db.add(receipt)
+    try:
+        db.commit(); db.refresh(receipt)
+    except IntegrityError:
+        db.rollback(); raise HTTPException(409,"Duplicate receipt key or receipt could not be posted")
+    return {"id":receipt.id,"status":row.status,"received_minor":row.received_minor,
+        "outstanding_minor":row.amount_minor-row.received_minor,"journal_entry_id":entry.id,"duplicate":False}
+
+
+@app.get("/api/v1/customer-invoices/aging")
+def customer_receivables_aging(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(CustomerInvoice).where(
+        CustomerInvoice.tenant_id==ctx["tenant_id"],
+        CustomerInvoice.status.in_(["POSTED","PARTIALLY_RECEIVED"]))).all()
+    today=date.today()
+    buckets={"not_due":{},"days_1_30":{},"days_31_60":{},"days_61_90":{},"days_over_90":{}}
+    for row in rows:
+        outstanding=row.amount_minor-row.received_minor
+        if outstanding<=0: continue
+        days=(today-row.due_date.date()).days if row.due_date else -1
+        key=("not_due" if days<=0 else "days_1_30" if days<=30 else
+             "days_31_60" if days<=60 else "days_61_90" if days<=90 else "days_over_90")
+        bucket=buckets[key].setdefault(row.currency,{"amount_minor":0,"invoice_count":0})
+        bucket["amount_minor"]+=outstanding; bucket["invoice_count"]+=1
+    return {"as_of":today.isoformat(),"buckets":buckets}

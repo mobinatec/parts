@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
-from ..models import Order, OrderItem, Part, SupplierInventory, User, PaymentTransaction, StoreCoupon, OrderTrackingEvent, MarketplaceOffer, MarketplaceStore, MarketplaceLedger
+from ..models import Order, OrderItem, Part, SupplierInventory, User, PaymentTransaction, StoreCoupon, OrderTrackingEvent, MarketplaceOffer, MarketplaceStore, MarketplaceLedger, FinanceOutboxEvent
 from ..core.deps import current_user
 from ..integrations import zarinpal_merchant, send_sms_event
 from ..cart import cart_available
@@ -196,7 +196,7 @@ async def start_payment(order_id:int,user=Depends(current_user),db:AsyncSession=
 
 @router.get('/payment/callback')
 async def payment_callback(Authority:str='',Status:str='',db:AsyncSession=Depends(get_db)):
-    tx=await db.scalar(select(PaymentTransaction).where(PaymentTransaction.authority==Authority))
+    tx=await db.scalar(select(PaymentTransaction).where(PaymentTransaction.authority==Authority).with_for_update())
     base=os.getenv('PUBLIC_BASE_URL','https://parts.mobinatec.ir').rstrip('/')
     if not tx: return RedirectResponse(base+'/#/payment-result?status=notfound')
     order=await db.get(Order,tx.order_id)
@@ -221,6 +221,51 @@ async def payment_callback(Authority:str='',Status:str='',db:AsyncSession=Depend
         tx.status='PAID';tx.ref_id=str(block.get('ref_id') or '');tx.message='پرداخت با موفقیت تأیید شد';tx.verified_at=datetime.utcnow()
         order.payment_status='PAID';order.status='CONFIRMED'
         db.add(OrderTrackingEvent(order_id=order.id,status='CONFIRMED',title='پرداخت تأیید شد',description='پرداخت سفارش با موفقیت از درگاه زرین‌پال تأیید شد.'))
+        # Persist the ERP event in the same transaction as the verified payment state.
+        # The dispatcher enriches tenant_id from deployment config if it was not set here.
+        outbox_tenant_id=os.getenv('ERP_FINANCE_TENANT_ID','').strip() or None
+        order_items=(await db.scalars(select(OrderItem).where(OrderItem.order_id==order.id).order_by(OrderItem.id))).all()
+        event_id=f'parts-payment-{tx.id}'
+        event_payload={
+            'event_id':event_id,
+            'event_type':'commerce.payment.confirmed',
+            'schema_version':1,
+            'producer':'parts-commerce',
+            'tenant_id':outbox_tenant_id,
+            'occurred_at':datetime.utcnow().isoformat()+'Z',
+            'correlation_id':f'order-{order.id}',
+            'data':{
+                'order_id':order.id,
+                'payment_transaction_id':tx.id,
+                'gateway':tx.gateway,
+                'gateway_reference':tx.ref_id,
+                'currency':'IRR',
+                'amount_minor':int(dec(tx.amount)*10),
+                'order_total_toman':int(dec(order.total)),
+                'subtotal_toman':int(dec(order.subtotal)),
+                'discount_toman':int(dec(order.discount)),
+                'shipping_cost_toman':int(dec(order.shipping_cost)),
+                'customer_id':order.user_id,
+                'items':[
+                    {
+                        'order_item_id':item.id,
+                        'part_id':item.part_id,
+                        'seller_store_id':item.seller_store_id,
+                        'quantity':int(item.quantity),
+                        'gross_minor':int(dec(item.unit_price)*int(item.quantity)*10),
+                        'platform_commission_minor':int(dec(item.platform_commission)*10),
+                        'seller_net_minor':int(dec(item.seller_net)*10),
+                    } for item in order_items
+                ],
+            },
+        }
+        db.add(FinanceOutboxEvent(
+            event_id=event_id,
+            event_type='commerce.payment.confirmed',
+            tenant_id=outbox_tenant_id,
+            payload=event_payload,
+            status='PENDING',
+        ))
         await db.commit()
         try: await send_sms_event(db,order.shipping_phone or '', 'payment_confirmed',{'name':order.shipping_name or 'کاربر','order_id':order.id,'amount':int(dec(order.total))},f'پرداخت سفارش {order.id} در استاتور با موفقیت تأیید شد.')
         except Exception: pass

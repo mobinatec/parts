@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827"><title>ستاور | سامانه یکپارچه سازمانی</title>
+<style>
+:root{color-scheme:light;--ink:#17243a;--muted:#75839a;--line:#e6ebf2;--paper:#f4f6fa;--white:#fff;--navy:#101c32;--navy2:#172844;--blue:#4169e1;--cyan:#5bc0be;--gold:#e5b65c;font-family:Vazirmatn,"Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);font-family:inherit}.app-shell{min-height:100vh;display:grid;grid-template-columns:264px minmax(0,1fr)}.sidebar{background:linear-gradient(165deg,var(--navy),#0b1425 78%);color:#eaf0fb;padding:26px 18px;display:flex;flex-direction:column;gap:28px;min-height:100vh}.brand-lockup{display:flex;align-items:center;gap:12px;padding:4px 8px 22px;border-bottom:1px solid #ffffff18}.brand-mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#6bd0c7,#426fe5);display:grid;place-items:center;color:#0d1b31;font-weight:900;font-size:21px;box-shadow:0 8px 22px #0004}.brand{font-size:19px;font-weight:800;letter-spacing:-.4px}.tag{color:#9eacc2;font-size:11px;margin-top:5px}.side-label{font-size:10px;letter-spacing:1.2px;color:#7486a3;padding:0 12px 8px}.side-nav{display:grid;gap:7px}.side-nav button{width:100%;border:1px solid transparent;background:transparent;color:#b8c5d9;text-align:right;padding:12px 13px;border-radius:12px;font:inherit;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:12px;transition:.18s}.side-nav button:hover,.side-nav button.active{background:#ffffff12;border-color:#ffffff12;color:white}.side-nav button.active{box-shadow:inset -3px 0 #62c9c1}.nav-ico{width:27px;height:27px;border-radius:9px;background:#ffffff12;display:grid;place-items:center;color:#8bd5d0;font-size:14px}.side-bottom{margin-top:auto;border:1px solid #ffffff18;border-radius:14px;padding:14px;background:#ffffff08;color:#aab8cd;font-size:11px;line-height:1.9}.side-bottom b{display:block;color:#eaf0fb;font-size:12px;margin-bottom:4px}.main-area{min-width:0}.topbar{height:78px;background:#ffffffd9;backdrop-filter:blur(14px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,54px);position:sticky;top:0;z-index:10}.topbar-title{font-size:13px;color:var(--muted)}.topbar-title b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}.top-actions{display:flex;align-items:center;gap:10px}.user-pill{background:#f1f4f9;border:1px solid var(--line);border-radius:999px;padding:9px 13px;font-size:11px;color:#52627a}.wrap{max-width:1600px;margin:0 auto;padding:30px clamp(18px,4vw,54px) 60px}.hero{position:relative;overflow:hidden;background:linear-gradient(115deg,#162b4c,#244b72 65%,#327b82);color:white;border:0;border-radius:22px;padding:30px 34px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;box-shadow:0 16px 36px #19345220}.hero:after{content:"";position:absolute;width:280px;height:280px;border:1px solid #ffffff18;border-radius:50%;left:10%;top:-190px;box-shadow:0 0 0 35px #ffffff08,0 0 0 75px #ffffff05}.hero h1{margin:0 0 10px;font-size:25px;letter-spacing:-.5px}.hero p{margin:0;color:#d1dfed;line-height:2;font-size:13px}.hero-kicker{font-size:10px;letter-spacing:1.3px;color:#8be0d5;margin-bottom:10px}.hero-actions{display:flex;gap:9px;flex-wrap:wrap;z-index:1}.btn{border:0;border-radius:10px;padding:11px 17px;background:var(--blue);color:#fff;font-size:12px;font-weight:700;cursor:pointer;transition:.18s;box-shadow:0 5px 14px #4169e126}.btn:hover{transform:translateY(-1px);filter:brightness(1.05)}.hero .btn{background:#f4fbff;color:#183451}.btn.secondary{background:#edf2fa;color:#304765;box-shadow:none}.hero .btn.secondary{background:#ffffff18;color:white;border:1px solid #ffffff30}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}.card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:19px;min-height:132px;box-shadow:0 4px 14px #1a2c4607}.card h3{margin:0 0 9px;font-size:14px}.card p{color:var(--muted);font-size:11px;line-height:1.9;margin:0}.card:before{content:"";display:block;width:30px;height:3px;border-radius:4px;background:linear-gradient(90deg,var(--blue),var(--cyan));margin-bottom:15px}.status{margin-top:16px;padding:13px 16px;border-radius:12px;background:#eef5ff;color:#345a8e;border:1px solid #dce9fa;font-size:12px;line-height:1.9}.foot{color:#94a3b8;text-align:center;font-size:11px;margin:38px 0}.hidden{display:none!important}.panel{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:23px;margin-top:18px;box-shadow:0 5px 18px #1a2c4608}.panel h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}.field{width:100%;padding:11px 12px;border:1px solid #dfe6ef;border-radius:10px;font:inherit;font-size:12px;background:#fff;color:var(--ink);outline:none}.field:focus{border-color:#7292e9;box-shadow:0 0 0 3px #4169e118}.rowline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.tablewrap{overflow:auto;border:1px solid #edf0f5;border-radius:12px}table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}td,th{padding:12px 13px;border-bottom:1px solid #edf0f5;text-align:right}th{color:#718096;background:#f8fafd;font-weight:700}tbody tr:hover{background:#fafcff}.navtabs{display:flex;gap:7px;flex-wrap:wrap;margin:17px 0}.navtabs button{border:1px solid var(--line);background:#f8fafd;color:#52627a;border-radius:10px;padding:10px 14px;cursor:pointer;font:inherit;font-size:12px}.navtabs button.active{background:#1d3557;color:#fff;border-color:#1d3557}.metricgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px;margin:14px 0}.metric{background:linear-gradient(145deg,#fbfcfe,#f4f7fb);border:1px solid var(--line);border-radius:13px;padding:14px;color:#6b7b91;font-size:11px}.metric b{display:block;font-size:21px;color:#203654;margin-top:8px}.subpanel{border-top:1px solid #edf0f5;padding-top:18px;margin-top:20px}.subpanel h3{font-size:14px;margin:0 0 12px;color:#263c59}.hint{font-size:11px;color:#718096;line-height:2}.danger{background:#991b1b}.actions{display:flex;gap:6px;flex-wrap:wrap}#workspace{margin-top:20px}#tenantSelect{max-width:360px}.side-nav button[data-panel="financePanel"] .nav-ico{color:#8ed8ca}.side-nav button[data-panel="inventoryPanel"] .nav-ico{color:#f0c879}.side-nav button[data-panel="hrPanel"] .nav-ico{color:#a9b8ff}.side-nav button[data-panel="guidePanel"] .nav-ico{color:#d1a9f5}
+@media(max-width:1100px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.app-shell{grid-template-columns:220px minmax(0,1fr)}}
+@media(max-width:720px){.app-shell{display:block}.sidebar{min-height:auto;padding:12px 14px;gap:10px}.brand-lockup{padding:2px 4px 10px;border:0}.brand-mark{width:34px;height:34px}.side-label,.side-bottom{display:none}.side-nav{display:flex;overflow:auto;padding-bottom:2px}.side-nav button{width:auto;white-space:nowrap;padding:8px 10px;font-size:11px}.nav-ico{width:23px;height:23px}.topbar{height:62px;padding:0 16px}.wrap{padding:18px 14px 40px}.hero{padding:22px;border-radius:17px}.hero h1{font-size:20px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.card{padding:14px;min-height:120px}.panel{padding:16px}.user-pill{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(max-width:420px){.grid{grid-template-columns:1fr}.hero{gap:16px}.hero-actions{width:100%}.hero-actions .btn{flex:1}}
+
+/* Readability pass: slightly larger Persian typography across the ERP shell. */
+html{font-size:16px}
+body{font-size:14px;line-height:1.85}
+.side-nav button{font-size:14px}
+.side-label,.tag{font-size:12px}
+.side-bottom{font-size:12px;line-height:2}
+.side-bottom b{font-size:13px}
+.topbar-title{font-size:14px}
+.topbar-title b{font-size:16px}
+.user-pill{font-size:12px}
+.hero h1{font-size:27px}
+.hero p{font-size:14px;line-height:2}
+.hero-kicker{font-size:12px}
+.btn{font-size:13px;padding:12px 18px}
+.card h3{font-size:15px}
+.card p{font-size:13px;line-height:2}
+.status{font-size:13px;line-height:2}
+.foot{font-size:12px}
+label,.field-label{font-size:13px}
+input,select,textarea,.field{font-size:14px}
+table{font-size:13px}
+th{font-size:13px}
+td{font-size:13px;line-height:1.9}
+
+</style></head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand-lockup"><div class="brand-mark">س</div><div><div class="brand">ستاور ERP</div><div class="tag">Enterprise Workspace</div></div></div>
+  <div><div class="side-label">فضای کاری</div><nav class="side-nav">
+    <button type="button" class="active" data-home="1"><span class="nav-ico">⌂</span> نمای کلی</button>
+    <button type="button" data-panel="financePanel"><span class="nav-ico">▤</span> مالی و حسابداری</button>
+    <button type="button" data-panel="inventoryPanel"><span class="nav-ico">▦</span> انبار و کالا</button>
+    <button type="button" data-panel="hrPanel"><span class="nav-ico">♙</span> منابع انسانی</button>
+    <button type="button" data-panel="guidePanel"><span class="nav-ico">?</span> راهنما و آموزش</button>
+  </nav></div>
+  <div class="side-bottom"><b>محیط امن سازمانی</b>دسترسی ماژول‌ها بر اساس نقش و عضویت شرکت کنترل می‌شود.</div>
+</aside>
+<div class="main-area">
+<header class="topbar"><div class="topbar-title"><b>داشبورد سازمانی</b>مدیریت یکپارچه عملیات و منابع</div><div class="top-actions"><label for="calendarMode" class="hint">تقویم</label><select id="calendarMode" class="field" aria-label="نوع تقویم" style="width:auto;min-width:118px"><option value="jalali">شمسی</option><option value="gregorian">میلادی</option></select><div id="userbox" class="user-pill">ورود انجام نشده</div><button id="login" class="btn">ورود امن</button><button id="logout" class="btn secondary hidden">خروج</button></div></header>
+<main class="wrap">
+<section class="hero"><div><div class="hero-kicker">STATOUR · BUSINESS PLATFORM</div><h1>همه‌چیز سازمان، در یک نگاه</h1><p>محیط یکپارچه برای کنترل مالی، موجودی، سرمایه انسانی و فرآیندهای کسب‌وکار.</p></div><div class="hero-actions"><button type="button" class="btn" onclick="document.getElementById('workspace').scrollIntoView({behavior:'smooth'})">ورود به فضای کاری</button></div></section>
+<section class="grid">
+<article class="card"><h3>مالی و حسابداری</h3><p>دفتر کل، اسناد، دریافت و پرداخت، قراردادها و تسویه‌ها.</p></article>
+<article class="card"><h3>انبار و کالا</h3><p>کالاها، واحدها، انبارها، رسید و حواله و گردش موجودی.</p></article>
+<article class="card"><h3>منابع انسانی</h3><p>کارکنان، قراردادها، حضور و غیاب، حقوق و پورسانت.</p></article>
+<article class="card"><h3>مدیریت سازمان</h3><p>شرکت‌ها، شعب، کاربران، نقش‌ها، گردش کار و اعلان‌ها.</p></article>
+</section>
+<section id="workspace" class="panel hidden">
+<h2>فضای کاری شرکت</h2>
+<div class="rowline"><label for="tenantSelect">شرکت فعال:</label><select id="tenantSelect" class="field" style="max-width:360px"></select><button id="refreshInventory" class="btn secondary">به‌روزرسانی انبار</button></div><nav class="navtabs" aria-label="ماژول‌ها"><button type="button" data-panel="financePanel">مالی و حسابداری</button><button type="button" data-panel="inventoryPanel">انبار و کالا</button><button type="button" data-panel="hrPanel">منابع انسانی و حقوق</button><button type="button" data-panel="guidePanel">راهنما</button></nav>
+<div id="tenantInfo" class="status">برای مشاهده اطلاعات، یک شرکت را انتخاب کنید.</div>
+</section>
+<section id="platformPanel" class="panel hidden">
+<h2>مدیریت شرکت‌ها و کاربران</h2>
+<p>این بخش فقط برای مدیر پلتفرم نمایش داده می‌شود. شناسه کاربر، مقدار <code>sub</code> در پروفایل OIDC اوست.</p>
+<form id="tenantForm" class="form-grid">
+<input id="tenantSlug" class="field" placeholder="شناسه کوتاه شرکت (مثلاً mobina)" required>
+<input id="tenantName" class="field" placeholder="نام شرکت" required>
+<button class="btn" type="submit">ایجاد شرکت</button>
+</form>
+<form id="memberForm" class="form-grid">
+<input id="memberSubject" class="field" placeholder="شناسه OIDC کاربر (sub)" required>
+<select id="memberRole" class="field"><option value="owner">مالک</option><option value="admin">مدیر</option><option value="finance">مالی</option><option value="inventory">انبار</option><option value="hr">منابع انسانی</option><option value="viewer">مشاهده‌گر</option><option value="member">کاربر</option></select>
+<button class="btn secondary" type="submit">افزودن کاربر به شرکت فعال</button>
+</form>
+<div class="subpanel"><h3>گزارش رویدادهای مدیریتی</h3><button id="auditRefresh" class="btn secondary" type="button">بارگذاری گزارش حسابرسی</button><div class="tablewrap"><table><thead><tr><th>زمان</th><th>اقدام</th><th>نوع منبع</th><th>شناسه منبع</th><th>کاربر</th><th>جزئیات</th></tr></thead><tbody id="auditRows"></tbody></table></div></div>
+</section>
+
+<section id="financePanel" class="panel hidden">
+<h2>مالی و حسابداری</h2><p class="hint">تمام مبالغ در API به کوچک‌ترین واحد پول ثبت می‌شوند (برای IRR ریال). ثبت سند فقط با توازن کامل بدهکار و بستانکار ممکن است.</p>
+<div class="metricgrid"><div class="metric">تعداد حساب‌ها<b id="finAccountCount">—</b></div><div class="metric">اسناد اخیر<b id="finJournalCount">—</b></div><div class="metric">تسویه‌های باز<b id="finSettlementCount">—</b></div><div class="metric">رویدادهای نیازمند بررسی<b id="finReviewCount">—</b></div></div>
+<div class="subpanel"><h3>سرفصل حساب‌ها</h3><form id="finAccountForm" class="form-grid"><input id="finAccCode" class="field" placeholder="کد حساب مثل 1101" required><input id="finAccName" class="field" placeholder="عنوان حساب" required><select id="finAccType" class="field"><option>ASSET</option><option>LIABILITY</option><option>EQUITY</option><option>REVENUE</option><option>EXPENSE</option></select><select id="finAccCurrency" class="field"><option value="IRR">IRR - ریال</option><option value="USD">USD</option><option value="EUR">EUR</option></select><button class="btn" type="submit">افزودن حساب</button></form>
+<div class="tablewrap"><table><thead><tr><th>کد</th><th>عنوان</th><th>نوع</th><th>ارز</th><th>مانده (واحد خرد)</th></tr></thead><tbody id="finAccountRows"></tbody></table></div></div>
+<div class="subpanel"><h3>ثبت سند حسابداری دستی</h3><form id="finJournalForm"><div class="form-grid"><input id="finJournalRef" class="field" placeholder="شماره سند یکتا" required><input id="finJournalSource" class="field" value="MANUAL" placeholder="منبع" required><input id="finJournalSourceId" class="field" placeholder="شناسه مرجع یکتا" required><input id="finJournalDesc" class="field" placeholder="شرح سند"><select id="finJournalCurrency" class="field"><option>IRR</option><option>USD</option><option>EUR</option></select></div><div class="form-grid"><select id="finDebitAccount" class="field" required></select><input id="finDebitAmount" class="field" type="number" min="1" step="1" placeholder="مبلغ بدهکار" required><select id="finCreditAccount" class="field" required></select><input id="finCreditAmount" class="field" type="number" min="1" step="1" placeholder="مبلغ بستانکار" required></div><p class="hint">در این فرم ساده، یک ردیف بدهکار و یک ردیف بستانکار ثبت می‌شود. مبلغ دو طرف باید دقیقاً برابر باشد.</p><button class="btn" type="submit">ثبت سند متوازن</button></form>
+<div class="tablewrap"><table><thead><tr><th>شماره</th><th>شرح</th><th>منبع</th><th>وضعیت</th><th>تاریخ</th><th>عملیات</th></tr></thead><tbody id="finJournalRows"></tbody></table></div></div>
+<div class="subpanel"><h3>قرارداد شرکا و مدل همکاری</h3><form id="finContractForm" class="form-grid"><input id="finPartnerId" class="field" placeholder="شناسه شریک / فروشنده" required><input id="finContractName" class="field" placeholder="عنوان قرارداد" required><select id="finContractModel" class="field"><option value="marketplace">بازارگاه</option><option value="reseller">نمایندگی فروش</option><option value="hybrid">ترکیبی</option><option value="partnership">مشارکت</option><option value="commission">کارمزدی</option><option value="fixed_fee">حق‌الزحمه ثابت</option><option value="revenue_share">سهم از درآمد</option></select><input id="finCommissionBps" class="field" type="number" min="0" max="10000" value="0" placeholder="کارمزد (basis points)"><input id="finFixedFee" class="field" type="number" min="0" value="0" placeholder="مبلغ ثابت به واحد خرد"><button class="btn secondary" type="submit">ثبت قرارداد</button></form><div id="finContractRows" class="tablewrap"></div></div>
+<div class="subpanel"><h3>تسویه با شرکا</h3><form id="finSettlementForm" class="form-grid"><input id="finSettlePartner" class="field" placeholder="شناسه شریک (برای فروشنده عددی)" required><input id="finSettleAmount" class="field" type="number" min="1" required placeholder="مبلغ به واحد خرد"><select id="finSettleCurrency" class="field"><option>IRR</option><option>USD</option><option>EUR</option></select><input id="finSettleDestination" class="field" placeholder="شناسه مقصد پرداخت" required><button class="btn" type="submit">ایجاد درخواست تسویه</button></form><div class="tablewrap"><table><thead><tr><th>شریک</th><th>مبلغ</th><th>وضعیت</th><th>مقصد</th><th>اقدامات</th></tr></thead><tbody id="finSettlementRows"></tbody></table></div><p class="hint">علامت‌گذاری «پرداخت شد» فقط ثبت حسابداری پرداختی است و انتقال وجه بانکی را انجام نمی‌دهد؛ پس از انتقال واقعی وجه استفاده شود.</p></div>
+<div class="subpanel"><h3>فاکتور خرید و بدهی تأمین‌کنندگان</h3><form id="vendorBillForm" class="form-grid"><input id="vbSupplier" class="field" placeholder="شناسه تأمین‌کننده" required><input id="vbInvoice" class="field" placeholder="شماره فاکتور" required><input id="vbPO" class="field" placeholder="مرجع سفارش خرید (اختیاری)"><input id="vbDate" class="field" type="date" required><input id="vbDue" class="field" type="date"><input id="vbAmount" class="field" type="number" min="1" step="1" placeholder="مبلغ کل به واحد خرد" required><select id="vbCurrency" class="field"><option>IRR</option><option>USD</option><option>EUR</option></select><input id="vbExpense" class="field" placeholder="کد حساب هزینه یا موجودی" required><input id="vbPayable" class="field" placeholder="کد حساب پرداختنی" required><button class="btn" type="submit">ثبت فاکتور خرید</button></form><div class="tablewrap"><table><thead><tr><th>تأمین‌کننده</th><th>فاکتور</th><th>مبلغ</th><th>پرداخت‌شده</th><th>مانده</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="vendorBillRows"></tbody></table></div><p class="hint">فاکتور ابتدا پیش‌نویس است. پس از بررسی، آن را ثبت حسابداری کنید؛ سپس پرداخت کامل یا مرحله‌ای انجام دهید. ثبت پرداخت فقط سند حسابداری می‌سازد و انتقال بانکی را انجام نمی‌دهد.</p></div>
+<div class="subpanel"><h3>فاکتور فروش و مطالبات مشتریان</h3><form id="customerInvoiceForm" class="form-grid"><input id="ciCustomer" class="field" placeholder="شناسه مشتری" required><input id="ciInvoice" class="field" placeholder="شماره فاکتور" required><input id="ciSource" class="field" placeholder="مرجع قرارداد یا سفارش (اختیاری)"><input id="ciDate" class="field" type="date" required><input id="ciDue" class="field" type="date"><input id="ciAmount" class="field" type="number" min="1" step="1" placeholder="مبلغ کل به واحد خرد" required><select id="ciCurrency" class="field"><option>IRR</option><option>USD</option><option>EUR</option></select><input id="ciReceivable" class="field" placeholder="کد حساب دریافتنی" required><input id="ciRevenue" class="field" placeholder="کد حساب درآمد" required><button class="btn" type="submit">ثبت فاکتور فروش</button></form><div class="tablewrap"><table><thead><tr><th>مشتری</th><th>فاکتور</th><th>مبلغ</th><th>وصول‌شده</th><th>مانده</th><th>سررسید</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="customerInvoiceRows"></tbody></table></div><h4>گزارش سنی مطالبات</h4><div id="customerAging" class="hint">—</div><p class="hint">پس از ثبت فاکتور، آن را به سند حسابداری تبدیل کنید. دریافت وجه می‌تواند مرحله‌ای باشد. این عملیات فقط ثبت حسابداری وجه دریافتی است و انتقال بانکی را انجام نمی‌دهد.</p></div>
+<div class="subpanel"><h3>مغایرت‌گیری بانکی</h3><form id="finBankImportForm" class="form-grid"><input id="finBankCode" class="field" placeholder="کد حساب بانکی (دارایی)" required><input id="finBankLineId" class="field" placeholder="شناسه یکتای ردیف صورت‌حساب" required><input id="finBankDate" class="field" type="date" required><input id="finBankAmount" class="field" type="number" step="1" placeholder="مبلغ علامت‌دار؛ ورودی مثبت، خروجی منفی" required><select id="finBankCurrency" class="field"><option>IRR</option><option>USD</option><option>EUR</option></select><input id="finBankRef" class="field" placeholder="شماره مرجع بانکی"><input id="finBankDesc" class="field" placeholder="شرح"><button class="btn secondary" type="submit">ورود ردیف صورت‌حساب</button></form><div class="tablewrap"><table><thead><tr><th>تاریخ</th><th>مبلغ</th><th>مرجع</th><th>وضعیت</th><th>شناسه ردیف سند برای تطبیق دستی</th></tr></thead><tbody id="finBankRows"></tbody></table></div><p class="hint">تطبیق فقط با شناسه ردیف سندی انجام می‌شود که حساب بانکی، ارز و مبلغ علامت‌دار آن دقیقاً برابر باشد.</p></div>
+<div class="subpanel"><h3>صف بررسی رویدادهای مالی</h3><div class="tablewrap"><table><thead><tr><th>شناسه رویداد</th><th>نوع</th><th>وضعیت</th><th>دریافت</th></tr></thead><tbody id="finReviewRows"></tbody></table></div></div>
+<div class="subpanel"><h3>گزارش‌های مالی</h3><form id="finReportForm" class="form-grid"><input id="finReportStart" class="field" type="date" required><input id="finReportEnd" class="field" type="date" required><button class="btn" type="submit">تهیه تراز آزمایشی و سود و زیان</button></form><h4>تراز آزمایشی</h4><div class="tablewrap"><table><thead><tr><th>کد</th><th>حساب</th><th>نوع</th><th>بدهکار</th><th>بستانکار</th><th>مانده طبیعی</th></tr></thead><tbody id="finTrialRows"></tbody></table></div><div id="finTrialTotals" class="hint"></div><h4>سود و زیان دوره</h4><div class="tablewrap"><table><thead><tr><th>کد</th><th>حساب</th><th>نوع</th><th>گردش دوره</th></tr></thead><tbody id="finIncomeRows"></tbody></table></div><div id="finIncomeTotals" class="hint"></div></div>
+</section>
+<section id="guidePanel" class="panel hidden"><h2>راهنمای کار با ستاور ERP</h2>
+<h3>شروع کار</h3><ol><li>با حساب سازمانی وارد شوید و شرکت فعال را انتخاب کنید.</li><li>مدیر شرکت باید نقش‌های مالی، انبار و منابع انسانی را فقط به کاربران مسئول بدهد.</li><li>ابتدا سرفصل‌های حساب و حساب‌های بانکی را بسازید؛ سپس اسناد و گردش‌ها را ثبت کنید.</li></ol>
+<h3>اصول ثبت مالی</h3><ul><li>هر سند باید جمع بدهکار و بستانکار برابر داشته باشد.</li><li>مبالغ به واحد خرد ارز ذخیره می‌شوند؛ برای ریال، مبلغ را به ریال وارد کنید.</li><li>سند اشتباه را حذف نکنید؛ از عملیات معکوس‌سازی سند استفاده کنید تا رد حسابرسی حفظ شود.</li><li>تسویه شریک پس از تأیید مانده قابل پرداخت و بعد از انتقال واقعی وجه، «پرداخت‌شده» ثبت می‌شود.</li><li>رویدادهای نامعتبر یا ناقص در صف بررسی باقی می‌مانند و نباید بدون مستندات اصلاح شوند.</li></ul>
+<h3>انبار</h3><ul><li>برای هر محل نگهداری، انبار مستقل تعریف کنید.</li><li>رسید و حواله را با شماره مرجع مستند ثبت کنید؛ انتقال بین انبارها باید با عملیات انتقال انجام شود.</li><li>رزرو و شمارش فیزیکی برای کنترل موجودی در API موجود است؛ رابط کاربری کامل آن هنوز در حال توسعه است.</li></ul>
+<h3>منابع انسانی و حقوق</h3><ul><li>برای هر فرد، نوع همکاری و قرارداد معتبر تعریف کنید.</li><li>پورسانت‌ها پیش از ورود به حقوق باید تأیید شوند.</li><li>حقوق دوره ابتدا پیش‌نویس است؛ قبل از نهایی‌سازی، اقلام و کسورات را بررسی کنید.</li><li>محاسبات قانونی مالیات و بیمه کشورها و اجرای پرداخت حقوق هنوز در این نسخه پیاده نشده است.</li></ul>
+<h3>محدودیت‌های نسخه فعلی</h3><p class="hint">این نسخه هسته عملیاتی و گردش‌کارهای پایه را دارد، اما هنوز جایگزین سیستم حسابداری قانونی و حقوق و دستمزد قانونی نیست. خرید و سفارش تأمین‌کننده، بهای تمام‌شده موجودی، سریال/بچ، مالیات و بیمه قانونی، مهاجرت دیتابیس نسخه‌بندی‌شده، گزارش‌گیری مدیریتی و اتصال زنده بانکی باید پیش از بهره‌برداری نهایی تکمیل و آزمون شوند.</p>
+</section>
+<section id="inventoryPanel" class="panel hidden">
+<h2>انبار و کالا</h2>
+<div class="form-grid">
+<form id="warehouseForm"><input id="warehouseCode" class="field" placeholder="کد انبار" required><input id="warehouseName" class="field" placeholder="نام انبار" required><button class="btn" type="submit">ثبت انبار</button></form>
+<form id="itemForm"><input id="itemSku" class="field" placeholder="کد کالا / SKU" required><input id="itemName" class="field" placeholder="نام کالا" required><input id="itemUnit" class="field" value="piece" placeholder="واحد"><button class="btn" type="submit">ثبت کالا</button></form>
+</div>
+<h3>ثبت گردش موجودی</h3>
+<form id="movementForm" class="form-grid">
+<select id="movementType" class="field"><option value="receipt">رسید ورود</option><option value="issue">حواله خروج</option></select>
+<select id="movementItem" class="field" required></select><select id="movementWarehouse" class="field" required></select>
+<input id="movementQuantity" class="field" type="number" min="0.000001" step="0.000001" placeholder="مقدار" required>
+<input id="movementReference" class="field" placeholder="شماره سند / مرجع">
+<button class="btn" type="submit">ثبت گردش</button>
+</form>
+<h3>انتقال بین انبارها</h3><form id="transferForm" class="form-grid"><select id="transferItem" class="field" required></select><select id="transferSource" class="field" required></select><select id="transferDestination" class="field" required></select><input id="transferQuantity" class="field" type="number" min="0.000001" step="0.000001" placeholder="مقدار انتقال" required><input id="transferReference" class="field" placeholder="مرجع انتقال"><button class="btn secondary" type="submit">ثبت انتقال اتمیک</button></form>
+<h3>رزرو موجودی</h3><form id="reservationForm" class="form-grid"><select id="reserveItem" class="field" required></select><select id="reserveWarehouse" class="field" required></select><input id="reserveQuantity" class="field" type="number" min="0.000001" step="0.000001" placeholder="مقدار رزرو" required><input id="reserveReference" class="field" placeholder="شماره سفارش / مرجع"><button class="btn secondary" type="submit">رزرو کالا</button></form><div class="tablewrap"><table><thead><tr><th>کالا</th><th>انبار</th><th>مقدار</th><th>مرجع</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="reservationRows"></tbody></table></div>
+<h3>مکان‌های داخل انبار</h3><form id="locationForm" class="form-grid"><select id="locationWarehouse" class="field" required></select><input id="locationCode" class="field" placeholder="کد قفسه / مکان" required><input id="locationName" class="field" placeholder="نام مکان" required><button class="btn secondary" type="submit">ثبت مکان</button></form><div id="locationRows" class="hint"></div>
+<h3>خرید و تأمین‌کنندگان</h3><form id="supplierForm" class="form-grid"><input id="supplierCode" class="field" placeholder="کد تأمین‌کننده" required><input id="supplierName" class="field" placeholder="نام تأمین‌کننده" required><input id="supplierContact" class="field" placeholder="نام رابط"><input id="supplierPhone" class="field" placeholder="تلفن"><input id="supplierEmail" class="field" type="email" placeholder="ایمیل"><button class="btn secondary" type="submit">ثبت تأمین‌کننده</button></form>
+<form id="purchaseOrderForm" class="form-grid"><select id="poSupplier" class="field" required></select><input id="poReference" class="field" placeholder="شماره سفارش خرید" required><select id="poItem" class="field" required></select><input id="poQuantity" class="field" type="number" min="0.000001" step="0.000001" placeholder="تعداد سفارش" required><input id="poUnitCost" class="field" type="number" min="0" step="1" placeholder="بهای واحد به ریال" required><select id="poCurrency" class="field"><option>IRR</option><option>USD</option><option>EUR</option></select><button class="btn" type="submit">ایجاد سفارش خرید</button></form><div class="tablewrap"><table><thead><tr><th>سفارش</th><th>تأمین‌کننده</th><th>وضعیت</th><th>اقلام / دریافت‌شده</th><th>عملیات</th></tr></thead><tbody id="purchaseOrderRows"></tbody></table></div>
+<h3>شمارش فیزیکی موجودی</h3><form id="stockCountForm" class="form-grid"><select id="countItem" class="field" required></select><select id="countWarehouse" class="field" required></select><input id="countQuantity" class="field" type="number" min="0" step="0.000001" required placeholder="مقدار شمارش‌شده"><input id="countNote" class="field" placeholder="یادداشت شمارش"><button class="btn secondary" type="submit">ثبت شمارش و مشاهده مغایرت</button></form><div id="countResult" class="hint"></div>
+<h3>موجودی فعلی</h3><div class="tablewrap"><table><thead><tr><th>کد کالا</th><th>نام کالا</th><th>انبار</th><th>موجودی</th><th>واحد</th></tr></thead><tbody id="stockRows"><tr><td colspan="5">هنوز داده‌ای بارگذاری نشده است.</td></tr></tbody></table></div>
+</section>
+<section id="hrPanel" class="panel hidden">
+<h2>منابع انسانی و حقوق و پورسانت</h2>
+<div class="form-grid">
+<form id="employeeForm"><input id="employeeCode" class="field" placeholder="کد پرسنلی" required><input id="employeeFirst" class="field" placeholder="نام" required><input id="employeeLast" class="field" placeholder="نام خانوادگی" required><select id="employeeType" class="field"><option value="employee">کارمند ثابت</option><option value="marketer">بازاریاب</option><option value="contractor">پیمانکار</option><option value="intern">کارآموز</option></select><button class="btn" type="submit">ثبت پرسنل</button></form>
+<form id="contractForm"><select id="contractEmployee" class="field" required></select><input id="contractStart" class="field" type="date" required><input id="contractSalary" class="field" type="number" min="0" step="0.01" placeholder="حقوق پایه" required><input id="contractCommission" class="field" type="number" min="0" max="100" step="0.01" placeholder="درصد پورسانت" value="0"><button class="btn secondary" type="submit">ثبت قرارداد</button></form>
+</div>
+<h3>کارکنان</h3><div class="tablewrap"><table><thead><tr><th>کد</th><th>نام</th><th>نوع همکاری</th><th>ایمیل</th></tr></thead><tbody id="employeeRows"><tr><td colspan="4">داده‌ای بارگذاری نشده است.</td></tr></tbody></table></div>
+<div class="form-grid">
+<form id="attendanceForm"><select id="attendanceEmployee" class="field" required></select><input id="attendanceDate" class="field" type="date" required><input id="attendanceMinutes" class="field" type="number" min="0" max="1440" value="480"><select id="attendanceStatus" class="field"><option value="present">حاضر</option><option value="remote">دورکار</option><option value="half_day">نیم‌روز</option><option value="absent">غایب</option><option value="sick">بیماری</option><option value="holiday">تعطیل</option></select><button class="btn" type="submit">ثبت حضور</button></form>
+<form id="commissionForm"><select id="commissionEmployee" class="field" required></select><input id="commissionDate" class="field" type="date" required><input id="commissionAmount" class="field" type="number" min="0.01" step="0.01" placeholder="مبلغ پورسانت" required><input id="commissionRef" class="field" placeholder="مرجع فروش / سفارش"><button class="btn secondary" type="submit">ثبت پورسانت</button></form>
+</div>
+<h3>درخواست مرخصی</h3><form id="leaveForm" class="form-grid"><select id="leaveEmployee" class="field" required></select><input id="leaveStart" class="field" type="date" required><input id="leaveEnd" class="field" type="date" required><select id="leaveType" class="field"><option value="annual">استحقاقی</option><option value="sick">استعلاجی</option><option value="unpaid">بدون حقوق</option><option value="other">سایر</option></select><input id="leaveNote" class="field" placeholder="توضیحات"><button class="btn secondary" type="submit">ثبت درخواست مرخصی</button></form><div class="tablewrap"><table><thead><tr><th>کارمند</th><th>از</th><th>تا</th><th>نوع</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="leaveRows"></tbody></table></div>
+<h3>پورسانت‌های در انتظار تأیید</h3><div id="commissionRows" class="tablewrap">در حال بارگذاری...</div>
+<h3>حقوق و دستمزد</h3>
+<form id="payrollForm" class="rowline"><input id="payrollPeriod" class="field" type="month" required><button class="btn" type="submit">ساخت پیش‌نویس حقوق</button></form>
+<div class="tablewrap"><table><thead><tr><th>دوره</th><th>وضعیت</th><th>شناسه</th><th>عملیات</th></tr></thead><tbody id="payrollRows"><tr><td colspan="4">هنوز دوره‌ای ثبت نشده است.</td></tr></tbody></table></div>
+</section>
+<div id="status" class="status">برای ورود، از حساب سازمانی مرکزی استفاده کنید. دسترسی هر ماژول پس از احراز هویت و بررسی عضویت شرکت کنترل می‌شود.</div>
+<div class="foot">Statour ERP · Modular enterprise platform</div>
+</main>
+<script>
+const issuer = "https://identity.partstator.ir/realms/statour";
+const apiBase = "https://api.erp.partstator.ir";
+const clientId = "erp-web";
+let accessToken = null, activeTenantId = "", tenantList = [], inventoryItems = [], warehouses = [], financeAccounts = [], inventorySuppliers = [];
+const $ = id => document.getElementById(id);
+function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+async function digest(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))}
+function randomString(n=64){const a=new Uint8Array(n);crypto.getRandomValues(a);return b64url(a)}
+function jwtPayload(token){const p=token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");return JSON.parse(decodeURIComponent(escape(atob(p))))}
+async function login(){
+ const verifier=randomString(48),state=randomString(24),nonce=randomString(24);
+ sessionStorage.setItem("pkce_verifier",verifier);sessionStorage.setItem("oidc_state",state);sessionStorage.setItem("oidc_nonce",nonce);
+ const challenge=b64url(await digest(verifier)),u=new URL(issuer+"/protocol/openid-connect/auth");
+ Object.entries({client_id:clientId,response_type:"code",scope:"openid",redirect_uri:location.origin+"/",state,nonce,code_challenge:challenge,code_challenge_method:"S256"}).forEach(([k,v])=>u.searchParams.set(k,v));
+ location.assign(u.toString());
+}
+async function api(path, options={}){
+ const headers={...(options.headers||{}),Authorization:"Bearer "+accessToken};
+ if(options.body)headers["Content-Type"]="application/json";
+ if(activeTenantId)headers["X-Tenant-ID"]=activeTenantId;
+ const r=await fetch(apiBase+path,{...options,headers});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(data.detail||data.message||("API error "+r.status));
+ return data;
+}
+async function loadTenants(){
+ tenantList=await api("/api/v1/me/tenants");
+ const select=$("tenantSelect");select.innerHTML="";
+ tenantList.forEach(t=>{const o=document.createElement("option");o.value=t.id;o.textContent=t.name+" · "+t.role;select.appendChild(o)});
+ $("workspace").classList.remove("hidden");
+ if(tenantList.length){
+   activeTenantId=tenantList[0].id;select.value=activeTenantId;
+   $("tenantInfo").textContent="شرکت فعال انتخاب شد. سطح دسترسی: "+tenantList[0].role;
+   $("inventoryPanel").classList.remove("hidden");await loadInventory();await loadHR();await loadFinance();
+ }else{
+   activeTenantId="";$("inventoryPanel").classList.add("hidden");
+   $("tenantInfo").textContent="برای حساب شما هنوز عضویت شرکتی ثبت نشده است. مدیر پلتفرم باید شما را به یک شرکت اضافه کند.";
+ }
+}
+async function loadInventory(){
+ if(!activeTenantId)return;
+ const [w,i,s]=await Promise.all([api("/api/v1/inventory/warehouses"),api("/api/v1/inventory/items"),api("/api/v1/inventory/stock")]);
+ warehouses=w;inventoryItems=i;await fillSelects(["transferItem","reserveItem","countItem"],inventoryItems,x=>x.sku+" · "+x.name);await fillSelects(["transferSource","transferDestination","reserveWarehouse","locationWarehouse","countWarehouse"],warehouses,x=>x.code+" · "+x.name);
+ $("movementItem").innerHTML="";inventoryItems.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.sku+" · "+x.name;$("movementItem").appendChild(o)});
+ $("movementWarehouse").innerHTML="";warehouses.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.code+" · "+x.name;$("movementWarehouse").appendChild(o)});
+ $("stockRows").innerHTML="";
+ if(!s.length){$("stockRows").innerHTML='<tr><td colspan="5">موجودی ثبت‌شده‌ای وجود ندارد.</td></tr>';await loadInventoryExtras();await loadProcurement();return}
+ s.forEach(x=>{const tr=document.createElement("tr");[x.sku,x.item_name,x.warehouse,x.quantity+"",x.unit].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});$("stockRows").appendChild(tr)});
+ await loadInventoryExtras();await loadProcurement();
+}
+async function callback(){
+ const q=new URLSearchParams(location.search),code=q.get("code");if(!code)return;
+ if(q.get("state")!==sessionStorage.getItem("oidc_state"))throw Error("OIDC state mismatch");
+ const body=new URLSearchParams({grant_type:"authorization_code",client_id:clientId,code,redirect_uri:location.origin+"/",code_verifier:sessionStorage.getItem("pkce_verifier")||""});
+ const r=await fetch(issuer+"/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
+ if(!r.ok){const detail=await r.text();throw Error("Token exchange failed ("+r.status+"): "+detail.slice(0,500));}
+ const data=await r.json(),idClaims=jwtPayload(data.id_token||""),expectedNonce=sessionStorage.getItem("oidc_nonce");
+ const clockResponse=await fetch(apiBase+"/api/v1/server-time",{cache:"no-store"});
+ if(!clockResponse.ok)throw Error("Server clock unavailable ("+clockResponse.status+")");
+ const clockData=await clockResponse.json();
+ const serverNowMs=Number(clockData.unix_time)*1000;
+ if(!Number.isFinite(serverNowMs)||serverNowMs<=0)throw Error("Invalid server clock response");
+ const checks={
+  hasToken:!!data.id_token,
+  nonceMatch:idClaims.nonce===expectedNonce,
+  issuerMatch:idClaims.iss===issuer,
+  audience:idClaims.aud,
+  clientId,
+  notExpired:!!idClaims.exp&&idClaims.exp*1000>serverNowMs
+ };
+ const audienceMatch=Array.isArray(idClaims.aud)?idClaims.aud.includes(clientId):idClaims.aud===clientId;
+ checks.audienceMatch=audienceMatch;
+ if(!checks.hasToken||!checks.nonceMatch||!checks.issuerMatch||!audienceMatch||!checks.notExpired){
+  console.error("OIDC validation diagnostics",checks);
+  throw Error("OIDC validation failed: "+Object.entries(checks).map(([k,v])=>k+"="+JSON.stringify(v)).join(" | "));
+ }
+ accessToken=data.access_token;history.replaceState({},document.title,location.pathname);
+ sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
+ $("login").classList.add("hidden");$("logout").classList.remove("hidden");$("userbox").textContent=idClaims.preferred_username||"ورود موفق";
+ const roles=jwtPayload(accessToken).realm_access?.roles||[];
+ if(roles.includes("platform-admin")){$("platformPanel").classList.remove("hidden");loadAuditEvents().catch(e=>$("status").textContent=e.message)}
+ $("status").textContent="ورود مرکزی موفق؛ در حال بارگذاری شرکت‌ها...";
+ await loadTenants();
+ $("status").textContent="ورود موفق؛ اطلاعات شرکت و ماژول انبار از طریق API امن بارگذاری شد.";
+}
+$("login").addEventListener("click",()=>login().catch(e=>$("status").textContent=e.message));
+$("logout").addEventListener("click",()=>{accessToken=null;location.assign(issuer+"/protocol/openid-connect/logout?client_id="+encodeURIComponent(clientId)+"&post_logout_redirect_uri="+encodeURIComponent(location.origin+"/"))});
+$("tenantSelect").addEventListener("change",async e=>{activeTenantId=e.target.value;const t=tenantList.find(x=>x.id===activeTenantId);$("tenantInfo").textContent=t?"شرکت فعال: "+t.name+" · سطح دسترسی: "+t.role:"شرکتی انتخاب نشده";try{await loadInventory();await loadHR();await loadFinance()}catch(err){$("tenantInfo").textContent=err.message}});
+$("refreshInventory").addEventListener("click",()=>loadInventory().catch(e=>$("tenantInfo").textContent=e.message));
+$("tenantForm").addEventListener("submit",async e=>{e.preventDefault();try{const t=await api("/api/v1/platform/tenants",{method:"POST",body:JSON.stringify({slug:$("tenantSlug").value.trim(),name:$("tenantName").value.trim()})});$("tenantSlug").value="";$("tenantName").value="";await loadTenants();$("status").textContent="شرکت ساخته شد: "+t.name+" ("+t.id+")"}catch(err){$("status").textContent=err.message}});
+$("memberForm").addEventListener("submit",async e=>{e.preventDefault();try{if(!activeTenantId)throw Error("ابتدا شرکت فعال را انتخاب کنید");const x=await api("/api/v1/platform/tenants/"+activeTenantId+"/members",{method:"POST",body:JSON.stringify({subject:$("memberSubject").value.trim(),role:$("memberRole").value})});$("status").textContent="عضویت کاربر ثبت شد: "+x.subject;$("memberSubject").value=""}catch(err){$("status").textContent=err.message}});
+$("warehouseForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/inventory/warehouses",{method:"POST",body:JSON.stringify({code:$("warehouseCode").value.trim(),name:$("warehouseName").value.trim()})});$("warehouseCode").value="";$("warehouseName").value="";await loadInventory()}catch(err){$("tenantInfo").textContent=err.message}});
+$("itemForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/inventory/items",{method:"POST",body:JSON.stringify({sku:$("itemSku").value.trim(),name:$("itemName").value.trim(),unit:$("itemUnit").value.trim()||"piece"})});$("itemSku").value="";$("itemName").value="";await loadInventory()}catch(err){$("tenantInfo").textContent=err.message}});
+$("movementForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/inventory/movements",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()},body:JSON.stringify({item_id:$("movementItem").value,warehouse_id:$("movementWarehouse").value,quantity:$("movementQuantity").value,movement_type:$("movementType").value,reference:$("movementReference").value})});$("movementQuantity").value="";$("movementReference").value="";await loadInventory()}catch(err){$("tenantInfo").textContent=err.message}});
+
+
+
+
+async function fillSelects(ids,rows,label){ids.forEach(id=>{$(id).replaceChildren();rows.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=label(x);$(id).appendChild(o)})})}
+
+async function loadProcurement(){
+ const [suppliers,orders]=await Promise.all([api("/api/v1/inventory/suppliers"),api("/api/v1/inventory/purchase-orders")]);inventorySuppliers=suppliers;
+ $("poSupplier").replaceChildren();suppliers.filter(x=>x.is_active).forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.code+" · "+x.name;$("poSupplier").appendChild(o)});
+ $("poItem").replaceChildren();inventoryItems.filter(x=>x.is_active).forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.sku+" · "+x.name;$("poItem").appendChild(o)});
+ $("purchaseOrderRows").replaceChildren();orders.forEach(order=>{const tr=document.createElement("tr");[order.reference,order.supplier_name||order.supplier_id,order.status,order.lines.map(l=>{const it=inventoryItems.find(i=>i.id===l.item_id);return (it?.sku||"کالا")+" "+l.received_quantity+"/"+l.ordered_quantity}).join("، ")].forEach(v=>cell(tr,v));const td=cell(tr,"");if(order.status==="draft"){const b=document.createElement("button");b.className="btn secondary";b.textContent="تأیید سفارش";b.onclick=async()=>{try{await api("/api/v1/inventory/purchase-orders/"+order.id+"/approve",{method:"POST"});await loadProcurement()}catch(e){$("tenantInfo").textContent=e.message}};td.appendChild(b)}else if(["approved","partially_received"].includes(order.status)){const b=document.createElement("button");b.className="btn";b.textContent="دریافت مانده در انبار";b.onclick=async()=>{try{const outstanding=order.lines.filter(l=>Number(l.ordered_quantity)>Number(l.received_quantity)).map(l=>({purchase_order_line_id:l.id,quantity:String(Number(l.ordered_quantity)-Number(l.received_quantity))}));if(!outstanding.length)return;await api("/api/v1/inventory/purchase-orders/"+order.id+"/receipts",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()},body:JSON.stringify({warehouse_id:$("reserveWarehouse").value||$("movementWarehouse").value,reference:"GRN-"+order.reference,lines:outstanding})});await loadInventory();await loadProcurement()}catch(e){$("tenantInfo").textContent=e.message}};td.appendChild(b)}$("purchaseOrderRows").appendChild(tr)});
+}
+$("supplierForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/inventory/suppliers",{method:"POST",body:JSON.stringify({code:$("supplierCode").value.trim(),name:$("supplierName").value.trim(),contact_name:$("supplierContact").value.trim()||null,phone:$("supplierPhone").value.trim()||null,email:$("supplierEmail").value.trim()||null})});e.target.reset();await loadProcurement()}catch(x){$("tenantInfo").textContent=x.message}});
+$("purchaseOrderForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/inventory/purchase-orders",{method:"POST",body:JSON.stringify({supplier_id:$("poSupplier").value,reference:$("poReference").value.trim(),currency:$("poCurrency").value,lines:[{item_id:$("poItem").value,quantity:$("poQuantity").value,unit_cost_minor:Number($("poUnitCost").value)}]})});e.target.reset();await loadProcurement()}catch(x){$("tenantInfo").textContent=x.message}});
+
+async function loadInventoryExtras(){
+ const [reservations]=await Promise.all([api("/api/v1/inventory/reservations?status=reserved")]);
+ $("reservationRows").replaceChildren();reservations.forEach(x=>{const tr=document.createElement("tr");const item=inventoryItems.find(i=>i.id===x.item_id),wh=warehouses.find(w=>w.id===x.warehouse_id);[item?.sku||x.item_id,wh?.name||x.warehouse_id,x.quantity,x.reference,x.status].forEach(v=>cell(tr,v));const td=cell(tr,"");const b=document.createElement("button");b.className="btn secondary";b.textContent="آزادسازی";b.onclick=async()=>{try{await api("/api/v1/inventory/reservations/"+x.id+"/release",{method:"POST"});await loadInventoryExtras()}catch(e){$("tenantInfo").textContent=e.message}};td.appendChild(b);$("reservationRows").appendChild(tr)});
+ $("locationRows").replaceChildren();for(const w of warehouses){const rows=await api("/api/v1/inventory/warehouses/locations?warehouse_id="+encodeURIComponent(w.id));rows.forEach(x=>{const p=document.createElement("p");p.textContent=w.name+" · "+x.code+" · "+x.name;$("locationRows").appendChild(p)})}
+}
+$("transferForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/inventory/transfers",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()},body:JSON.stringify({item_id:$("transferItem").value,source_warehouse_id:$("transferSource").value,destination_warehouse_id:$("transferDestination").value,quantity:$("transferQuantity").value,reference:$("transferReference").value})});e.target.reset();await loadInventory()}catch(x){$("tenantInfo").textContent=x.message}});
+$("reservationForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/inventory/reservations",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()},body:JSON.stringify({item_id:$("reserveItem").value,warehouse_id:$("reserveWarehouse").value,quantity:$("reserveQuantity").value,reference:$("reserveReference").value})});e.target.reset();await loadInventoryExtras()}catch(x){$("tenantInfo").textContent=x.message}});
+$("locationForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/inventory/warehouses/locations",{method:"POST",body:JSON.stringify({warehouse_id:$("locationWarehouse").value,code:$("locationCode").value.trim(),name:$("locationName").value.trim()})});e.target.reset();await loadInventoryExtras()}catch(x){$("tenantInfo").textContent=x.message}});
+$("stockCountForm").addEventListener("submit",async e=>{e.preventDefault();try{const c=await api("/api/v1/inventory/counts",{method:"POST",body:JSON.stringify({item_id:$("countItem").value,warehouse_id:$("countWarehouse").value,counted_quantity:$("countQuantity").value,note:$("countNote").value})});$("countResult").textContent="موجودی سیستمی: "+c.system_quantity+" · شمارش: "+c.counted_quantity+" · مغایرت: "+c.variance+" · وضعیت: "+c.status;const b=document.createElement("button");b.className="btn";b.textContent="تأیید شمارش و اعمال اصلاح";b.onclick=async()=>{try{const r=await api("/api/v1/inventory/counts/"+c.id+"/approve",{method:"POST"});$("countResult").textContent="شمارش تأیید شد؛ اصلاح موجودی: "+(r.adjustment_created?"ثبت شد":"نیازی نبود");await loadInventory()}catch(x){$("countResult").textContent=x.message}};$("countResult").appendChild(document.createTextNode(" "));$("countResult").appendChild(b)}catch(x){$("countResult").textContent=x.message}});
+
+async function loadHR(){
+ if(!activeTenantId)return;
+ const [employees,commissions,runs,leaves]=await Promise.all([api("/api/v1/hr/employees"),api("/api/v1/hr/commissions?status=pending"),api("/api/v1/hr/payroll/runs"),api("/api/v1/hr/leave-requests?status=pending")]);
+ $("hrPanel").classList.remove("hidden");
+ ["contractEmployee","attendanceEmployee","commissionEmployee","leaveEmployee"].forEach(id=>{$(id).innerHTML="";employees.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.employee_code+" · "+x.first_name+" "+x.last_name;$(id).appendChild(o)})});
+ $("employeeRows").innerHTML="";
+ if(!employees.length)$("employeeRows").innerHTML='<tr><td colspan="4">هنوز پرسنلی ثبت نشده است.</td></tr>';
+ employees.forEach(x=>{const tr=document.createElement("tr");[x.employee_code,x.first_name+" "+x.last_name,x.employment_type,x.email||"—"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});$("employeeRows").appendChild(tr)});
+ $("commissionRows").innerHTML="";
+ if(!commissions.length)$("commissionRows").textContent="پورسانت در انتظار تأیید وجود ندارد.";
+ commissions.forEach(x=>{const row=document.createElement("div");row.className="rowline";const label=document.createElement("span");label.textContent=x.amount+" "+x.currency+" · "+x.earned_on+" · "+(x.source_reference||"بدون مرجع");row.appendChild(label);[["تأیید",true],["رد",false]].forEach(([txt,ok])=>{const b=document.createElement("button");b.className="btn secondary";b.type="button";b.textContent=txt;b.addEventListener("click",async()=>{try{await api("/api/v1/hr/commissions/"+x.id+"/decision?approved="+ok,{method:"POST"});await loadHR()}catch(e){$("status").textContent=e.message}});row.appendChild(b)});$("commissionRows").appendChild(row)});
+ $("payrollRows").innerHTML="";
+ if(!runs.length)$("payrollRows").innerHTML='<tr><td colspan="3">هنوز دوره‌ای ثبت نشده است.</td></tr>';
+ runs.forEach(x=>{const tr=document.createElement("tr");[x.period_key,x.status,x.id].forEach(v=>cell(tr,v));const td=cell(tr,"");const view=document.createElement("button");view.className="btn secondary";view.textContent="مشاهده فیش‌ها";view.onclick=()=>loadPayslips(x.id);td.appendChild(view);if(x.status==="draft"){const fin=document.createElement("button");fin.className="btn";fin.textContent="نهایی‌سازی";fin.onclick=async()=>{if(!confirm("پس از نهایی‌سازی، فیش‌ها قابل ویرایش نیستند. ادامه می‌دهید؟"))return;try{await api("/api/v1/hr/payroll/runs/"+x.id+"/finalize",{method:"POST"});await loadHR()}catch(e){$("status").textContent=e.message}};td.appendChild(fin)}$("payrollRows").appendChild(tr)});
+}
+$("employeeForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/hr/employees",{method:"POST",body:JSON.stringify({employee_code:$("employeeCode").value.trim(),first_name:$("employeeFirst").value.trim(),last_name:$("employeeLast").value.trim(),employment_type:$("employeeType").value})});$("employeeCode").value="";$("employeeFirst").value="";$("employeeLast").value="";await loadHR()}catch(err){$("status").textContent=err.message}});
+$("contractForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/hr/employees/"+$("contractEmployee").value+"/contracts",{method:"POST",body:JSON.stringify({starts_on:$("contractStart").value,base_salary:$("contractSalary").value,commission_rate:$("contractCommission").value,currency:"IRR",pay_frequency:"monthly"})});$("status").textContent="قرارداد حقوق ثبت شد."}catch(err){$("status").textContent=err.message}});
+$("attendanceForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/hr/employees/"+$("attendanceEmployee").value+"/attendance",{method:"POST",body:JSON.stringify({work_date:$("attendanceDate").value,minutes_worked:Number($("attendanceMinutes").value),status:$("attendanceStatus").value})});$("status").textContent="حضور و غیاب ثبت شد."}catch(err){$("status").textContent=err.message}});
+$("commissionForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/hr/employees/"+$("commissionEmployee").value+"/commissions",{method:"POST",body:JSON.stringify({earned_on:$("commissionDate").value,amount:$("commissionAmount").value,source_reference:$("commissionRef").value||null,currency:"IRR",source_type:"manual"})});$("commissionAmount").value="";$("commissionRef").value="";await loadHR()}catch(err){$("status").textContent=err.message}});
+$("payrollForm").addEventListener("submit",async e=>{e.preventDefault();try{const period=$("payrollPeriod").value;await api("/api/v1/hr/payroll/runs?period_key="+encodeURIComponent(period),{method:"POST"});await loadHR();$("status").textContent="پیش‌نویس حقوق ساخته شد؛ قبل از نهایی‌سازی فیش‌ها را بررسی کنید."}catch(err){$("status").textContent=err.message}});
+
+
+function moneyMinor(v,c="IRR"){return Number(v||0).toLocaleString("fa-IR")+" "+c}
+function cell(tr,v){const td=document.createElement("td");td.textContent=v??"—";tr.appendChild(td);return td}
+async function loadFinance(){
+ if(!activeTenantId)return;
+ const [accounts,journals,contracts,settlements,vendorBills,bank,events]=await Promise.all([
+ api("/api/v1/finance/accounts"),api("/api/v1/finance/journal-entries?limit=100"),api("/api/v1/finance/contracts"),api("/api/v1/finance/settlements"),api("/api/v1/finance/vendor-bills"),api("/api/v1/finance/bank-reconciliation/lines"),api("/api/v1/finance/events?status=NEEDS_REVIEW")
+ ]);
+ financeAccounts=accounts;$("finAccountCount").textContent=accounts.length;$("finJournalCount").textContent=journals.length;$("finSettlementCount").textContent=settlements.filter(x=>x.status!=="PAID"&&x.status!=="CANCELLED").length;$("finReviewCount").textContent=events.length;
+ $("finAccountRows").replaceChildren();accounts.forEach(a=>{const tr=document.createElement("tr");[a.code,a.name,a.account_type,a.currency,moneyMinor(a.balance_minor,a.currency)].forEach(v=>cell(tr,v));$("finAccountRows").appendChild(tr)});
+ ["finDebitAccount","finCreditAccount"].forEach(id=>{$(id).replaceChildren();accounts.filter(a=>a.active).forEach(a=>{const o=document.createElement("option");o.value=a.id;o.textContent=a.code+" · "+a.name+" ("+a.currency+")";$(id).appendChild(o)})});
+ $("finJournalRows").replaceChildren();journals.forEach(j=>{const tr=document.createElement("tr");[j.reference,j.description,j.source,j.status,formatDualDate(j.created_at)].forEach(v=>cell(tr,v));const td=cell(tr,"");if(j.status==="POSTED"){const b=document.createElement("button");b.className="btn secondary";b.textContent="معکوس‌سازی";b.addEventListener("click",async()=>{if(!confirm("سند معکوس شود؟"))return;try{await api("/api/v1/finance/journal-entries/"+j.id+"/reverse",{method:"POST"});await loadFinance()}catch(e){$("status").textContent=e.message}});td.appendChild(b)}$("finJournalRows").appendChild(tr)});
+ $("finContractRows").replaceChildren();contracts.forEach(x=>{const p=document.createElement("p");p.textContent=x.partner_id+" · "+x.name+" · "+x.model+" · "+x.commission_bps+" bps";$("finContractRows").appendChild(p)});
+ $("finSettlementRows").replaceChildren();settlements.forEach(x=>{const tr=document.createElement("tr");[x.partner_id,moneyMinor(x.amount_minor,x.currency),x.status,x.destination_ref].forEach(v=>cell(tr,v));const td=cell(tr,"");if(x.status==="PENDING"){const b=document.createElement("button");b.className="btn secondary";b.textContent="تأیید";b.onclick=async()=>{try{await api("/api/v1/finance/settlements/"+x.id+"/approve",{method:"POST"});await loadFinance()}catch(e){$("status").textContent=e.message}};td.appendChild(b)}else if(x.status==="APPROVED"){const inp=document.createElement("input");inp.className="field";inp.placeholder="کد حساب بانکی";inp.style.maxWidth="130px";const b=document.createElement("button");b.className="btn";b.textContent="ثبت پرداخت واقعی";b.onclick=async()=>{try{await api("/api/v1/finance/settlements/"+x.id+"/paid?bank_account_code="+encodeURIComponent(inp.value),{method:"POST"});await loadFinance()}catch(e){$("status").textContent=e.message}};td.append(inp,b)}$("finSettlementRows").appendChild(tr)});
+ $("vendorBillRows").replaceChildren();vendorBills.forEach(x=>{const tr=document.createElement("tr");[x.supplier_id,x.invoice_number,moneyMinor(x.amount_minor,x.currency),moneyMinor(x.paid_minor,x.currency),moneyMinor(x.outstanding_minor,x.currency),x.status].forEach(v=>cell(tr,v));const td=cell(tr,"");if(x.status==="DRAFT"){const b=document.createElement("button");b.className="btn secondary";b.textContent="ثبت حسابداری";b.onclick=async()=>{try{await api("/api/v1/finance/vendor-bills/"+x.id+"/post",{method:"POST"});await loadFinance()}catch(e){$("status").textContent=e.message}};td.appendChild(b)}else if(["POSTED","PARTIALLY_PAID"].includes(x.status)){const amount=document.createElement("input");amount.className="field";amount.type="number";amount.min="1";amount.max=String(x.outstanding_minor);amount.placeholder="مبلغ پرداخت";amount.style.maxWidth="120px";const bankCode=document.createElement("input");bankCode.className="field";bankCode.placeholder="کد بانک";bankCode.style.maxWidth="100px";const b=document.createElement("button");b.className="btn";b.textContent="ثبت پرداخت";b.onclick=async()=>{try{await api("/api/v1/finance/vendor-bills/"+x.id+"/payments",{method:"POST",body:JSON.stringify({amount_minor:Number(amount.value),bank_account_code:bankCode.value.trim(),payment_reference:"پرداخت فاکتور "+x.invoice_number,idempotency_key:crypto.randomUUID()})});await loadFinance()}catch(e){$("status").textContent=e.message}};td.append(amount,bankCode,b)}$("vendorBillRows").appendChild(tr)});
+ $("customerInvoiceRows").replaceChildren();customerInvoices.forEach(x=>{const tr=document.createElement("tr");[x.customer_id,x.invoice_number,moneyMinor(x.amount_minor,x.currency),moneyMinor(x.received_minor,x.currency),moneyMinor(x.outstanding_minor,x.currency),(x.due_date?formatDualDate(x.due_date):"—"),x.status+(x.overdue_days>0?" · "+x.overdue_days+" روز تأخیر":"")].forEach(v=>cell(tr,v));const td=cell(tr,"");if(x.status==="DRAFT"){const b=document.createElement("button");b.className="btn secondary";b.textContent="ثبت حسابداری";b.onclick=async()=>{try{await api("/api/v1/finance/customer-invoices/"+x.id+"/post",{method:"POST"});await loadFinance()}catch(e){$("status").textContent=e.message}};td.appendChild(b)}else if(["POSTED","PARTIALLY_RECEIVED"].includes(x.status)){const amount=document.createElement("input");amount.className="field";amount.type="number";amount.min="1";amount.max=String(x.outstanding_minor);amount.placeholder="مبلغ وصول";amount.style.maxWidth="110px";const bankCode=document.createElement("input");bankCode.className="field";bankCode.placeholder="کد بانک";bankCode.style.maxWidth="95px";const b=document.createElement("button");b.className="btn";b.textContent="ثبت وصول";b.onclick=async()=>{try{await api("/api/v1/finance/customer-invoices/"+x.id+"/receipts",{method:"POST",body:JSON.stringify({amount_minor:Number(amount.value),bank_account_code:bankCode.value.trim(),receipt_reference:"وصول فاکتور "+x.invoice_number,idempotency_key:crypto.randomUUID()})});await loadFinance()}catch(e){$("status").textContent=e.message}};td.append(amount,bankCode,b)}$("customerInvoiceRows").appendChild(tr)});const ageLabels={"not_due":"سررسیدنشده","days_1_30":"۱ تا ۳۰ روز","days_31_60":"۳۱ تا ۶۰ روز","days_61_90":"۶۱ تا ۹۰ روز","days_over_90":"بیش از ۹۰ روز"};$("customerAging").textContent=Object.entries(aging.buckets||{}).map(([k,v])=>ageLabels[k]+": "+Object.entries(v).map(([cur,z])=>moneyMinor(z.amount_minor,cur)+" ("+z.invoice_count+" فاکتور)").join("، ")).join(" | ");
+ $("finBankRows").replaceChildren();bank.forEach(x=>{const tr=document.createElement("tr");[x.value_date,moneyMinor(x.amount_minor,x.currency),x.external_reference,x.matched_journal_line_id?"تطبیق‌شده":"باز"].forEach(v=>cell(tr,v));const td=cell(tr,"");if(!x.matched_journal_line_id){const inp=document.createElement("input");inp.className="field";inp.type="number";inp.placeholder="شناسه ردیف سند";inp.style.maxWidth="130px";const b=document.createElement("button");b.className="btn secondary";b.textContent="تطبیق دقیق";b.onclick=async()=>{try{await api("/api/v1/finance/bank-reconciliation/lines/"+x.id+"/match",{method:"POST",body:JSON.stringify({journal_line_id:Number(inp.value)})});await loadFinance()}catch(e){$("status").textContent=e.message}};td.append(inp,b)}$("finBankRows").appendChild(tr)});
+ $("finReviewRows").replaceChildren();events.forEach(x=>{const tr=document.createElement("tr");[x.event_id,x.event_type,x.status,formatDualDate(x.received_at)].forEach(v=>cell(tr,v));$("finReviewRows").appendChild(tr)});
+}
+$("finAccountForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/accounts",{method:"POST",body:JSON.stringify({code:$("finAccCode").value.trim(),name:$("finAccName").value.trim(),account_type:$("finAccType").value,currency:$("finAccCurrency").value})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
+$("finJournalForm").addEventListener("submit",async e=>{e.preventDefault();try{const d=Number($("finDebitAmount").value),c=Number($("finCreditAmount").value);if(!Number.isSafeInteger(d)||!Number.isSafeInteger(c)||d<=0||d!==c)throw Error("مبلغ بدهکار و بستانکار باید عدد صحیح و برابر باشد");const currency=$("finJournalCurrency").value;const a=financeAccounts.find(x=>String(x.id)===$("finDebitAccount").value),b=financeAccounts.find(x=>String(x.id)===$("finCreditAccount").value);if(!a||!b||a.currency!==currency||b.currency!==currency)throw Error("ارز هر دو حساب باید با ارز سند برابر باشد");await api("/api/v1/finance/journal-entries",{method:"POST",body:JSON.stringify({reference:$("finJournalRef").value.trim(),source:$("finJournalSource").value.trim(),source_id:$("finJournalSourceId").value.trim(),description:$("finJournalDesc").value,currency,lines:[{account_id:Number(a.id),debit:d,credit:0,memo:"بدهکار"},{account_id:Number(b.id),debit:0,credit:c,memo:"بستانکار"}]})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
+$("finContractForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/contracts",{method:"POST",body:JSON.stringify({partner_id:$("finPartnerId").value.trim(),name:$("finContractName").value.trim(),model:$("finContractModel").value,commission_bps:Number($("finCommissionBps").value),fixed_fee_minor:Number($("finFixedFee").value)})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
+$("finSettlementForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/settlements",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()},body:JSON.stringify({partner_id:$("finSettlePartner").value.trim(),amount_minor:Number($("finSettleAmount").value),currency:$("finSettleCurrency").value,destination_ref:$("finSettleDestination").value.trim(),idempotency_key:crypto.randomUUID()})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
+$("vendorBillForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/vendor-bills",{method:"POST",body:JSON.stringify({supplier_id:$("vbSupplier").value.trim(),invoice_number:$("vbInvoice").value.trim(),source_reference:$("vbPO").value.trim(),invoice_date:$("vbDate").value,due_date:$("vbDue").value||null,amount_minor:Number($("vbAmount").value),currency:$("vbCurrency").value,expense_account_code:$("vbExpense").value.trim(),payable_account_code:$("vbPayable").value.trim(),idempotency_key:crypto.randomUUID()})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
+$("customerInvoiceForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/customer-invoices",{method:"POST",body:JSON.stringify({customer_id:$("ciCustomer").value.trim(),invoice_number:$("ciInvoice").value.trim(),source_reference:$("ciSource").value.trim(),invoice_date:$("ciDate").value,due_date:$("ciDue").value||null,amount_minor:Number($("ciAmount").value),currency:$("ciCurrency").value,receivable_account_code:$("ciReceivable").value.trim(),revenue_account_code:$("ciRevenue").value.trim(),idempotency_key:crypto.randomUUID()})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
+$("finBankImportForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/bank-reconciliation/import",{method:"POST",body:JSON.stringify({bank_account_code:$("finBankCode").value.trim(),lines:[{external_line_id:$("finBankLineId").value.trim(),value_date:$("finBankDate").value,amount_minor:Number($("finBankAmount").value),currency:$("finBankCurrency").value,external_reference:$("finBankRef").value,description:$("finBankDesc").value}]})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
+function activatePanel(panel,source){["financePanel","inventoryPanel","hrPanel","guidePanel"].forEach(id=>$(id).classList.toggle("hidden",id!==panel));document.querySelectorAll(".navtabs button").forEach(x=>x.classList.toggle("active",x.dataset.panel===panel));document.querySelectorAll(".side-nav button[data-panel]").forEach(x=>x.classList.toggle("active",x.dataset.panel===panel));}
+document.querySelectorAll(".navtabs button").forEach(b=>b.addEventListener("click",()=>activatePanel(b.dataset.panel,b)));
+document.querySelectorAll(".side-nav button[data-panel]").forEach(b=>b.addEventListener("click",()=>{activatePanel(b.dataset.panel,b);document.getElementById(b.dataset.panel).scrollIntoView({behavior:"smooth",block:"start"});}));
+document.querySelector('.side-nav button[data-home]').addEventListener("click",()=>{document.querySelectorAll(".side-nav button").forEach(x=>x.classList.remove("active"));document.querySelector('.side-nav button[data-home]').classList.add("active");["financePanel","inventoryPanel","hrPanel","guidePanel"].forEach(id=>$(id).classList.add("hidden"));document.querySelector(".hero").scrollIntoView({behavior:"smooth"});});
+
+
+async function loadPayslips(runId){try{const slips=await api("/api/v1/hr/payroll/runs/"+runId+"/payslips");$("payslipRows").replaceChildren();slips.forEach(x=>{const tr=document.createElement("tr");[x.employee_id,x.base_salary,x.commission_total,x.additions,x.deductions,x.net_pay+" "+x.currency].forEach(v=>cell(tr,v));const td=cell(tr,"");const a=document.createElement("input");a.className="field";a.type="number";a.min="0";a.step="0.01";a.placeholder="اضافات";a.style.maxWidth="95px";const d=document.createElement("input");d.className="field";d.type="number";d.min="0";d.step="0.01";d.placeholder="کسورات";d.style.maxWidth="95px";const b=document.createElement("button");b.className="btn secondary";b.textContent="ذخیره اصلاحات";b.onclick=async()=>{try{await api("/api/v1/hr/payroll/payslips/"+x.id+"/adjustments",{method:"PATCH",body:JSON.stringify({additions:a.value===""?x.additions:Number(a.value),deductions:d.value===""?x.deductions:Number(d.value)})});await loadPayslips(runId)}catch(e){$("status").textContent=e.message}};td.append(a,d,b);$("payslipRows").appendChild(tr)})}catch(e){$("status").textContent=e.message}}
+$("leaveForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/hr/employees/"+$("leaveEmployee").value+"/leave-requests",{method:"POST",body:JSON.stringify({starts_on:$("leaveStart").value,ends_on:$("leaveEnd").value,leave_type:$("leaveType").value,note:$("leaveNote").value})});e.target.reset();await loadHR()}catch(x){$("status").textContent=x.message}});
+
+
+$("finReportForm").addEventListener("submit",async e=>{e.preventDefault();try{const [trial,income]=await Promise.all([api("/api/v1/finance/reports/trial-balance"),api("/api/v1/finance/reports/income-statement?start_date="+encodeURIComponent($("finReportStart").value)+"&end_date="+encodeURIComponent($("finReportEnd").value))]);$("finTrialRows").replaceChildren();trial.accounts.forEach(x=>{const tr=document.createElement("tr");[x.code,x.name,x.account_type,moneyMinor(x.debit_total,x.currency),moneyMinor(x.credit_total,x.currency),moneyMinor(x.normal_balance_minor,x.currency)].forEach(v=>cell(tr,v));$("finTrialRows").appendChild(tr)});$("finTrialTotals").textContent=trial.totals_by_currency.map(x=>x.currency+" · بدهکار "+moneyMinor(x.debit_total,x.currency)+" · بستانکار "+moneyMinor(x.credit_total,x.currency)+" · "+(x.balanced?"متوازن":"نامتوازن")).join(" | ");$("finIncomeRows").replaceChildren();income.accounts.forEach(x=>{const tr=document.createElement("tr");[x.code,x.name,x.account_type,moneyMinor(x.activity_minor,x.currency)].forEach(v=>cell(tr,v));$("finIncomeRows").appendChild(tr)});$("finIncomeTotals").textContent=income.totals_by_currency.map(x=>x.currency+" · درآمد "+moneyMinor(x.revenue_minor,x.currency)+" · هزینه "+moneyMinor(x.expense_minor,x.currency)+" · سود/زیان "+moneyMinor(x.net_income_minor,x.currency)).join(" | ")}catch(x){$("status").textContent=x.message}});
+
+async function loadAuditEvents(){const rows=await api("/api/v1/platform/audit-events?limit=100");$("auditRows").replaceChildren();rows.forEach(x=>{const tr=document.createElement("tr");[formatDualDate(x.created_at),x.action,x.resource_type,x.resource_id,x.actor_subject,JSON.stringify(x.details)].forEach(v=>cell(tr,v));$("auditRows").appendChild(tr)})}
+$("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("status").textContent=e.message));
+
+/* Dual Jalali/Gregorian date controls. API values remain ISO Gregorian dates. */
+(function initDualCalendar(){
+ const modeSelect=document.getElementById("calendarMode");
+ if(!modeSelect)return;
+ const faDigits="۰۱۲۳۴۵۶۷۸۹";
+ const toLatin=s=>String(s||"").replace(/[۰-۹٠-٩]/g,ch=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(ch)>=0?"۰۱۲۳۴۵۶۷۸۹".indexOf(ch):"٠١٢٣٤٥٦٧٨٩".indexOf(ch)));
+ const jalaliFmt=new Intl.DateTimeFormat("en-US-u-ca-persian",{year:"numeric",month:"numeric",day:"numeric",timeZone:"UTC"});
+ function parts(date){const p={};jalaliFmt.formatToParts(date).forEach(x=>{if(x.type!=="literal")p[x.type]=Number(x.value)});return p}
+ function jalaliString(iso){
+  if(!iso)return "";
+  const [y,m,d]=iso.split("-").map(Number);
+  if(!y||!m||!d)return "";
+  const p=parts(new Date(Date.UTC(y,m-1,d,12)));
+  return [p.year,p.month,p.day].map(x=>String(x).padStart(2,"0")).join("/").replace(/[0-9]/g,n=>faDigits[Number(n)]);
+ }
+ function jalaliToISO(value){
+  const nums=toLatin(value).trim().split(/[\/.-]/).map(Number);
+  if(nums.length!==3||nums.some(x=>!Number.isInteger(x)))return null;
+  const [jy,jm,jd]=nums;
+  if(jy<1200||jy>1600||jm<1||jm>12||jd<1||jd>(jm<=6?31:jm<=11?30:30))return null;
+  const base=Date.UTC(jy+621,2,20,12);
+  for(let delta=-3;delta<=3;delta++){
+   const candidate=new Date(base+delta*86400000),p=parts(candidate);
+   if(p.year===jy&&p.month===jm&&p.day===jd){
+    const y=candidate.getUTCFullYear(),m=String(candidate.getUTCMonth()+1).padStart(2,"0"),d=String(candidate.getUTCDate()).padStart(2,"0");
+    return y+"-"+m+"-"+d;
+   }
+  }
+  return null;
+ }
+ function syncControl(original,proxy,mode){
+  if(mode==="jalali"){
+   original.required=false;proxy.required=original.dataset.wasRequired==="true";
+   original.style.display="none";proxy.style.display="";
+   proxy.value=jalaliString(original.value);
+  }else{
+   proxy.required=false;original.required=original.dataset.wasRequired==="true";
+   original.style.display="";proxy.style.display="none";
+  }
+ }
+ function applyMode(mode){
+  document.querySelectorAll('input[type="date"][data-dual-calendar]').forEach(original=>{
+   const proxy=original.nextElementSibling;
+   if(proxy&&proxy.classList.contains("jalali-date-input"))syncControl(original,proxy,mode);
+  });
+ }
+ document.querySelectorAll('input[type="date"]').forEach(original=>{
+  original.dataset.dualCalendar="1";
+  original.dataset.wasRequired=original.required?"true":"false";
+  const proxy=document.createElement("input");
+  proxy.type="text";proxy.className="field jalali-date-input";proxy.placeholder="سال/ماه/روز شمسی";proxy.inputMode="numeric";
+  proxy.autocomplete="off";proxy.setAttribute("aria-label","تاریخ شمسی");
+  original.insertAdjacentElement("afterend",proxy);
+  proxy.addEventListener("input",()=>{
+   const iso=jalaliToISO(proxy.value);
+   if(!iso){proxy.setCustomValidity("تاریخ شمسی معتبر وارد کنید؛ نمونه: ۱۴۰۵/۰۱/۱۵");return}
+   proxy.setCustomValidity("");original.value=iso;
+   original.dispatchEvent(new Event("input",{bubbles:true}));
+   original.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  original.addEventListener("change",()=>{proxy.value=jalaliString(original.value)});
+  const form=original.closest("form");
+  if(form)form.addEventListener("reset",()=>setTimeout(()=>{proxy.value=jalaliString(original.value)},0));
+ });
+ modeSelect.value="jalali";
+ modeSelect.addEventListener("change",()=>applyMode(modeSelect.value));
+ applyMode(modeSelect.value);
+ window.formatDualDate=function(value){
+  if(!value)return "—";
+  const date=new Date(value.length===10?value+"T12:00:00":value);
+  if(Number.isNaN(date.getTime()))return value;
+  const g=new Intl.DateTimeFormat("fa-IR-u-ca-gregory",{year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
+  const j=new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
+  return j+" · "+g;
+ };
+})();
+
+callback().catch(e=>$("status").textContent=e.message);
+</script></body></html>

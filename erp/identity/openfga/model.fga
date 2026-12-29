@@ -1,0 +1,31 @@
+model
+  schema 1.1
+
+type user
+
+type tenant
+  relations
+    define owner: [user]
+    define admin: [user]
+    define member: [user]
+    define auditor: [user]
+    define can_manage: owner or admin
+    define can_view: can_manage or member or auditor
+
+type branch
+  relations
+    define tenant: [tenant]
+    define branch_admin: [user]
+    define member: [user]
+    define can_manage: branch_admin or can_manage from tenant
+    define can_view: member or can_view from tenant
+
+type document
+  relations
+    define tenant: [tenant]
+    define branch: [branch]
+    define owner: [user]
+    define editor: [user]
+    define viewer: [user]
+    define can_edit: owner or editor or can_manage from tenant
+    define can_view: can_edit or viewer or can_view from tenant or can_view from branch
