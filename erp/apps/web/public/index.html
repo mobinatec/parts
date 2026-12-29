@@ -384,7 +384,8 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
     const [year,month]=original.value.split("-").map(Number);
     const isJalaliKey=year<1700;
     if((mode==="jalali")!==isJalaliKey)return;
-    calendar.value={year,month,day:null};
+    calendar.data.selectedYear=year;
+    calendar.data.selectedMonth=month;
    }else{
     const parts=mode==="jalali"?window.StatourCalendar.toJalali(original.value):(()=>{const [year,month,day]=original.value.split("-").map(Number);return {year,month,day}})();
     if(parts)calendar.value=parts;
@@ -408,24 +409,39 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
   proxy.addEventListener("click",()=>{
    const mode=modeSelect.value;
    setComponentValue(mode);
+   monthPickerActive=kind==="month";
+   if(kind==="month")calendar.activeSection="MONTH";
    popover.hidden=false;
    calendar.focus?.();
   });
   document.addEventListener("click",event=>{
    if(!popover.hidden&&!popover.contains(event.target)&&event.target!==proxy)popover.hidden=true;
   });
-  calendar.addEventListener("select",event=>{
-   const value=event.target.value||calendar.value;
-   if(!value||!value.year||!value.month)return;
-   const mode=modeSelect.value;
-   if(kind==="month"){
-    original.value=String(value.year)+"-"+pad(value.month);
-   }else{
-    if(!value.day)return;
-    original.value=mode==="jalali"
-      ?window.StatourCalendar.toGregorian(value)
-      :String(value.year)+"-"+pad(value.month)+"-"+pad(value.day);
+  let monthPickerActive=false;
+  calendar.addEventListener("click",()=>{
+   // jb-calendar's month view changes activeSection to DAY after a month is chosen.
+   // Observe that transition at the host so the user never has to pick an arbitrary day.
+   if(kind==="month"&&monthPickerActive&&calendar.activeSection==="DAY"){
+    const year=calendar.data.selectedYear;
+    const month=calendar.data.selectedMonth;
+    if(year&&month){
+     original.value=String(year)+"-"+pad(month);
+     proxy.value=displayValue(modeSelect.value);
+     original.dispatchEvent(new Event("input",{bubbles:true}));
+     original.dispatchEvent(new Event("change",{bubbles:true}));
+     popover.hidden=true;
+     monthPickerActive=false;
+    }
    }
+  });
+  calendar.addEventListener("select",event=>{
+   if(kind==="month")return;
+   const value=event.target.value||calendar.value;
+   if(!value||!value.year||!value.month||!value.day)return;
+   const mode=modeSelect.value;
+   original.value=mode==="jalali"
+     ?window.StatourCalendar.toGregorian(value)
+     :String(value.year)+"-"+pad(value.month)+"-"+pad(value.day);
    proxy.value=displayValue(mode);
    original.dispatchEvent(new Event("input",{bubbles:true}));
    original.dispatchEvent(new Event("change",{bubbles:true}));
