@@ -13,7 +13,7 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import engine, SessionLocal
-from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner
 
 SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
@@ -81,6 +81,20 @@ class StatementImportIn(BaseModel):
 
 class ReconciliationMatchIn(BaseModel):
     journal_line_id:int=Field(gt=0)
+
+class PartsBusinessPartnerInput(BaseModel):
+    tenant_id: uuid.UUID
+    external_id: str = Field(min_length=1, max_length=160)
+    partner_type: Literal["customer", "supplier"]
+    name: str = Field(min_length=1, max_length=200)
+    company_name: str | None = Field(default=None, max_length=200)
+    phone: str | None = Field(default=None, max_length=40)
+    email: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=100)
+    address: str | None = None
+    postal_code: str | None = Field(default=None, max_length=20)
+    active: bool = True
+
 
 class VendorBillIn(BaseModel):
     supplier_id: str = Field(min_length=1, max_length=120)
@@ -354,6 +368,50 @@ async def ingest_parts_event(
         if existing: return {"accepted":True,"duplicate":True,"event_id":event_id,"status":existing.status}
         raise HTTPException(409,"Finance event could not be committed")
     return {"accepted":True,"duplicate":False,"event_id":event_id,"status":event.status}
+
+
+@app.post("/internal/v1/integrations/parts/partners", status_code=201)
+def import_parts_business_partner(payload: PartsBusinessPartnerInput,
+                                  x_tenant_id: str = Header(...),
+                                  x_erp_service_token: str = Header(default="")):
+    if not SERVICE_TOKEN or not hmac.compare_digest(x_erp_service_token, SERVICE_TOKEN):
+        raise HTTPException(401, "ERP service authentication required")
+    try:
+        header_tenant = uuid.UUID(x_tenant_id)
+    except ValueError:
+        raise HTTPException(400, "Invalid tenant header")
+    if header_tenant != payload.tenant_id:
+        raise HTTPException(403, "Payload tenant does not match authenticated tenant")
+    with SessionLocal.begin() as db:
+        row = db.scalar(select(BusinessPartner).where(
+            BusinessPartner.tenant_id == payload.tenant_id,
+            BusinessPartner.source_system == "parts",
+            BusinessPartner.external_id == payload.external_id,
+        ).with_for_update())
+        created = row is None
+        if row and row.partner_type != payload.partner_type:
+            raise HTTPException(409, "Parts external ID is already registered as a different partner type")
+        if row is None:
+            row = BusinessPartner(
+                tenant_id=payload.tenant_id, source_system="parts",
+                external_id=payload.external_id, partner_type=payload.partner_type,
+                name=payload.name.strip(), company_name=payload.company_name,
+                phone=payload.phone, email=payload.email, city=payload.city,
+                address=payload.address, postal_code=payload.postal_code, active=payload.active,
+            )
+            db.add(row)
+        else:
+            row.name = payload.name.strip()
+            row.company_name = payload.company_name
+            row.phone = payload.phone
+            row.email = payload.email
+            row.city = payload.city
+            row.address = payload.address
+            row.postal_code = payload.postal_code
+            row.active = payload.active
+        db.flush()
+        return {"partner_id": str(row.id), "external_id": row.external_id,
+                "partner_type": row.partner_type, "active": row.active, "created": created}
 
 
 @app.get("/health")
