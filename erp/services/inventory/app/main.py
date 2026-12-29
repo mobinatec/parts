@@ -190,6 +190,7 @@ class PartsProductImportInput(BaseModel):
     unit: str = Field(default="piece", min_length=1, max_length=24)
     is_active: bool = True
     update_existing: bool = False
+    expected_item_id: str | None = Field(default=None, max_length=64)
 
 
 class MovementInput(BaseModel):
