@@ -167,6 +167,7 @@ services:
       PARTS_INTEGRATION_TENANT_ID: ${PARTS_INTEGRATION_TENANT_ID:-}
       PARTS_SNAPSHOT_URL: ${PARTS_SNAPSHOT_URL:-}
       INVENTORY_API_URL: http://inventory-api:8000
+      FINANCE_API_URL: http://finance-api:8000
       PARTS_STOCK_PROJECTION_ENABLED: ${PARTS_STOCK_PROJECTION_ENABLED:-false}
       PARTS_STOCK_PROJECTION_URL: ${PARTS_STOCK_PROJECTION_URL:-}
     depends_on:
@@ -179,7 +180,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [core-data, core-api-net, inventory-api-net, event-bus, identity-api, authorization-api]
+    networks: [core-data, core-api-net, inventory-api-net, finance-api-net, event-bus, identity-api, authorization-api]
   finance-api:
     build: ./services/finance
     restart: unless-stopped
