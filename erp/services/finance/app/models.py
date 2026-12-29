@@ -225,3 +225,46 @@ class PartsPartnerSyncState(TenantScoped, Base):
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ExternalCommerceOrder(TenantScoped, Base):
+    __tablename__ = "erp_external_commerce_orders"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "external_id", name="uq_erp_external_order"),
+        Index("ix_erp_external_order_status", "tenant_id", "status", "payment_status"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    external_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    customer_external_id: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    payment_status: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    total: Mapped[Decimal] = mapped_column(Numeric(20, 2), default=0, nullable=False)
+    subtotal: Mapped[Decimal] = mapped_column(Numeric(20, 2), default=0, nullable=False)
+    discount: Mapped[Decimal] = mapped_column(Numeric(20, 2), default=0, nullable=False)
+    shipping_cost: Mapped[Decimal] = mapped_column(Numeric(20, 2), default=0, nullable=False)
+    shipping_name: Mapped[str] = mapped_column(String(180), default="", nullable=False)
+    shipping_phone: Mapped[str] = mapped_column(String(40), default="", nullable=False)
+    shipping_city: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    shipping_address: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    items: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    source_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ExternalCommercePayment(TenantScoped, Base):
+    __tablename__ = "erp_external_commerce_payments"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "external_id", name="uq_erp_external_payment"),
+        Index("ix_erp_external_payment_order", "tenant_id", "order_external_id"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    external_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    order_external_id: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    customer_external_id: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    gateway: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    provider_reference: Mapped[str] = mapped_column(String(180), default="", nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2), default=0, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    source_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
