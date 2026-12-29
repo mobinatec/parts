@@ -408,3 +408,10 @@ def test_parts_product_upsert_is_idempotent_and_does_not_import_legacy_stock():
             json=payload,
         )
         assert denied.status_code == 401
+
+        unit_mismatch = client.post(
+            "/internal/v1/integrations/parts/products/upsert",
+            headers=headers,
+            json={**payload, "unit": "box"},
+        )
+        assert unit_mismatch.status_code == 409
