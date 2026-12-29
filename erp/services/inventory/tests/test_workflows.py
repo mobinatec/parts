@@ -199,4 +199,6 @@ def test_parts_internal_reservation_maps_sku_and_is_idempotent(monkeypatch):
             headers={"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "wrong"}, json=payload)
         assert bad_auth.status_code == 401
         stock = client.get("/api/v1/stock", headers=headers).json()
-        assert any(row["item_id"] == item.json()["id"] and row["available_quantity"] == "7.000000" for row in stock)
+        assert any(row["item_id"] == item.json()["id"] and row["quantity"] == "12.000000" for row in stock)
+        reservations = client.get("/api/v1/reservations", headers=headers).json()
+        assert any(row["id"] == first.json()["reservation_id"] and row["status"] == "reserved" for row in reservations)
