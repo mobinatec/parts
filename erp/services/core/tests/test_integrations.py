@@ -55,6 +55,31 @@ def test_parts_mapping_upsert_is_idempotent_audited_and_tenant_scoped():
         ]
 
 
+def test_parts_mapping_rejects_reusing_an_internal_record():
+    from fastapi import HTTPException
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id = uuid.uuid4()
+    claims = {"sub": "platform-admin-subject"}
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="mapping-conflict", name="Mapping Conflict"))
+        db.commit()
+        first = IntegrationMappingInput(
+            tenant_id=tenant_id, entity_type="product",
+            external_id="parts-product-a", internal_id="erp-item-a",
+        )
+        second = IntegrationMappingInput(
+            tenant_id=tenant_id, entity_type="product",
+            external_id="parts-product-b", internal_id="erp-item-a",
+        )
+        upsert_parts_mapping(first, claims, db)
+        try:
+            upsert_parts_mapping(second, claims, db)
+            assert False, "internal mapping conflict should be rejected"
+        except HTTPException as error:
+            assert error.status_code == 409
+
+
 def test_integration_status_never_exposes_secret_values(monkeypatch):
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
