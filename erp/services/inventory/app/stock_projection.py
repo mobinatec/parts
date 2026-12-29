@@ -98,10 +98,10 @@ async def _deliver(client: httpx.AsyncClient, item, url: str, secret: str):
             "X-Statour-Signature": signature,
         })
         if response.status_code == 409 and "Stale stock projection version" in response.text:
-            await _finish(event_pk, success=True)
+            await asyncio.to_thread(_finish, event_pk, success=True)
             return
         response.raise_for_status()
-        await _finish(event_pk, success=True)
+        await asyncio.to_thread(_finish, event_pk, success=True)
     except Exception as exc:
         await asyncio.to_thread(_finish, event_pk, success=False, error=f"{type(exc).__name__}: {exc}")
 
