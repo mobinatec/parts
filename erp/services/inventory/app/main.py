@@ -54,7 +54,8 @@ def enqueue_parts_stock_projection(db, tenant_id, item_id):
     )) or Decimal("0")
     available = max(Decimal("0"), Decimal(on_hand) - Decimal(reserved))
     available_units = int(available.to_integral_value(rounding=ROUND_FLOOR))
-    event_id = f"erp-stock-{uuid.uuid5(uuid.NAMESPACE_URL, f'{tenant_id}:{item.sku}').hex[:40]}-{state.source_version}"
+    sku_namespace = uuid.uuid5(uuid.NAMESPACE_URL, f"{tenant_id}:{item.sku}").hex[:40]
+    event_id = f"erp-stock-{sku_namespace}-{state.source_version}"
     payload = {
         "event_id": event_id,
         "sku": item.sku,
