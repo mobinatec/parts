@@ -182,6 +182,16 @@ class ItemInput(BaseModel):
     unit: str = Field(default="piece", min_length=1, max_length=24)
 
 
+class PartsProductImportInput(BaseModel):
+    tenant_id: str
+    external_id: str = Field(min_length=1, max_length=160)
+    sku: str = Field(min_length=1, max_length=80)
+    name: str = Field(min_length=1, max_length=200)
+    unit: str = Field(default="piece", min_length=1, max_length=24)
+    is_active: bool = True
+    update_existing: bool = False
+
+
 class MovementInput(BaseModel):
     item_id: uuid.UUID
     quantity: Decimal = Field(gt=0, max_digits=20, decimal_places=6)
@@ -404,6 +414,41 @@ def list_warehouses(x_tenant_id: str = Header(...)):
     with SessionLocal() as db:
         rows = db.scalars(select(Warehouse).where(Warehouse.tenant_id == tenant_id).order_by(Warehouse.code)).all()
         return [{"id": str(x.id), "code": x.code, "name": x.name, "is_active": x.is_active} for x in rows]
+
+
+@app.post("/internal/v1/integrations/parts/products", status_code=201)
+def import_parts_product(payload: PartsProductImportInput, x_tenant_id: str = Header(...),
+                         x_erp_service_token: str = Header(default="")):
+    expected_token = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "")
+    if not expected_token or not hmac.compare_digest(x_erp_service_token, expected_token):
+        raise HTTPException(401, "ERP service authentication required")
+    tenant_id = tenant_uuid(x_tenant_id)
+    if tenant_uuid(payload.tenant_id) != tenant_id:
+        raise HTTPException(403, "Payload tenant does not match authenticated tenant")
+    sku = payload.sku.strip()
+    name = payload.name.strip()
+    if not sku or not name:
+        raise HTTPException(422, "Product SKU and name are required")
+    if payload.unit not in {"piece", "pcs", "unit"}:
+        raise HTTPException(422, "Parts product import currently supports piece-based units only")
+    with SessionLocal.begin() as db:
+        item = db.scalar(select(Item).where(
+            Item.tenant_id == tenant_id, Item.sku == sku
+        ).with_for_update())
+        if item:
+            if payload.update_existing:
+                if item.unit != payload.unit:
+                    raise HTTPException(409, "Mapped product unit changed; an approved unit-conversion workflow is required")
+                item.name = name
+                item.is_active = payload.is_active
+            return {"item_id": str(item.id), "sku": item.sku, "unit": item.unit,
+                    "is_active": item.is_active, "created": False}
+        item = Item(tenant_id=tenant_id, sku=sku, name=name, unit=payload.unit,
+                    is_active=payload.is_active)
+        db.add(item)
+        db.flush()
+        return {"item_id": str(item.id), "sku": item.sku, "unit": item.unit,
+                "is_active": item.is_active, "created": True}
 
 
 @app.post("/api/v1/items", status_code=201)
