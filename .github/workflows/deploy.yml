@@ -357,8 +357,10 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         env:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          STATOUR_FINANCE_INTEGRATION_SECRET: ${{ secrets.STATOUR_FINANCE_INTEGRATION_SECRET }}
+          ERP_FINANCE_TENANT_ID: ${{ secrets.ERP_FINANCE_TENANT_ID }}
         with:
-          envs: FIREBASE_SERVICE_ACCOUNT_JSON
+          envs: FIREBASE_SERVICE_ACCOUNT_JSON,STATOUR_FINANCE_INTEGRATION_SECRET,ERP_FINANCE_TENANT_ID
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -483,9 +485,27 @@ jobs:
                 unset value current
               fi
             }
+            : "${STATOUR_FINANCE_INTEGRATION_SECRET:?Set the shared production secret STATOUR_FINANCE_INTEGRATION_SECRET in GitHub}"
+            : "${ERP_FINANCE_TENANT_ID:?Set ERP_FINANCE_TENANT_ID to the UUID of the Parts tenant in Statour ERP}"
+            set_env_value() {
+              key="$1"
+              value="$2"
+              tmp_file="$(mktemp)"
+              awk -v key="$key" -v value="$value" '
+                BEGIN { FS=OFS="="; replaced=0 }
+                $1 == key { print key "=" value; replaced=1; next }
+                { print }
+                END { if (!replaced) print key "=" value }
+              ' .env.production > "$tmp_file"
+              cat "$tmp_file" > .env.production
+              rm -f "$tmp_file"
+              chmod 600 .env.production
+            }
             ensure_finance_secret FINANCE_POSTGRES_PASSWORD 24
-            ensure_finance_secret STATOUR_FINANCE_INTEGRATION_SECRET 32
             ensure_finance_secret FINANCE_ADMIN_TOKEN 32
+            set_env_value STATOUR_FINANCE_INTEGRATION_SECRET "$STATOUR_FINANCE_INTEGRATION_SECRET"
+            set_env_value ERP_FINANCE_INTEGRATION_URL "https://api.erp.partstator.ir/internal/v1/finance/parts/events"
+            set_env_value ERP_FINANCE_TENANT_ID "$ERP_FINANCE_TENANT_ID"
 
             # Replace only the dedicated finance vhost; preserve every other site's Nginx blocks.
             EDGE_CONTAINER="codesazan-edge-1"
