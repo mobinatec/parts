@@ -14,6 +14,10 @@ depends_on = None
 
 
 def upgrade():
+    # The 0001 bootstrap migration creates current metadata on a fresh database.
+    # Existing deployments stamped at 0001 still need this additive table migration.
+    if sa.inspect(op.get_bind()).has_table("workflow_tasks"):
+        return
     op.create_table(
         "workflow_tasks",
         sa.Column("id", sa.Uuid(), nullable=False),
