@@ -6,6 +6,7 @@ on:
     paths:
       - "erp/**"
       - "finance-service/**"
+      - "backend/**"
       - ".github/workflows/erp-ci.yml"
       - ".github/workflows/erp-deploy.yml"
       - ".github/workflows/deploy.yml"
@@ -14,8 +15,10 @@ on:
     paths:
       - "erp/**"
       - "finance-service/**"
+      - "backend/**"
       - ".github/workflows/erp-ci.yml"
       - ".github/workflows/erp-deploy.yml"
+      - ".github/workflows/deploy.yml"
 
 permissions:
   contents: read
