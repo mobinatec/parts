@@ -202,6 +202,7 @@ def reserve_parts_order(payload: PartsReservationInput, x_tenant_id: str = Heade
         row = StockReservation(tenant_id=tenant_id, item_id=item.id, warehouse_id=warehouse.id, quantity=payload.quantity, reference=reference, idempotency_key=payload.event_id)
         db.add(row)
         db.flush()
+        enqueue_stock_projection(db, tenant_id, item.id)
         return {"reservation_id": str(row.id), "status": row.status, "available_after_reservation": str(on_hand - reserved - payload.quantity), "replayed": False}
 
 
@@ -232,6 +233,7 @@ def release_parts_reservation(event_id: str, payload: PartsReservationTransition
         if row.status != "reserved":
             raise HTTPException(409, "Only active reservations can be released")
         row.status = "released"
+        enqueue_stock_projection(db, tenant_id, row.item_id)
         return {"reservation_id": str(row.id), "status": row.status, "replayed": False}
 
 
@@ -262,6 +264,7 @@ def fulfill_parts_reservation(event_id: str, payload: PartsReservationTransition
         movement = StockMovement(tenant_id=tenant_id, movement_type="issue", item_id=row.item_id, source_warehouse_id=row.warehouse_id, destination_warehouse_id=None, quantity=row.quantity, reference=f"reservation:{row.id}", idempotency_key=fulfillment_key)
         db.add(movement)
         db.flush()
+        enqueue_stock_projection(db, tenant_id, row.item_id)
         return {"reservation_id": str(row.id), "movement_id": str(movement.id), "status": row.status, "replayed": False}
 
 
@@ -372,6 +375,7 @@ def create_movement(
         )
         db.add(movement)
         db.flush()
+        enqueue_stock_projection(db, tenant_id, item.id)
         return {"id": str(movement.id), "movement_type": movement.movement_type, "quantity": str(movement.quantity), "balance": str(balance.quantity), "replayed": False}
 
 
@@ -429,6 +433,7 @@ def transfer_stock(payload: TransferInput, idempotency_key: str = Header(..., al
         movement = StockMovement(tenant_id=tenant_id, movement_type="transfer", item_id=item.id, source_warehouse_id=payload.source_warehouse_id, destination_warehouse_id=payload.destination_warehouse_id, quantity=payload.quantity, reference=payload.reference, idempotency_key=idempotency_key)
         db.add(movement)
         db.flush()
+        enqueue_stock_projection(db, tenant_id, item.id)
         return {"id": str(movement.id), "movement_type": "transfer", "quantity": str(payload.quantity), "source_balance": str(source.quantity), "destination_balance": str(balances[payload.destination_warehouse_id].quantity), "replayed": False}
 
 
@@ -482,6 +487,7 @@ def release_reservation(reservation_id: uuid.UUID, x_tenant_id: str = Header(...
         if row.status != "reserved":
             raise HTTPException(409, "Only active reservations can be released")
         row.status = "released"
+        enqueue_stock_projection(db, tenant_id, row.item_id)
         return {"id": str(row.id), "status": row.status}
 
 
@@ -536,6 +542,7 @@ def fulfill_reservation(
         )
         db.add(movement)
         db.flush()
+        enqueue_stock_projection(db, tenant_id, reservation.item_id)
         return {"id": str(movement.id), "reservation_id": str(reservation.id),
                 "status": reservation.status, "quantity": str(reservation.quantity),
                 "balance": str(balance.quantity), "replayed": False}
@@ -580,6 +587,7 @@ def approve_stock_count(count_id: uuid.UUID, x_tenant_id: str = Header(...)):
             db.add(movement)
             balance.quantity = count.counted_quantity
         count.status = "approved"
+        enqueue_stock_projection(db, tenant_id, count.item_id)
         return {"id": str(count.id), "status": count.status, "variance": str(variance), "adjustment_created": variance != 0}
 
 
@@ -769,6 +777,7 @@ def receive_purchase_order(order_id: uuid.UUID, payload: PurchaseReceiptInput,
                 item_id=item.id, source_warehouse_id=None, destination_warehouse_id=warehouse.id,
                 quantity=requested.quantity, reference=payload.reference or order.reference,
                 idempotency_key=f"po-receipt-{receipt.id}-{line.id}"))
+            enqueue_stock_projection(db, tenant_id, item.id)
         db.flush()
         all_lines = db.scalars(select(PurchaseOrderLine).where(
             PurchaseOrderLine.tenant_id == tenant_id, PurchaseOrderLine.purchase_order_id == order.id)).all()
