@@ -88,15 +88,18 @@ def test_integration_status_never_exposes_secret_values(monkeypatch):
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     monkeypatch.setenv("STATOUR_FINANCE_INTEGRATION_SECRET", "must-never-be-returned")
-    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", "tenant-configured")
+    configured_tenant = str(uuid.uuid4())
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", configured_tenant)
     monkeypatch.setenv("PARTS_STOCK_PROJECTION_ENABLED", "true")
     monkeypatch.setenv("PARTS_STOCK_PROJECTION_URL", "https://api.partstator.ir/internal/stock")
     monkeypatch.setenv("PARTS_SNAPSHOT_URL", "https://api.partstator.ir/integrations/erp/snapshot")
     monkeypatch.setenv("INVENTORY_API_URL", "http://inventory-api:8000")
     with Session(engine) as db:
-        status = parts_integration_status(_={"sub": "platform-admin"}, db=db)
+        status = parts_integration_status(tenant_id=uuid.UUID(configured_tenant),
+                                           _={"sub": "platform-admin"}, db=db)
     assert status["secret_configured"] is True
     assert status["tenant_configured"] is True
+    assert status["selected_tenant_matches"] is True
     assert status["stock_projection_enabled"] is True
     assert status["stock_projection_target_configured"] is True
     assert status["snapshot_source_configured"] is True
