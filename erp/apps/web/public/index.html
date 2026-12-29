@@ -2,23 +2,67 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#111827"><title>ستاور | سامانه یکپارچه سازمانی</title>
+<meta name="theme-color" content="#293e44"><meta name="description" content="اتاق فرمان استاتور؛ اتوماسیون عملیات بازارگاه قطعات، مالی، انبار، تأمین و منابع انسانی."><title>استاتور | اتوماسیون هوشمند کسب‌وکار</title>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f4f6fa}*{box-sizing:border-box}body{margin:0}.top{background:#111827;color:white;padding:22px max(24px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between}.brand{font-size:21px;font-weight:700}.tag{color:#cbd5e1;font-size:12px;margin-top:6px}.wrap{max-width:1180px;margin:36px auto;padding:0 20px}.hero{background:white;border:1px solid #e4e9f1;border-radius:18px;padding:30px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}.hero h1{margin:0 0 12px;font-size:25px}.hero p{margin:0;color:#64748b;line-height:2}.btn{border:0;border-radius:10px;padding:13px 20px;background:#1d4ed8;color:#fff;font-size:14px;cursor:pointer}.btn.secondary{background:#e8eefb;color:#1e40af}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:22px}.card{background:white;border:1px solid #e4e9f1;border-radius:15px;padding:21px;min-height:145px}.card h3{margin:0 0 10px}.card p{color:#64748b;font-size:13px;line-height:1.9;margin:0}.status{margin-top:22px;padding:15px 18px;border-radius:12px;background:#e8eefb;color:#1e40af;font-size:13px;line-height:1.9}.foot{color:#94a3b8;text-align:center;font-size:12px;margin:38px 0}.hidden{display:none!important}.panel{background:#fff;border:1px solid #e4e9f1;border-radius:15px;padding:22px;margin-top:18px}.panel h2{font-size:18px;margin:0 0 16px}.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}.field{width:100%;padding:11px;border:1px solid #dbe2ec;border-radius:9px;font:inherit;background:#fff}.rowline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}.navtabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.navtabs button{border:1px solid #dbe2ec;background:#fff;color:#334155;border-radius:9px;padding:10px 14px;cursor:pointer}.navtabs button.active{background:#1e40af;color:#fff;border-color:#1e40af}.metricgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.metric{background:#f8fafc;border:1px solid #e5eaf2;border-radius:11px;padding:14px}.metric b{display:block;font-size:18px;margin-top:6px}.subpanel{border-top:1px solid #edf0f5;padding-top:16px;margin-top:18px}.hint{font-size:12px;color:#64748b;line-height:1.9}.danger{background:#991b1b}.actions{display:flex;gap:6px;flex-wrap:wrap}td,th{padding:10px;border-bottom:1px solid #edf0f5;text-align:right}th{color:#64748b}@media(max-width:600px){.top{padding:18px}.wrap{margin:20px auto}.hero{padding:22px}.hero h1{font-size:21px}}
+
+/* Statour brand system — warm industrial palette, operational command center */
+:root{font-family:Tahoma,Arial,sans-serif;color:#26383b;background:#f2f0ea;--ink:#293e44;--ink2:#40575d;--copper:#a96f49;--sand:#d2a27a;--paper:#fbfaf7;--line:#e4ded4;--muted:#758184;--green:#31745f;--red:#a44d43}
+body{background:#f2f0ea;color:#293e44}
+.top{background:#293e44;color:#f8f6f1;padding:13px max(24px,calc((100vw - 1440px)/2));min-height:84px;border-bottom:3px solid #a96f49;box-shadow:0 8px 26px #172a2c18}
+.top .brand{font-size:20px;letter-spacing:-.3px}.top .tag{color:#d5d9d5}
+.brand-lockup{display:flex;align-items:center;gap:14px}.brand-lockup img{width:205px;max-width:38vw;height:auto;display:block}.brand-meta{border-right:1px solid #657579;padding-right:14px;font-size:11px;color:#d4d8d5;line-height:1.9}
+#userbox{background:#40575d;padding:8px 13px;border-radius:20px;color:#f8f6f1}
+.wrap{max-width:1440px;margin:26px auto;padding:0 24px}
+.hero{background:linear-gradient(112deg,#293e44 0%,#40575d 68%,#536b6b 100%);color:#fff;border:1px solid #40575d;border-radius:20px;padding:34px 38px;min-height:190px;position:relative;overflow:hidden;box-shadow:0 14px 36px #293e441c}
+.hero:after{content:"";position:absolute;left:-42px;top:-95px;width:300px;height:300px;border:1px solid #d2a27a55;border-radius:50%;box-shadow:0 0 0 30px #d2a27a12,0 0 0 62px #d2a27a0c}
+.hero h1{font-size:27px;color:#fff;margin:0 0 13px;position:relative;z-index:1}.hero p{color:#e0e5e1;max-width:760px;line-height:2.1;position:relative;z-index:1}
+.hero .btn{position:relative;z-index:1;background:#d2a27a;color:#293e44;font-weight:700}.hero .btn.secondary{background:#f2f0ea;color:#293e44}
+.grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:18px}
+.card{background:#fbfaf7;border:1px solid #e4ded4;border-radius:15px;padding:20px;min-height:142px;box-shadow:0 4px 16px #293e4408;position:relative}
+.card:before{content:"";position:absolute;right:0;top:18px;bottom:18px;width:3px;background:#d2a27a;border-radius:4px}
+.card h3{color:#293e44;font-size:15px}.card p{color:#758184}
+.btn{background:#a96f49;color:#fff;border-radius:9px;font-weight:700}.btn:hover{filter:brightness(.96)}.btn.secondary{background:#e8e1d7;color:#40575d}
+.panel{background:#fbfaf7;border:1px solid #e4ded4;border-radius:16px;box-shadow:0 5px 20px #293e4408;padding:24px}
+.panel h2{color:#293e44;font-size:19px}
+.navtabs{gap:7px;padding:8px;background:#e9e5dc;border:1px solid #ded7ca;border-radius:13px}
+.navtabs button{border:1px solid transparent;background:transparent;color:#40575d;font-weight:700}
+.navtabs button.active{background:#293e44;color:#fff;border-color:#293e44;box-shadow:0 3px 9px #293e4425}
+.metric{background:#f4f1eb;border:1px solid #e4ded4;color:#40575d}
+.metric b{color:#293e44}
+.subpanel{border-color:#e8e2d9}
+.field{border-color:#dcd5ca;background:#fffefa;color:#293e44}
+.field:focus{outline:2px solid #d2a27a66;border-color:#a96f49}
+.status{background:#e9eee9;color:#40575d;border:1px solid #d9e2d9}
+th{color:#657477;background:#f4f1eb}td,th{border-bottom-color:#ebe6de}
+.foot{color:#8a928e}
+.command-strip{display:grid;grid-template-columns:1.5fr repeat(3,minmax(130px,.7fr));gap:12px;margin:18px 0}
+.command-intro,.command-stat{background:#fbfaf7;border:1px solid #e4ded4;border-radius:14px;padding:17px 19px}
+.command-intro strong{display:block;font-size:15px;margin-bottom:6px;color:#293e44}
+.command-intro span,.command-stat span{font-size:11px;color:#758184;line-height:1.8}
+.command-stat b{display:block;font-size:19px;color:#293e44;margin-top:5px}
+.command-stat em{font-style:normal;font-size:10px;color:#a96f49}
+.module-heading{display:flex;align-items:center;gap:9px;margin:25px 0 10px;color:#40575d;font-size:12px;font-weight:700}
+.module-heading:after{content:"";height:1px;background:#e2dbd0;flex:1}
+.workspace-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.workspace-head h2{margin:0}.workspace-head .hint{margin:5px 0 0}
+#tenantSelect{max-width:330px!important}
+@media(max-width:850px){.command-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.command-intro{grid-column:1/-1}}
+@media(max-width:600px){.top{padding:12px 16px}.brand-lockup img{width:155px}.brand-meta{display:none}.wrap{padding:0 13px;margin:15px auto}.hero{padding:24px 21px;min-height:0}.hero h1{font-size:21px}.hero:after{opacity:.5}.panel{padding:16px}.command-strip{gap:8px}.command-intro,.command-stat{padding:13px}.navtabs{overflow-x:auto;flex-wrap:nowrap}.navtabs button{white-space:nowrap}}
 </style></head>
 <body>
-<header class="top"><div><div class="brand">ستاور ERP</div><div class="tag">سامانه یکپارچه مدیریت سازمان</div></div><div id="userbox" class="tag">ورود انجام نشده</div></header>
+<header class="top"><div class="brand-lockup"><img src="/statour-logo.svg" alt="استاتور؛ شبکه تأمین قطعات صنعتی"><div class="brand-meta">اتاق فرمان کسب‌وکار<br>سامانه اتوماسیون یکپارچه</div></div><div id="userbox" class="tag">ورود انجام نشده</div></header>
 <main class="wrap">
-<section class="hero"><div><h1>مدیریت یکپارچه کسب‌وکار</h1><p>ماژول‌های مالی، انبار، منابع انسانی و مدیریت سازمانی در یک محیط امن و یکپارچه.</p></div><div><button id="login" class="btn">ورود امن به سامانه</button><button id="logout" class="btn secondary hidden">خروج</button></div></section>
+<section class="hero"><div><div style="font-size:11px;color:#d2a27a;font-weight:700;letter-spacing:.4px;margin-bottom:12px">STATOUR BUSINESS OPERATIONS</div><h1>اتاق فرمان استاتور</h1><p>کنترل یکپارچه زنجیره تأمین قطعات؛ از ارتباط با بازارگاه قطعه‌یار و مدیریت تأمین‌کنندگان تا گردش مالی، موجودی، کارکنان و اجرای فرایندهای روزانه. یک مرکز عملیات برای اداره کسب‌وکار استاتور.</p></div><div><button id="login" class="btn">ورود به اتاق فرمان</button><button id="logout" class="btn secondary hidden">خروج</button></div></section>
 <section class="grid">
-<article class="card"><h3>مالی و حسابداری</h3><p>دفتر کل، اسناد، دریافت و پرداخت، قراردادها و تسویه‌ها.</p></article>
-<article class="card"><h3>انبار و کالا</h3><p>کالاها، واحدها، انبارها، رسید و حواله و گردش موجودی.</p></article>
-<article class="card"><h3>منابع انسانی</h3><p>کارکنان، قراردادها، حضور و غیاب، حقوق و پورسانت.</p></article>
-<article class="card"><h3>مدیریت سازمان</h3><p>شرکت‌ها، شعب، کاربران، نقش‌ها، گردش کار و اعلان‌ها.</p></article>
+<article class="card"><h3>بازارگاه و عملیات قطعه‌یار</h3><p>درگاه عملیاتی کسب‌وکار استاتور؛ اتصال رویدادهای پرداخت برقرار شده و تکمیل چرخه سفارش، تحویل و مرجوعی در مسیر توسعه است.</p></article>
+<article class="card"><h3>مالی و تسویه شرکا</h3><p>دفتر کل، دریافت و پرداخت، مطالبات، بدهی تأمین‌کنندگان، تسویه فروشندگان و کنترل مغایرت‌ها.</p></article>
+<article class="card"><h3>زنجیره تأمین و انبار</h3><p>کالا، تأمین‌کننده، سفارش خرید، دریافت، رزرو، انتقال و کنترل موجودی.</p></article>
+<article class="card"><h3>نیروی انسانی و اجرای کار</h3><p>کارکنان، بازاریاب‌ها، قراردادها، پورسانت، حقوق و گردش‌کارهای قابل پیگیری.</p></article>
 </section>
 <section id="workspace" class="panel hidden">
-<h2>فضای کاری شرکت</h2>
-<div class="rowline"><label for="tenantSelect">شرکت فعال:</label><select id="tenantSelect" class="field" style="max-width:360px"></select><button id="refreshInventory" class="btn secondary">به‌روزرسانی انبار</button></div><nav class="navtabs" aria-label="ماژول‌ها"><button type="button" data-panel="financePanel">مالی و حسابداری</button><button type="button" data-panel="inventoryPanel">انبار و کالا</button><button type="button" data-panel="hrPanel">منابع انسانی و حقوق</button><button type="button" data-panel="workflowPanel">کارها و گردش‌کار</button><button type="button" data-panel="guidePanel">راهنما</button></nav>
+<div class="workspace-head"><div><h2>مرکز عملیات شرکت</h2><p class="hint">نمای یکپارچه واحدهای اجرایی استاتور و شرکت فعال</p></div><div class="rowline"><label for="tenantSelect">شرکت / واحد:</label><select id="tenantSelect" class="field" style="max-width:360px"></select><button id="refreshInventory" class="btn secondary">همگام‌سازی داده‌ها</button></div></div>
+<div class="command-strip"><div class="command-intro"><strong>داشبورد عملیات استاتور</strong><span>وضعیت واحدها از سرویس‌های متصل بارگذاری می‌شود؛ شاخص‌های فاقد اتصال زنده به‌عنوان داده واقعی نمایش داده نمی‌شوند.</span></div><div class="command-stat"><span>ماژول مالی</span><b id="homeFinanceState">—</b><em>سرویس مستقل مالی</em></div><div class="command-stat"><span>انبار و تأمین</span><b id="homeInventoryState">—</b><em>موجودی و سفارش خرید</em></div><div class="command-stat"><span>گردش‌کار</span><b id="homeWorkflowState">—</b><em>صف اجرای عملیات</em></div></div><nav class="navtabs" aria-label="ماژول‌ها"><button type="button" data-panel="financePanel">مالی و حسابداری</button><button type="button" data-panel="inventoryPanel">انبار و کالا</button><button type="button" data-panel="hrPanel">منابع انسانی و حقوق</button><button type="button" data-panel="workflowPanel">کارها و گردش‌کار</button><button type="button" data-panel="guidePanel">راهنما</button></nav>
 <div id="tenantInfo" class="status">برای مشاهده اطلاعات، یک شرکت را انتخاب کنید.</div>
 </section>
 <section id="platformPanel" class="panel hidden">
