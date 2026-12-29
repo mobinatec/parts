@@ -201,7 +201,7 @@ jobs:
           from sqlalchemy import create_engine, inspect
           engine = create_engine("sqlite:////tmp/erp-finance-existing.db")
           tables = set(inspect(engine).get_table_names())
-          assert {"erp_business_partners", "erp_parts_partner_sync_state"} <= tables
+          assert {"erp_business_partners", "erp_parts_partner_sync_state", "erp_external_commerce_orders", "erp_external_commerce_payments"} <= tables
           print("PASS: existing finance database receives Parts partner sync migration")
           PY
           )
