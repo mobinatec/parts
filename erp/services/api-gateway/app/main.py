@@ -1,3 +1,4 @@
+import json
 import os
 import uuid
 from contextlib import asynccontextmanager
@@ -154,6 +155,43 @@ async def parts_finance_event_ingress(request: Request):
         raise HTTPException(504, "Finance integration timed out")
     except httpx.HTTPError:
         raise HTTPException(502, "Finance integration is unavailable")
+    if response.is_error:
+        return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
+
+    # Finance is the durable inbox for the signed commerce event. Once it has
+    # accepted the event, create the matching tenant-scoped operational task.
+    # Both consumers are idempotent, so Parts outbox retries safely if Core is
+    # temporarily unavailable after Finance has committed.
+    try:
+        event = json.loads(body)
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Accepted finance event is not valid JSON")
+    data = event.get("data") if isinstance(event, dict) else None
+    data = data if isinstance(data, dict) else {}
+    event_type = str(event.get("event_type", "")) if isinstance(event, dict) else ""
+    if event_type in {"commerce.payment.confirmed", "commerce.order.fulfilled", "commerce.payment.refunded"}:
+        workflow_event = {
+            "event_id": event.get("event_id"),
+            "event_type": event_type,
+            "tenant_id": event.get("tenant_id"),
+            "order_id": data.get("order_id", event.get("order_id")),
+            "amount_minor": data.get("amount_minor", event.get("amount_minor")),
+            "currency": data.get("currency", event.get("currency", "IRR")),
+        }
+        if not all(workflow_event.get(key) is not None for key in ("event_id", "tenant_id", "order_id")):
+            raise HTTPException(422, "Commerce event is missing event_id, tenant_id or data.order_id")
+        try:
+            core_response = await request.app.state.http.post(
+                CORE_URL + "/internal/v1/integrations/parts/events",
+                json=workflow_event,
+                headers={"X-ERP-Service-Token": INTERNAL_TOKEN},
+            )
+        except httpx.TimeoutException:
+            raise HTTPException(504, "Core workflow integration timed out; Parts should retry the event")
+        except httpx.HTTPError:
+            raise HTTPException(502, "Core workflow integration is unavailable; Parts should retry the event")
+        if core_response.is_error:
+            raise HTTPException(502, "Core did not accept the commerce workflow event")
     return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
 
 
