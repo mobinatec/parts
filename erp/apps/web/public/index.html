@@ -428,6 +428,16 @@ async function loadPartsSnapshotRecords(){
   [record.entity_type,record.external_id,record.status,String(summary),formatDualDate(record.last_seen_at)].forEach(value=>{
    const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);
   });
+  tr.title="برای آماده‌سازی نگاشت روی رکورد کلیک کنید";
+  tr.tabIndex=0;
+  const prepareMapping=()=>{
+   $("partsMappingType").value=record.entity_type;
+   $("partsMappingExternal").value=record.external_id;
+   $("partsMappingInternal").focus();
+   $("status").textContent="شناسه استاتور در فرم نگاشت قرار گرفت؛ شناسه متناظر ERP را وارد کنید.";
+  };
+  tr.addEventListener("click",prepareMapping);
+  tr.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();prepareMapping()}});
   body.appendChild(tr);
  });
 }
