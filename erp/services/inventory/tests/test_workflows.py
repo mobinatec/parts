@@ -256,6 +256,7 @@ def test_stock_projection_outbox_tracks_available_quantity_across_reservation_li
     suffix = uuid.uuid4().hex[:8]
     monkeypatch.setenv("ERP_STOCK_PROJECTION_ENABLED", "true")
     tenant = "2f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
+    monkeypatch.setenv("ERP_INVENTORY_TENANT_ID", tenant)
     headers = {"X-Tenant-ID": tenant}
     with TestClient(app) as client:
         warehouse = client.post("/api/v1/warehouses", headers=headers,
