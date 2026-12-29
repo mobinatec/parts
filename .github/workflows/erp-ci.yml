@@ -159,6 +159,25 @@ jobs:
           PY
           )
           (
+            cd erp/services/inventory
+            rm -f /tmp/erp-inventory-existing.db
+            DATABASE_URL=sqlite:////tmp/erp-inventory-existing.db PYTHONPATH=. python - <<'PY'
+          from sqlalchemy import create_engine
+          from app.models import Base, StockProjectionOutbox
+          engine = create_engine("sqlite:////tmp/erp-inventory-existing.db")
+          Base.metadata.create_all(engine)
+          StockProjectionOutbox.__table__.drop(engine, checkfirst=True)
+          PY
+            DATABASE_URL=sqlite:////tmp/erp-inventory-existing.db PYTHONPATH=. alembic stamp 0001_baseline
+            DATABASE_URL=sqlite:////tmp/erp-inventory-existing.db PYTHONPATH=. alembic upgrade head
+            DATABASE_URL=sqlite:////tmp/erp-inventory-existing.db PYTHONPATH=. python - <<'PY'
+          from sqlalchemy import create_engine, inspect
+          engine = create_engine("sqlite:////tmp/erp-inventory-existing.db")
+          assert "stock_projection_outbox" in inspect(engine).get_table_names()
+          print("PASS: existing inventory database receives the outbox migration")
+          PY
+          )
+          (
             cd erp/services/finance
             ERP_INTERNAL_SERVICE_TOKEN=finance-test-internal-token DATABASE_URL=sqlite:// PYTHONPATH=. pytest -q tests/test_tenancy.py
           )
