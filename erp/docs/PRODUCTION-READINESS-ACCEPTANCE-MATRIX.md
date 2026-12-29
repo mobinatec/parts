@@ -42,6 +42,7 @@ Acceptance: one existing Statour account signs into ERP; tenant membership appea
 - [ ] Cursor/checkpoint sync, deletion/deactivation semantics and backfill.
 - [x] Core stores per-tenant/resource sync cursors and run summaries; platform API exposes them for an Integration Center.
 - [x] Add Integration Center controls for per-resource snapshot import, cursor/status visibility, staged-record review and mapping lifecycle.
+- [x] Add an operator-triggered product apply action that creates or matches a piece-based ERP inventory item by tenant + SKU, then stores an audited external-ID mapping; updates require the exact mapped item ID.
 - [x] Add idempotent snapshot upsert, per-resource cursor, explicit full-rescan option for source updates, tenant guard, run history and mapping-state synchronization tests.\n- [ ] Add automated scheduled sync, source deletion/deactivation detection, and domain-specific application of staged records after mapping.
 
 Acceptance: sandbox snapshot imported twice without duplicates; changed/deactivated source records reconcile; unmapped records are visible and actionable.
