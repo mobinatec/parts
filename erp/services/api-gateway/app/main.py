@@ -1,6 +1,10 @@
 import os
 import logging
 import uuid
+import hashlib
+import hmac
+import json
+import time
 from contextlib import asynccontextmanager
 from typing import Any
 from urllib.parse import quote
@@ -17,6 +21,7 @@ ALLOWED_CLIENTS = {x.strip() for x in os.getenv("OIDC_ALLOWED_CLIENTS", "erp-web
 JWKS = PyJWKClient(os.getenv("OIDC_JWKS_URL", f"{ISSUER}/protocol/openid-connect/certs"), cache_jwk_set=True, lifespan=300)
 CORE_URL = os.getenv("CORE_API_URL", "http://core-api:8000").rstrip("/")
 INTERNAL_TOKEN = os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
+PARTS_INTEGRATION_SECRET = os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip()
 UPSTREAMS = {
     "core": CORE_URL,
     "inventory": os.getenv("INVENTORY_API_URL", "http://inventory-api:8000"),
@@ -155,6 +160,88 @@ async def parts_finance_event_ingress(request: Request):
         raise HTTPException(504, "Finance integration timed out")
     except httpx.HTTPError:
         raise HTTPException(502, "Finance integration is unavailable")
+    return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
+
+
+
+
+@app.post("/internal/v1/inventory/parts/reservations")
+async def parts_inventory_reservation(request: Request):
+    """Authenticated Parts-to-ERP command bridge; not exposed through browser bearer auth."""
+    raw = await request.body()
+    if len(raw) > 256_000:
+        raise HTTPException(413, "Inventory integration payload too large")
+    timestamp = request.headers.get("X-Statour-Timestamp", "")
+    signature = request.headers.get("X-Statour-Signature", "")
+    if not PARTS_INTEGRATION_SECRET:
+        raise HTTPException(503, "Parts integration secret is not configured")
+    try:
+        sent_at = int(timestamp)
+    except (TypeError, ValueError):
+        raise HTTPException(401, "Invalid integration timestamp")
+    if abs(int(time.time()) - sent_at) > 300:
+        raise HTTPException(401, "Integration request expired")
+    expected = hmac.new(PARTS_INTEGRATION_SECRET.encode(), timestamp.encode("ascii") + b"." + raw, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(401, "Invalid integration signature")
+    try:
+        payload = json.loads(raw or b"{}")
+        tenant_id = str(uuid.UUID(str(payload["tenant_id"])))
+        event_id = str(payload["event_id"])
+    except (ValueError, TypeError, KeyError):
+        raise HTTPException(422, "tenant_id and event_id are required")
+    target = UPSTREAMS["inventory"].rstrip("/") + "/internal/v1/integrations/parts/reservations"
+    try:
+        response = await request.app.state.http.post(target, content=raw, headers={
+            "Content-Type": "application/json",
+            "X-Tenant-ID": tenant_id,
+            "X-ERP-Service-Token": INTERNAL_TOKEN,
+            "Idempotency-Key": event_id,
+        })
+    except httpx.TimeoutException:
+        raise HTTPException(504, "Inventory reservation timed out")
+    except httpx.HTTPError:
+        raise HTTPException(502, "Inventory integration is unavailable")
+    return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
+
+
+
+
+@app.post("/internal/v1/inventory/parts/reservations/{event_id}/{action}")
+async def parts_inventory_reservation_transition(event_id: str, action: str, request: Request):
+    if action not in {"release", "fulfill"}:
+        raise HTTPException(404, "Unsupported reservation transition")
+    raw = await request.body()
+    if len(raw) > 64_000:
+        raise HTTPException(413, "Inventory integration payload too large")
+    timestamp = request.headers.get("X-Statour-Timestamp", "")
+    signature = request.headers.get("X-Statour-Signature", "")
+    if not PARTS_INTEGRATION_SECRET:
+        raise HTTPException(503, "Parts integration secret is not configured")
+    try:
+        sent_at = int(timestamp)
+    except (TypeError, ValueError):
+        raise HTTPException(401, "Invalid integration timestamp")
+    if abs(int(time.time()) - sent_at) > 300:
+        raise HTTPException(401, "Integration request expired")
+    expected = hmac.new(PARTS_INTEGRATION_SECRET.encode(), timestamp.encode("ascii") + b"." + raw, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(401, "Invalid integration signature")
+    try:
+        payload = json.loads(raw or b"{}")
+        tenant_id = str(uuid.UUID(str(payload["tenant_id"])))
+    except (ValueError, TypeError, KeyError):
+        raise HTTPException(422, "tenant_id is required")
+    target = UPSTREAMS["inventory"].rstrip("/") + f"/internal/v1/integrations/parts/reservations/{quote(event_id, safe='')}/{action}"
+    try:
+        response = await request.app.state.http.post(target, content=raw, headers={
+            "Content-Type": "application/json", "X-Tenant-ID": tenant_id,
+            "X-ERP-Service-Token": INTERNAL_TOKEN,
+        })
+    except httpx.TimeoutException:
+        raise HTTPException(504, "Inventory reservation transition timed out")
+    except httpx.HTTPError:
+        raise HTTPException(502, "Inventory integration is unavailable")
     return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
 
 

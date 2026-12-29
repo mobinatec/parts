@@ -1,5 +1,7 @@
 import os
 import uuid
+import hmac
+import hashlib
 from decimal import Decimal
 from typing import Literal
 
@@ -109,6 +111,109 @@ def initialize_schema():
     runtime = os.getenv("ERP_ENV", os.getenv("ENVIRONMENT", "development")).lower()
     if runtime != "production":
         Base.metadata.create_all(bind=engine)
+
+
+
+
+class PartsReservationInput(BaseModel):
+    tenant_id: str
+    event_id: str = Field(min_length=8, max_length=120)
+    order_id: str = Field(min_length=1, max_length=80)
+    order_line_id: str = Field(min_length=1, max_length=80)
+    sku: str = Field(min_length=1, max_length=80)
+    quantity: Decimal = Field(gt=0, max_digits=20, decimal_places=6)
+    warehouse_code: str = Field(min_length=1, max_length=40)
+
+
+@app.post("/internal/v1/integrations/parts/reservations", status_code=201)
+def reserve_parts_order(payload: PartsReservationInput, x_tenant_id: str = Header(...), x_erp_service_token: str = Header(default="")):
+    expected_token = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "")
+    if not expected_token or not hmac.compare_digest(x_erp_service_token, expected_token):
+        raise HTTPException(401, "ERP service authentication required")
+    tenant_id = tenant_uuid(x_tenant_id)
+    if tenant_uuid(payload.tenant_id) != tenant_id:
+        raise HTTPException(403, "Payload tenant does not match authenticated tenant")
+    with SessionLocal.begin() as db:
+        item = db.scalar(select(Item).where(Item.tenant_id == tenant_id, Item.sku == payload.sku, Item.is_active.is_(True)))
+        warehouse = db.scalar(select(Warehouse).where(Warehouse.tenant_id == tenant_id, Warehouse.code == payload.warehouse_code, Warehouse.is_active.is_(True)))
+        if not item or not warehouse:
+            raise HTTPException(404, "ERP item SKU or warehouse mapping was not found")
+        reference = f"parts-order:{payload.order_id}:line:{payload.order_line_id}"
+        existing = db.scalar(select(StockReservation).where(StockReservation.tenant_id == tenant_id, StockReservation.idempotency_key == payload.event_id))
+        if existing:
+            same_request = existing.item_id == item.id and existing.warehouse_id == warehouse.id and existing.quantity == payload.quantity and existing.reference == reference
+            if not same_request:
+                raise HTTPException(409, "Event ID was already used for a different reservation")
+            return {"reservation_id": str(existing.id), "status": existing.status, "replayed": True}
+        balance = db.scalar(select(StockBalance).where(StockBalance.tenant_id == tenant_id, StockBalance.item_id == item.id, StockBalance.warehouse_id == warehouse.id).with_for_update())
+        on_hand = balance.quantity if balance else Decimal("0")
+        reserved = db.scalar(select(func.coalesce(func.sum(StockReservation.quantity), 0)).where(StockReservation.tenant_id == tenant_id, StockReservation.item_id == item.id, StockReservation.warehouse_id == warehouse.id, StockReservation.status == "reserved")) or Decimal("0")
+        if on_hand - reserved < payload.quantity:
+            raise HTTPException(409, "Insufficient available stock to reserve")
+        row = StockReservation(tenant_id=tenant_id, item_id=item.id, warehouse_id=warehouse.id, quantity=payload.quantity, reference=reference, idempotency_key=payload.event_id)
+        db.add(row)
+        db.flush()
+        return {"reservation_id": str(row.id), "status": row.status, "available_after_reservation": str(on_hand - reserved - payload.quantity), "replayed": False}
+
+
+
+class PartsReservationTransitionInput(BaseModel):
+    tenant_id: str
+    order_id: str
+    order_line_id: str
+
+
+@app.post("/internal/v1/integrations/parts/reservations/{event_id}/release")
+def release_parts_reservation(event_id: str, payload: PartsReservationTransitionInput, x_tenant_id: str = Header(...), x_erp_service_token: str = Header(default="")):
+    expected_token = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "")
+    if not expected_token or not hmac.compare_digest(x_erp_service_token, expected_token):
+        raise HTTPException(401, "ERP service authentication required")
+    tenant_id = tenant_uuid(x_tenant_id)
+    if tenant_uuid(payload.tenant_id) != tenant_id:
+        raise HTTPException(403, "Payload tenant does not match authenticated tenant")
+    reference = f"parts-order:{payload.order_id}:line:{payload.order_line_id}"
+    if len(reference) > 120:
+        raise HTTPException(422, "Order and line identifiers exceed the supported reference length")
+    with SessionLocal.begin() as db:
+        row = db.scalar(select(StockReservation).where(StockReservation.tenant_id == tenant_id, StockReservation.idempotency_key == event_id, StockReservation.reference == reference).with_for_update())
+        if not row:
+            raise HTTPException(404, "Parts reservation not found")
+        if row.status == "released":
+            return {"reservation_id": str(row.id), "status": row.status, "replayed": True}
+        if row.status != "reserved":
+            raise HTTPException(409, "Only active reservations can be released")
+        row.status = "released"
+        return {"reservation_id": str(row.id), "status": row.status, "replayed": False}
+
+
+@app.post("/internal/v1/integrations/parts/reservations/{event_id}/fulfill")
+def fulfill_parts_reservation(event_id: str, payload: PartsReservationTransitionInput, x_tenant_id: str = Header(...), x_erp_service_token: str = Header(default="")):
+    expected_token = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "")
+    if not expected_token or not hmac.compare_digest(x_erp_service_token, expected_token):
+        raise HTTPException(401, "ERP service authentication required")
+    tenant_id = tenant_uuid(x_tenant_id)
+    if tenant_uuid(payload.tenant_id) != tenant_id:
+        raise HTTPException(403, "Payload tenant does not match authenticated tenant")
+    reference = f"parts-order:{payload.order_id}:line:{payload.order_line_id}"
+    fulfillment_key = hashlib.sha256(f"{event_id}:fulfill".encode("utf-8")).hexdigest()
+    with SessionLocal.begin() as db:
+        row = db.scalar(select(StockReservation).where(StockReservation.tenant_id == tenant_id, StockReservation.idempotency_key == event_id, StockReservation.reference == reference).with_for_update())
+        if not row:
+            raise HTTPException(404, "Parts reservation not found")
+        movement = db.scalar(select(StockMovement).where(StockMovement.tenant_id == tenant_id, StockMovement.idempotency_key == fulfillment_key))
+        if movement:
+            return {"reservation_id": str(row.id), "status": row.status, "replayed": True}
+        if row.status != "reserved":
+            raise HTTPException(409, "Only active reservations can be fulfilled")
+        balance = db.scalar(select(StockBalance).where(StockBalance.tenant_id == tenant_id, StockBalance.item_id == row.item_id, StockBalance.warehouse_id == row.warehouse_id).with_for_update())
+        if not balance or balance.quantity < row.quantity:
+            raise HTTPException(409, "Reserved quantity is no longer available")
+        balance.quantity -= row.quantity
+        row.status = "fulfilled"
+        movement = StockMovement(tenant_id=tenant_id, movement_type="issue", item_id=row.item_id, source_warehouse_id=row.warehouse_id, destination_warehouse_id=None, quantity=row.quantity, reference=f"reservation:{row.id}", idempotency_key=fulfillment_key)
+        db.add(movement)
+        db.flush()
+        return {"reservation_id": str(row.id), "movement_id": str(movement.id), "status": row.status, "replayed": False}
 
 
 @app.get("/health")
@@ -284,6 +389,14 @@ def reserve_stock(payload: ReservationInput, idempotency_key: str = Header(..., 
     with SessionLocal.begin() as db:
         existing = db.scalar(select(StockReservation).where(StockReservation.tenant_id == tenant_id, StockReservation.idempotency_key == idempotency_key))
         if existing:
+            same_request = (
+                existing.item_id == payload.item_id
+                and existing.warehouse_id == payload.warehouse_id
+                and existing.quantity == payload.quantity
+                and existing.reference == payload.reference
+            )
+            if not same_request:
+                raise HTTPException(409, "Idempotency key was already used with a different reservation request")
             return {"id": str(existing.id), "status": existing.status, "replayed": True}
         item = db.scalar(select(Item).where(Item.id == payload.item_id, Item.tenant_id == tenant_id, Item.is_active.is_(True)))
         warehouse = db.scalar(select(Warehouse).where(Warehouse.id == payload.warehouse_id, Warehouse.tenant_id == tenant_id, Warehouse.is_active.is_(True)))
@@ -321,6 +434,62 @@ def release_reservation(reservation_id: uuid.UUID, x_tenant_id: str = Header(...
             raise HTTPException(409, "Only active reservations can be released")
         row.status = "released"
         return {"id": str(row.id), "status": row.status}
+
+
+
+@app.post("/api/v1/reservations/{reservation_id}/fulfill", status_code=201)
+def fulfill_reservation(
+    reservation_id: uuid.UUID,
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=120),
+    x_tenant_id: str = Header(...),
+):
+    """Convert a live reservation into an outbound stock movement exactly once."""
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        existing_movement = db.scalar(select(StockMovement).where(
+            StockMovement.tenant_id == tenant_id,
+            StockMovement.idempotency_key == idempotency_key,
+        ))
+        if existing_movement:
+            if existing_movement.reference != f"reservation:{reservation_id}":
+                raise HTTPException(409, "Idempotency key was already used for another stock movement")
+            return {"id": str(existing_movement.id), "reservation_id": str(reservation_id),
+                    "status": "fulfilled", "replayed": True}
+
+        reservation = db.scalar(select(StockReservation).where(
+            StockReservation.id == reservation_id,
+            StockReservation.tenant_id == tenant_id,
+        ).with_for_update())
+        if not reservation:
+            raise HTTPException(404, "Reservation not found")
+        if reservation.status != "reserved":
+            raise HTTPException(409, "Only active reservations can be fulfilled")
+
+        balance = db.scalar(select(StockBalance).where(
+            StockBalance.tenant_id == tenant_id,
+            StockBalance.item_id == reservation.item_id,
+            StockBalance.warehouse_id == reservation.warehouse_id,
+        ).with_for_update())
+        if not balance or balance.quantity < reservation.quantity:
+            raise HTTPException(409, "Reserved quantity is no longer available in the stock balance")
+
+        balance.quantity -= reservation.quantity
+        reservation.status = "fulfilled"
+        movement = StockMovement(
+            tenant_id=tenant_id,
+            movement_type="issue",
+            item_id=reservation.item_id,
+            source_warehouse_id=reservation.warehouse_id,
+            destination_warehouse_id=None,
+            quantity=reservation.quantity,
+            reference=f"reservation:{reservation.id}",
+            idempotency_key=idempotency_key,
+        )
+        db.add(movement)
+        db.flush()
+        return {"id": str(movement.id), "reservation_id": str(reservation.id),
+                "status": reservation.status, "quantity": str(reservation.quantity),
+                "balance": str(balance.quantity), "replayed": False}
 
 
 @app.post("/api/v1/counts", status_code=201)

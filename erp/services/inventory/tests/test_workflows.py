@@ -115,3 +115,135 @@ def test_purchase_order_partial_receipt_and_tenant_isolation():
                    for row in stock.json())
         assert client.get("/api/v1/purchase-orders", headers={"X-Tenant-ID": other_tenant}).json() == []
         assert client.get("/api/v1/suppliers", headers={"X-Tenant-ID": other_tenant}).json() == []
+
+
+def test_reservation_fulfillment_is_atomic_and_idempotent():
+    import uuid
+    suffix = uuid.uuid4().hex[:8]
+    with TestClient(app) as client:
+        headers = {"X-Tenant-ID": "4f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"}
+        warehouse = client.post("/api/v1/warehouses", headers=headers,
+            json={"code": "FUL-" + suffix, "name": "Fulfillment"})
+        item = client.post("/api/v1/items", headers=headers,
+            json={"sku": "FUL-SKU-" + suffix, "name": "Fulfillment item"})
+        assert warehouse.status_code == 201 and item.status_code == 201
+        warehouse_id, item_id = warehouse.json()["id"], item.json()["id"]
+        receipt = client.post("/api/v1/movements",
+            headers={**headers, "Idempotency-Key": "ful-receipt-" + suffix},
+            json={"item_id": item_id, "quantity": "9", "movement_type": "receipt",
+                  "warehouse_id": warehouse_id})
+        assert receipt.status_code == 201, receipt.text
+        reservation = client.post("/api/v1/reservations",
+            headers={**headers, "Idempotency-Key": "ful-reserve-" + suffix},
+            json={"item_id": item_id, "warehouse_id": warehouse_id,
+                  "quantity": "4", "reference": "Parts order " + suffix})
+        assert reservation.status_code == 201, reservation.text
+        reservation_id = reservation.json()["id"]
+        changed_reservation = client.post("/api/v1/reservations",
+            headers={**headers, "Idempotency-Key": "ful-reserve-" + suffix},
+            json={"item_id": item_id, "warehouse_id": warehouse_id,
+                  "quantity": "3", "reference": "changed request"})
+        assert changed_reservation.status_code == 409
+
+        fulfill_headers = {**headers, "Idempotency-Key": "fulfill-" + suffix}
+        first = client.post(f"/api/v1/reservations/{reservation_id}/fulfill",
+            headers=fulfill_headers)
+        assert first.status_code == 201, first.text
+        assert first.json()["status"] == "fulfilled"
+        assert first.json()["balance"] == "5.000000"
+        replay = client.post(f"/api/v1/reservations/{reservation_id}/fulfill",
+            headers=fulfill_headers)
+        assert replay.status_code == 201 and replay.json()["replayed"] is True
+
+        second_key = client.post(f"/api/v1/reservations/{reservation_id}/fulfill",
+            headers={**headers, "Idempotency-Key": "fulfill2-" + suffix})
+        assert second_key.status_code == 409
+        stock = client.get("/api/v1/stock", headers=headers)
+        assert any(row["item_id"] == item_id and row["quantity"] == "5.000000"
+                   for row in stock.json())
+        movements = client.get("/api/v1/movements", headers=headers).json()
+        assert sum(1 for row in movements if row["reference"] == f"reservation:{reservation_id}") == 1
+
+
+def test_parts_internal_reservation_maps_sku_and_is_idempotent(monkeypatch):
+    import uuid
+    suffix = uuid.uuid4().hex[:8]
+    service_token = "test-internal-token"
+    monkeypatch.setenv("ERP_INTERNAL_SERVICE_TOKEN", service_token)
+    tenant_id = "4f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
+    with TestClient(app) as client:
+        headers = {"X-Tenant-ID": tenant_id}
+        warehouse = client.post("/api/v1/warehouses", headers=headers,
+            json={"code": "PARTS-" + suffix, "name": "Parts integration"})
+        item = client.post("/api/v1/items", headers=headers,
+            json={"sku": "PARTS-SKU-" + suffix, "name": "Parts item"})
+        assert warehouse.status_code == 201 and item.status_code == 201
+        receipt = client.post("/api/v1/movements",
+            headers={**headers, "Idempotency-Key": "parts-stock-" + suffix},
+            json={"item_id": item.json()["id"], "quantity": "12",
+                  "movement_type": "receipt", "warehouse_id": warehouse.json()["id"]})
+        assert receipt.status_code == 201
+        payload = {"tenant_id": tenant_id, "event_id": "parts-event-" + suffix,
+            "order_id": "order-" + suffix, "order_line_id": "line-" + suffix,
+            "sku": "PARTS-SKU-" + suffix, "quantity": "5",
+            "warehouse_code": "PARTS-" + suffix}
+        internal_headers = {"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": service_token}
+        first = client.post("/internal/v1/integrations/parts/reservations",
+            headers=internal_headers, json=payload)
+        assert first.status_code == 201, first.text
+        assert first.json()["status"] == "reserved"
+        replay = client.post("/internal/v1/integrations/parts/reservations",
+            headers=internal_headers, json=payload)
+        assert replay.status_code == 201 and replay.json()["replayed"] is True
+        bad_auth = client.post("/internal/v1/integrations/parts/reservations",
+            headers={"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "wrong"}, json=payload)
+        assert bad_auth.status_code == 401
+        stock = client.get("/api/v1/stock", headers=headers).json()
+        assert any(row["item_id"] == item.json()["id"] and row["quantity"] == "12.000000" for row in stock)
+        reservations = client.get("/api/v1/reservations", headers=headers).json()
+        assert any(row["id"] == first.json()["reservation_id"] and row["status"] == "reserved" for row in reservations)
+
+
+def test_parts_reservation_release_and_fulfillment_transitions(monkeypatch):
+    import uuid
+    suffix = uuid.uuid4().hex[:8]
+    monkeypatch.setenv("ERP_INTERNAL_SERVICE_TOKEN", "test-transition-token")
+    tenant_id = "4f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
+    headers = {"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "test-transition-token"}
+    with TestClient(app) as client:
+        warehouse = client.post("/api/v1/warehouses", headers={"X-Tenant-ID": tenant_id},
+            json={"code": "TRANS-" + suffix, "name": "Transition"})
+        item = client.post("/api/v1/items", headers={"X-Tenant-ID": tenant_id},
+            json={"sku": "TRANS-SKU-" + suffix, "name": "Transition item"})
+        assert warehouse.status_code == 201 and item.status_code == 201
+        client.post("/api/v1/movements",
+            headers={"X-Tenant-ID": tenant_id, "Idempotency-Key": "trans-stock-" + suffix},
+            json={"item_id": item.json()["id"], "quantity": "10",
+                  "movement_type": "receipt", "warehouse_id": warehouse.json()["id"]})
+        payload = {"tenant_id": tenant_id, "order_id": "order-" + suffix,
+            "order_line_id": "line-" + suffix, "sku": "TRANS-SKU-" + suffix,
+            "quantity": "3", "warehouse_code": "TRANS-" + suffix}
+        event_id = "trans-event-" + suffix
+        created = client.post("/internal/v1/integrations/parts/reservations",
+            headers=headers, json={**payload, "event_id": event_id})
+        assert created.status_code == 201, created.text
+
+        released = client.post(f"/internal/v1/integrations/parts/reservations/{event_id}/release",
+            headers=headers, json={k: payload[k] for k in ("tenant_id", "order_id", "order_line_id")})
+        assert released.status_code == 200 and released.json()["status"] == "released"
+        released_again = client.post(f"/internal/v1/integrations/parts/reservations/{event_id}/release",
+            headers=headers, json={k: payload[k] for k in ("tenant_id", "order_id", "order_line_id")})
+        assert released_again.status_code == 200 and released_again.json()["replayed"] is True
+
+        event_id2 = event_id + "-fulfill"
+        created2 = client.post("/internal/v1/integrations/parts/reservations",
+            headers=headers, json={**payload, "event_id": event_id2})
+        assert created2.status_code == 201, created2.text
+        transition_payload = {k: payload[k] for k in ("tenant_id", "order_id", "order_line_id")}
+        fulfilled = client.post(f"/internal/v1/integrations/parts/reservations/{event_id2}/fulfill",
+            headers=headers, json=transition_payload)
+        assert fulfilled.status_code == 200, fulfilled.text
+        assert fulfilled.json()["status"] == "fulfilled"
+        fulfilled_again = client.post(f"/internal/v1/integrations/parts/reservations/{event_id2}/fulfill",
+            headers=headers, json=transition_payload)
+        assert fulfilled_again.status_code == 200 and fulfilled_again.json()["replayed"] is True

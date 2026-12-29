@@ -29,6 +29,13 @@ def order_out(o,items=None):
 
 @router.post('')
 async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    erp_inventory_enabled = os.getenv('ERP_INVENTORY_RESERVATIONS_ENABLED', 'false').strip().lower() in {'1','true','yes','on'}
+    erp_inventory_tenant = os.getenv('ERP_INVENTORY_TENANT_ID', '').strip()
+    erp_inventory_warehouse = os.getenv('ERP_INVENTORY_WAREHOUSE_CODE', '').strip()
+    erp_inventory_url = os.getenv('ERP_INVENTORY_INTEGRATION_URL', '').strip()
+    erp_inventory_secret = os.getenv('STATOUR_FINANCE_INTEGRATION_SECRET', '').strip()
+    if erp_inventory_enabled and not all((erp_inventory_tenant, erp_inventory_warehouse, erp_inventory_url, erp_inventory_secret)):
+        raise HTTPException(503, 'اتصال رزرو موجودی ERP کامل پیکربندی نشده است؛ سفارش جدید موقتاً قابل ثبت نیست.')
     raw_items=data.get('items') or []
     if not isinstance(raw_items,list) or not raw_items or len(raw_items)>50:
         raise HTTPException(422,'سبد خرید خالی یا نامعتبر است')
@@ -62,6 +69,8 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
         part=await db.scalar(select(Part).where(Part.id==part_id,Part.active.is_(True)).with_for_update())
         if not part: raise HTTPException(404,'یکی از کالاهای سبد دیگر موجود نیست')
         if offer:
+            if erp_inventory_enabled:
+                raise HTTPException(409, 'رزرو ERP فعلاً برای پیشنهادهای بازار فروشندگان فعال نشده است؛ از کالای اصلی استفاده کنید.')
             if not cart_available(part): raise HTTPException(409,part.cart_disabled_reason or f'خرید آنلاین {part.name} فعلاً غیرفعال است')
             price=dec(offer.price)
             if price<=0: raise HTTPException(409,'قیمت پیشنهاد فروش معتبر نیست')
@@ -84,12 +93,13 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
         if wholesale_order:
             wholesale_amount=dec(part.wholesale_price)
             if wholesale_amount<=0: raise HTTPException(409,f'قیمت عمده {part.name} معتبر نیست')
-            if int(part.stock or 0)>=qty:
-                part.stock=int(part.stock or 0)-qty
-            else:
-                offer_inventory=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
-                if not offer_inventory: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
-                offer_inventory.stock=int(offer_inventory.stock)-qty
+            if not erp_inventory_enabled:
+                if int(part.stock or 0)>=qty:
+                    part.stock=int(part.stock or 0)-qty
+                else:
+                    offer_inventory=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
+                    if not offer_inventory: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
+                    offer_inventory.stock=int(offer_inventory.stock)-qty
             lines.append((part,qty,wholesale_amount,None,None,Decimal('0.00'),Decimal('0.00')))
             subtotal+=wholesale_amount*qty
             continue
@@ -101,25 +111,31 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
         if pricing['policy_applied']:
             price=dec(pricing['price'])
             if price<=0: raise HTTPException(409,f'قیمت {part.name} برای خرید آنلاین معتبر نیست')
-            if int(part.stock or 0)>=qty:
-                part.stock=int(part.stock or 0)-qty
-            else:
-                offer_inventory=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
-                if not offer_inventory: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
-                offer_inventory.stock=int(offer_inventory.stock)-qty
+            if not erp_inventory_enabled:
+                if int(part.stock or 0)>=qty:
+                    part.stock=int(part.stock or 0)-qty
+                else:
+                    offer_inventory=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
+                    if not offer_inventory: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
+                    offer_inventory.stock=int(offer_inventory.stock)-qty
             lines.append((part,qty,price,None,None,Decimal('0.00'),Decimal('0.00')))
         else:
-            offer_inventory=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
-            if offer_inventory:
-                price=dec(offer_inventory.unit_price)
-                offer_inventory.stock=int(offer_inventory.stock)-qty
-                lines.append((part,qty,price,None,None,Decimal('0.00'),Decimal('0.00')))
-            else:
-                if int(part.stock or 0)<qty: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
+            if erp_inventory_enabled:
                 price=dec(pricing['price'])
                 if price<=0: raise HTTPException(409,f'قیمت {part.name} برای خرید آنلاین معتبر نیست')
-                part.stock=int(part.stock or 0)-qty
                 lines.append((part,qty,price,None,None,Decimal('0.00'),Decimal('0.00')))
+            else:
+                offer_inventory=await db.scalar(select(SupplierInventory).where(SupplierInventory.part_id==part_id,SupplierInventory.stock>=qty,SupplierInventory.unit_price>0).order_by(SupplierInventory.unit_price.asc(),SupplierInventory.id.asc()).with_for_update())
+                if offer_inventory:
+                    price=dec(offer_inventory.unit_price)
+                    offer_inventory.stock=int(offer_inventory.stock)-qty
+                    lines.append((part,qty,price,None,None,Decimal('0.00'),Decimal('0.00')))
+                else:
+                    if int(part.stock or 0)<qty: raise HTTPException(409,f'موجودی {part.name} کافی نیست')
+                    price=dec(pricing['price'])
+                    if price<=0: raise HTTPException(409,f'قیمت {part.name} برای خرید آنلاین معتبر نیست')
+                    part.stock=int(part.stock or 0)-qty
+                    lines.append((part,qty,price,None,None,Decimal('0.00'),Decimal('0.00')))
         subtotal+=price*qty
     discount=Decimal('0.00'); coupon_code=str(data.get('coupon_code') or '').strip().upper()[:40]
     if coupon_code and any(line[3] is not None for line in lines):
@@ -143,6 +159,26 @@ async def create_order(data:dict,user=Depends(current_user),db:AsyncSession=Depe
     for part,qty,price,market_offer,market_store,commission,seller_net in lines:
         item=OrderItem(order_id=o.id,part_id=part.id,quantity=qty,unit_price=price,product_name=part.name,product_oem=part.oem,seller_store_id=market_store.id if market_store else None,marketplace_offer_id=market_offer.id if market_offer else None,platform_commission=commission,seller_net=seller_net)
         db.add(item);await db.flush()
+        if erp_inventory_enabled:
+            reservation_event_id=f'parts-reserve-{o.id}-{item.id}'
+            reservation_payload={
+                'tenant_id':erp_inventory_tenant,
+                'event_id':reservation_event_id,
+                'order_id':str(o.id),
+                'order_line_id':str(item.id),
+                'sku':str(part.oem or '').strip(),
+                'quantity':str(qty),
+                'warehouse_code':erp_inventory_warehouse,
+            }
+            if not reservation_payload['sku']:
+                raise HTTPException(409, f'کد SKU کالای {part.name} برای رزرو در ERP ثبت نشده است.')
+            db.add(FinanceOutboxEvent(
+                event_id=reservation_event_id,
+                event_type='inventory.reservation.requested',
+                tenant_id=erp_inventory_tenant,
+                payload=reservation_payload,
+                status='PENDING',
+            ))
         if market_store:
             db.add(MarketplaceLedger(store_id=market_store.id,order_id=o.id,order_item_id=item.id,entry_type='SALE',gross_amount=price*qty,commission_amount=commission,net_amount=seller_net,status='ON_HOLD',note='سهم فروشنده تا پرداخت و تحویل سفارش در انتظار می‌ماند.'))
     if coupon: coupon.used_count+=1
@@ -173,6 +209,24 @@ async def start_payment(order_id:int,user=Depends(current_user),db:AsyncSession=
     order=await db.get(Order,order_id)
     if not order or order.user_id!=user.id: raise HTTPException(404,'سفارش پیدا نشد')
     if order.payment_status=='PAID': return {'paid':True,'order_id':order.id}
+    if order.status == 'STOCK_REVIEW':
+        raise HTTPException(409, 'رزرو موجودی سفارش در ERP نیازمند بررسی است؛ پرداخت تا رفع مغایرت مسدود شده است.')
+    if os.getenv('ERP_INVENTORY_RESERVATIONS_ENABLED', 'false').strip().lower() in {'1','true','yes','on'}:
+        inventory_tenant=os.getenv('ERP_INVENTORY_TENANT_ID','').strip()
+        if not inventory_tenant:
+            raise HTTPException(503, 'شناسه مستأجر ERP پیکربندی نشده است.')
+        reservation_events=(await db.scalars(select(FinanceOutboxEvent).where(
+            FinanceOutboxEvent.event_type=='inventory.reservation.requested',
+            FinanceOutboxEvent.tenant_id==inventory_tenant,
+        ))).all()
+        order_events=[event for event in reservation_events if str((event.payload or {}).get('order_id'))==str(order.id)]
+        order_lines=(await db.scalars(select(OrderItem).where(OrderItem.order_id==order.id))).all()
+        if len(order_events) != len(order_lines):
+            raise HTTPException(503, 'درخواست رزرو ERP هنوز برای تمام اقلام سفارش ثبت نشده است؛ کمی بعد دوباره تلاش کنید.')
+        if any(event.status=='FAILED' for event in order_events):
+            raise HTTPException(409, 'رزرو یک یا چند قلم در ERP ناموفق بوده است؛ سفارش نیازمند بررسی موجودی است.')
+        if any(event.status!='SENT' for event in order_events):
+            raise HTTPException(409, 'در حال دریافت تأیید رزرو موجودی از ERP هستیم؛ پرداخت پس از تأیید فعال می‌شود.')
     merchant=await zarinpal_merchant(db)
     if not merchant: raise HTTPException(503,'درگاه زرین‌پال هنوز در تنظیمات امن سرور فعال نشده است؛ متغیر ZARINPAL_MERCHANT_ID باید تنظیم شود.')
     base=os.getenv('PUBLIC_BASE_URL','https://parts.mobinatec.ir').rstrip('/')

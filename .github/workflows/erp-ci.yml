@@ -42,6 +42,7 @@ jobs:
           python -m py_compile erp/services/finance/app/models.py
           python -m py_compile erp/services/finance/app/database.py
           python -m py_compile backend/app/finance_outbox.py
+          python -m py_compile backend/app/inventory_outbox.py
           python -m py_compile backend/app/api/erp_integration.py
           python -m py_compile backend/app/api/orders.py
           python -m py_compile backend/app/api/admin.py
@@ -147,6 +148,10 @@ jobs:
           (
             cd erp/services/finance
             ERP_INTERNAL_SERVICE_TOKEN=finance-test-internal-token DATABASE_URL=sqlite:// PYTHONPATH=. pytest -q tests/test_tenancy.py
+          )
+          (
+            cd erp/services/api-gateway
+            OIDC_ISSUER=https://identity.ci.invalid/realms/statour ERP_INTERNAL_SERVICE_TOKEN=ci_internal_service_token PYTHONPATH=. pytest -q tests/test_parts_inventory_bridge.py
           )
           (
             cd erp/services/hr

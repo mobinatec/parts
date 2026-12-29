@@ -202,6 +202,7 @@ services:
       ERP_ENV: ${ERP_ENV:-development}
       SERVICE_NAME: erp-inventory
       DATABASE_URL: postgresql+psycopg://erp_inventory:${INVENTORY_DB_PASSWORD}@inventory-db:5432/erp_inventory
+      ERP_INTERNAL_SERVICE_TOKEN: ${ERP_INTERNAL_SERVICE_TOKEN:?Set ERP_INTERNAL_SERVICE_TOKEN}
       OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
     depends_on:
       inventory-db: {condition: service_healthy}
@@ -241,6 +242,7 @@ services:
       OIDC_AUDIENCE: erp-api
       OIDC_ALLOWED_CLIENTS: erp-web
       ERP_INTERNAL_SERVICE_TOKEN: ${ERP_INTERNAL_SERVICE_TOKEN:?Set ERP_INTERNAL_SERVICE_TOKEN}
+      STATOUR_FINANCE_INTEGRATION_SECRET: ${STATOUR_FINANCE_INTEGRATION_SECRET:?Set STATOUR_FINANCE_INTEGRATION_SECRET}
       ERP_WEB_ORIGIN: https://erp.partstator.ir
       CORE_API_URL: http://core-api:8000
       INVENTORY_API_URL: http://inventory-api:8000
