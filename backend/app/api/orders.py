@@ -219,8 +219,8 @@ async def cancel_order(order_id:int,user=Depends(current_user),db:AsyncSession=D
         raise HTTPException(404,'سفارش پیدا نشد')
     if order.status=='CANCELLED':
         return {'order_id':order.id,'status':order.status,'replayed':True}
-    if order.payment_status=='PAID':
-        raise HTTPException(409,'سفارش پرداخت‌شده باید از مسیر بازپرداخت لغو شود.')
+    if order.payment_status in {'PENDING','PAID'}:
+        raise HTTPException(409,'سفارش دارای تراکنش پرداخت فعال یا موفق است و از این مسیر قابل لغو نیست.')
     if order.status in {'FULFILLED','SHIPPED'}:
         raise HTTPException(409,'سفارش ارسال‌شده از این مسیر قابل لغو نیست.')
     items=(await db.scalars(select(OrderItem).where(OrderItem.order_id==order.id).order_by(OrderItem.id))).all()
@@ -252,7 +252,7 @@ async def cancel_order(order_id:int,user=Depends(current_user),db:AsyncSession=D
 
 @router.post('/{order_id}/pay')
 async def start_payment(order_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
-    order=await db.get(Order,order_id)
+    order=await db.scalar(select(Order).where(Order.id==order_id).with_for_update())
     if not order or order.user_id!=user.id: raise HTTPException(404,'سفارش پیدا نشد')
     if order.payment_status=='PAID': return {'paid':True,'order_id':order.id}
     if order.status=='CANCELLED': raise HTTPException(409,'سفارش لغو شده و امکان پرداخت ندارد.')
