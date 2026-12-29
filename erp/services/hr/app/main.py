@@ -2,6 +2,7 @@ import os
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+import jdatetime
 from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException
@@ -243,8 +244,22 @@ def create_payroll_run(period_key: str, x_tenant_id: str = Header(...)):
     tenant_id = tenant_uuid(x_tenant_id)
     if len(period_key) != 7 or period_key[4] != "-" or not period_key[:4].isdigit() or not (1 <= int(period_key[5:]) <= 12):
         raise HTTPException(400, "period_key must use YYYY-MM")
-    period_start = date.fromisoformat(period_key + "-01")
-    period_end = (period_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+    period_year = int(period_key[:4])
+    period_month = int(period_key[5:])
+    if period_year < 1700:
+        # Jalali period keys remain YYYY-MM in the source calendar; convert the
+        # exact month boundary to Gregorian dates for all effective-date queries.
+        jalali_start = jdatetime.date(period_year, period_month, 1)
+        if period_month == 12:
+            jalali_next = jdatetime.date(period_year + 1, 1, 1)
+        else:
+            jalali_next = jdatetime.date(period_year, period_month + 1, 1)
+        period_start = jalali_start.togregorian()
+        period_end = jalali_next.togregorian()
+    else:
+        period_start = date.fromisoformat(period_key + "-01")
+        period_end = (period_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+    period_last_day = period_end - timedelta(days=1)
     with SessionLocal.begin() as db:
         existing = db.scalar(select(PayrollRun).where(PayrollRun.tenant_id == tenant_id, PayrollRun.period_key == period_key))
         if existing:
@@ -255,7 +270,7 @@ def create_payroll_run(period_key: str, x_tenant_id: str = Header(...)):
         employees = db.scalars(select(Employee).where(Employee.tenant_id == tenant_id, Employee.is_active.is_(True))).all()
         payslips_created = 0
         for employee in employees:
-            contract = db.scalar(select(EmploymentContract).where(EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee.id, EmploymentContract.is_active.is_(True), EmploymentContract.starts_on <= period_start, or_(EmploymentContract.ends_on.is_(None), EmploymentContract.ends_on >= period_end)).order_by(EmploymentContract.starts_on.desc()))
+            contract = db.scalar(select(EmploymentContract).where(EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee.id, EmploymentContract.is_active.is_(True), EmploymentContract.starts_on <= period_start, or_(EmploymentContract.ends_on.is_(None), EmploymentContract.ends_on >= period_last_day)).order_by(EmploymentContract.starts_on.desc()))
             if not contract:
                 continue
             if contract.pay_frequency not in {"monthly", "commission_only"}:
