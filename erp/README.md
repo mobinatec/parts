@@ -16,7 +16,7 @@ This directory is an independently deployable ERP platform foundation. It is int
 | Module | Source | Database | Responsibility |
 |---|---|---|---|
 | Core | services/core | erp_core | Tenant/org registry and platform metadata (identity integration is a later milestone) |
-| Finance | ../finance-service (existing service) | erp_finance | Accounting and treasury; existing service retained pending domain migration |
+| Finance | services/finance | erp_finance | Tenant-scoped ledger, receivables/payables, settlements, bank reconciliation and signed commerce-event inbox |
 | Inventory | services/inventory | erp_inventory | Warehouses, locations and stock operations |
 | HR | services/hr | erp_hr | Employees, contracts, attendance, leave, commission review and draft payroll |
 | Identity | identity/keycloak (runtime) | erp_identity | Central login, SSO, MFA and federation |
@@ -26,7 +26,7 @@ Each database has a separate PostgreSQL container, named volume, credentials and
 
 ## Central identity foundation
 
-Keycloak and OpenFGA are isolated services with dedicated PostgreSQL databases and private networks. Configure IAM_PUBLIC_URL, IAM_BOOTSTRAP_ADMIN_USERNAME, IAM_BOOTSTRAP_ADMIN_PASSWORD, IAM_DB_PASSWORD, AUTHZ_DB_PASSWORD and OPENFGA_PRESHARED_KEY in the local .env file. The Keycloak endpoint is loopback-only at 127.0.0.1:18140 until a separately reviewed TLS/reverse-proxy route is configured. OpenFGA has no published host port. See docs/identity-architecture.md for tenancy, OIDC, lifecycle and authorization decisions. This is infrastructure foundation only: realm/client provisioning, JWT middleware, tenant registry migrations and authorization tuple management are not yet implemented.
+Keycloak and OpenFGA are isolated services with dedicated PostgreSQL databases and private networks. Configure IAM_PUBLIC_URL, IAM_BOOTSTRAP_ADMIN_USERNAME, IAM_BOOTSTRAP_ADMIN_PASSWORD, IAM_DB_PASSWORD, AUTHZ_DB_PASSWORD and OPENFGA_PRESHARED_KEY in the local .env file. The Keycloak endpoint is loopback-only at 127.0.0.1:18140 until a separately reviewed TLS/reverse-proxy route is configured. OpenFGA has no published host port. See docs/identity-architecture.md for tenancy, OIDC, lifecycle and authorization decisions. The Statour realm/client, JWT verification, tenant membership checks and platform tenant registry are implemented; fine-grained OpenFGA policy enforcement remains a separate authorization milestone.
 
 ## Local isolated startup
 
@@ -50,7 +50,7 @@ Never use `docker compose down -v` on a data-bearing environment. Database migra
 
 ## Status
 
-This is an executable platform foundation, not a finished ERP. The static web shell, Keycloak realm import and OIDC API gateway are included. Inventory supports tenant-scoped warehouses, locations, items, receipts/issues, transfers, reservations and count adjustments. HR supports employees, contracts, attendance, leave, commission approval and draft payroll with an initial web workspace. The Finance API remains intentionally blocked at the gateway pending tenant isolation. Versioned migrations, audit trails, statutory payroll rules, event delivery, complete module workflows, and production deployment remain subsequent milestones.
+This is an executable platform foundation, not a finished ERP. The static web shell, Keycloak realm import and OIDC API gateway are included. Inventory supports tenant-scoped warehouses, locations, items, receipts/issues, transfers, reservations and count adjustments. HR supports employees, contracts, attendance, leave, commission approval and draft payroll with an initial web workspace. Finance is exposed through the authenticated tenant-aware gateway. Parts payment/fulfillment/refund events are signed and durably ingested by Finance; supported commerce events are also fanned out into tenant-scoped Core workflow tasks. The ERP shell includes finance, inventory/procurement, HR/payroll, platform administration and workflow workspaces. Remaining work includes statutory payroll, full supplier procurement lifecycle, complete returns and payout execution, fine-grained authorization policies, end-to-end live production verification and operational hardening.
 
 
 ## First deployment
