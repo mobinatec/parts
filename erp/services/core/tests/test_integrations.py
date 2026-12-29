@@ -195,6 +195,7 @@ def test_parts_snapshot_request_uses_exact_raw_body_hmac(monkeypatch):
 
 def test_apply_staged_parts_product_creates_inventory_item_and_mapping(monkeypatch):
     import httpx
+    from app import main as core_main
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     tenant_id = uuid.uuid4()
