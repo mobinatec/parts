@@ -278,6 +278,14 @@ class PartsReservationInput(BaseModel):
     warehouse_code: str = Field(min_length=1, max_length=40)
 
 
+class PartsProductUpsertInput(BaseModel):
+    external_id: str = Field(min_length=1, max_length=160)
+    sku: str = Field(min_length=1, max_length=80)
+    name: str = Field(min_length=1, max_length=200)
+    unit: str = Field(default="piece", min_length=1, max_length=24)
+    is_active: bool = True
+
+
 @app.post("/internal/v1/integrations/parts/reservations", status_code=201)
 def reserve_parts_order(payload: PartsReservationInput, x_tenant_id: str = Header(...), x_erp_service_token: str = Header(default="")):
     expected_token = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "")
@@ -371,6 +379,40 @@ def fulfill_parts_reservation(event_id: str, payload: PartsReservationTransition
         db.flush()
         enqueue_parts_stock_projection(db, tenant_id, row.item_id)
         return {"reservation_id": str(row.id), "movement_id": str(movement.id), "status": row.status, "replayed": False}
+
+
+@app.post("/internal/v1/integrations/parts/products/upsert", status_code=200)
+def upsert_parts_product(
+    payload: PartsProductUpsertInput,
+    x_tenant_id: str = Header(...),
+    x_erp_service_token: str = Header(default=""),
+):
+    """Import a Parts product into the ERP item catalogue; stock is never copied from legacy site quantity."""
+    expected_token = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "")
+    if not expected_token or not hmac.compare_digest(x_erp_service_token, expected_token):
+        raise HTTPException(401, "ERP service authentication required")
+    tenant_id = tenant_uuid(x_tenant_id)
+    sku = payload.sku.strip()
+    with SessionLocal.begin() as db:
+        item = db.scalar(select(Item).where(
+            Item.tenant_id == tenant_id, Item.sku == sku
+        ).with_for_update())
+        created = item is None
+        if item is None:
+            item = Item(
+                tenant_id=tenant_id, sku=sku, name=payload.name.strip(),
+                unit=payload.unit.strip(), is_active=payload.is_active,
+            )
+            db.add(item)
+        else:
+            item.name = payload.name.strip()
+            item.unit = payload.unit.strip()
+            item.is_active = payload.is_active
+        db.flush()
+        return {
+            "id": str(item.id), "sku": item.sku, "name": item.name,
+            "unit": item.unit, "is_active": item.is_active, "created": created,
+        }
 
 
 @app.get("/health")
