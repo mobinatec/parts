@@ -101,3 +101,27 @@ def test_jalali_payroll_period_uses_exact_gregorian_boundaries():
             headers=headers,
         )
         assert duplicate.status_code == 409
+
+
+def test_jalali_esfand_leap_and_common_year_boundaries():
+    with TestClient(app) as client:
+        tenant = "5f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a12"
+        headers = {"X-Tenant-ID": tenant}
+
+        leap_run = client.post(
+            "/api/v1/payroll/runs?period_key=1403-12&calendar_system=jalali",
+            headers=headers,
+        )
+        assert leap_run.status_code == 201, leap_run.text
+        assert leap_run.json()["period_start"] == "2025-02-19"
+        # period_end is exclusive: Esfand 30 (2025-03-20) is included.
+        assert leap_run.json()["period_end"] == "2025-03-21"
+
+        common_run = client.post(
+            "/api/v1/payroll/runs?period_key=1404-12&calendar_system=jalali",
+            headers=headers,
+        )
+        assert common_run.status_code == 201, common_run.text
+        assert common_run.json()["period_start"] == "2026-02-20"
+        # Non-leap Esfand ends on 29; period_end remains the next Nowruz.
+        assert common_run.json()["period_end"] == "2026-03-21"
