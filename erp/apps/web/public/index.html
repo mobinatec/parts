@@ -419,7 +419,7 @@ async function syncPartsProducts(){
  const result=await api("/api/v1/platform/integrations/parts/sync/products",{
   method:"POST",body:JSON.stringify({tenant_id,after_id,limit:100})
  });
- $("status").textContent="همگام‌سازی کالاها: "+result.applied_count+" موفق، "+result.failed_count+" نیازمند بررسی؛ نشانگر: "+result.cursor;
+ $("status").textContent="همگام‌سازی کالاها: "+result.applied_count+" موفق، "+result.failed_count+" نیازمند بررسی؛ نشانگر: "+result.cursor+(result.has_more?" · صفحه بعدی باقی است":" · انتهای فهرست دریافت شد");
  await loadPartsIntegration();
 }
 $("partsProductSync").addEventListener("click",async()=>{
