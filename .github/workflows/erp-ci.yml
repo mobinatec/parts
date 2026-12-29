@@ -119,6 +119,10 @@ jobs:
           assert "<statour-date-picker" in html
           assert "react-multi-date-picker@4.5.2" in dockerfile
           print("PASS: shared dual-calendar component is locally bundled and used by date/month fields")
+          compose = open("erp/docker-compose.yml", encoding="utf-8").read()
+          assert compose.count("PARTS_INTEGRATION_SNAPSHOT_URL") >= 2
+          assert "https://partstator.ir/api/v1/integrations/erp/snapshot" in compose
+          print("PASS: ERP Core and Gateway share the versioned Parts snapshot endpoint configuration")
           PY
       - name: Test Core tenant registry and gateway fail-closed behavior
         run: |
