@@ -296,3 +296,37 @@ def test_stock_projection_outbox_tracks_available_quantity_across_reservation_li
             assert [row.available_quantity for row in rows] == [12, 7, 12, 7, 7]
             assert [row.source_version for row in rows] == sorted(row.source_version for row in rows)
             assert all(row.event_id for row in rows)
+
+
+def test_stock_projection_worker_signs_and_sends_versioned_payload(monkeypatch):
+    import asyncio
+    import hashlib
+    import hmac
+    import json
+    import httpx
+    from app import stock_projection
+
+    finished = []
+    monkeypatch.setattr(stock_projection, "_finish", lambda event_pk, success, error="": finished.append((event_pk, success, error)))
+    captured = {}
+
+    async def handler(request):
+        captured["body"] = request.content
+        captured["timestamp"] = request.headers["X-Statour-Timestamp"]
+        captured["signature"] = request.headers["X-Statour-Signature"]
+        return httpx.Response(200, json={"accepted": True})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            await stock_projection._deliver(client, (41, "erp-stock-test-41", "SKU-41", 7, 41),
+                "https://api.partstator.ir/api/v1/integrations/erp/stock-projection",
+                "stock-projection-test-secret")
+
+    asyncio.run(run())
+    payload = json.loads(captured["body"])
+    assert payload == {"event_id": "erp-stock-test-41", "sku": "SKU-41",
+                       "available_quantity": 7, "source_version": 41}
+    expected = hmac.new(b"stock-projection-test-secret",
+        captured["timestamp"].encode("ascii") + b"." + captured["body"], hashlib.sha256).hexdigest()
+    assert hmac.compare_digest(captured["signature"], expected)
+    assert finished == [(41, True, "")]
