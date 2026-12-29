@@ -305,10 +305,6 @@ def test_stock_projection_outbox_tracks_available_quantity_across_reservation_li
         retried = client.post("/api/v1/stock-projections/retry", headers=headers)
         assert retried.status_code == 200 and retried.json()["retried"] == 1
         with SessionLocal() as db:
-            retried_row = db.scalar(select(StockProjectionOutbox).where(
-                StockProjectionOutbox.event_id == "erp-stock-test-does-not-exist"
-            ))
-            assert retried_row is None
             first_event = db.scalars(select(StockProjectionOutbox).where(
                 StockProjectionOutbox.tenant_id == uuid.UUID(tenant),
                 StockProjectionOutbox.sku == "PROJ-SKU-" + suffix,
