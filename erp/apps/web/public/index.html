@@ -143,6 +143,7 @@ td{font-size:13px;line-height:1.9}
       <div class="metric">آمادگی <b id="partnerSyncReady">—</b></div>
     </div>
     <div id="partnerSyncError" class="hint">—</div>
+    <div id="partnerLatestRecords" class="hint">آخرین سفارش/پرداخت واردشده: —</div>
     <button id="retryPartsPartnerSync" class="btn secondary" type="button" disabled>تلاش مجدد همگام‌سازی مشتریان و فروشندگان</button>
   </div>
   <div class="subpanel">
@@ -265,6 +266,9 @@ async function loadIntegrationStatus(){
   $("partnerPaymentStatus").textContent=resources.payments?.status||"NOT_STARTED";
   $("partnerSyncReady").textContent=partners.enabled?(partners.worker_ready?"آماده":"نیازمند تنظیمات"):"خاموش";
   $("partnerSyncError").textContent=[resources.customers?.last_error,resources.sellers?.last_error,resources.orders?.last_error,resources.payments?.last_error].filter(Boolean).join(" · ")||"خطای ثبت‌شده‌ای وجود ندارد.";
+  const latestOrder=partners.latest_order;
+  const latestPayment=partners.latest_payment;
+  $("partnerLatestRecords").textContent=(latestOrder?"سفارش "+latestOrder.external_id+" · "+latestOrder.status+" · "+latestOrder.payment_status+" · مبلغ "+latestOrder.total:"بدون سفارش")+(latestPayment?" | پرداخت "+latestPayment.external_id+" · "+latestPayment.status+" · مبلغ "+latestPayment.amount:" | بدون پرداخت");
   $("retryPartsPartnerSync").disabled=!partners.enabled||!( ["customers","sellers","orders","payments"].some(key=>resources[key]?.status==="FAILED") );
  }catch(error){
   $("integrationStatusMessage").textContent="دریافت وضعیت اتصال ناموفق بود: "+error.message;
