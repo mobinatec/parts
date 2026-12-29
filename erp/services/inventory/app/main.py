@@ -1,21 +1,172 @@
 import os
 import uuid
+import asyncio
+import json
+import time
+from datetime import datetime, timedelta
 import hmac
 import hashlib
-from decimal import Decimal
+from decimal import Decimal, ROUND_FLOOR
 from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import select, func, and_, or_
 from sqlalchemy.orm import sessionmaker
 
 from .database import engine
-from .models import Base, Item, StockBalance, StockMovement, Warehouse, WarehouseLocation, StockReservation, StockCount, Supplier, PurchaseOrder, PurchaseOrderLine, PurchaseReceipt, PurchaseReceiptLine
+from .models import Base, Item, StockBalance, StockMovement, Warehouse, WarehouseLocation, StockReservation, StockCount, Supplier, PurchaseOrder, PurchaseOrderLine, PurchaseReceipt, PurchaseReceiptLine, StockProjectionState, StockProjectionOutbox
 
 SERVICE = os.getenv("SERVICE_NAME", "erp-inventory")
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 app = FastAPI(title="ERP Inventory", version="0.2.0", docs_url="/docs")
+
+
+def enqueue_parts_stock_projection(db, tenant_id, item_id):
+    """Persist a versioned snapshot in the same transaction as the stock change."""
+    if os.getenv("PARTS_STOCK_PROJECTION_ENABLED", "false").strip().lower() not in {"1", "true", "yes"}:
+        return
+    target_tenant = os.getenv("PARTS_INTEGRATION_TENANT_ID", "").strip()
+    if not target_tenant or str(tenant_id) != target_tenant:
+        return
+    item = db.scalar(select(Item).where(
+        Item.id == item_id, Item.tenant_id == tenant_id, Item.is_active.is_(True)
+    ).with_for_update())
+    if not item or not item.sku:
+        return
+    state = db.scalar(select(StockProjectionState).where(
+        StockProjectionState.tenant_id == tenant_id,
+        StockProjectionState.sku == item.sku,
+    ).with_for_update())
+    if state is None:
+        state = StockProjectionState(tenant_id=tenant_id, sku=item.sku, source_version=0)
+        db.add(state)
+        db.flush()
+    state.source_version += 1
+    on_hand = db.scalar(select(func.coalesce(func.sum(StockBalance.quantity), 0)).where(
+        StockBalance.tenant_id == tenant_id, StockBalance.item_id == item.id
+    )) or Decimal("0")
+    reserved = db.scalar(select(func.coalesce(func.sum(StockReservation.quantity), 0)).where(
+        StockReservation.tenant_id == tenant_id,
+        StockReservation.item_id == item.id,
+        StockReservation.status == "reserved",
+    )) or Decimal("0")
+    available = max(Decimal("0"), Decimal(on_hand) - Decimal(reserved))
+    available_units = int(available.to_integral_value(rounding=ROUND_FLOOR))
+    event_id = f"erp-stock-{uuid.uuid5(uuid.NAMESPACE_URL, f'{tenant_id}:{item.sku}').hex[:40]}-{state.source_version}"
+    payload = {
+        "event_id": event_id,
+        "sku": item.sku,
+        "available_quantity": available_units,
+        "source_version": state.source_version,
+    }
+    db.add(StockProjectionOutbox(
+        tenant_id=tenant_id,
+        sku=item.sku,
+        source_version=state.source_version,
+        event_id=event_id,
+        payload=payload,
+        status="PENDING",
+    ))
+    db.flush()
+
+
+def _claim_stock_projection_batch():
+    now = datetime.utcnow()
+    stale = now - timedelta(minutes=5)
+    with SessionLocal.begin() as db:
+        rows = db.scalars(
+            select(StockProjectionOutbox).where(
+                StockProjectionOutbox.available_at <= now,
+                or_(
+                    StockProjectionOutbox.status == "PENDING",
+                    and_(StockProjectionOutbox.status == "PROCESSING", StockProjectionOutbox.locked_at < stale),
+                ),
+            ).order_by(StockProjectionOutbox.id).limit(10).with_for_update(skip_locked=True)
+        ).all()
+        claimed = []
+        for row in rows:
+            row.status = "PROCESSING"
+            row.locked_at = now
+            claimed.append((row.id, row.event_id, dict(row.payload)))
+        return claimed
+
+
+def _finish_stock_projection(event_pk, success, error=""):
+    now = datetime.utcnow()
+    with SessionLocal.begin() as db:
+        row = db.get(StockProjectionOutbox, event_pk)
+        if not row:
+            return
+        row.locked_at = None
+        if success:
+            row.status = "SENT"
+            row.delivered_at = now
+            row.last_error = ""
+        else:
+            row.attempts += 1
+            row.last_error = error[:1000]
+            if row.attempts >= 12:
+                row.status = "FAILED"
+            else:
+                row.status = "PENDING"
+                row.available_at = now + timedelta(seconds=min(3600, 2 ** min(row.attempts, 11)))
+
+
+async def _deliver_stock_projection(client, item, url, secret):
+    event_pk, event_id, payload = item
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    timestamp = str(int(time.time()))
+    signature = hmac.new(secret.encode("utf-8"), timestamp.encode("ascii") + b"." + raw, hashlib.sha256).hexdigest()
+    try:
+        response = await client.post(url, content=raw, headers={
+            "Content-Type": "application/json",
+            "X-Statour-Timestamp": timestamp,
+            "X-Statour-Signature": signature,
+        })
+        response.raise_for_status()
+        await asyncio.to_thread(_finish_stock_projection, event_pk, True)
+    except Exception as exc:
+        await asyncio.to_thread(_finish_stock_projection, event_pk, False, f"{type(exc).__name__}: {exc}")
+
+
+async def stock_projection_worker():
+    while True:
+        enabled = os.getenv("PARTS_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes"}
+        tenant = os.getenv("PARTS_INTEGRATION_TENANT_ID", "").strip()
+        url = os.getenv("PARTS_STOCK_PROJECTION_URL", "").strip()
+        secret = os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip()
+        if not enabled or not tenant or not url or not secret:
+            await asyncio.sleep(30)
+            continue
+        try:
+            batch = await asyncio.to_thread(_claim_stock_projection_batch)
+            if not batch:
+                await asyncio.sleep(5)
+                continue
+            async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=5.0), follow_redirects=False) as client:
+                for item in batch:
+                    await _deliver_stock_projection(client, item, url, secret)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            await asyncio.sleep(5)
+
+
+@app.on_event("startup")
+async def start_stock_projection_worker():
+    app.state.stock_projection_task = asyncio.create_task(stock_projection_worker())
+
+
+@app.on_event("shutdown")
+async def stop_stock_projection_worker():
+    task = getattr(app.state, "stock_projection_task", None)
+    if task:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
 
 
 class WarehouseInput(BaseModel):
