@@ -240,7 +240,7 @@ jobs:
           assert 'Parts inventory reservations enabled:' in workflow
           assert 'Core HMAC key length valid:' in workflow
           assert 'Core Parts tenant UUID valid:' in workflow
-          assert 'Parts finance tenant UUID valid:' in workflow
+          assert 'Parts finance tenant UUID' in workflow and 'print(f\"{label} valid:\", valid)' in workflow
           assert '--renew-with-new-domains --no-directory-hooks' in manual
           assert '--force-renewal' not in manual
           assert 'docker run --rm -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest certificates' in workflow
