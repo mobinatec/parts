@@ -296,6 +296,24 @@ def test_stock_projection_outbox_tracks_available_quantity_across_reservation_li
             assert [row.available_quantity for row in rows] == [12, 7, 12, 7, 7]
             assert [row.source_version for row in rows] == sorted(row.source_version for row in rows)
             assert all(row.event_id for row in rows)
+            rows[0].status = "FAILED"
+            rows[0].attempts = 4
+            db.commit()
+
+        status = client.get("/api/v1/stock-projections/status", headers=headers)
+        assert status.status_code == 200 and status.json()["counts"]["FAILED"] == 1
+        retried = client.post("/api/v1/stock-projections/retry", headers=headers)
+        assert retried.status_code == 200 and retried.json()["retried"] == 1
+        with SessionLocal() as db:
+            retried_row = db.scalar(select(StockProjectionOutbox).where(
+                StockProjectionOutbox.event_id == "erp-stock-test-does-not-exist"
+            ))
+            assert retried_row is None
+            first_event = db.scalars(select(StockProjectionOutbox).where(
+                StockProjectionOutbox.tenant_id == uuid.UUID(tenant),
+                StockProjectionOutbox.sku == "PROJ-SKU-" + suffix,
+            ).order_by(StockProjectionOutbox.id)).first()
+            assert first_event.status == "PENDING" and first_event.attempts == 0
 
 
 def test_stock_projection_worker_signs_and_sends_versioned_payload(monkeypatch):
