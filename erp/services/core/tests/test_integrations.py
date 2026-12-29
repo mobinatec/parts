@@ -114,7 +114,7 @@ def test_parts_snapshot_import_is_idempotent_and_advances_resource_cursor(monkey
     calls = []
     def fake_snapshot(resource, after_id, limit):
         calls.append((resource, after_id, limit))
-        return {"items": [
+        return {"resource": resource, "items": [
             {"external_id": "101", "sku": "OEM-101", "name": "Brake pad", "is_active": True},
             {"external_id": "102", "sku": "OEM-102", "name": "Oil filter", "is_active": True},
         ], "next_after_id": 102, "has_more": False}
