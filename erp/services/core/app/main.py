@@ -1,6 +1,10 @@
 import os
 import secrets
 import uuid
+import json
+import time
+import hmac
+import hashlib
 from datetime import datetime, timezone
 from typing import Generator, Literal
 
@@ -9,11 +13,12 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from jwt import PyJWKClient
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
+import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import SessionLocal, engine
-from .models import Base, Tenant, TenantMembership, AuditEvent, IntegrationMapping, IntegrationSyncState, IntegrationSyncRun
+from .models import Base, Tenant, TenantMembership, AuditEvent, IntegrationMapping, IntegrationSyncState, IntegrationSyncRun, IntegrationSnapshotRecord
 
 ISSUER = os.environ["OIDC_ISSUER"].rstrip("/")
 AUDIENCE = os.getenv("OIDC_AUDIENCE", "erp-api")
@@ -283,6 +288,185 @@ def deactivate_parts_mapping(mapping_id: uuid.UUID, claims: dict = Depends(platf
                 "external_id": row.external_id, "internal_id": row.internal_id})
     db.commit()
     return {"deactivated": True, "id": str(row.id)}
+
+
+class PartsSnapshotSyncInput(BaseModel):
+    tenant_id: uuid.UUID
+    limit: int = Field(default=100, ge=1, le=250)
+
+
+def _parts_snapshot(resource: str, after_id: int, limit: int) -> dict:
+    secret = os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip()
+    url = os.getenv("PARTS_SNAPSHOT_URL", "").strip()
+    if not secret or not url:
+        raise HTTPException(503, "Parts snapshot URL or shared integration secret is not configured")
+    payload = {"resource": "sellers" if resource == "suppliers" else resource,
+               "after_id": after_id, "limit": limit}
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    timestamp = str(int(time.time()))
+    signature = hmac.new(secret.encode("utf-8"), timestamp.encode("ascii") + b"." + raw, hashlib.sha256).hexdigest()
+    try:
+        with httpx.Client(timeout=httpx.Timeout(30.0, connect=8.0), follow_redirects=False) as client:
+            response = client.post(url, content=raw, headers={
+                "Content-Type": "application/json",
+                "X-Statour-Timestamp": timestamp,
+                "X-Statour-Signature": signature,
+            })
+            response.raise_for_status()
+            result = response.json()
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(502, f"Parts snapshot source returned HTTP {exc.response.status_code}")
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(502, f"Parts snapshot request failed: {type(exc).__name__}")
+    if not isinstance(result, dict):
+        raise HTTPException(502, "Parts snapshot response is not an object")
+    return result
+
+
+@app.post("/api/v1/platform/integrations/parts/sync/{resource}")
+def sync_parts_snapshot(resource: Literal["customers", "sellers", "suppliers", "products", "orders", "payments"],
+                        payload: PartsSnapshotSyncInput, claims: dict = Depends(platform_admin),
+                        db: Session = Depends(db_session)):
+    tenant = db.get(Tenant, payload.tenant_id)
+    if not tenant or tenant.status != "active":
+        raise HTTPException(404, "Active ERP tenant not found")
+    configured_tenant = os.getenv("PARTS_INTEGRATION_TENANT_ID", "").strip()
+    if not configured_tenant or configured_tenant != str(payload.tenant_id):
+        raise HTTPException(409, "Configured Parts integration tenant does not match the selected ERP tenant")
+    state = db.scalar(select(IntegrationSyncState).where(
+        IntegrationSyncState.tenant_id == payload.tenant_id,
+        IntegrationSyncState.source_system == "parts",
+        IntegrationSyncState.resource == resource,
+    ))
+    if state is None:
+        state = IntegrationSyncState(tenant_id=payload.tenant_id, source_system="parts",
+                                     resource=resource, cursor=0, status="idle")
+        db.add(state)
+        db.flush()
+    if state.status == "running":
+        raise HTTPException(409, "A sync for this resource is already marked as running")
+    cursor_before = state.cursor
+    run = IntegrationSyncRun(tenant_id=payload.tenant_id, source_system="parts", resource=resource,
+                             status="running", cursor_before=cursor_before, cursor_after=cursor_before,
+                             started_at=datetime.now(timezone.utc))
+    db.add(run)
+    state.status = "running"
+    state.last_started_at = run.started_at
+    state.last_error = ""
+    db.commit()
+    try:
+        result = _parts_snapshot(resource, cursor_before, payload.limit)
+        if resource == "suppliers":
+            source_rows = result.get("supplier_entities", [])
+            next_cursor = int(result.get("supplier_next_after_id", cursor_before))
+            entity_type = "supplier"
+        else:
+            source_rows = result.get("items", [])
+            next_cursor = int(result.get("next_after_id", cursor_before))
+            entity_type = {"customers": "customer", "sellers": "seller", "products": "product",
+                           "orders": "order", "payments": "payment"}[resource]
+        if not isinstance(source_rows, list):
+            raise ValueError("Parts snapshot items field is not an array")
+        applied = 0
+        for source_row in source_rows:
+            external_id = str(source_row.get("external_id") or "").strip()
+            if not external_id:
+                continue
+            try:
+                source_cursor = int(external_id)
+            except ValueError:
+                source_cursor = next_cursor
+            record = db.scalar(select(IntegrationSnapshotRecord).where(
+                IntegrationSnapshotRecord.tenant_id == payload.tenant_id,
+                IntegrationSnapshotRecord.source_system == "parts",
+                IntegrationSnapshotRecord.entity_type == entity_type,
+                IntegrationSnapshotRecord.external_id == external_id,
+            ))
+            if record is None:
+                record = IntegrationSnapshotRecord(
+                    tenant_id=payload.tenant_id, source_system="parts", entity_type=entity_type,
+                    external_id=external_id, source_cursor=source_cursor, payload=source_row, status="staged",
+                )
+                db.add(record)
+            else:
+                record.source_cursor = source_cursor
+                record.payload = source_row
+                record.last_seen_at = datetime.now(timezone.utc)
+            mapping = db.scalar(select(IntegrationMapping).where(
+                IntegrationMapping.tenant_id == payload.tenant_id,
+                IntegrationMapping.source_system == "parts",
+                IntegrationMapping.entity_type == entity_type,
+                IntegrationMapping.external_id == external_id,
+                IntegrationMapping.status == "active",
+            ))
+            record.status = "mapped" if mapping else "staged"
+            applied += 1
+        run.fetched_count = len(source_rows)
+        run.applied_count = applied
+        run.failed_count = max(0, len(source_rows) - applied)
+        run.cursor_after = next_cursor
+        run.status = "succeeded"
+        run.finished_at = datetime.now(timezone.utc)
+        state.cursor = next_cursor
+        state.status = "idle" if not result.get("has_more" if resource != "suppliers" else "supplier_has_more") else "ready"
+        state.last_succeeded_at = run.finished_at
+        state.last_error = ""
+        audit_event(db, claims["sub"], "integration.snapshot.imported", "integration_sync_run", run.id,
+                    payload.tenant_id, {"resource": resource, "fetched": run.fetched_count,
+                                        "applied": run.applied_count, "cursor_before": cursor_before,
+                                        "cursor_after": next_cursor})
+        db.commit()
+        return {"run_id": str(run.id), "resource": resource, "status": run.status,
+                "fetched_count": run.fetched_count, "applied_count": run.applied_count,
+                "failed_count": run.failed_count, "cursor_before": cursor_before,
+                "cursor_after": next_cursor, "has_more": bool(result.get(
+                    "supplier_has_more" if resource == "suppliers" else "has_more", False))}
+    except HTTPException as exc:
+        db.rollback()
+        failed_run = db.get(IntegrationSyncRun, run.id)
+        failed_state = db.get(IntegrationSyncState, state.id)
+        if failed_run:
+            failed_run.status = "failed"
+            failed_run.error_summary = exc.detail[:1000]
+            failed_run.finished_at = datetime.now(timezone.utc)
+        if failed_state:
+            failed_state.status = "failed"
+            failed_state.last_error = exc.detail[:1000]
+        db.commit()
+        raise
+    except Exception as exc:
+        db.rollback()
+        failed_run = db.get(IntegrationSyncRun, run.id)
+        failed_state = db.get(IntegrationSyncState, state.id)
+        summary = f"{type(exc).__name__}: {exc}"[:1000]
+        if failed_run:
+            failed_run.status = "failed"
+            failed_run.error_summary = summary
+            failed_run.finished_at = datetime.now(timezone.utc)
+        if failed_state:
+            failed_state.status = "failed"
+            failed_state.last_error = summary
+        db.commit()
+        raise HTTPException(502, "Parts snapshot could not be applied; cursor was not advanced")
+
+
+@app.get("/api/v1/platform/integrations/parts/records")
+def list_parts_snapshot_records(tenant_id: uuid.UUID, entity_type: str | None = None,
+                                status: str | None = None, limit: int = 100,
+                                _: dict = Depends(platform_admin), db: Session = Depends(db_session)):
+    limit = max(1, min(limit, 250))
+    query = select(IntegrationSnapshotRecord).where(
+        IntegrationSnapshotRecord.tenant_id == tenant_id,
+        IntegrationSnapshotRecord.source_system == "parts",
+    )
+    if entity_type:
+        query = query.where(IntegrationSnapshotRecord.entity_type == entity_type)
+    if status:
+        query = query.where(IntegrationSnapshotRecord.status == status)
+    rows = db.scalars(query.order_by(IntegrationSnapshotRecord.last_seen_at.desc()).limit(limit)).all()
+    return [{"id": str(x.id), "entity_type": x.entity_type, "external_id": x.external_id,
+             "source_cursor": x.source_cursor, "status": x.status, "payload": x.payload,
+             "last_seen_at": x.last_seen_at.isoformat()} for x in rows]
 
 
 @app.get("/api/v1/platform/audit-events")
