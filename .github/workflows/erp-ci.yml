@@ -8,6 +8,7 @@ on:
       - "finance-service/**"
       - ".github/workflows/erp-ci.yml"
       - ".github/workflows/erp-deploy.yml"
+      - ".github/workflows/deploy.yml"
   pull_request:
     branches: [main]
     paths:
@@ -191,8 +192,21 @@ jobs:
             cd erp/services/inventory
             PYTHONPATH=. pytest -q tests/test_workflows.py
           )
-      - name: Validate ERP deployment workflow YAML
-        run: python -c "import yaml; d=yaml.safe_load(open('.github/workflows/erp-deploy.yml')); assert isinstance(d, dict) and isinstance(d.get('jobs'), dict)"
+      - name: Validate ERP and Parts deployment workflow configuration
+        run: |
+          python - <<'PY'
+          import pathlib, yaml
+          for path in (".github/workflows/erp-deploy.yml", ".github/workflows/deploy.yml"):
+              data = yaml.safe_load(pathlib.Path(path).read_text())
+              assert isinstance(data, dict) and isinstance(data.get("jobs"), dict), path
+          erp = pathlib.Path(".github/workflows/erp-deploy.yml").read_text()
+          parts = pathlib.Path(".github/workflows/deploy.yml").read_text()
+          for name in ("STATOUR_FINANCE_INTEGRATION_SECRET", "ERP_FINANCE_TENANT_ID"):
+              assert name in erp and name in parts, f"Missing shared integration config: {name}"
+          assert "DEPLOY_REF" in erp and "envs: STATOUR_FINANCE_INTEGRATION_SECRET,ERP_FINANCE_TENANT_ID,DEPLOY_REF" in erp
+          assert "ERP_FINANCE_INTEGRATION_URL" in parts and "ERP_FINANCE_TENANT_ID" in parts
+          print("PASS: ERP and Parts deploy workflows share the integration secret and tenant mapping")
+          PY
       - name: Test append-only ERP Nginx configurator
         run: |
           python - <<'PY'
