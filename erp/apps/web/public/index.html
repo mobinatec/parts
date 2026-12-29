@@ -394,7 +394,12 @@ async function loadPartsIntegration(){
  $("partsTenantStatus").textContent=yesNo(status.tenant_configured);
  $("partsStockStatus").textContent=status.stock_projection_enabled?"فعال":"غیرفعال";
  $("partsTargetStatus").textContent=yesNo(status.stock_projection_target_configured);
+ $("partsSnapshotStatus").textContent=yesNo(status.snapshot_endpoint_configured);
  const body=$("partsSyncRows");body.replaceChildren();
+ if(!(status.sync_states||[]).length){
+  const tr=document.createElement("tr"),td=document.createElement("td");
+  td.colSpan=4;td.textContent="هنوز هیچ همگام‌سازی‌ای اجرا نشده است.";tr.appendChild(td);body.appendChild(tr);
+ }
  (status.sync_states||[]).forEach(item=>{
   const tr=document.createElement("tr");
   [item.resource,item.status,String(item.cursor),item.last_error||"—"].forEach(value=>{
@@ -405,6 +410,23 @@ async function loadPartsIntegration(){
  await loadPartsMappings();
 }
 $("partsIntegrationRefresh").addEventListener("click",()=>loadPartsIntegration().catch(e=>$("status").textContent=e.message));
+async function syncPartsProducts(){
+ const tenant_id=$("partsMappingTenant").value.trim();
+ if(!tenant_id)throw new Error("ابتدا شرکت ERP را انتخاب کنید.");
+ const status=await api("/api/v1/platform/integrations/parts/status");
+ const state=(status.sync_states||[]).find(x=>x.tenant_id===tenant_id&&x.resource==="products");
+ const after_id=state?Number(state.cursor||0):0;
+ const result=await api("/api/v1/platform/integrations/parts/sync/products",{
+  method:"POST",body:JSON.stringify({tenant_id,after_id,limit:100})
+ });
+ $("status").textContent="همگام‌سازی کالاها: "+result.applied_count+" موفق، "+result.failed_count+" نیازمند بررسی؛ نشانگر: "+result.cursor;
+ await loadPartsIntegration();
+}
+$("partsProductSync").addEventListener("click",async()=>{
+ const button=$("partsProductSync");button.disabled=true;button.textContent="در حال همگام‌سازی...";
+ try{await syncPartsProducts()}catch(error){$("status").textContent=error.message}
+ finally{button.disabled=false;button.textContent="همگام‌سازی کالاها از استاتور"}
+});
 $("partsMappingTenant").addEventListener("change",()=>loadPartsMappings().catch(e=>$("status").textContent=e.message));
 $("partsMappingForm").addEventListener("submit",async event=>{
  event.preventDefault();
