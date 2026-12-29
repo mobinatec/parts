@@ -38,7 +38,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                     secret.encode(), timestamp.encode("ascii") + b"." + raw, hashlib.sha256
                 ).hexdigest()
                 assert hmac.compare_digest(expected, request.headers["X-Statour-Signature"])
-                assert json.loads(raw) == {"after_id": 0, "limit": 10, "resource": "products"}
+                assert json.loads(raw) == {"after_id": 0, "limit": 10, "require_sku": True, "resource": "products"}
                 return httpx.Response(200, json={
                     "resource": "products",
                     "items": [
@@ -125,6 +125,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                 assert result["next_after_id"] == 20
                 assert result["has_more"] is True
                 assert result["legacy_site_quantity_imported"] is False
+                assert result["sku_only"] is True
                 assert seen == {"tenant_lookup": 1, "source": 1, "inventory": 1, "mapping": 1, "checkpoint": 1}
                 monkeypatch.setattr(gateway, "verify_access_token", lambda _: {
                     "sub": "ordinary-user", "realm_access": {"roles": ["member"]},
