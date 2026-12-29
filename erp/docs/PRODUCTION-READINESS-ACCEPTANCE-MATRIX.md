@@ -1,0 +1,142 @@
+# ERP Production Readiness & Acceptance Matrix
+
+Status date: 2026-12-29. This is the delivery control document. A green build, deployed container, or HTTP 200 is not evidence that a business workflow is complete. Statuses describe code evidence reviewed in the repository; production behavior remains UNVERIFIED unless an explicit controlled test is recorded.
+
+## Status vocabulary
+- Implemented (code): implementation exists; this does not imply production acceptance.
+- Partial: a subset exists, with material workflow gaps.
+- Missing: no complete implementation was found.
+- Blocked: cannot be safely enabled until an external prerequisite is met.
+- Unverified: requires a live controlled test and evidence.
+
+## Release gates
+| Gate | Acceptance evidence | Current status |
+|---|---|---|
+| Origin TLS | SNI certificate SAN matches all three ERP hostnames from origin; Nginx config and public smoke tests pass | Unverified; previous mismatch observed |
+| Identity integration | Existing Statour users sign in without duplicate manual accounts; membership/roles provisioned and revoked; refresh/logout tested | Missing / partial isolated IAM |
+| Parts data sync | Customer, seller, product/SKU, order, payment, refund and shipment events imported idempotently; mappings, retries and reconciliation proven | Partial |
+| Inventory authority | ERP reservation is atomic/idempotent; Parts checkout honors it; cancel/fulfill/return round-trip; no dual stock writer | Missing / blocked |
+| Finance posting | Payment, fulfillment, refund and settlement reconcile to balanced journals and source IDs | Partial / blocked for live delivery |
+| Calendar | One component supports Jalali/Gregorian date, month, range and date-time; preference persists; conversion edge tests pass | Partial |
+| HR/payroll | Attendance, leave, overtime, statutory rules, approved payroll, payslip and accounting posting tested against approved policies | Partial |
+| Security/tenant isolation | Cross-tenant API/UI tests, resource-level authorization, secret rotation and session lifecycle tests pass | Partial / unverified |
+| Recovery/operations | Automated DB backups, restore drill, queue/DLQ operations, metrics, alerting and rollback evidence | Unverified / partial |
+| End-to-end | Repeatable production-like test from Parts order through reserve, fulfillment, payment/refund and ledger reconciliation | Missing |
+
+## Workstream A — Parts ↔ ERP integration
+
+### A1. Identity and tenant
+- [ ] Define canonical identity authority and migration of existing Statour accounts.
+- [ ] Implement OIDC federation/SSO or controlled identity provisioning; prohibit manual subject copying as normal onboarding.
+- [ ] Synchronize tenant membership, roles, suspension and offboarding with audit trail.
+- [ ] Implement refresh-token/session renewal and reliable logout.
+- [ ] Enforce resource-level authorization consistently; test cross-tenant access denial.
+
+Acceptance: one existing Statour account signs into ERP; tenant membership appears from its authoritative source; role changes/offboarding take effect; refresh/logout work; cross-tenant API tests deny access.
+
+### A2. Master data
+- [ ] Versioned, paginated sync for customers, sellers/stores, products and SKU mappings.
+- [ ] Stable external IDs; explicit mapping conflict workflow; no name-based silent matching.
+- [ ] Cursor/checkpoint sync, deletion/deactivation semantics and backfill.
+- [ ] Integration Center shows last success, cursor, counts, errors and per-record mapping.
+- [ ] Idempotency and replay tests for duplicates, out-of-order events and partial failures.
+
+Acceptance: sandbox snapshot imported twice without duplicates; changed/deactivated source records reconcile; unmapped records are visible and actionable.
+
+### A3. Orders and fulfillment
+- [ ] Consume order-created/paid/cancelled events with immutable order and line IDs.
+- [ ] Validate tenant, warehouse, SKU mapping and quantity before reservation.
+- [ ] Atomic reservation with unique idempotency key and concurrency protection.
+- [ ] Return reservation outcome and available-to-sell projection to Parts.
+- [ ] Cancellation releases reservation; fulfillment converts reservation to issue movement.
+- [ ] Returns enter inspection; only accepted returns become sellable.
+- [ ] Outage policy prevents unreserved oversell; no silent fallback to stale stock.
+
+Acceptance: concurrent checkout cannot reserve more than available; duplicate event does not double reserve; cancel/fulfill/return round-trip reconciles by order line.
+
+### A4. Finance events
+- [ ] Verify HMAC signature, timestamp window, tenant and event schema on every ingress.
+- [ ] Persist inbox receipt before processing; unique event ID; retries and dead-letter/review state.
+- [ ] Payment event posts correct advance/clearing journal (not premature revenue).
+- [ ] Fulfillment event posts contract-version-based seller payable/platform revenue.
+- [ ] Refund before/after fulfillment follows separate reversal and approval rules.
+- [ ] Settlement approval, payable reservation, payment recording and bank reconciliation are traceable.
+- [ ] Configure the same integration secret in Parts production and ERP without exposing it in logs; verify event delivery through a non-sensitive handshake.
+
+Acceptance: payment → fulfillment → partial/full refund → settlement reconciles to source IDs and balanced journals; replay is harmless; invalid signature is rejected. Live delivery remains blocked until shared secret and tenant mapping are verified.
+
+## Workstream B — Inventory and procurement
+- [ ] ERP is the sole writer for physical stock; document and disable legacy competing mutations.
+- [ ] Complete item/SKU/unit mapping, barcode support and unit conversions.
+- [ ] Batch/serial/expiry tracking where required.
+- [ ] Purchase request → approval → purchase order → receipt → supplier invoice/AP workflow.
+- [ ] Transfers, counts, adjustment approvals, returns and stock valuation/cost layers.
+- [ ] Automatic accounting events for receipt, issue, variance and valuation.
+- [ ] Per-SKU/per-warehouse reconciliation against Parts projections.
+
+Acceptance: purchase receipt changes on-hand and valuation correctly; issue/reservation/return produce traceable movements and journals; count variance requires approval; Parts projection matches ERP after sync.
+
+## Workstream C — Finance
+- [ ] Declare one authoritative finance ledger and retire/bridge duplicate legacy finance paths.
+- [ ] Chart of accounts, fiscal periods, posting controls, close/reopen approval and immutable audit.
+- [ ] AR/AP lifecycle, aging, allocations, partial payments and credit notes.
+- [ ] Bank statement import, matching rules, unmatched queue and reconciliation sign-off.
+- [ ] Tax configuration and export packages appropriate to the operating jurisdiction.
+- [ ] Automated posting from inventory, payroll, commerce, refunds and settlements.
+- [ ] Period close trial balance, income statement, balance sheet and audit evidence.
+
+Acceptance: every operational source transaction has a unique journal reference; journals balance; closed periods reject ordinary posting; reversal is append-only and approved.
+
+## Workstream D — HR and payroll
+- [ ] Employee lifecycle, org structure, job/grade, contracts and effective-dated changes.
+- [ ] Attendance import, shifts, holidays, overtime and approved corrections.
+- [ ] Leave accrual, approval, carryover and payroll impact.
+- [ ] Payroll rules configurable by legal entity and effective date (tax, insurance, deductions and allowances).
+- [ ] Payroll preview → exception review → approval → locked run → payslip.
+- [ ] Payslip PDF, bank export/payment evidence and accounting journal.
+- [ ] Employee self-service permissions and privacy boundaries.
+
+Acceptance: test cases cover hire, termination, unpaid leave, overtime, commission, retroactive salary change and rounding; approved totals match independent fixtures. No production payroll until jurisdiction rules are signed off.
+
+## Workstream E — Shared calendar and date/time
+- [ ] Replace per-field ad hoc wrappers with one reusable locally bundled date component/library.
+- [ ] Support Gregorian and Jalali date, month, date range and date-time.
+- [ ] Persist user preference; send canonical ISO values to APIs and localized values to users.
+- [ ] Test leap years, Esfand 29/30, Nowruz/year boundary, month length, timezone and DST.
+- [ ] Keyboard, screen-reader, mobile and no-CDN behavior.
+- [ ] Payroll period is a true month selector; do not ask for a day and strip it.
+
+Acceptance: round-trip conversion fixtures pass for both calendars; month picker selects YYYY-MM without day ambiguity; API payloads remain canonical and timezone-safe.
+
+## Workstream F — UI and operations
+- [ ] Replace monolithic static-page growth with maintainable module boundaries and shared design system.
+- [ ] Add Integration Center, notifications, approval inbox, audit viewer and operational dashboards.
+- [ ] Every list has search/filter/pagination/empty/error/loading states and permission-aware actions.
+- [ ] Every mutation has validation, idempotency, confirmation for irreversible actions and audit reference.
+- [ ] Persian-first UX with clear Gregorian/Jalali formatting and accessible RTL layout.
+
+## Workstream G — security, reliability and release
+- [ ] Origin TLS SAN assertion for every ERP hostname; fail deployment on mismatch.
+- [ ] Certbot renewal/deploy hook uses available runtime shell and proves reload; no hidden hook errors.
+- [ ] Keep Nginx changes restricted to marked ERP vhosts; preserve backup/rollback.
+- [ ] PostgreSQL production-like integration tests and migration rollback/forward checks.
+- [ ] Tenant isolation, authorization, rate limiting, input validation and secret-redaction tests.
+- [ ] Backups with tested restore; queue persistence and dead-letter replay runbook.
+- [ ] Metrics, structured logs, trace/correlation IDs, alerting and on-call runbook.
+- [ ] Canary rollout and rollback evidence.
+
+## Delivery sequence
+1. P0 safety: origin TLS correctness, deployment assertions, secret/config health checks, backup/restore proof.
+2. P1 integration foundation: identity decision, tenant mapping, inbox/outbox, Integration Center and master-data sync.
+3. P2 commerce/inventory round-trip: reservation, cancellation, fulfillment, returns and stock projections.
+4. P3 finance correctness: payment/refund/settlement reconciliation and authoritative ledger.
+5. P4 operational modules: procurement, inventory costing, HR/payroll and statutory configuration.
+6. P5 product quality: reusable calendar, modular UI, permissions, reporting, observability and E2E suite.
+
+## Evidence log
+| Date | Change / test | Evidence | Result |
+|---|---|---|---|
+| 2026-12-29 | Baseline reviewed; integration contract and deployment workflow inspected | Integration implementation spec, Nginx deploy script, ERP deployment workflow and web shell | Baseline gaps recorded; no claim of production acceptance |
+
+## Non-negotiable reporting rule
+Each delivered item records code/commit, automated test, production-like test, deployment run and observed result. If one is absent, mark it partial or unverified. Never report a feature complete solely because its page or endpoint exists.
