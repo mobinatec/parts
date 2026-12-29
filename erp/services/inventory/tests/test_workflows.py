@@ -401,3 +401,9 @@ def test_parts_product_import_requires_service_token_and_is_idempotent(monkeypat
         bad_unit = client.post("/internal/v1/integrations/parts/products", headers=headers,
             json={**payload, "sku": "PARTS-OEM-43", "unit": "box"})
         assert bad_unit.status_code == 422
+        existing = client.post("/api/v1/items", headers={"X-Tenant-ID": tenant},
+            json={"sku": "PARTS-OEM-44", "name": "Existing item", "unit": "pcs"})
+        assert existing.status_code == 201
+        unit_conflict = client.post("/internal/v1/integrations/parts/products", headers=headers,
+            json={**payload, "sku": "PARTS-OEM-44", "unit": "piece"})
+        assert unit_conflict.status_code == 409
