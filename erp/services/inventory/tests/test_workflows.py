@@ -5,7 +5,9 @@ DB_FILE = tempfile.NamedTemporaryFile(prefix="erp-inventory-test-", suffix=".db"
 os.environ["DATABASE_URL"] = f"sqlite:///{DB_FILE}"
 
 from fastapi.testclient import TestClient
-from app.main import app
+from sqlalchemy import select
+from app.main import app, SessionLocal
+from app.models import StockProjectionOutbox
 
 
 def test_transfer_reservations_and_count_adjustments():
@@ -247,3 +249,49 @@ def test_parts_reservation_release_and_fulfillment_transitions(monkeypatch):
         fulfilled_again = client.post(f"/internal/v1/integrations/parts/reservations/{event_id2}/fulfill",
             headers=headers, json=transition_payload)
         assert fulfilled_again.status_code == 200 and fulfilled_again.json()["replayed"] is True
+
+
+def test_stock_projection_outbox_tracks_available_quantity_across_reservation_lifecycle(monkeypatch):
+    import uuid
+    suffix = uuid.uuid4().hex[:8]
+    monkeypatch.setenv("ERP_STOCK_PROJECTION_ENABLED", "true")
+    tenant = "2f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
+    headers = {"X-Tenant-ID": tenant}
+    with TestClient(app) as client:
+        warehouse = client.post("/api/v1/warehouses", headers=headers,
+            json={"code": "PROJ-" + suffix, "name": "Projection warehouse"})
+        item = client.post("/api/v1/items", headers=headers,
+            json={"sku": "PROJ-SKU-" + suffix, "name": "Projection item"})
+        assert warehouse.status_code == 201 and item.status_code == 201
+        warehouse_id, item_id = warehouse.json()["id"], item.json()["id"]
+        receipt = client.post("/api/v1/movements",
+            headers={**headers, "Idempotency-Key": "proj-receipt-" + suffix},
+            json={"item_id": item_id, "quantity": "12", "movement_type": "receipt",
+                  "warehouse_id": warehouse_id})
+        assert receipt.status_code == 201, receipt.text
+
+        reserve_one = client.post("/api/v1/reservations",
+            headers={**headers, "Idempotency-Key": "proj-reserve-a-" + suffix},
+            json={"item_id": item_id, "warehouse_id": warehouse_id,
+                  "quantity": "5", "reference": "projection test"})
+        assert reserve_one.status_code == 201, reserve_one.text
+        release = client.post(f"/api/v1/reservations/{reserve_one.json()['id']}/release", headers=headers)
+        assert release.status_code == 200, release.text
+
+        reserve_two = client.post("/api/v1/reservations",
+            headers={**headers, "Idempotency-Key": "proj-reserve-b-" + suffix},
+            json={"item_id": item_id, "warehouse_id": warehouse_id,
+                  "quantity": "5", "reference": "projection test"})
+        assert reserve_two.status_code == 201, reserve_two.text
+        fulfill = client.post(f"/api/v1/reservations/{reserve_two.json()['id']}/fulfill",
+            headers={**headers, "Idempotency-Key": "proj-fulfill-" + suffix})
+        assert fulfill.status_code == 201, fulfill.text
+
+        with SessionLocal() as db:
+            rows = db.scalars(select(StockProjectionOutbox).where(
+                StockProjectionOutbox.tenant_id == tenant,
+                StockProjectionOutbox.sku == "PROJ-SKU-" + suffix,
+            ).order_by(StockProjectionOutbox.id)).all()
+            assert [row.available_quantity for row in rows] == [12, 7, 12, 7, 7]
+            assert [row.source_version for row in rows] == sorted(row.source_version for row in rows)
+            assert all(row.event_id for row in rows)
