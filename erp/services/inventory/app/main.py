@@ -445,6 +445,8 @@ def import_parts_product(payload: PartsProductImportInput, x_tenant_id: str = He
                 item.is_active = payload.is_active
             return {"item_id": str(item.id), "sku": item.sku, "unit": item.unit,
                     "is_active": item.is_active, "created": False}
+        if payload.update_existing and payload.expected_item_id:
+            raise HTTPException(409, "Mapped ERP item no longer exists; manual mapping review is required")
         item = Item(tenant_id=tenant_id, sku=sku, name=name, unit=payload.unit,
                     is_active=payload.is_active)
         db.add(item)
