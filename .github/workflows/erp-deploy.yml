@@ -40,7 +40,6 @@ jobs:
           command_timeout: 45m
           script: |
             set -eu
-            : "${STATOUR_FINANCE_INTEGRATION_SECRET:?Set production secret STATOUR_FINANCE_INTEGRATION_SECRET in the GitHub environment}"
             NGINX_BACKUP=""
             DEPLOY_SUCCESS=0
             cleanup() {
@@ -84,12 +83,25 @@ jobs:
             EOF
               chmod 600 .env
             fi
-            # Keep the ERP receiver secret identical to the Parts outbox secret.
-            if grep -q '^STATOUR_FINANCE_INTEGRATION_SECRET=' .env; then
-              sed -i "s|^STATOUR_FINANCE_INTEGRATION_SECRET=.*|STATOUR_FINANCE_INTEGRATION_SECRET=$STATOUR_FINANCE_INTEGRATION_SECRET|" .env
+            # Prefer the shared Parts secret. If it is not configured in the
+            # production GitHub environment, preserve an existing ERP-only secret
+            # or create one locally. Parts event delivery remains fail-closed until
+            # both systems are configured with the same secret.
+            if [ -n "${STATOUR_FINANCE_INTEGRATION_SECRET:-}" ]; then
+              ERP_FINANCE_SECRET="$STATOUR_FINANCE_INTEGRATION_SECRET"
+            elif grep -q '^STATOUR_FINANCE_INTEGRATION_SECRET=.' .env; then
+              ERP_FINANCE_SECRET="$(sed -n 's/^STATOUR_FINANCE_INTEGRATION_SECRET=//p' .env | head -n 1)"
+              echo "Using the existing ERP finance integration secret; configure the same value in Parts production before enabling live event delivery."
             else
-              printf '\nSTATOUR_FINANCE_INTEGRATION_SECRET=%s\n' "$STATOUR_FINANCE_INTEGRATION_SECRET" >> .env
+              ERP_FINANCE_SECRET="$(openssl rand -hex 48)"
+              echo "Generated an ERP-only finance integration secret. Parts event delivery is not active until the same secret is configured on the Parts backend."
             fi
+            if grep -q '^STATOUR_FINANCE_INTEGRATION_SECRET=' .env; then
+              sed -i "s|^STATOUR_FINANCE_INTEGRATION_SECRET=.*|STATOUR_FINANCE_INTEGRATION_SECRET=$ERP_FINANCE_SECRET|" .env
+            else
+              printf '\\nSTATOUR_FINANCE_INTEGRATION_SECRET=%s\\n' "$ERP_FINANCE_SECRET" >> .env
+            fi
+            unset ERP_FINANCE_SECRET
             chmod 600 .env
 
             COMPOSE="docker compose --env-file .env"
