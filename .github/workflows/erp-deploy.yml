@@ -167,7 +167,7 @@ jobs:
                   -v /srv/codesazan/certbot/www:/var/www/certbot \
                   certbot/certbot:latest certonly --webroot -w /var/www/certbot \
                   --cert-name "$host" -d "$host" --non-interactive --agree-tos \
-                  --register-unsafely-without-email --force-renewal --no-directory-hooks
+                  --register-unsafely-without-email --keep-until-expiring --no-directory-hooks
               fi
               if ! openssl x509 -in "$EDGE_CERT_DIR/live/$host/fullchain.pem" -noout -ext subjectAltName 2>/dev/null | grep -Fq "DNS:$host"; then
                 echo "FATAL: host certificate directory still lacks a SAN for $host."
