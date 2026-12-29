@@ -358,18 +358,19 @@ $("stockCountForm").addEventListener("submit",async e=>{e.preventDefault();try{c
 async function loadWorkflow(){
  if(!activeTenantId)return;
  const filter=$("wfFilter")?.value||"";
- const tasks=await api("/api/v1/workflow/tasks"+(filter?"?status="+encodeURIComponent(filter):""));
+ const allTasks=await api("/api/v1/workflow/tasks");
+ const tasks=filter?allTasks.filter(t=>t.status===filter):allTasks;
  const counts={open:0,in_progress:0,blocked:0,overdue:0};
  const now=Date.now();
- const partsTasks=tasks.filter(t=>t.source_system==="parts");
+ const partsTasks=allTasks.filter(t=>t.source_system==="parts");
  const partsOpen=partsTasks.filter(t=>!["completed","cancelled"].includes(t.status));
- tasks.forEach(t=>{if(counts[t.status]!==undefined)counts[t.status]++;if(t.due_at&&new Date(t.due_at).getTime()<now&&!["completed","cancelled"].includes(t.status))counts.overdue++});
+ allTasks.forEach(t=>{if(counts[t.status]!==undefined)counts[t.status]++;if(t.due_at&&new Date(t.due_at).getTime()<now&&!["completed","cancelled"].includes(t.status))counts.overdue++});
  $("wfOpen").textContent=counts.open;$("wfProgress").textContent=counts.in_progress;$("wfBlocked").textContent=counts.blocked;$("wfOverdue").textContent=counts.overdue;
  $("wfPartsEvents").textContent=partsTasks.length;$("wfPartsOpen").textContent=partsOpen.length;
  $("wfIntegrationStatus").textContent=partsTasks.length
-  ? "اتصال رویدادهای قطعه‌یار فعال است؛ "+partsTasks.length+" رخداد ثبت‌شده و "+partsOpen.length+" مورد باز در صف عملیات وجود دارد."
+  ? "از قطعه‌یار "+partsTasks.length+" رخداد عملیاتی دریافت و ثبت شده؛ "+partsOpen.length+" مورد هنوز باز است."
   : "هنوز رویدادی از قطعه‌یار در این شرکت دریافت نشده است؛ تنظیم شناسه شرکت ERP و آدرس وب‌هوک در محیط تولید ضروری است.";
- $("homeCommerceState").textContent=partsTasks.length?partsTasks.length+" رخداد متصل":"بدون رخداد دریافتی";
+ $("homeCommerceState").textContent=partsTasks.length?partsTasks.length+" رخداد ثبت‌شده":"بدون رخداد دریافتی";
  $("homeWorkflowState").textContent=tasks.length+" کار · "+counts.open+" باز";
  const body=$("workflowTaskRows");body.replaceChildren();
  if(!tasks.length){const tr=document.createElement("tr");const td=cell(tr,"در این صف کاری ثبت نشده است.");td.colSpan=7;body.appendChild(tr);return}
