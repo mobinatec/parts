@@ -391,26 +391,61 @@ def sync_parts_snapshot(resource: Literal["customers", "sellers", "suppliers", "
     db.commit()
     try:
         result = _parts_snapshot(resource, cursor_before, payload.limit)
+        expected_source_resource = "sellers" if resource == "suppliers" else resource
+        if result.get("resource") != expected_source_resource:
+            raise ValueError("Parts snapshot resource does not match the requested resource")
         if resource == "suppliers":
             source_rows = result.get("supplier_entities", [])
             next_cursor = int(result.get("supplier_next_after_id", cursor_before))
+            has_more = bool(result.get("supplier_has_more", False))
             entity_type = "supplier"
         else:
             source_rows = result.get("items", [])
             next_cursor = int(result.get("next_after_id", cursor_before))
+            has_more = bool(result.get("has_more", False))
             entity_type = {"customers": "customer", "sellers": "seller", "products": "product",
                            "orders": "order", "payments": "payment"}[resource]
         if not isinstance(source_rows, list):
             raise ValueError("Parts snapshot items field is not an array")
+        if next_cursor < cursor_before:
+            raise ValueError("Parts snapshot cursor moved backwards")
+        if not source_rows and next_cursor != cursor_before:
+            raise ValueError("Empty Parts snapshot page attempted to advance its cursor")
+        if not source_rows and has_more:
+            raise ValueError("Parts snapshot reported more rows without making cursor progress")
+
         applied = 0
-        for source_row in source_rows:
+        failed = 0
+        errors = []
+        seen_external_ids = set()
+        previous_source_cursor = cursor_before
+        for index, source_row in enumerate(source_rows):
+            if not isinstance(source_row, dict):
+                failed += 1
+                errors.append(f"row {index + 1}: record is not an object")
+                continue
             external_id = str(source_row.get("external_id") or "").strip()
             if not external_id:
+                failed += 1
+                errors.append(f"row {index + 1}: missing external_id")
                 continue
+            if external_id in seen_external_ids:
+                failed += 1
+                errors.append(f"row {index + 1}: duplicate external_id {external_id}")
+                continue
+            seen_external_ids.add(external_id)
             try:
                 source_cursor = int(external_id)
             except ValueError:
-                source_cursor = next_cursor
+                failed += 1
+                errors.append(f"row {index + 1}: external_id is not a numeric source cursor")
+                continue
+            if source_cursor <= previous_source_cursor or source_cursor > next_cursor:
+                failed += 1
+                errors.append(f"row {index + 1}: external_id is outside the page cursor range")
+                continue
+            previous_source_cursor = source_cursor
+
             record = db.scalar(select(IntegrationSnapshotRecord).where(
                 IntegrationSnapshotRecord.tenant_id == payload.tenant_id,
                 IntegrationSnapshotRecord.source_system == "parts",
@@ -436,26 +471,46 @@ def sync_parts_snapshot(resource: Literal["customers", "sellers", "suppliers", "
             ))
             record.status = "mapped" if mapping else "staged"
             applied += 1
+
+        if source_rows:
+            try:
+                last_source_cursor = int(str(source_rows[-1].get("external_id") or ""))
+            except (AttributeError, TypeError, ValueError):
+                last_source_cursor = None
+            if last_source_cursor != next_cursor:
+                failed += 1
+                errors.append("page cursor does not match the last source record")
+        if has_more and len(source_rows) < payload.limit:
+            failed += 1
+            errors.append("source reported more rows than were returned for this page")
+
         run.fetched_count = len(source_rows)
         run.applied_count = applied
-        run.failed_count = max(0, len(source_rows) - applied)
-        run.cursor_after = next_cursor
-        run.status = "succeeded"
+        run.failed_count = failed
         run.finished_at = datetime.now(timezone.utc)
-        state.cursor = next_cursor
-        state.status = "idle" if not result.get("has_more" if resource != "suppliers" else "supplier_has_more") else "ready"
-        state.last_succeeded_at = run.finished_at
-        state.last_error = ""
+        if failed:
+            run.status = "partial"
+            run.cursor_after = cursor_before
+            state.status = "partial"
+            state.last_error = "; ".join(errors[:10])[:1000]
+        else:
+            run.status = "succeeded"
+            run.cursor_after = next_cursor
+            state.cursor = next_cursor
+            state.status = "ready" if has_more else "idle"
+            state.last_succeeded_at = run.finished_at
+            state.last_error = ""
         audit_event(db, claims["sub"], "integration.snapshot.imported", "integration_sync_run", run.id,
-                    payload.tenant_id, {"resource": resource, "fetched": run.fetched_count,
-                                        "applied": run.applied_count, "cursor_before": cursor_before,
-                                        "cursor_after": next_cursor})
+                    payload.tenant_id, {"resource": resource, "status": run.status,
+                                        "fetched": run.fetched_count, "applied": run.applied_count,
+                                        "failed": run.failed_count, "cursor_before": cursor_before,
+                                        "cursor_after": run.cursor_after})
         db.commit()
         return {"run_id": str(run.id), "resource": resource, "status": run.status,
                 "fetched_count": run.fetched_count, "applied_count": run.applied_count,
-                "failed_count": run.failed_count, "cursor_before": cursor_before,
-                "cursor_after": next_cursor, "has_more": bool(result.get(
-                    "supplier_has_more" if resource == "suppliers" else "has_more", False))}
+                "failed_count": run.failed_count, "errors": errors[:20],
+                "cursor_before": cursor_before, "cursor_after": run.cursor_after,
+                "has_more": has_more or bool(failed)}
     except HTTPException as exc:
         db.rollback()
         failed_run = db.get(IntegrationSyncRun, run.id)
