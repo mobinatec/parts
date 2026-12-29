@@ -50,3 +50,12 @@ Open `https://identity.partstator.ir/admin/` and sign in to the master realm wit
 - The Parts outbox remains pending until the URL, tenant UUID and matching HMAC secret are configured. Do not treat successful payment callback handling as proof that the finance journal has been posted.
 - Finance, Core, Inventory and HR still require reviewed Alembic migrations, audit trails, backup/restore drills and end-to-end tests before business production data is entered.
 - No production go-live should be declared until the deployment workflow, TLS smoke tests, first-admin setup, payment event delivery and data recovery tests have all passed.
+
+
+## تقویم‌های دوگانه
+
+رابط ERP از تقویم شمسی و میلادی پشتیبانی می‌کند. حالت پیش‌فرض شمسی است و از انتخاب‌گر «تقویم» در نوار بالایی می‌توان به میلادی تغییر داد. تاریخ‌های ارسالی به API و ذخیره‌شده در پایگاه داده همیشه ISO-8601 میلادی (`YYYY-MM-DD`) هستند؛ نمایش شمسی فقط در رابط کاربری انجام می‌شود تا گزارش‌گیری و تبادل داده بین سرویس‌ها یکدست بماند.
+
+## کلید اتصال قطعه‌یار
+
+برای فعال‌شدن ارسال رویدادهای پرداخت/موجودی از قطعه‌یار، مقدار `STATOUR_FINANCE_INTEGRATION_SECRET` باید در محیط اجرای backend قطعه‌یار و در فایل امن `erp/.env` یکسان باشد. اگر این مقدار در GitHub production environment تعریف نشده باشد، استقرار ERP می‌تواند با کلید محلی مستقل انجام شود؛ در این حالت اتصال رویدادهای زنده قطعه‌یار عمداً غیرفعال می‌ماند تا کلید مشترک تنظیم شود.
