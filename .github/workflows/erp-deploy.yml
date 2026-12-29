@@ -111,7 +111,10 @@ jobs:
             from pathlib import Path
             for line in Path("/srv/auto-parts/app/.env.production").read_text().splitlines():
                 if line.startswith("STATOUR_FINANCE_INTEGRATION_SECRET="):
-                    print(line.split("=", 1)[1])
+                    value = line.split("=", 1)[1].strip()
+                    if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+                        value = value[1:-1]
+                    print(value)
                     break
             PY
               )"
