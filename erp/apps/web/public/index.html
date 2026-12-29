@@ -403,6 +403,8 @@ async function loadPartsIntegration(){
  $("partsTenantStatus").textContent=yesNo(status.tenant_configured);
  $("partsStockStatus").textContent=status.stock_projection_enabled?"فعال":"غیرفعال";
  $("partsTargetStatus").textContent=yesNo(status.stock_projection_target_configured);
+ $("partsSnapshotStatus").textContent=yesNo(status.snapshot_source_configured);
+ $("partsStagedCount").textContent=String(status.staged_records??0);
  const body=$("partsSyncRows");body.replaceChildren();
  (status.sync_states||[]).forEach(item=>{
   const tr=document.createElement("tr");
@@ -412,7 +414,40 @@ async function loadPartsIntegration(){
   body.appendChild(tr);
  });
  await loadPartsMappings();
+ await loadPartsSnapshotRecords();
 }
+async function loadPartsSnapshotRecords(){
+ const tenant=$("partsMappingTenant").value.trim();
+ const body=$("partsRecordRows");body.replaceChildren();
+ if(!tenant)return;
+ const records=await api("/api/v1/platform/integrations/parts/records?tenant_id="+encodeURIComponent(tenant)+"&limit=100");
+ records.forEach(record=>{
+  const tr=document.createElement("tr");
+  const payload=record.payload||{};
+  const summary=payload.name||payload.company_name||payload.sku||payload.status||payload.total||"داده دریافت شد";
+  [record.entity_type,record.external_id,record.status,String(summary),formatDualDate(record.last_seen_at)].forEach(value=>{
+   const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);
+  });
+  body.appendChild(tr);
+ });
+}
+async function syncPartsResource(resource){
+ const tenant_id=$("partsMappingTenant").value.trim();
+ if(!tenant_id)throw new Error("ابتدا شرکت ERP را انتخاب کنید.");
+ const result=await api("/api/v1/platform/integrations/parts/sync/"+encodeURIComponent(resource),{
+  method:"POST",body:JSON.stringify({tenant_id,limit:100})
+ });
+ $("status").textContent="دریافت "+resource+" انجام شد: "+result.applied_count+" رکورد؛ مکان‌نما "+result.cursor_after+(result.has_more?" · صفحه بعدی موجود است":"");
+ await loadPartsIntegration();
+}
+document.querySelectorAll("[data-parts-sync]").forEach(button=>{
+ button.addEventListener("click",async()=>{
+  button.disabled=true;
+  try{await syncPartsResource(button.dataset.partsSync)}
+  catch(error){$("status").textContent=error.message}
+  finally{button.disabled=false}
+ });
+});
 $("partsIntegrationRefresh").addEventListener("click",()=>loadPartsIntegration().catch(e=>$("status").textContent=e.message));
 $("partsMappingTenant").addEventListener("change",()=>loadPartsMappings().catch(e=>$("status").textContent=e.message));
 $("partsMappingForm").addEventListener("submit",async event=>{
