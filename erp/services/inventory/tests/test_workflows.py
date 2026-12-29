@@ -139,6 +139,11 @@ def test_reservation_fulfillment_is_atomic_and_idempotent():
                   "quantity": "4", "reference": "Parts order " + suffix})
         assert reservation.status_code == 201, reservation.text
         reservation_id = reservation.json()["id"]
+        changed_reservation = client.post("/api/v1/reservations",
+            headers={**headers, "Idempotency-Key": "ful-reserve-" + suffix},
+            json={"item_id": item_id, "warehouse_id": warehouse_id,
+                  "quantity": "3", "reference": "changed request"})
+        assert changed_reservation.status_code == 409
 
         fulfill_headers = {**headers, "Idempotency-Key": "fulfill-" + suffix}
         first = client.post(f"/api/v1/reservations/{reservation_id}/fulfill",
