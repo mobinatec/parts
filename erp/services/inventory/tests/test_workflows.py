@@ -115,3 +115,46 @@ def test_purchase_order_partial_receipt_and_tenant_isolation():
                    for row in stock.json())
         assert client.get("/api/v1/purchase-orders", headers={"X-Tenant-ID": other_tenant}).json() == []
         assert client.get("/api/v1/suppliers", headers={"X-Tenant-ID": other_tenant}).json() == []
+
+
+def test_parts_product_mapping_reserves_paid_order_stock_idempotently(monkeypatch):
+    import uuid
+    tenant = str(uuid.uuid4())
+    monkeypatch.setenv("ERP_INTERNAL_SERVICE_TOKEN", "inventory-test-secret")
+    monkeypatch.setenv("ERP_FINANCE_TENANT_ID", tenant)
+    with TestClient(app) as client:
+        headers = {"X-Tenant-ID": tenant}
+        warehouse = client.post("/api/v1/warehouses", headers=headers,
+            json={"code": "PARTS-MAIN", "name": "Parts fulfilment"})
+        item = client.post("/api/v1/items", headers=headers,
+            json={"sku": "PART-ERP-001", "name": "Mapped part"})
+        assert warehouse.status_code == 201 and item.status_code == 201
+        warehouse_id, item_id = warehouse.json()["id"], item.json()["id"]
+        receipt = client.post("/api/v1/movements",
+            headers={**headers, "Idempotency-Key": "parts-stock-receipt-01"},
+            json={"item_id": item_id, "quantity": "8", "movement_type": "receipt", "warehouse_id": warehouse_id})
+        assert receipt.status_code == 201, receipt.text
+        mapping = client.post("/api/v1/parts-product-mappings", headers=headers, json={
+            "parts_part_id": "parts-catalog-778", "item_id": item_id, "warehouse_id": warehouse_id})
+        assert mapping.status_code == 201, mapping.text
+
+        event = {"event_id": "parts-payment-test-778", "order_id": "order-778",
+                 "items": [{"order_item_id": "order-line-778", "part_id": "parts-catalog-778", "quantity": 3}]}
+        internal_headers = {"X-ERP-Service-Token": "inventory-test-secret"}
+        reserved = client.post("/internal/v1/integrations/parts/payment-confirmed",
+            headers=internal_headers, json=event)
+        assert reserved.status_code == 200, reserved.text
+        assert reserved.json()["status"] == "reserved"
+        assert len(reserved.json()["reserved"]) == 1
+        replay = client.post("/internal/v1/integrations/parts/payment-confirmed",
+            headers=internal_headers, json=event)
+        assert replay.status_code == 200, replay.text
+        assert replay.json()["reserved"][0]["replayed"] is True
+
+        shortage = client.post("/internal/v1/integrations/parts/payment-confirmed",
+            headers=internal_headers, json={"event_id": "parts-payment-test-779", "order_id": "order-779",
+                "items": [{"order_item_id": "order-line-779", "part_id": "parts-catalog-778", "quantity": 6}]})
+        assert shortage.status_code == 409
+        reservations = client.get("/api/v1/reservations", headers=headers)
+        assert reservations.status_code == 200
+        assert len([row for row in reservations.json() if row["status"] == "reserved"]) == 1
