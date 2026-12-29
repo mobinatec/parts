@@ -12,7 +12,7 @@ Status date: 2026-12-29. This is the delivery control document. A green build, d
 ## Release gates
 | Gate | Acceptance evidence | Current status |
 |---|---|---|
-| Origin TLS | SNI certificate SAN matches all three ERP hostnames from origin; Nginx config and public smoke tests pass | Blocked by Let's Encrypt exact-set rate limit until 2026-12-30; edge-volume alignment and strict SAN/SNI assertions merged; one-time retry scheduled |
+| Origin TLS | SNI certificate SAN matches all three ERP hostnames from origin; Nginx config and public smoke tests pass | Blocked until Let's Encrypt exact-set retry window at 2026-12-30 05:14 UTC; scheduled 07:00 UTC run will force-reissue only mismatched SANs and then verify file + SNI |
 | Identity integration | Existing Statour users sign in without duplicate manual accounts; membership/roles provisioned and revoked; refresh/logout tested | Missing / partial isolated IAM |
 | Parts data sync | Customer, seller, product/SKU, order and payment snapshots imported idempotently; mappings, retries and reconciliation proven | Partial; manual signed snapshot staging and mapping UI implemented; automatic schedule, domain application, refunds and live proof remain |
 | Inventory authority | ERP reservation is atomic/idempotent; Parts checkout honors it; cancel/ship round-trip; return round-trip; no dual stock writer | Partial / feature-flagged; return and live production proof missing |
