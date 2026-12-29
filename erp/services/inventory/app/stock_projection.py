@@ -24,16 +24,18 @@ def _configuration():
         enabled,
         os.getenv("PARTS_STOCK_PROJECTION_URL", "").strip(),
         os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip(),
+        os.getenv("ERP_INVENTORY_TENANT_ID", "").strip(),
     )
 
 
-def _claim_batch():
+def _claim_batch(tenant_id):
     now = datetime.now(timezone.utc)
     stale = now - timedelta(minutes=5)
     with SessionLocal.begin() as db:
         rows = list(db.scalars(
             select(StockProjectionOutbox)
             .where(
+                StockProjectionOutbox.tenant_id == tenant_id,
                 StockProjectionOutbox.available_at <= now,
                 or_(
                     StockProjectionOutbox.status == "PENDING",
@@ -100,12 +102,12 @@ async def _deliver(client: httpx.AsyncClient, item, url: str, secret: str):
 
 async def stock_projection_worker():
     while True:
-        enabled, url, secret = _configuration()
-        if not enabled or not url or not secret:
+        enabled, url, secret, tenant_id = _configuration()
+        if not enabled or not url or not secret or not tenant_id:
             await asyncio.sleep(30)
             continue
         try:
-            batch = await asyncio.to_thread(_claim_batch)
+            batch = await asyncio.to_thread(_claim_batch, tenant_id)
             if not batch:
                 await asyncio.sleep(3)
                 continue
