@@ -187,7 +187,7 @@ for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
     -v /srv/codesazan/certbot/www:/var/www/certbot \
     certbot/certbot:latest certonly --webroot -w /var/www/certbot \
     --cert-name "$host" -d "$host" --non-interactive --agree-tos \
-    --register-unsafely-without-email --keep-until-expiring --no-directory-hooks
+    --register-unsafely-without-email --renew-with-new-domains --no-directory-hooks
 done
 
 python3 "$ROOT/erp/deploy/configure_nginx.py" --stage tls --config "$EDGE_CONFIG"
