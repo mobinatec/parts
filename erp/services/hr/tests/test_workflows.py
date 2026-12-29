@@ -54,7 +54,7 @@ def test_jalali_payroll_period_uses_exact_gregorian_boundaries():
         headers = {"X-Tenant-ID": tenant}
         employee = client.post("/api/v1/employees", headers=headers, json={
             "employee_code": "EMP-JALALI-1405-01", "first_name": "Nima", "last_name": "Jalali",
-            "employment_type": "staff"
+            "employment_type": "employee"
         })
         assert employee.status_code == 201, employee.text
         employee_id = employee.json()["id"]
