@@ -284,6 +284,14 @@ def reserve_stock(payload: ReservationInput, idempotency_key: str = Header(..., 
     with SessionLocal.begin() as db:
         existing = db.scalar(select(StockReservation).where(StockReservation.tenant_id == tenant_id, StockReservation.idempotency_key == idempotency_key))
         if existing:
+            same_request = (
+                existing.item_id == payload.item_id
+                and existing.warehouse_id == payload.warehouse_id
+                and existing.quantity == payload.quantity
+                and existing.reference == payload.reference
+            )
+            if not same_request:
+                raise HTTPException(409, "Idempotency key was already used with a different reservation request")
             return {"id": str(existing.id), "status": existing.status, "replayed": True}
         item = db.scalar(select(Item).where(Item.id == payload.item_id, Item.tenant_id == tenant_id, Item.is_active.is_(True)))
         warehouse = db.scalar(select(Warehouse).where(Warehouse.id == payload.warehouse_id, Warehouse.tenant_id == tenant_id, Warehouse.is_active.is_(True)))
