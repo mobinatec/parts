@@ -114,8 +114,8 @@ def test_jalali_esfand_leap_and_common_year_boundaries():
         )
         assert leap_run.status_code == 201, leap_run.text
         assert leap_run.json()["period_start"] == "2025-02-19"
-        # period_end is exclusive: Esfand 30 (2025-03-20) is included.
-        assert leap_run.json()["period_end"] == "2025-03-21"
+        # period_end is inclusive: Esfand 30 (2025-03-20) is included.
+        assert leap_run.json()["period_end"] == "2025-03-20"
 
         common_run = client.post(
             "/api/v1/payroll/runs?period_key=1404-12&calendar_system=jalali",
@@ -123,5 +123,5 @@ def test_jalali_esfand_leap_and_common_year_boundaries():
         )
         assert common_run.status_code == 201, common_run.text
         assert common_run.json()["period_start"] == "2026-02-20"
-        # Non-leap Esfand ends on 29; period_end remains the next Nowruz.
-        assert common_run.json()["period_end"] == "2026-03-21"
+        # Non-leap Esfand ends on 29 (2026-03-20).
+        assert common_run.json()["period_end"] == "2026-03-20"
