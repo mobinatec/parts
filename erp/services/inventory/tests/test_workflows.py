@@ -320,3 +320,51 @@ def test_parts_internal_reservation_bridge_is_idempotent_and_supports_transition
             ).order_by(StockProjectionOutbox.source_version)).all()
             assert [row.source_version for row in projections] == [1, 2, 3, 4, 5]
             assert projections[-1].payload["available_quantity"] == 5
+
+
+def test_stock_projection_delivery_uses_parts_hmac_contract(monkeypatch):
+    import asyncio
+    import hashlib
+    import hmac
+    import json
+    import time
+    import httpx
+    from app import main as inventory_main
+
+    secret = "parts-projection-test-secret"
+    payload = {
+        "event_id": "erp-stock-test-1",
+        "sku": "SKU-PROJECTION-1",
+        "available_quantity": 7,
+        "source_version": 1,
+    }
+    received = []
+    finished = []
+
+    async def handler(request):
+        received.append(request)
+        timestamp = request.headers["X-Statour-Timestamp"]
+        raw = request.content
+        expected = hmac.new(secret.encode(), timestamp.encode("ascii") + b"." + raw, hashlib.sha256).hexdigest()
+        assert hmac.compare_digest(request.headers["X-Statour-Signature"], expected)
+        assert json.loads(raw)["event_id"] == payload["event_id"]
+        return httpx.Response(200, json={"ok": True})
+
+    monkeypatch.setattr(
+        inventory_main,
+        "_finish_stock_projection",
+        lambda event_pk, success, error="": finished.append((event_pk, success, error)),
+    )
+
+    async def deliver():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            await inventory_main._deliver_stock_projection(
+                client,
+                (42, payload["event_id"], payload),
+                "https://parts.example/api/v1/integrations/erp/stock-projection",
+                secret,
+            )
+
+    asyncio.run(deliver())
+    assert len(received) == 1
+    assert finished == [(42, True, "")]
