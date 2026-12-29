@@ -237,6 +237,7 @@ jobs:
           assert 'for service in core-api inventory-api' in workflow
           assert 'Parts snapshot URL' in workflow
           assert 'Parts finance event URL' in workflow
+          assert 'Parts shared HMAC key length valid:' in workflow
           assert 'Parts inventory reservations enabled:' in workflow
           assert 'Core HMAC key length valid:' in workflow
           assert 'Core Parts tenant UUID valid:' in workflow
