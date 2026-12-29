@@ -113,7 +113,7 @@ async def export_snapshot(
         data = [{
             "external_id": str(x.id), "sku": x.oem, "name": x.name, "category": x.category,
             "brand": x.brand, "unit": "piece", "price": str(x.price or 0),
-            "available_quantity": int(x.stock or 0), "is_active": bool(x.active),
+            "legacy_site_quantity": int(x.stock or 0), "is_active": bool(x.active),
             "price_on_request": bool(x.price_on_request), "image_url": x.image_url,
         } for x in rows]
     elif query.resource == "orders":
