@@ -224,11 +224,13 @@ jobs:
           manual = open('erp/deploy/deploy.sh', encoding='utf-8').read()
           parsed = yaml.safe_load(workflow)
           assert isinstance(parsed, dict) and isinstance(parsed.get('jobs'), dict)
-          assert '--force-renewal --no-directory-hooks' in workflow
+          assert '--expand --no-directory-hooks' in workflow
+          assert '--force-renewal' not in workflow
           assert '0 7 30 12 *' in workflow
           assert '2026-12-30' in workflow
           assert "steps.retry.outputs.should_deploy" in workflow
-          assert '--force-renewal --no-directory-hooks' in manual
+          assert '--expand --no-directory-hooks' in manual
+          assert '--force-renewal' not in manual
           assert 'if openssl x509 -in "$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in workflow
           assert 'if openssl x509 -in "$cert_file"' in manual
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in workflow
@@ -265,7 +267,8 @@ jobs:
               assert '-v "$EDGE_CERT_SOURCE:/etc/letsencrypt"' in source
               assert 'cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in source
               assert 'grep -Fq "DNS:$host"' in source
-              assert '--force-renewal --no-directory-hooks' in source
+              assert '--expand --no-directory-hooks' in source
+              assert '--force-renewal' not in source
           assert "erp/modular-foundation" not in manual
           print("PASS: automated and manual deployments write certificates to the edge proxy's actual mounted volume and verify SANs")
           print("PASS: Nginx configurator preserves unrelated vhosts and updates only its marker block")
