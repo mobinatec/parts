@@ -158,8 +158,47 @@ def main():
               f"access.token.claim={m['config'].get('access.token.claim')} "
               f"lightweight.claim={m['config'].get('lightweight.claim')}")
 
-    print("\nSUCCESS: live Keycloak configuration is repaired.")
-    print("Next: sign out of ERP, close old ERP tabs, sign in again, then test tenant loading.")
+    # Verify the effective mapper set for erp-web, not just the mapper's stored config.
+    effective = request(
+        root + f"/clients/{client_uuid}/evaluate-scopes/protocol-mappers", token
+    )
+    effective_audience = next(
+        (m for m in effective
+         if m.get("protocolMapper") == "oidc-audience-mapper"
+         and m.get("config", {}).get("included.custom.audience") == "erp-api"),
+        None,
+    )
+    if not effective_audience:
+        raise KeycloakError(
+            "The erp-api audience mapper is not in erp-web's effective mapper set. "
+            "The default client-scope attachment is not taking effect."
+        )
+    print("VERIFY effective mapper set: erp-api audience mapper is applied to erp-web")
+
+    # Ask Keycloak itself to simulate an access token for mobina using erp-web's
+    # effective default scopes. This returns claims as JSON, not a bearer JWT.
+    users = request(root + "/users?username=mobina&exact=true", token)
+    user = next((u for u in users if u.get("username") == "mobina"), None)
+    if not user:
+        raise KeycloakError("Keycloak user 'mobina' was not found for token evaluation.")
+    sample = request(
+        root + f"/clients/{client_uuid}/evaluate-scopes/generate-example-access-token"
+        + "?" + urllib.parse.urlencode({"userId": user["id"]}),
+        token,
+    )
+    sample_aud = sample.get("aud")
+    audiences = sample_aud if isinstance(sample_aud, list) else [sample_aud]
+    if "erp-api" not in audiences:
+        raise KeycloakError(
+            "Keycloak's simulated erp-web access token still has no erp-api audience. "
+            f"Returned aud={sample_aud!r}. No success is claimed; inspect effective "
+            "scope evaluation before changing the gateway."
+        )
+    if not sample.get("sub"):
+        raise KeycloakError("Keycloak's simulated access token is missing sub.")
+    print("VERIFY generated example token: sub=present aud=erp-api")
+    print("\\nSUCCESS: Keycloak configuration and generated token claims are verified.")
+    print("Now sign out of ERP, close old ERP tabs, and sign in again.")
     print("Do not remove the recovery administrator until normal admin access is confirmed.")
 
 
