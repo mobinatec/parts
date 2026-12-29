@@ -388,8 +388,13 @@ def test_parts_product_import_requires_service_token_and_is_idempotent(monkeypat
         assert replay.status_code == 201 and replay.json()["created"] is False
         assert replay.json()["item_id"] == first.json()["item_id"]
         update = client.post("/internal/v1/integrations/parts/products", headers=headers,
-            json={**payload, "name": "Brake pad updated", "update_existing": True})
+            json={**payload, "name": "Brake pad updated", "update_existing": True,
+                  "expected_item_id": first.json()["item_id"]})
         assert update.status_code == 201 and update.json()["created"] is False
+        mismatch = client.post("/internal/v1/integrations/parts/products", headers=headers,
+            json={**payload, "name": "Should not apply", "update_existing": True,
+                  "expected_item_id": str(uuid.uuid4())})
+        assert mismatch.status_code == 409
         items = client.get("/api/v1/items", headers={"X-Tenant-ID": tenant})
         assert any(row["sku"] == "PARTS-OEM-42" and row["name"] == "Brake pad updated"
                    for row in items.json())
