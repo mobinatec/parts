@@ -229,6 +229,10 @@ jobs:
           assert '0 7 30 12 *' in workflow
           assert '2026-12-30' in workflow
           assert "steps.retry.outputs.should_deploy" in workflow
+          assert 'Path("/srv/auto-parts/app/.env.production")' in workflow
+          assert 'GitHub and Parts production integration secrets differ' in workflow
+          assert 'Path("/srv/auto-parts/app/.env.production")' in manual
+          assert 'Parts production integration secrets differ' in manual
           assert '--expand --no-directory-hooks' in manual
           assert '--force-renewal' not in manual
           assert 'if openssl x509 -in "$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in workflow
