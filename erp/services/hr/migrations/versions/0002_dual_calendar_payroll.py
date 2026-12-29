@@ -1,5 +1,6 @@
 """Persist exact Gregorian boundaries for Gregorian and Jalali payroll periods."""
 from alembic import op
+from datetime import date, timedelta
 import sqlalchemy as sa
 
 revision = "0002_dual_calendar_payroll"
@@ -34,14 +35,17 @@ def upgrade():
             existing_nullable=False,
         )
 
-    op.execute(
-        """
-        UPDATE payroll_runs
-        SET period_start = to_date(period_key || '-01', 'YYYY-MM-DD'),
-            period_end = (to_date(period_key || '-01', 'YYYY-MM-DD') + interval '1 month')::date
-        WHERE period_start IS NULL OR period_end IS NULL
-        """
-    )
+    connection = op.get_bind()
+    rows = connection.execute(
+        sa.text("SELECT id, period_key FROM payroll_runs WHERE period_start IS NULL OR period_end IS NULL")
+    ).fetchall()
+    for row in rows:
+        start = date.fromisoformat(row.period_key + "-01")
+        end = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        connection.execute(
+            sa.text("UPDATE payroll_runs SET period_start=:start, period_end=:end WHERE id=:id"),
+            {"start": start, "end": end, "id": row.id},
+        )
     op.alter_column("payroll_runs", "period_start", nullable=False)
     op.alter_column("payroll_runs", "period_end", nullable=False)
 
