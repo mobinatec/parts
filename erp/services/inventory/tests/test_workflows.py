@@ -158,3 +158,40 @@ def test_parts_product_mapping_reserves_paid_order_stock_idempotently(monkeypatc
         reservations = client.get("/api/v1/reservations", headers=headers)
         assert reservations.status_code == 200
         assert len([row for row in reservations.json() if row["status"] == "reserved"]) == 1
+
+
+def test_reservation_fulfillment_posts_stock_issue_once():
+    import uuid
+    tenant = str(uuid.uuid4())
+    headers = {"X-Tenant-ID": tenant}
+    with TestClient(app) as client:
+        warehouse = client.post("/api/v1/warehouses", headers=headers,
+            json={"code": "FULFILL", "name": "Fulfilment"})
+        item = client.post("/api/v1/items", headers=headers,
+            json={"sku": "FULFILL-SKU", "name": "Fulfilment item"})
+        assert warehouse.status_code == 201 and item.status_code == 201
+        warehouse_id, item_id = warehouse.json()["id"], item.json()["id"]
+        received = client.post("/api/v1/movements",
+            headers={**headers, "Idempotency-Key": "fulfill-receipt-01"},
+            json={"item_id": item_id, "quantity": "9", "movement_type": "receipt",
+                  "warehouse_id": warehouse_id})
+        assert received.status_code == 201, received.text
+        reservation = client.post("/api/v1/reservations",
+            headers={**headers, "Idempotency-Key": "fulfill-reserve-01"},
+            json={"item_id": item_id, "warehouse_id": warehouse_id, "quantity": "4"})
+        assert reservation.status_code == 201, reservation.text
+        reservation_id = reservation.json()["id"]
+
+        fulfilled = client.post(f"/api/v1/reservations/{reservation_id}/fulfill", headers=headers)
+        assert fulfilled.status_code == 200, fulfilled.text
+        assert fulfilled.json()["status"] == "fulfilled"
+        assert fulfilled.json()["balance"] == "5.000000"
+        replay = client.post(f"/api/v1/reservations/{reservation_id}/fulfill", headers=headers)
+        assert replay.status_code == 200 and replay.json()["replayed"] is True
+        stock = client.get("/api/v1/stock", headers=headers)
+        assert stock.status_code == 200 and stock.json()[0]["quantity"] == "5.000000"
+        movements = client.get("/api/v1/movements", headers=headers)
+        issues = [row for row in movements.json() if row["type"] == "issue"]
+        assert len(issues) == 1 and issues[0]["quantity"] == "4.000000"
+        released = client.post(f"/api/v1/reservations/{reservation_id}/release", headers=headers)
+        assert released.status_code == 409
