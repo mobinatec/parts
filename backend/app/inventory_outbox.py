@@ -94,8 +94,13 @@ async def _finish(event_pk: int, *, success: bool, error: str = ""):
 async def _deliver(client: httpx.AsyncClient, item, url: str, secret: str):
     event_pk, event_id, event_type, payload = item
     if event_type == "inventory.reservation.requested":
+        try:
+            order_id = int(payload.get("order_id"))
+        except (TypeError, ValueError):
+            await _finish(event_pk, success=False, error="Invalid order_id in reservation event")
+            return
         async with SessionLocal() as db:
-            order = await db.get(Order, int(payload.get("order_id")))
+            order = await db.get(Order, order_id)
             if order and order.status == "CANCELLED":
                 await _finish(event_pk, success=True)
                 return
