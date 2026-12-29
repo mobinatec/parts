@@ -66,6 +66,15 @@ jobs:
           open("/tmp/erp-web.js", "w", encoding="utf-8").write("\n".join(parser.parts))
           PY
           node --check /tmp/erp-web.js
+          python - <<'PY'
+          html = open("erp/apps/web/public/index.html", encoding="utf-8").read()
+          dockerfile = open("erp/apps/web/Dockerfile", encoding="utf-8").read()
+          assert "jalalidatepicker" not in html, "runtime Jalali CDN dependency must remain removed"
+          assert "/vendor/statour-date-picker.js" in html
+          assert "<statour-date-picker" in html
+          assert "react-multi-date-picker@4.5.2" in dockerfile
+          print("PASS: shared dual-calendar component is locally bundled and used by date/month fields")
+          PY
       - name: Test Core tenant registry and gateway fail-closed behavior
         run: |
           pip install -r erp/services/core/requirements.txt -r erp/services/api-gateway/requirements.txt -r erp/services/finance/requirements.txt -r erp/services/inventory/requirements.txt -r erp/services/hr/requirements.txt pyyaml==6.0.2 pytest==8.3.4
