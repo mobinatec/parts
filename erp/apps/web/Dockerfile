@@ -13,5 +13,4 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY public/ /usr/share/nginx/html/
 RUN mkdir -p /usr/share/nginx/html/vendor
 COPY --from=date-picker-build /out/statour-date-picker.js /usr/share/nginx/html/vendor/statour-date-picker.js
-COPY --from=date-picker-build /out/statour-date-picker.css /usr/share/nginx/html/vendor/statour-date-picker.css
 EXPOSE 8080
