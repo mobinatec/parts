@@ -124,6 +124,13 @@ def test_parts_snapshot_import_is_idempotent_and_advances_resource_cursor(monkey
         db.add(Tenant(id=tenant_id, slug="parts-snapshot-test", name="Parts Snapshot Test"))
         db.commit()
         first = sync_parts_snapshot("products", PartsSnapshotSyncInput(tenant_id=tenant_id, limit=100), claims, db)
+        # Simulate an operator replaying the same page after a reconciliation request.
+        state = db.scalar(select(IntegrationSyncState).where(
+            IntegrationSyncState.tenant_id == tenant_id,
+            IntegrationSyncState.resource == "products",
+        ))
+        state.cursor = 0
+        db.commit()
         second = sync_parts_snapshot("products", PartsSnapshotSyncInput(tenant_id=tenant_id, limit=100), claims, db)
         records = list_parts_snapshot_records(tenant_id=tenant_id, entity_type="product", status="staged",
                                               limit=100, _=claims, db=db)
