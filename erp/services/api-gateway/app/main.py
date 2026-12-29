@@ -175,7 +175,7 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
         except httpx.HTTPError:
             pass
 
-    snapshot_payload = {"resource": "products", "after_id": after_id, "limit": limit}
+    snapshot_payload = {"resource": "products", "after_id": after_id, "limit": limit, "require_sku": True}
     raw = json.dumps(snapshot_payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
     timestamp = str(int(time.time()))
     signature = hmac.new(
@@ -306,6 +306,7 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
         "has_more": bool(snapshot.get("has_more", False)),
         "run_id": run_data.get("id"),
         "legacy_site_quantity_imported": False,
+        "sku_only": True,
     }
 
 
