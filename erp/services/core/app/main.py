@@ -358,7 +358,7 @@ def sync_parts_snapshot(resource: Literal["customers", "sellers", "suppliers", "
         IntegrationSyncState.tenant_id == payload.tenant_id,
         IntegrationSyncState.source_system == "parts",
         IntegrationSyncState.resource == resource,
-    ))
+    ).with_for_update())
     if state is None:
         state = IntegrationSyncState(tenant_id=payload.tenant_id, source_system="parts",
                                      resource=resource, cursor=0, status="idle")
