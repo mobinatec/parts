@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import Base, Tenant, WorkflowTask
-from app.main import PartsCommerceEvent
+from app.main import PartsCommerceEvent, escalate_overdue_tasks
 
 
 def test_workflow_tasks_are_tenant_scoped_and_source_idempotent():
@@ -73,3 +73,28 @@ def test_parts_commerce_event_contract_rejects_unknown_event_types():
             tenant_id=str(uuid.uuid4()),
             order_id=1001,
         )
+
+
+def test_overdue_workflow_tasks_escalate_once_and_write_audit():
+    from datetime import datetime, timedelta, timezone
+    from app.models import AuditEvent
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id = uuid.uuid4()
+    now = datetime.now(timezone.utc)
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="sla-tenant", name="SLA Tenant"))
+        db.flush()
+        task = WorkflowTask(tenant_id=tenant_id, title="Prepare paid order", description="",
+            priority="high", status="open", created_by="system",
+            due_at=now - timedelta(minutes=5), source_system="parts", source_ref="parts-payment-sla-1")
+        db.add(task)
+        db.commit()
+        escalated = escalate_overdue_tasks(db, now=now)
+        assert [row.id for row in escalated] == [task.id]
+        db.refresh(task)
+        assert task.priority == "urgent"
+        assert task.escalated_at == now
+        assert escalate_overdue_tasks(db, now=now + timedelta(hours=1)) == []
+        assert db.query(AuditEvent).filter_by(action="workflow.task.sla_escalated").count() == 1
