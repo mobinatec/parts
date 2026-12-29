@@ -85,6 +85,7 @@ async def my_tenants(request: Request, authorization: str | None = Header(defaul
         import json
         event = json.loads(body)
         event_type = event.get("event_type") or event.get("type")
+        event_data = event.get("data") if isinstance(event.get("data"), dict) else event
         if event_type in {"commerce.payment.confirmed", "commerce.order.fulfilled", "commerce.payment.refunded"}:
             core_response = await request.app.state.http.post(
                 CORE_URL + "/internal/v1/integrations/parts/events",
@@ -92,9 +93,9 @@ async def my_tenants(request: Request, authorization: str | None = Header(defaul
                     "event_id": event.get("event_id"),
                     "event_type": event_type,
                     "tenant_id": event.get("tenant_id"),
-                    "order_id": event.get("order_id"),
-                    "amount_minor": event.get("amount_minor"),
-                    "currency": event.get("currency", "IRR"),
+                    "order_id": event_data.get("order_id"),
+                    "amount_minor": event_data.get("amount_minor"),
+                    "currency": event_data.get("currency", "IRR"),
                 },
                 headers={"X-ERP-Service-Token": INTERNAL_TOKEN},
             )
