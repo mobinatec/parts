@@ -10,8 +10,8 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Base, Tenant, WorkflowTask
-from app.main import PartsCommerceEvent, escalate_overdue_tasks
+from app.models import Base, Tenant, TenantMembership, WorkflowTask
+from app.main import PartsCommerceEvent, escalate_overdue_tasks, resolve_parts_workflow_assignee
 
 
 def test_workflow_tasks_are_tenant_scoped_and_source_idempotent():
@@ -98,3 +98,22 @@ def test_overdue_workflow_tasks_escalate_once_and_write_audit():
         assert task.escalated_at.replace(tzinfo=timezone.utc) == now
         assert escalate_overdue_tasks(db, now=now + timedelta(hours=1)) == []
         assert db.query(AuditEvent).filter_by(action="workflow.task.sla_escalated").count() == 1
+
+
+def test_parts_workflow_tasks_route_to_tenant_role_owners():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id = uuid.uuid4()
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="routing-tenant", name="Routing Tenant"))
+        db.flush()
+        db.add_all([
+            TenantMembership(tenant_id=tenant_id, subject="inventory-user-001", role="inventory", active=True),
+            TenantMembership(tenant_id=tenant_id, subject="finance-user-001", role="finance", active=True),
+            TenantMembership(tenant_id=tenant_id, subject="admin-user-001", role="admin", active=True),
+        ])
+        db.commit()
+        assert resolve_parts_workflow_assignee(db, tenant_id, "commerce.payment.confirmed") == "inventory-user-001"
+        assert resolve_parts_workflow_assignee(db, tenant_id, "commerce.order.fulfilled") == "finance-user-001"
+        assert resolve_parts_workflow_assignee(db, tenant_id, "commerce.payment.refunded") == "finance-user-001"
+        assert resolve_parts_workflow_assignee(db, uuid.uuid4(), "commerce.payment.confirmed") is None
