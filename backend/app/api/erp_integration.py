@@ -148,7 +148,12 @@ async def export_snapshot(
             "verified_at": x.verified_at.isoformat() if x.verified_at else None,
         } for x in rows]
     next_after_id = int(data[-1]["external_id"]) if data else query.after_id
-    return {"resource": query.resource, "items": data, "count": len(data), "next_after_id": next_after_id, "has_more": len(data) == query.limit}
+    result = {"resource": query.resource, "items": data, "count": len(data), "next_after_id": next_after_id, "has_more": len(data) == query.limit}
+    if query.resource == "sellers":
+        result["supplier_entities"] = supplier_entities
+        result["supplier_next_after_id"] = int(supplier_entities[-1]["external_id"]) if supplier_entities else query.after_id
+        result["supplier_has_more"] = len(supplier_entities) == query.limit
+    return result
 
 
 @router.post("/stock-projection")
