@@ -124,7 +124,7 @@ def main():
         "lightweight.claim": "true",
     })
     ensure_mapper(audience, "erp-api-audience", "oidc-audience-mapper", {
-        "included.client.audience": "erp-api",
+        "included.custom.audience": "erp-api",
         "id.token.claim": "false",
         "access.token.claim": "true",
         "lightweight.claim": "true",
