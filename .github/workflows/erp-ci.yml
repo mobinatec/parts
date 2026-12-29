@@ -234,6 +234,10 @@ jobs:
           assert 'GitHub and Parts production integration secrets differ' in workflow
           assert 'Path("/srv/auto-parts/app/.env.production")' in manual
           assert 'Parts production integration secrets differ' in manual
+          assert 'for service in core-api inventory-api' in workflow
+          assert 'Parts snapshot URL' in workflow
+          assert 'Parts finance event URL' in workflow
+          assert 'Parts inventory reservations enabled:' in workflow
           assert '--renew-with-new-domains --no-directory-hooks' in manual
           assert '--force-renewal' not in manual
           assert 'docker run --rm -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest certificates' in workflow
