@@ -11,7 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from app import main
-from app.models import Base
+from app.models import Base, BusinessPartner
 
 engine=create_engine("sqlite://",connect_args={"check_same_thread":False},poolclass=StaticPool)
 TestingSession=sessionmaker(bind=engine,autoflush=False,expire_on_commit=False)
@@ -455,3 +455,39 @@ def test_customer_invoice_rejects_foreign_receipt_idempotency_key():
     assert first.status_code==201
     conflict=client.post(f"/api/v1/customer-invoices/{two}/receipts",headers=HEADERS_A,json=payload)
     assert conflict.status_code==409
+
+
+def test_parts_business_partner_import_is_authenticated_idempotent_and_tenant_scoped():
+    tenant_id = HEADERS_A["X-Tenant-ID"]
+    payload = {
+        "tenant_id": tenant_id, "external_id": "parts-customer-500",
+        "partner_type": "customer", "name": "Customer 500", "company_name": "Acme",
+        "phone": "09120000000", "email": "buyer@example.test", "city": "Tehran",
+        "address": "Example street", "postal_code": "1234567890", "active": True,
+    }
+    denied = client.post("/internal/v1/integrations/parts/partners",
+        headers={"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "wrong"}, json=payload)
+    assert denied.status_code == 401
+    wrong_tenant = client.post("/internal/v1/integrations/parts/partners",
+        headers={**HEADERS_B, "X-ERP-Service-Token": "finance-test-internal-token"}, json=payload)
+    assert wrong_tenant.status_code == 403
+    first = client.post("/internal/v1/integrations/parts/partners",
+        headers={"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "finance-test-internal-token"}, json=payload)
+    replay = client.post("/internal/v1/integrations/parts/partners",
+        headers={"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "finance-test-internal-token"}, json=payload)
+    assert first.status_code == 201 and first.json()["created"] is True
+    assert replay.status_code == 201 and replay.json()["created"] is False
+    assert replay.json()["partner_id"] == first.json()["partner_id"]
+    updated = client.post("/internal/v1/integrations/parts/partners",
+        headers={"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "finance-test-internal-token"},
+        json={**payload, "name": "Customer 500 Updated", "active": False})
+    assert updated.status_code == 201 and updated.json()["active"] is False
+    type_conflict = client.post("/internal/v1/integrations/parts/partners",
+        headers={"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "finance-test-internal-token"},
+        json={**payload, "partner_type": "supplier"})
+    assert type_conflict.status_code == 409
+    with TestingSession() as db:
+        rows = db.query(BusinessPartner).all()
+        assert len(rows) == 1
+        assert rows[0].tenant_id == uuid.UUID(tenant_id)
+        assert rows[0].name == "Customer 500 Updated"
