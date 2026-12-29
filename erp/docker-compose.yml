@@ -186,6 +186,18 @@ services:
       core-db: {condition: service_healthy}
     networks: [core-data]
 
+  core-sla-scheduler:
+    build: ./services/core
+    restart: unless-stopped
+    command: ["python", "-m", "app.scheduler"]
+    environment:
+      ERP_ENV: ${ERP_ENV:-development}
+      DATABASE_URL: postgresql+psycopg://erp_core:${CORE_DB_PASSWORD}@core-db:5432/erp_core
+      WORKFLOW_SLA_INTERVAL_SECONDS: ${WORKFLOW_SLA_INTERVAL_SECONDS:-60}
+    depends_on:
+      core-db: {condition: service_healthy}
+    networks: [core-data]
+
   finance-api:
     build: ./services/finance
     restart: unless-stopped
