@@ -1,17 +1,19 @@
 import os
 import secrets
 import uuid
-from typing import Generator
+from datetime import datetime, timezone
+from typing import Generator, Literal
 
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException
 from jwt import PyJWKClient
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import SessionLocal, engine
-from .models import Base, Tenant, TenantMembership, AuditEvent
+from .models import Base, Tenant, TenantMembership, AuditEvent, IntegrationMapping, IntegrationSyncState, IntegrationSyncRun
 
 ISSUER = os.environ["OIDC_ISSUER"].rstrip("/")
 AUDIENCE = os.getenv("OIDC_AUDIENCE", "erp-api")
@@ -80,6 +82,15 @@ class TenantInput(BaseModel):
 class MembershipInput(BaseModel):
     subject: str = Field(min_length=8, max_length=160)
     role: str = Field(default="member", pattern=r"^(owner|admin|finance|inventory|hr|viewer|member)$")
+
+class IntegrationMappingInput(BaseModel):
+    tenant_id: uuid.UUID
+    entity_type: Literal["customer", "seller", "supplier", "product", "order", "payment", "warehouse"]
+    external_id: str = Field(min_length=1, max_length=160)
+    internal_id: str = Field(min_length=1, max_length=160)
+    metadata: dict = Field(default_factory=dict)
+
+
 
 
 @app.get("/health")
@@ -173,6 +184,105 @@ def check_membership(tenant_id: uuid.UUID, subject: str, x_erp_service_token: st
         TenantMembership.active.is_(True), Tenant.status == "active"
     ))
     return {"allowed": bool(row), "role": row.role if row else None}
+
+
+
+@app.get("/api/v1/platform/integrations/parts/status")
+def parts_integration_status(_: dict = Depends(platform_admin), db: Session = Depends(db_session)):
+    """Expose readiness booleans only; never return integration secrets or credentials."""
+    tenants = db.scalars(select(Tenant).where(Tenant.status == "active")).all()
+    states = db.scalars(select(IntegrationSyncState).where(IntegrationSyncState.source_system == "parts")).all()
+    runs = db.scalars(select(IntegrationSyncRun).where(IntegrationSyncRun.source_system == "parts").order_by(IntegrationSyncRun.created_at.desc()).limit(20)).all()
+    return {
+        "source_system": "parts",
+        "secret_configured": bool(os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip()),
+        "tenant_configured": bool(os.getenv("PARTS_INTEGRATION_TENANT_ID", "").strip()),
+        "stock_projection_enabled": os.getenv("PARTS_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes"},
+        "stock_projection_target_configured": bool(os.getenv("PARTS_STOCK_PROJECTION_URL", "").strip()),
+        "active_tenants": len(tenants),
+        "sync_states": [{
+            "tenant_id": str(x.tenant_id), "resource": x.resource, "cursor": x.cursor,
+            "status": x.status, "last_started_at": x.last_started_at.isoformat() if x.last_started_at else None,
+            "last_succeeded_at": x.last_succeeded_at.isoformat() if x.last_succeeded_at else None,
+            "last_error": x.last_error,
+        } for x in states],
+        "recent_runs": [{
+            "id": str(x.id), "tenant_id": str(x.tenant_id), "resource": x.resource,
+            "status": x.status, "fetched_count": x.fetched_count, "applied_count": x.applied_count,
+            "failed_count": x.failed_count, "cursor_before": x.cursor_before,
+            "cursor_after": x.cursor_after, "error_summary": x.error_summary,
+            "started_at": x.started_at.isoformat() if x.started_at else None,
+            "finished_at": x.finished_at.isoformat() if x.finished_at else None,
+        } for x in runs],
+    }
+
+
+@app.get("/api/v1/platform/integrations/parts/mappings")
+def list_parts_mappings(tenant_id: uuid.UUID | None = None, entity_type: str | None = None,
+                        _: dict = Depends(platform_admin), db: Session = Depends(db_session)):
+    query = select(IntegrationMapping).where(IntegrationMapping.source_system == "parts")
+    if tenant_id:
+        query = query.where(IntegrationMapping.tenant_id == tenant_id)
+    if entity_type:
+        query = query.where(IntegrationMapping.entity_type == entity_type)
+    rows = db.scalars(query.order_by(IntegrationMapping.entity_type, IntegrationMapping.external_id).limit(1000)).all()
+    return [{
+        "id": str(x.id), "tenant_id": str(x.tenant_id), "entity_type": x.entity_type,
+        "external_id": x.external_id, "internal_id": x.internal_id,
+        "status": x.status, "metadata": x.metadata_json,
+        "created_at": x.created_at.isoformat(), "updated_at": x.updated_at.isoformat(),
+    } for x in rows]
+
+
+@app.post("/api/v1/platform/integrations/parts/mappings", status_code=201)
+def upsert_parts_mapping(payload: IntegrationMappingInput, claims: dict = Depends(platform_admin),
+                         db: Session = Depends(db_session)):
+    tenant = db.get(Tenant, payload.tenant_id)
+    if not tenant or tenant.status != "active":
+        raise HTTPException(404, "Active ERP tenant not found")
+    row = db.scalar(select(IntegrationMapping).where(
+        IntegrationMapping.tenant_id == payload.tenant_id,
+        IntegrationMapping.source_system == "parts",
+        IntegrationMapping.entity_type == payload.entity_type,
+        IntegrationMapping.external_id == payload.external_id,
+    ))
+    if row:
+        row.internal_id = payload.internal_id
+        row.metadata_json = payload.metadata
+        row.status = "active"
+    else:
+        row = IntegrationMapping(
+            tenant_id=payload.tenant_id, source_system="parts", entity_type=payload.entity_type,
+            external_id=payload.external_id, internal_id=payload.internal_id,
+            metadata_json=payload.metadata, status="active",
+        )
+        db.add(row)
+    try:
+        db.flush()
+        audit_event(db, claims["sub"], "integration.mapping.upserted", "integration_mapping", row.id,
+                    payload.tenant_id, {"source_system": "parts", "entity_type": row.entity_type,
+                    "external_id": row.external_id, "internal_id": row.internal_id})
+        db.commit()
+        db.refresh(row)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "This ERP record is already mapped to another Parts record")
+    return {"id": str(row.id), "tenant_id": str(row.tenant_id), "entity_type": row.entity_type,
+            "external_id": row.external_id, "internal_id": row.internal_id, "status": row.status}
+
+
+@app.delete("/api/v1/platform/integrations/parts/mappings/{mapping_id}")
+def deactivate_parts_mapping(mapping_id: uuid.UUID, claims: dict = Depends(platform_admin),
+                             db: Session = Depends(db_session)):
+    row = db.get(IntegrationMapping, mapping_id)
+    if not row or row.source_system != "parts":
+        raise HTTPException(404, "Integration mapping not found")
+    row.status = "inactive"
+    audit_event(db, claims["sub"], "integration.mapping.deactivated", "integration_mapping", row.id,
+                row.tenant_id, {"source_system": "parts", "entity_type": row.entity_type,
+                "external_id": row.external_id, "internal_id": row.internal_id})
+    db.commit()
+    return {"deactivated": True, "id": str(row.id)}
 
 
 @app.get("/api/v1/platform/audit-events")
