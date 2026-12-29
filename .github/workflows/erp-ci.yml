@@ -118,6 +118,17 @@ jobs:
                   denied = await client.get("/api/v1/inventory/items")
                   assert denied.status_code == 401
 
+                  import app.main as gateway
+                  gateway.verify_access_token = lambda _: {"sub": "ci-user-subject", "azp": "erp-web", "realm_access": {"roles": ["erp-user"]}}
+                  async def tenant_upstream(request):
+                      assert request.url.host == "core-api"
+                      assert request.url.path == "/api/v1/me/tenants"
+                      return httpx.Response(200, json=[{"id": "tenant-1", "role": "inventory"}])
+                  app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(tenant_upstream))
+                  tenants = await client.get("/api/v1/me/tenants", headers={"Authorization": "Bearer ci-token"})
+                  assert tenants.status_code == 200 and tenants.json()[0]["role"] == "inventory"
+                  await app.state.http.aclose()
+
                   seen = []
                   async def upstream(request):
                       seen.append((request.url.host, request.url.path))
