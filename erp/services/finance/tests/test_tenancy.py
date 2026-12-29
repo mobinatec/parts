@@ -3,6 +3,7 @@ import hmac
 import hashlib
 import json
 import time
+import uuid
 os.environ.setdefault("DATABASE_URL","sqlite://")
 os.environ.setdefault("ERP_INTERNAL_SERVICE_TOKEN","finance-test-internal-token")
 os.environ.setdefault("STATOUR_FINANCE_INTEGRATION_SECRET","finance-parts-integration-test-secret-32-bytes")
