@@ -46,7 +46,7 @@ async def _claim_batch():
             row.status = "PROCESSING"
             row.locked_at = now
         await db.commit()
-        return [(row.id, row.event_id, dict(row.payload)) for row in rows]
+        return [(row.id, row.event_id, row.event_type, dict(row.payload)) for row in rows]
 
 
 async def _finish(event_pk: int, *, success: bool, error: str = ""):
@@ -68,7 +68,14 @@ async def _finish(event_pk: int, *, success: bool, error: str = ""):
                 try:
                     order_id = int(row.payload.get("order_id"))
                     order = await db.get(Order, order_id)
-                    if order and order.status not in {"CANCELLED", "FULFILLED"}:
+                    if order and row.event_type == "inventory.reservation.release_requested" and order.status == "CANCELLED":
+                        db.add(OrderTrackingEvent(
+                            order_id=order.id,
+                            status="CANCELLED_STOCK_REVIEW",
+                            title="آزادسازی رزرو ERP نیازمند بررسی",
+                            description="سفارش لغو شده اما آزادسازی رزرو موجودی در ERP ناموفق مانده است؛ بررسی دستی لازم است.",
+                        ))
+                    elif order and order.status not in {"CANCELLED", "FULFILLED"}:
                         order.status = "STOCK_REVIEW"
                         db.add(OrderTrackingEvent(
                             order_id=order.id,
@@ -85,17 +92,42 @@ async def _finish(event_pk: int, *, success: bool, error: str = ""):
 
 
 async def _deliver(client: httpx.AsyncClient, item, url: str, secret: str):
-    event_pk, event_id, payload = item
+    event_pk, event_id, event_type, payload = item
+    if event_type == "inventory.reservation.requested":
+        async with SessionLocal() as db:
+            order = await db.get(Order, int(payload.get("order_id")))
+            if order and order.status == "CANCELLED":
+                await _finish(event_pk, success=True)
+                return
+        target_url = url
+    elif event_type == "inventory.reservation.release_requested":
+        reservation_event_id = str(payload.get("reservation_event_id", ""))
+        if not reservation_event_id:
+            await _finish(event_pk, success=False, error="Missing reservation_event_id for release")
+            return
+        target_url = url.rstrip("/") + f"/{reservation_event_id}/release"
+    elif event_type == "inventory.reservation.fulfill_requested":
+        reservation_event_id = str(payload.get("reservation_event_id", ""))
+        if not reservation_event_id:
+            await _finish(event_pk, success=False, error="Missing reservation_event_id for fulfillment")
+            return
+        target_url = url.rstrip("/") + f"/{reservation_event_id}/fulfill"
+    else:
+        await _finish(event_pk, success=False, error=f"Unsupported inventory event type: {event_type}")
+        return
     payload["event_id"] = event_id
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
     timestamp = str(int(time.time()))
     signature = hmac.new(secret.encode("utf-8"), timestamp.encode("ascii") + b"." + raw, hashlib.sha256).hexdigest()
     try:
-        response = await client.post(url, content=raw, headers={
+        response = await client.post(target_url, content=raw, headers={
             "Content-Type": "application/json",
             "X-Statour-Timestamp": timestamp,
             "X-Statour-Signature": signature,
         })
+        if event_type == "inventory.reservation.release_requested" and response.status_code == 404:
+            await _finish(event_pk, success=True)
+            return
         response.raise_for_status()
         await _finish(event_pk, success=True)
     except Exception as exc:
