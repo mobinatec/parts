@@ -204,6 +204,11 @@ def parts_integration_status(_: dict = Depends(platform_admin), db: Session = De
         "tenant_configured": bool(os.getenv("PARTS_INTEGRATION_TENANT_ID", "").strip()),
         "stock_projection_enabled": os.getenv("PARTS_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes"},
         "stock_projection_target_configured": bool(os.getenv("PARTS_STOCK_PROJECTION_URL", "").strip()),
+        "snapshot_source_configured": bool(os.getenv("PARTS_SNAPSHOT_URL", "").strip()),
+        "staged_records": db.query(IntegrationSnapshotRecord).filter(
+            IntegrationSnapshotRecord.source_system == "parts",
+            IntegrationSnapshotRecord.status == "staged",
+        ).count(),
         "active_tenants": len(tenants),
         "sync_states": [{
             "tenant_id": str(x.tenant_id), "resource": x.resource, "cursor": x.cursor,
