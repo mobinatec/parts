@@ -52,9 +52,9 @@ jobs:
           python -m json.tool erp/identity/keycloak/statour-realm.json >/dev/null
       - name: Verify Parts inventory outbox routing
         run: |
-          pip install httpx==0.28.1 sqlalchemy==2.0.36
+          pip install httpx==0.28.1 sqlalchemy==2.0.36 pydantic-settings==2.6.1 aiosqlite==0.20.0
           cd backend
-          python - <<'PY'
+          DATABASE_URL=sqlite+aiosqlite:///tmp/erp-outbox-ci.db SYNC_DATABASE_URL=sqlite:///tmp/erp-outbox-ci.db REDIS_URL=redis://localhost:6379/0 RABBITMQ_URL=amqp://guest:guest@localhost:5672 JWT_SECRET=ci-jwt-secret JWT_REFRESH_SECRET=ci-refresh-secret python - <<'PY'
           import asyncio
           import httpx
           from app import inventory_outbox as outbox
