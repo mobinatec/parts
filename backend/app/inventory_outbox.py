@@ -60,6 +60,25 @@ async def _finish(event_pk: int, *, success: bool, error: str = ""):
             row.status = "SENT"
             row.delivered_at = now
             row.last_error = ""
+            if row.event_type == "inventory.reservation.fulfill_requested":
+                try:
+                    order_id = int(row.payload.get("order_id"))
+                    order = await db.get(Order, order_id)
+                    pending = (await db.scalars(select(FinanceOutboxEvent).where(
+                        FinanceOutboxEvent.tenant_id == row.tenant_id,
+                        FinanceOutboxEvent.event_type == "inventory.reservation.fulfill_requested",
+                    ))).all()
+                    order_events = [event for event in pending if str((event.payload or {}).get("order_id")) == str(order_id)]
+                    if order and order.status == "FULFILLMENT_PENDING" and order_events and all(event.status == "SENT" for event in order_events):
+                        order.status = "FULFILLED"
+                        db.add(OrderTrackingEvent(
+                            order_id=order.id,
+                            status="FULFILLED",
+                            title="تحویل انبار در ERP ثبت شد",
+                            description="تمام اقلام سفارش به حواله خروج ERP تبدیل شدند.",
+                        ))
+                except (TypeError, ValueError):
+                    pass
         else:
             row.attempts += 1
             row.last_error = error[:1000]
@@ -74,6 +93,14 @@ async def _finish(event_pk: int, *, success: bool, error: str = ""):
                             status="CANCELLED_STOCK_REVIEW",
                             title="آزادسازی رزرو ERP نیازمند بررسی",
                             description="سفارش لغو شده اما آزادسازی رزرو موجودی در ERP ناموفق مانده است؛ بررسی دستی لازم است.",
+                        ))
+                    elif order and row.event_type == "inventory.reservation.fulfill_requested" and order.status == "FULFILLMENT_PENDING":
+                        order.status = "FULFILLMENT_REVIEW"
+                        db.add(OrderTrackingEvent(
+                            order_id=order.id,
+                            status="FULFILLMENT_REVIEW",
+                            title="حواله خروج ERP نیازمند بررسی",
+                            description="ثبت حواله خروج یک یا چند قلم سفارش در ERP ناموفق مانده است؛ وضعیت تحویل نیازمند بررسی دستی است.",
                         ))
                     elif order and order.status not in {"CANCELLED", "FULFILLED"}:
                         order.status = "STOCK_REVIEW"
