@@ -526,6 +526,7 @@ def apply_parts_product_record(record_id: uuid.UUID, claims: dict = Depends(plat
         "sku": sku, "name": name, "unit": unit,
         "is_active": bool(data.get("is_active", True)),
         "update_existing": bool(mapping and mapping.status == "active"),
+        "expected_item_id": mapping.internal_id if mapping and mapping.status == "active" else None,
     }
     try:
         with httpx.Client(timeout=httpx.Timeout(15.0, connect=5.0), follow_redirects=False) as client:
