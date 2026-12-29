@@ -115,3 +115,46 @@ def test_purchase_order_partial_receipt_and_tenant_isolation():
                    for row in stock.json())
         assert client.get("/api/v1/purchase-orders", headers={"X-Tenant-ID": other_tenant}).json() == []
         assert client.get("/api/v1/suppliers", headers={"X-Tenant-ID": other_tenant}).json() == []
+
+
+def test_reservation_fulfillment_is_atomic_and_idempotent():
+    import uuid
+    suffix = uuid.uuid4().hex[:8]
+    with TestClient(app) as client:
+        headers = {"X-Tenant-ID": "4f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"}
+        warehouse = client.post("/api/v1/warehouses", headers=headers,
+            json={"code": "FUL-" + suffix, "name": "Fulfillment"})
+        item = client.post("/api/v1/items", headers=headers,
+            json={"sku": "FUL-SKU-" + suffix, "name": "Fulfillment item"})
+        assert warehouse.status_code == 201 and item.status_code == 201
+        warehouse_id, item_id = warehouse.json()["id"], item.json()["id"]
+        receipt = client.post("/api/v1/movements",
+            headers={**headers, "Idempotency-Key": "ful-receipt-" + suffix},
+            json={"item_id": item_id, "quantity": "9", "movement_type": "receipt",
+                  "warehouse_id": warehouse_id})
+        assert receipt.status_code == 201, receipt.text
+        reservation = client.post("/api/v1/reservations",
+            headers={**headers, "Idempotency-Key": "ful-reserve-" + suffix},
+            json={"item_id": item_id, "warehouse_id": warehouse_id,
+                  "quantity": "4", "reference": "Parts order " + suffix})
+        assert reservation.status_code == 201, reservation.text
+        reservation_id = reservation.json()["id"]
+
+        fulfill_headers = {**headers, "Idempotency-Key": "fulfill-" + suffix}
+        first = client.post(f"/api/v1/reservations/{reservation_id}/fulfill",
+            headers=fulfill_headers)
+        assert first.status_code == 201, first.text
+        assert first.json()["status"] == "fulfilled"
+        assert first.json()["balance"] == "5.000000"
+        replay = client.post(f"/api/v1/reservations/{reservation_id}/fulfill",
+            headers=fulfill_headers)
+        assert replay.status_code == 201 and replay.json()["replayed"] is True
+
+        second_key = client.post(f"/api/v1/reservations/{reservation_id}/fulfill",
+            headers={**headers, "Idempotency-Key": "fulfill2-" + suffix})
+        assert second_key.status_code == 409
+        stock = client.get("/api/v1/stock", headers=headers)
+        assert any(row["item_id"] == item_id and row["quantity"] == "5.000000"
+                   for row in stock.json())
+        movements = client.get("/api/v1/movements", headers=headers).json()
+        assert sum(1 for row in movements if row["reference"] == f"reservation:{reservation_id}") == 1
