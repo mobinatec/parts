@@ -240,6 +240,7 @@ def record_parts_sync_run(
         error_summary=payload.error_summary[:1000], started_at=now, finished_at=now,
     )
     db.add(run)
+    db.flush()
     audit_event(
         db, "parts-integration-worker", "integration.sync.recorded",
         "integration_sync_run", run.id, payload.tenant_id,
