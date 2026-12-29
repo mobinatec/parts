@@ -49,10 +49,86 @@ th{color:#657477;background:#f4f1eb}td,th{border-bottom-color:#ebe6de}
 #tenantSelect{max-width:330px!important}
 @media(max-width:850px){.command-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.command-intro{grid-column:1/-1}}
 @media(max-width:600px){.top{padding:12px 16px}.brand-lockup img{width:155px}.brand-meta{display:none}.wrap{padding:0 13px;margin:15px auto}.hero{padding:24px 21px;min-height:0}.hero h1{font-size:21px}.hero:after{opacity:.5}.panel{padding:16px}.command-strip{gap:8px}.command-intro,.command-stat{padding:13px}.navtabs{overflow-x:auto;flex-wrap:nowrap}.navtabs button{white-space:nowrap}}
+
+/* Statour operations shell — 2026 redesign */
+:root{--st-ink:#172f35;--st-ink2:#29464c;--st-copper:#b77b50;--st-sand:#e5c4a4;--st-paper:#f5f3ee;--st-white:#fffefa;--st-line:#e4e0d7;--st-muted:#788487;--st-green:#397660}
+html{scroll-behavior:smooth}body{background:#f2f1ec;color:var(--st-ink)}
+.top{position:sticky;top:0;z-index:50;min-height:76px;padding:10px clamp(16px,3vw,42px);background:var(--st-ink);border-bottom:3px solid var(--st-copper)}
+.brand-lockup img{width:178px;max-width:34vw}.brand-meta{font-size:10px;letter-spacing:.1px}
+.wrap{max-width:1600px;margin:0 auto;padding:24px clamp(12px,2vw,30px);display:block}
+.app-shell{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
+.app-sidebar{display:none;position:sticky;top:98px;min-height:calc(100vh - 122px);max-height:calc(100vh - 122px);overflow:auto;background:linear-gradient(180deg,#19363c,#223f44);border:1px solid #385158;border-radius:18px;padding:18px 13px;color:#f8f5ef;box-shadow:0 12px 30px #172f3518}
+.authenticated .app-shell{grid-template-columns:250px minmax(0,1fr)}
+.authenticated .app-sidebar{display:block}
+.sidebar-brand{padding:5px 10px 18px;border-bottom:1px solid #ffffff20;margin-bottom:16px}
+.sidebar-brand strong{display:block;font-size:15px;letter-spacing:.1px}.sidebar-brand span{display:block;color:#b9c7c4;font-size:10px;margin-top:6px;line-height:1.9}
+.sidebar-caption{padding:12px 11px 7px;color:#c69a77;font-size:10px;font-weight:700;letter-spacing:.5px}
+.side-link{width:100%;display:flex;align-items:center;gap:11px;text-align:right;border:1px solid transparent;background:transparent;color:#dce4e1;padding:11px 12px;margin:3px 0;border-radius:10px;font:inherit;font-size:12px;cursor:pointer;transition:background .16s,border-color .16s}
+.side-link .side-icon{width:23px;height:23px;border-radius:7px;display:grid;place-items:center;background:#ffffff12;color:#e5c4a4;font-size:12px}
+.side-link:hover{background:#ffffff0d}.side-link.active{background:#ffffff17;border-color:#ffffff20;color:#fff;box-shadow:inset -3px 0 0 var(--st-copper)}
+.side-link.active .side-icon{background:var(--st-copper);color:#182f34}
+.sidebar-footer{margin:22px 8px 4px;padding:13px 10px;border-top:1px solid #ffffff20;color:#b9c7c4;font-size:10px;line-height:1.9}
+.main-content{min-width:0}
+.hero{min-height:205px;padding:34px clamp(22px,3vw,42px);border-radius:18px;background:radial-gradient(circle at 8% 18%,#ffffff12 0 2px,transparent 3px),linear-gradient(115deg,#18363c 0%,#294b50 62%,#3b5a58 100%);box-shadow:0 14px 35px #18363c1c}
+.hero h1{font-size:30px;letter-spacing:-.6px}.hero p{font-size:13px;max-width:700px}
+.hero .btn{background:var(--st-copper);color:#172f35;padding:12px 22px}.hero .btn.secondary{background:#f5f1e9;color:#29464c}
+.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:17px 0 20px}
+.card{min-height:130px;padding:19px 18px;background:var(--st-white);border:1px solid var(--st-line);border-radius:13px;box-shadow:0 4px 14px #253c3c08}
+.card:before{width:3px;top:15px;bottom:15px;background:var(--st-copper)}
+.card h3{font-size:13px;margin-bottom:8px}.card p{font-size:11px;line-height:1.9}
+.panel{margin-top:16px;padding:22px;background:var(--st-white);border:1px solid var(--st-line);border-radius:15px;box-shadow:0 5px 22px #253c3c08}
+.workspace-head{padding-bottom:15px;border-bottom:1px solid var(--st-line)}
+.workspace-head h2{font-size:18px}.workspace-head .hint{font-size:11px}
+.command-strip{grid-template-columns:1.45fr repeat(4,minmax(105px,.7fr));gap:9px;margin:14px 0}
+.command-intro,.command-stat{border-radius:11px;padding:13px 14px;background:#fff;border-color:var(--st-line)}
+.command-intro strong{font-size:12px}.command-intro span,.command-stat span{font-size:10px}
+.command-stat b{font-size:17px}.command-stat em{font-size:9px}
+.navtabs{display:none}
+#tenantInfo{margin-top:12px}
+.panel h2{font-size:17px}.subpanel{padding-top:15px;margin-top:16px}
+.metricgrid{gap:9px}.metric{border-radius:10px;padding:12px;font-size:11px}.metric b{font-size:19px}
+.btn{background:var(--st-copper);color:#fff;border-radius:8px;padding:10px 15px;font-size:12px}
+.btn.secondary{background:#eae5dc;color:#29464c}.field{border-radius:8px;padding:10px;font-size:12px}
+table{font-size:11px}td,th{padding:9px 10px}
+.status{border-radius:10px;font-size:11px}
+.main-content.module-view>.hero,.main-content.module-view>.grid{display:none}
+.main-content.module-view #workspace{margin-top:0}
+.main-content.module-view #workspace .command-strip,.main-content.module-view #workspace .workspace-head{display:none}
+.main-content.module-view #workspace .navtabs{display:none}
+.main-content.module-view #workspace #tenantInfo{display:none}
+.main-content.module-view #workspace{padding:0;border:0;background:transparent;box-shadow:none}
+.main-content.module-view #platformPanel{margin-top:0}
+.main-content:not(.module-view) #platformPanel{display:none!important}
+#status{margin-top:15px}
+.foot{font-size:10px}
+@media(max-width:1100px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.command-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.command-intro{grid-column:1/-1}}
+@media(max-width:760px){.authenticated .app-shell{grid-template-columns:minmax(0,1fr);gap:12px}.app-sidebar{position:relative;top:auto;min-height:0;max-height:none;padding:9px;overflow:visible}.sidebar-brand,.sidebar-caption,.sidebar-footer{display:none}.app-sidebar nav{display:flex;gap:5px;overflow-x:auto}.side-link{white-space:nowrap;flex:0 0 auto;width:auto;padding:9px 11px;margin:0;font-size:11px}.side-link .side-icon{width:19px;height:19px}.top{min-height:65px}.brand-lockup img{width:145px}.brand-meta{display:none}.wrap{padding:13px}.hero{padding:24px 21px;min-height:0}.hero h1{font-size:23px}.panel{padding:16px}.command-strip{gap:7px}.command-intro,.command-stat{padding:11px}.grid{gap:9px}.card{padding:14px;min-height:120px}}
+@media(max-width:430px){.grid{grid-template-columns:1fr 1fr}.command-strip{grid-template-columns:1fr 1fr}.hero p{font-size:11px}.workspace-head{align-items:flex-start}.workspace-head .rowline{width:100%}#tenantSelect{max-width:none!important}}
+
 </style></head>
 <body>
 <header class="top"><div class="brand-lockup"><img src="/statour-logo.svg" alt="استاتور؛ شبکه تأمین قطعات صنعتی"><div class="brand-meta">اتاق فرمان کسب‌وکار<br>سامانه اتوماسیون یکپارچه</div></div><div id="userbox" class="tag">ورود انجام نشده</div></header>
 <main class="wrap">
+<aside id="appSidebar" class="app-sidebar" aria-label="ناوبری اتاق فرمان">
+ <div class="sidebar-brand"><strong>استاتور | اتاق فرمان</strong><span>مدیریت یکپارچه عملیات، منابع و عملکرد کسب‌وکار</span></div>
+ <div class="sidebar-caption">نمای کلی</div>
+ <nav>
+  <button type="button" class="side-link active" data-view="home"><span class="side-icon">⌂</span>داشبورد مدیریتی</button>
+ </nav>
+ <div class="sidebar-caption">عملیات استاتور</div>
+ <nav>
+  <button type="button" class="side-link" data-view="workflowPanel"><span class="side-icon">✓</span>مرکز کارها و گردش‌کار</button>
+  <button type="button" class="side-link" data-view="inventoryPanel"><span class="side-icon">▦</span>تأمین و انبار</button>
+  <button type="button" class="side-link" data-view="financePanel"><span class="side-icon">◇</span>مالی و خزانه‌داری</button>
+  <button type="button" class="side-link" data-view="hrPanel"><span class="side-icon">♙</span>سرمایه انسانی و حقوق</button>
+  <button type="button" class="side-link" data-view="guidePanel"><span class="side-icon">i</span>راهنمای عملیات</button>
+ </nav>
+ <div class="sidebar-caption">حاکمیت و تنظیمات</div>
+ <nav><button type="button" class="side-link" data-view="platformPanel" id="platformNav" hidden><span class="side-icon">⚙</span>شرکت‌ها، کاربران و ممیزی</button></nav>
+ <div class="sidebar-footer">STATOUR BUSINESS OPERATIONS<br>هسته سازمانی مستقل و ماژولار</div>
+</aside>
+<div class="main-content">
+
 <section class="hero"><div><div style="font-size:11px;color:#d2a27a;font-weight:700;letter-spacing:.4px;margin-bottom:12px">STATOUR BUSINESS OPERATIONS</div><h1>اتاق فرمان استاتور</h1><p>کنترل یکپارچه زنجیره تأمین قطعات؛ از ارتباط با بازارگاه قطعه‌یار و مدیریت تأمین‌کنندگان تا گردش مالی، موجودی، کارکنان و اجرای فرایندهای روزانه. یک مرکز عملیات برای اداره کسب‌وکار استاتور.</p></div><div><button id="login" class="btn">ورود به اتاق فرمان</button><button id="logout" class="btn secondary hidden">خروج</button></div></section>
 <section class="grid">
 <article class="card"><h3>بازارگاه و عملیات قطعه‌یار</h3><p>درگاه عملیاتی کسب‌وکار استاتور؛ اتصال رویدادهای پرداخت برقرار شده و تکمیل چرخه سفارش، تحویل و مرجوعی در مسیر توسعه است.</p></article>
@@ -169,6 +245,7 @@ th{color:#657477;background:#f4f1eb}td,th{border-bottom-color:#ebe6de}
 </section>
 <div id="status" class="status">برای ورود، از حساب سازمانی مرکزی استفاده کنید. دسترسی هر ماژول پس از احراز هویت و بررسی عضویت شرکت کنترل می‌شود.</div>
 <div class="foot">Statour ERP · Modular enterprise platform</div>
+</div>
 </main>
 <script>
 const issuer = "https://identity.partstator.ir/realms/statour";
@@ -230,13 +307,15 @@ async function callback(){
  const data=await r.json(),idClaims=jwtPayload(data.id_token||""),expectedNonce=sessionStorage.getItem("oidc_nonce");
  if(!data.id_token||idClaims.nonce!==expectedNonce||idClaims.iss!==issuer||!(Array.isArray(idClaims.aud)?idClaims.aud.includes(clientId):idClaims.aud===clientId)||idClaims.exp*1000<Date.now())throw Error("OIDC ID token validation failed");
  accessToken=data.access_token;history.replaceState({},document.title,location.pathname);
+document.body.classList.add("authenticated");
  sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
  $("login").classList.add("hidden");$("logout").classList.remove("hidden");$("userbox").textContent=idClaims.preferred_username||"ورود موفق";
  const roles=jwtPayload(accessToken).realm_access?.roles||[];
- if(roles.includes("platform-admin")){$("platformPanel").classList.remove("hidden");loadAuditEvents().catch(e=>$("status").textContent=e.message)}
+ if(roles.includes("platform-admin")){$("platformPanel").classList.remove("hidden");$("platformNav").hidden=false;loadAuditEvents().catch(e=>$("status").textContent=e.message)}
  $("status").textContent="ورود مرکزی موفق؛ در حال بارگذاری شرکت‌ها...";
  await loadTenants();
- $("status").textContent="ورود موفق؛ اطلاعات شرکت و ماژول انبار از طریق API امن بارگذاری شد.";
+ activateView("home");
+ $("status").textContent="اتصال سازمانی برقرار است؛ داده‌های زنده شرکت از سرویس‌های متصل دریافت می‌شوند.";
 }
 $("login").addEventListener("click",()=>login().catch(e=>$("status").textContent=e.message));
 $("logout").addEventListener("click",()=>{accessToken=null;location.assign(issuer+"/protocol/openid-connect/logout?client_id="+encodeURIComponent(clientId)+"&post_logout_redirect_uri="+encodeURIComponent(location.origin+"/"))});
@@ -365,7 +444,21 @@ $("finSettlementForm").addEventListener("submit",async e=>{e.preventDefault();tr
 $("vendorBillForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/vendor-bills",{method:"POST",body:JSON.stringify({supplier_id:$("vbSupplier").value.trim(),invoice_number:$("vbInvoice").value.trim(),source_reference:$("vbPO").value.trim(),invoice_date:$("vbDate").value,due_date:$("vbDue").value||null,amount_minor:Number($("vbAmount").value),currency:$("vbCurrency").value,expense_account_code:$("vbExpense").value.trim(),payable_account_code:$("vbPayable").value.trim(),idempotency_key:crypto.randomUUID()})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
 $("customerInvoiceForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/customer-invoices",{method:"POST",body:JSON.stringify({customer_id:$("ciCustomer").value.trim(),invoice_number:$("ciInvoice").value.trim(),source_reference:$("ciSource").value.trim(),invoice_date:$("ciDate").value,due_date:$("ciDue").value||null,amount_minor:Number($("ciAmount").value),currency:$("ciCurrency").value,receivable_account_code:$("ciReceivable").value.trim(),revenue_account_code:$("ciRevenue").value.trim(),idempotency_key:crypto.randomUUID()})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
 $("finBankImportForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/bank-reconciliation/import",{method:"POST",body:JSON.stringify({bank_account_code:$("finBankCode").value.trim(),lines:[{external_line_id:$("finBankLineId").value.trim(),value_date:$("finBankDate").value,amount_minor:Number($("finBankAmount").value),currency:$("finBankCurrency").value,external_reference:$("finBankRef").value,description:$("finBankDesc").value}]})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
-document.querySelectorAll(".navtabs button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".navtabs button").forEach(x=>x.classList.toggle("active",x===b));["financePanel","inventoryPanel","hrPanel","workflowPanel","guidePanel"].forEach(id=>$(id).classList.toggle("hidden",id!==b.dataset.panel))}));
+function activateView(view){
+ const content=document.querySelector(".main-content");
+ const panels=["financePanel","inventoryPanel","hrPanel","workflowPanel","guidePanel"];
+ const isHome=view==="home";
+ content.classList.toggle("module-view",!isHome);
+ panels.forEach(id=>$(id).classList.toggle("hidden",view!==id));
+ $("platformPanel").classList.toggle("hidden",view!=="platformPanel");
+ document.querySelectorAll(".side-link").forEach(x=>x.classList.toggle("active",x.dataset.view===view));
+ document.querySelectorAll(".navtabs button").forEach(x=>x.classList.toggle("active",x.dataset.panel===view));
+ if(view==="home"){$("workspace").classList.remove("hidden");}
+ else if(view==="platformPanel"){$("platformPanel").classList.remove("hidden");}
+ else {$("workspace").classList.remove("hidden");}
+}
+document.querySelectorAll(".navtabs button").forEach(b=>b.addEventListener("click",()=>activateView(b.dataset.panel)));
+document.querySelectorAll(".side-link").forEach(b=>b.addEventListener("click",()=>activateView(b.dataset.view)));
 
 
 async function loadPayslips(runId){try{const slips=await api("/api/v1/hr/payroll/runs/"+runId+"/payslips");$("payslipRows").replaceChildren();slips.forEach(x=>{const tr=document.createElement("tr");[x.employee_id,x.base_salary,x.commission_total,x.additions,x.deductions,x.net_pay+" "+x.currency].forEach(v=>cell(tr,v));const td=cell(tr,"");const a=document.createElement("input");a.className="field";a.type="number";a.min="0";a.step="0.01";a.placeholder="اضافات";a.style.maxWidth="95px";const d=document.createElement("input");d.className="field";d.type="number";d.min="0";d.step="0.01";d.placeholder="کسورات";d.style.maxWidth="95px";const b=document.createElement("button");b.className="btn secondary";b.textContent="ذخیره اصلاحات";b.onclick=async()=>{try{await api("/api/v1/hr/payroll/payslips/"+x.id+"/adjustments",{method:"PATCH",body:JSON.stringify({additions:a.value===""?x.additions:Number(a.value),deductions:d.value===""?x.deductions:Number(d.value)})});await loadPayslips(runId)}catch(e){$("status").textContent=e.message}};td.append(a,d,b);$("payslipRows").appendChild(tr)})}catch(e){$("status").textContent=e.message}}
