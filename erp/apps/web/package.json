@@ -3,7 +3,8 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "build:calendar": "esbuild calendar-entry.js --bundle --format=iife --target=es2020 --outfile=public/vendor/jb-calendar.js"
+    "build:calendar": "esbuild calendar-entry.js --bundle --format=iife --target=es2020 --outfile=public/vendor/jb-calendar.js",
+    "test:calendar": "node calendar-tests.js"
   },
   "dependencies": {
     "jb-calendar": "6.2.0",
