@@ -279,6 +279,60 @@ async def update_order(order_id: int, data: dict, user=Depends(require_roles('AD
             if not existing_outbox:
                 db.add(FinanceOutboxEvent(event_id=event_id, event_type='commerce.order.fulfilled',
                     tenant_id=tenant_id, payload=event_payload, status='PENDING'))
+
+            # Release each ERP reservation only after the order is cancelled.
+            # The dispatcher waits for the corresponding reservation event to finish first.
+            if status in {'DELIVERED', 'COMPLETED'}:
+                for item in order_items:
+                    reservation_event_id = f'parts-reserve-{row.id}-{item.id}'
+                    reservation_event = await db.scalar(select(FinanceOutboxEvent).where(
+                        FinanceOutboxEvent.event_id == reservation_event_id,
+                        FinanceOutboxEvent.event_type == 'inventory.reservation.requested',
+                    ))
+                    if reservation_event and reservation_event.status == 'SENT':
+                        transition_event_id = f'parts-fulfill-{row.id}-{item.id}'
+                        existing_transition = await db.scalar(select(FinanceOutboxEvent).where(
+                            FinanceOutboxEvent.event_id == transition_event_id))
+                        if not existing_transition:
+                            db.add(FinanceOutboxEvent(
+                                event_id=transition_event_id,
+                                event_type='inventory.reservation.fulfill_requested',
+                                tenant_id=reservation_event.tenant_id,
+                                payload={
+                                    'event_id': transition_event_id,
+                                    'reservation_event_id': reservation_event_id,
+                                    'tenant_id': reservation_event.tenant_id,
+                                    'order_id': str(row.id),
+                                    'order_line_id': str(item.id),
+                                },
+                                status='PENDING',
+                            ))
+        if status == 'CANCELLED' and previous_status != 'CANCELLED':
+            order_items = (await db.scalars(select(OrderItem).where(OrderItem.order_id == row.id).order_by(OrderItem.id))).all()
+            for item in order_items:
+                reservation_event_id = f'parts-reserve-{row.id}-{item.id}'
+                reservation_event = await db.scalar(select(FinanceOutboxEvent).where(
+                    FinanceOutboxEvent.event_id == reservation_event_id,
+                    FinanceOutboxEvent.event_type == 'inventory.reservation.requested',
+                ))
+                if reservation_event:
+                    transition_event_id = f'parts-release-{row.id}-{item.id}'
+                    existing_transition = await db.scalar(select(FinanceOutboxEvent).where(
+                        FinanceOutboxEvent.event_id == transition_event_id))
+                    if not existing_transition:
+                        db.add(FinanceOutboxEvent(
+                            event_id=transition_event_id,
+                            event_type='inventory.reservation.release_requested',
+                            tenant_id=reservation_event.tenant_id,
+                            payload={
+                                'event_id': transition_event_id,
+                                'reservation_event_id': reservation_event_id,
+                                'tenant_id': reservation_event.tenant_id,
+                                'order_id': str(row.id),
+                                'order_line_id': str(item.id),
+                            },
+                            status='PENDING',
+                        ))
         row.status = status
     if 'payment_status' in data:
         payment = str(data['payment_status']).upper()
