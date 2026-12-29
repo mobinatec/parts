@@ -314,6 +314,7 @@ def deactivate_parts_mapping(mapping_id: uuid.UUID, claims: dict = Depends(platf
 class PartsSnapshotSyncInput(BaseModel):
     tenant_id: uuid.UUID
     limit: int = Field(default=100, ge=1, le=250)
+    reset_cursor: bool = False
 
 
 def _parts_snapshot(resource: str, after_id: int, limit: int) -> dict:
@@ -380,6 +381,9 @@ def sync_parts_snapshot(resource: Literal["customers", "sellers", "suppliers", "
             stale_run.status = "failed"
             stale_run.error_summary = "Recovered stale sync lease after 15 minutes without completion."
             stale_run.finished_at = datetime.now(timezone.utc)
+    if payload.reset_cursor:
+        state.cursor = 0
+        state.status = "idle"
     cursor_before = state.cursor
     run = IntegrationSyncRun(tenant_id=payload.tenant_id, source_system="parts", resource=resource,
                              status="running", cursor_before=cursor_before, cursor_after=cursor_before,
