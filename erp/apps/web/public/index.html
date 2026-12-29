@@ -102,7 +102,8 @@ td{font-size:13px;line-height:1.9}
   <p class="hint">وضعیت صف همگام‌سازی موجودی را مشاهده کنید. ارسال موجودی تا زمان تأیید تطبیق SKU، انبار و کلید مشترک به‌صورت پیش‌فرض خاموش است.</p>
   <div class="rowline">
     <button id="refreshIntegrationStatus" class="btn secondary" type="button">به‌روزرسانی وضعیت</button>
-    <button id="retryStockProjections" class="btn" type="button" disabled>ارسال مجدد رویدادهای ناموفق</button>
+    <button id="retryStockProjections" class="btn" type="button" disabled>ارسال مجدد رویدادهای ناموفق موجودی</button>
+    <button id="retryPartsCatalogSync" class="btn secondary" type="button" disabled>تلاش مجدد همگام‌سازی کالاها</button>
   </div>
   <div class="metricgrid">
     <div class="metric">ارسال موجودی <b id="projectionEnabled">—</b></div>
@@ -118,12 +119,22 @@ td{font-size:13px;line-height:1.9}
     <div id="projectionLatestEvent" class="hint">—</div>
   </div>
   <div class="subpanel">
+    <h3>همگام‌سازی کاتالوگ کالاها از استاتور</h3>
+    <div class="metricgrid">
+      <div class="metric">وضعیت <b id="catalogSyncStatus">—</b></div>
+      <div class="metric">آمادگی <b id="catalogSyncReady">—</b></div>
+      <div class="metric">بدون SKU <b id="catalogSyncSkipped">0</b></div>
+      <div class="metric">آخرین همگام‌سازی <b id="catalogSyncLast">—</b></div>
+    </div>
+    <div id="catalogSyncError" class="hint">—</div>
+  </div>
+  <div class="subpanel">
     <h3>محدوده فعلی اتصال</h3>
     <ul class="hint">
       <li>همگام‌سازی موجودی برای یک مستأجر تنظیم‌شده انجام می‌شود.</li>
       <li>کد SKU در ERP باید دقیقاً با کد OEM کالای استاتور تطبیق داشته باشد.</li>
       <li>رویدادهای ناموفق پس از اصلاح نگاشت یا تنظیمات از همین صفحه قابل ارسال مجدد هستند.</li>
-      <li>همگام‌سازی مشتریان، فروشندگان و کاتالوگ و رابط کامل تطبیق داده هنوز در حال توسعه است.</li>
+      <li>همگام‌سازی کاتالوگ محصولات با شناسه خارجی و SKU انجام می‌شود؛ مشتریان، فروشندگان، سفارش‌ها و پرداخت‌ها هنوز به گردش‌کارهای ERP متصل نشده‌اند.</li>
     </ul>
   </div>
 </section>
