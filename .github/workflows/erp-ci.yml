@@ -226,7 +226,7 @@ jobs:
           assert isinstance(parsed, dict) and isinstance(parsed.get('jobs'), dict)
           assert '--force-renewal --no-directory-hooks' in workflow
           assert '--force-renewal --no-directory-hooks' in manual
-          assert 'if openssl x509 -in "$cert_file"' in workflow
+          assert 'if openssl x509 -in "$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in workflow
           assert 'if openssl x509 -in "$cert_file"' in manual
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in workflow
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in manual
