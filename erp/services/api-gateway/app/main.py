@@ -77,6 +77,39 @@ async def my_tenants(request: Request, authorization: str | None = Header(defaul
         response = await request.app.state.http.get(CORE_URL + "/api/v1/me/tenants", headers=bearer_headers(authorization or "", claims))
     except httpx.HTTPError:
         raise HTTPException(503, "Core tenant registry is unavailable")
+    if response.status_code < 200 or response.status_code >= 300:
+        return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
+    # Finance verifies the signed raw event and records it durably first.
+    # Core then creates an idempotent operational task for the same event.
+    try:
+        import json
+        event = json.loads(body)
+        event_type = event.get("event_type") or event.get("type")
+        if event_type in {"commerce.payment.confirmed", "commerce.order.fulfilled", "commerce.payment.refunded"}:
+            core_response = await request.app.state.http.post(
+                CORE_URL + "/internal/v1/integrations/parts/events",
+                json={
+                    "event_id": event.get("event_id"),
+                    "event_type": event_type,
+                    "tenant_id": event.get("tenant_id"),
+                    "order_id": event.get("order_id"),
+                    "amount_minor": event.get("amount_minor"),
+                    "currency": event.get("currency", "IRR"),
+                },
+                headers={"X-ERP-Service-Token": INTERNAL_TOKEN},
+            )
+            if core_response.status_code >= 500:
+                raise HTTPException(502, "ERP workflow integration is temporarily unavailable")
+            if core_response.status_code >= 400:
+                raise HTTPException(422, "ERP workflow rejected the commerce event")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError, KeyError):
+        pass
+    except httpx.TimeoutException:
+        raise HTTPException(504, "ERP workflow integration timed out")
+    except httpx.HTTPError:
+        raise HTTPException(502, "ERP workflow integration is unavailable")
     return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
 
 
