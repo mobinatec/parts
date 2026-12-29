@@ -15,7 +15,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
         internal_token = "erp-internal-service-token-for-ci"
         tenant_id = "4f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
         monkeypatch.setattr(gateway, "PARTS_INTEGRATION_SECRET", secret)
-        monkeypatch.setattr(gateway, "PARTS_SNAPSHOT_URL", "https://parts.test/api/integrations/erp/snapshot")
+        monkeypatch.setattr(gateway, "PARTS_SNAPSHOT_URL", "https://parts.test/api/v1/integrations/erp/snapshot")
         monkeypatch.setattr(gateway, "INTERNAL_TOKEN", internal_token)
         monkeypatch.setattr(gateway, "CORE_URL", "http://core.test")
         monkeypatch.setitem(gateway.UPSTREAMS, "inventory", "http://inventory.test")
