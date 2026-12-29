@@ -444,6 +444,9 @@ async function loadPartsSnapshotRecords(){
   const action=document.createElement("td");
   if(record.entity_type==="product"){
    const apply=document.createElement("button");apply.type="button";apply.className="btn secondary";
+   const productApplyReady=$("partsProductApplyStatus").textContent.startsWith("فعال");
+   apply.disabled=!productApplyReady;
+   apply.title=productApplyReady?"اعمال کالای دریافت‌شده در انبار ERP":"اتصال داخلی سرویس انبار هنوز پیکربندی نشده است";
    apply.textContent=record.status==="mapped"?"به‌روزرسانی کالای ERP":"ایجاد کالا در ERP";
    apply.addEventListener("click",async event=>{
     event.stopPropagation();apply.disabled=true;
