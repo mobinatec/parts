@@ -140,7 +140,7 @@ async def parts_finance_event_ingress(request: Request):
     if event_type == "commerce.payment.confirmed" and isinstance(data.get("items"), list):
         inventory_event = {
             "event_id": event.get("event_id"),
-            "order_id": data.get("order_id", event.get("order_id")),
+            "order_id": str(data.get("order_id", event.get("order_id", ""))),
             "items": [
                 {
                     "order_item_id": str(line.get("order_item_id", "")),
