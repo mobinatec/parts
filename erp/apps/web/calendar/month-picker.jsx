@@ -6,9 +6,9 @@ import persianFa from "react-date-object/locales/persian_fa";
 import gregorian from "react-date-object/calendars/gregorian";
 import gregorianFa from "react-date-object/locales/gregorian_fa";
 
-class StatourMonthPicker extends HTMLElement {
+class StatourDatePicker extends HTMLElement {
   static get observedAttributes() {
-    return ["calendar", "value", "placeholder", "required", "disabled"];
+    return ["calendar", "value", "placeholder", "required", "disabled", "type"];
   }
 
   connectedCallback() {
@@ -37,36 +37,45 @@ class StatourMonthPicker extends HTMLElement {
 
   renderPicker() {
     const mode = this.getAttribute("calendar") === "gregorian" ? "gregorian" : "jalali";
+    const type = this.getAttribute("type") === "month" ? "month" : "date";
     const selectedCalendar = mode === "gregorian" ? gregorian : persian;
     const selectedLocale = mode === "gregorian" ? gregorianFa : persianFa;
-    const selectedValue = this.value || undefined;
-    const picker = React.createElement(DatePicker, {
-      onlyMonthPicker: true,
+    const rawValue = this.value;
+    // Date fields always store Gregorian ISO values; month fields store the
+    // selected calendar's own YYYY-MM key (the payroll API receives its system).
+    const pickerValue = type === "date" && mode === "jalali" && rawValue
+      ? new Date(rawValue + "T12:00:00")
+      : (rawValue || undefined);
+    const format = type === "month" ? "YYYY-MM" : "YYYY-MM-DD";
+
+    this.root.render(React.createElement(DatePicker, {
+      onlyMonthPicker: type === "month",
       calendar: selectedCalendar,
       locale: selectedLocale,
-      value: selectedValue,
-      format: "YYYY-MM",
+      value: pickerValue,
+      format,
       editable: false,
       required: this.hasAttribute("required"),
       disabled: this.hasAttribute("disabled"),
-      inputClass: "field statour-month-picker-input",
-      placeholder: this.getAttribute("placeholder") || "انتخاب ماه",
+      inputClass: "field statour-date-picker-input",
+      placeholder: this.getAttribute("placeholder") || (type === "month" ? "انتخاب ماه" : "انتخاب تاریخ"),
       calendarPosition: "bottom-right",
       onChange: (date) => {
         if (!date) return;
-        const value = date.format("YYYY-MM");
+        const value = type === "month"
+          ? date.format("YYYY-MM")
+          : date.convert(gregorian).format("YYYY-MM-DD");
         this.setAttribute("value", value);
-        this.dispatchEvent(new CustomEvent("month-change", {
+        this.dispatchEvent(new CustomEvent(type === "month" ? "month-change" : "date-change", {
           bubbles: true,
           composed: true,
           detail: { value, calendarSystem: mode },
         }));
       },
-    });
-    this.root.render(picker);
+    }));
   }
 }
 
-if (!customElements.get("statour-month-picker")) {
-  customElements.define("statour-month-picker", StatourMonthPicker);
+if (!customElements.get("statour-date-picker")) {
+  customElements.define("statour-date-picker", StatourDatePicker);
 }
