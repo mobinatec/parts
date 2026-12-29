@@ -163,3 +163,30 @@ def test_parts_snapshot_import_rejects_unconfigured_or_wrong_tenant(monkeypatch)
             assert False, "tenant mismatch must fail closed"
         except HTTPException as error:
             assert error.status_code == 409
+
+
+def test_parts_snapshot_request_uses_exact_raw_body_hmac(monkeypatch):
+    import hashlib
+    import hmac
+    import httpx
+    from app import main as core_main
+
+    secret = "shared-parts-erp-test-secret"
+    monkeypatch.setenv("PARTS_SNAPSHOT_URL", "https://parts.test.invalid/integrations/erp/snapshot")
+    monkeypatch.setenv("STATOUR_FINANCE_INTEGRATION_SECRET", secret)
+    received = []
+    def handler(request):
+        timestamp = request.headers["X-Statour-Timestamp"]
+        expected = hmac.new(secret.encode(), timestamp.encode("ascii") + b"." + request.content,
+                            hashlib.sha256).hexdigest()
+        assert hmac.compare_digest(request.headers["X-Statour-Signature"], expected)
+        received.append(request)
+        return httpx.Response(200, json={"items": [], "next_after_id": 7, "has_more": False})
+
+    original_client = httpx.Client
+    monkeypatch.setattr(core_main.httpx, "Client", lambda **kwargs: original_client(
+        transport=httpx.MockTransport(handler), **kwargs))
+    result = core_main._parts_snapshot("customers", 7, 25)
+    assert result["next_after_id"] == 7
+    assert len(received) == 1
+    assert received[0].url.host == "parts.test.invalid"
