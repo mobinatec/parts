@@ -43,7 +43,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                     "resource": "products",
                     "items": [
                         {
-                            "external_id": "parts-product-1",
+                            "external_id": "101",
                             "sku": "OEM-001",
                             "name": "Product One",
                             "unit": "piece",
@@ -51,7 +51,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                             "legacy_site_quantity": 999,
                         },
                         {
-                            "external_id": "parts-product-2",
+                            "external_id": "102",
                             "sku": "",
                             "name": "Missing SKU",
                             "unit": "piece",
@@ -67,7 +67,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                 seen["inventory"] += 1
                 payload = json.loads(await request.aread())
                 assert payload == {
-                    "external_id": "parts-product-1",
+                    "external_id": "101",
                     "sku": "OEM-001",
                     "name": "Product One",
                     "unit": "piece",
@@ -89,7 +89,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                 seen["mapping"] += 1
                 payload = json.loads(await request.aread())
                 assert payload["tenant_id"] == tenant_id
-                assert payload["external_id"] == "parts-product-1"
+                assert payload["external_id"] == "101"
                 assert payload["internal_id"] == "erp-item-1"
                 assert payload["entity_type"] == "product"
                 assert request.headers["Authorization"] == "Bearer platform-admin-token"
