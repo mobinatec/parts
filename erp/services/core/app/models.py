@@ -35,3 +35,22 @@ class AuditEvent(Base):
     resource_id: Mapped[str] = mapped_column(String(160), nullable=False)
     details: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+
+
+class WorkflowTask(Base):
+    __tablename__ = "workflow_tasks"
+    __table_args__ = (UniqueConstraint("tenant_id", "source_system", "source_ref", name="uq_workflow_task_source"),)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    description: Mapped[str] = mapped_column(String(4000), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="open", index=True)
+    priority: Mapped[str] = mapped_column(String(16), nullable=False, default="normal", index=True)
+    assignee_subject: Mapped[str | None] = mapped_column(String(160), nullable=True, index=True)
+    created_by: Mapped[str] = mapped_column(String(160), nullable=False)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    source_system: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    source_ref: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
