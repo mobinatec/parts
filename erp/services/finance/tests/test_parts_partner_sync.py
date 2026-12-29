@@ -97,7 +97,7 @@ def test_parts_partner_sync_status_and_retry_require_tenant_admin(monkeypatch):
         assert status.json()["resources"]["customers"]["status"] == "NOT_STARTED"
         queued = client.post("/api/v1/parts-partners-sync/retry?resource=all", headers=headers)
         assert queued.status_code == 200
-        assert set(queued.json()["queued"]) == {"customers", "sellers"}
+        assert set(queued.json()["queued"]) == {"customers", "sellers", "orders", "payments"}
 
 
 def test_upsert_external_orders_and_payments_is_idempotent():
