@@ -357,9 +357,11 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
  }
  function syncControl(original,proxy,mode){
   if(mode==="jalali"){
+   original.required=false;proxy.required=original.dataset.wasRequired==="true";
    original.style.display="none";proxy.style.display="";
    proxy.value=jalaliString(original.value);
   }else{
+   proxy.required=false;original.required=original.dataset.wasRequired==="true";
    original.style.display="";proxy.style.display="none";
   }
  }
@@ -371,6 +373,7 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
  }
  document.querySelectorAll('input[type="date"]').forEach(original=>{
   original.dataset.dualCalendar="1";
+  original.dataset.wasRequired=original.required?"true":"false";
   const proxy=document.createElement("input");
   proxy.type="text";proxy.className="field jalali-date-input";proxy.placeholder="سال/ماه/روز شمسی";proxy.inputMode="numeric";
   proxy.autocomplete="off";proxy.setAttribute("aria-label","تاریخ شمسی");
