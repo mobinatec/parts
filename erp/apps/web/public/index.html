@@ -362,6 +362,8 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
   proxy.inputMode="none";
   proxy.autocomplete="off";
   proxy.setAttribute("aria-readonly","true");
+  proxy.addEventListener("beforeinput",event=>event.preventDefault());
+  proxy.addEventListener("paste",event=>event.preventDefault());
   proxy.placeholder=kind==="month"?"انتخاب ماه از تقویم":"انتخاب تاریخ از تقویم";
   proxy.setAttribute("aria-label",kind==="month"?"انتخاب ماه شمسی یا میلادی":"انتخاب تاریخ شمسی یا میلادی");
 
