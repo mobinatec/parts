@@ -34,12 +34,14 @@ jobs:
         id: retry
         shell: bash
         run: |
-          if [[ "${GITHUB_EVENT_NAME}" != "schedule" ]]; then
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            echo "Manual deployment explicitly requested."
             echo "should_deploy=true" >> "$GITHUB_OUTPUT"
-          elif [[ "$(date -u +%F)" == "2026-12-30" ]]; then
+          elif [[ "$(date -u +%s)" -ge "$(date -u -d '2026-12-30 05:15:00' +%s)" ]]; then
+            echo "Let's Encrypt retry window has elapsed; deployment may proceed."
             echo "should_deploy=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Scheduled certificate retry is only valid on 2026-12-30; skipping."
+            echo "Skipping automatic deploy until the exact-set certificate rate limit resets at 2026-12-30 05:14 UTC."
             echo "should_deploy=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Deploy over SSH
