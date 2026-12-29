@@ -42,6 +42,7 @@ jobs:
           python -m py_compile erp/services/finance/app/models.py
           python -m py_compile erp/services/finance/app/database.py
           python -m py_compile backend/app/finance_outbox.py
+          python -m py_compile backend/app/inventory_outbox.py
           python -m py_compile backend/app/api/erp_integration.py
           python -m py_compile backend/app/api/orders.py
           python -m py_compile backend/app/api/admin.py
