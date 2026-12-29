@@ -80,6 +80,28 @@ td{font-size:13px;line-height:1.9}
 <button class="btn secondary" type="submit">افزودن کاربر به شرکت فعال</button>
 </form>
 <div class="subpanel"><h3>گزارش رویدادهای مدیریتی</h3><button id="auditRefresh" class="btn secondary" type="button">بارگذاری گزارش حسابرسی</button><div class="tablewrap"><table><thead><tr><th>زمان</th><th>اقدام</th><th>نوع منبع</th><th>شناسه منبع</th><th>کاربر</th><th>جزئیات</th></tr></thead><tbody id="auditRows"></tbody></table></div></div>
+<div class="subpanel" id="partsIntegrationPanel">
+ <h3>مرکز اتصال به استاتور</h3>
+ <p class="hint">وضعیت اتصال و نگاشت شناسه‌ها. این بخش هیچ کلید یا مقدار محرمانه‌ای را نمایش نمی‌دهد؛ وضعیت همگام‌سازی فقط زمانی موفق تلقی می‌شود که اجرای واقعی ثبت شده باشد.</p>
+ <button id="partsIntegrationRefresh" class="btn secondary" type="button">به‌روزرسانی وضعیت اتصال</button>
+ <div class="metricgrid">
+  <div class="metric">کلید اتصال<b id="partsSecretStatus">—</b></div>
+  <div class="metric">شناسه شرکت<b id="partsTenantStatus">—</b></div>
+  <div class="metric">ارسال موجودی<b id="partsStockStatus">—</b></div>
+  <div class="metric">نشانی مقصد<b id="partsTargetStatus">—</b></div>
+ </div>
+ <div class="tablewrap"><table><thead><tr><th>منبع</th><th>وضعیت</th><th>مکان‌نما</th><th>آخرین خطا</th></tr></thead><tbody id="partsSyncRows"></tbody></table></div>
+ <h4>ثبت یا اصلاح نگاشت شناسه</h4>
+ <form id="partsMappingForm" class="form-grid">
+  <input id="partsMappingTenant" class="field" placeholder="شناسه UUID شرکت ERP" required>
+  <select id="partsMappingType" class="field"><option value="product">کالا / SKU</option><option value="customer">مشتری</option><option value="seller">فروشنده</option><option value="supplier">تأمین‌کننده</option><option value="order">سفارش</option><option value="payment">پرداخت</option><option value="warehouse">انبار</option></select>
+  <input id="partsMappingExternal" class="field" placeholder="شناسه رکورد در استاتور" required>
+  <input id="partsMappingInternal" class="field" placeholder="شناسه رکورد در ERP" required>
+  <input id="partsMappingMeta" class="field" placeholder='اطلاعات تکمیلی JSON (اختیاری)'>
+  <button class="btn" type="submit">ذخیره نگاشت</button>
+ </form>
+ <div class="tablewrap"><table><thead><tr><th>نوع</th><th>شناسه استاتور</th><th>شناسه ERP</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="partsMappingRows"></tbody></table></div>
+</div>
 </section>
 
 <section id="financePanel" class="panel hidden">
