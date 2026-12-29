@@ -24,7 +24,7 @@ Request body:
 
 Supported resources: `customers`, `sellers`, `products`, `orders`, `payments`. Results are ordered by the stable Parts numeric ID and use `next_after_id` for cursor pagination. The response preserves the source identifier as `external_id`; ERP must store it as an external reference, not replace its own primary key.
 
-The current seller export includes Parts user accounts with roles `SUPPLIER`, `SUPPLIER_ADMIN`, and `SHOPKEEPER`. Product SKU is the Parts OEM value. ERP item SKU mapping must therefore be explicit and must not silently match on product name.
+The seller export returns marketplace stores in `items` and supplier master records in `supplier_entities`, each with its own cursor. Store owners are linked through `owner_user_external_id`. Product SKU is the Parts OEM value. The product export labels the site's existing stock as `legacy_site_quantity`; ERP must not treat it as authoritative. ERP item SKU mapping must be explicit and must not silently match on product name.
 
 ## ERP → Parts stock projection
 
