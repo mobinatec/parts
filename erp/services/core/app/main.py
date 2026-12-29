@@ -453,7 +453,7 @@ def sync_parts_snapshot(resource: Literal["customers", "sellers", "suppliers", "
         audit_event(db, claims["sub"], "integration.snapshot.imported", "integration_sync_run", run.id,
                     payload.tenant_id, {"resource": resource, "fetched": run.fetched_count,
                                         "applied": run.applied_count, "cursor_before": cursor_before,
-                                        "cursor_after": next_cursor})
+                                        "cursor_after": next_cursor, "reset_cursor": payload.reset_cursor})
         db.commit()
         return {"run_id": str(run.id), "resource": resource, "status": run.status,
                 "fetched_count": run.fetched_count, "applied_count": run.applied_count,
