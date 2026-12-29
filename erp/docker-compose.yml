@@ -167,6 +167,7 @@ services:
       PARTS_INTEGRATION_TENANT_ID: ${PARTS_INTEGRATION_TENANT_ID:-}
       PARTS_STOCK_PROJECTION_ENABLED: ${PARTS_STOCK_PROJECTION_ENABLED:-false}
       PARTS_STOCK_PROJECTION_URL: ${PARTS_STOCK_PROJECTION_URL:-}
+      PARTS_INTEGRATION_SNAPSHOT_URL: ${PARTS_INTEGRATION_SNAPSHOT_URL:-https://partstator.ir/api/integrations/erp/snapshot}
     depends_on:
       core-db: {condition: service_healthy}
       events-broker: {condition: service_healthy}
@@ -251,6 +252,7 @@ services:
       OIDC_ALLOWED_CLIENTS: erp-web
       ERP_INTERNAL_SERVICE_TOKEN: ${ERP_INTERNAL_SERVICE_TOKEN:?Set ERP_INTERNAL_SERVICE_TOKEN}
       STATOUR_FINANCE_INTEGRATION_SECRET: ${STATOUR_FINANCE_INTEGRATION_SECRET:?Set STATOUR_FINANCE_INTEGRATION_SECRET}
+      PARTS_INTEGRATION_SNAPSHOT_URL: ${PARTS_INTEGRATION_SNAPSHOT_URL:-https://partstator.ir/api/integrations/erp/snapshot}
       ERP_WEB_ORIGIN: https://erp.partstator.ir
       CORE_API_URL: http://core-api:8000
       INVENTORY_API_URL: http://inventory-api:8000
