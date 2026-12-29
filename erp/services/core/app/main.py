@@ -489,6 +489,93 @@ def sync_parts_snapshot(resource: Literal["customers", "sellers", "suppliers", "
         raise HTTPException(502, "Parts snapshot could not be applied; cursor was not advanced")
 
 
+@app.post("/api/v1/platform/integrations/parts/records/{record_id}/apply-product")
+def apply_parts_product_record(record_id: uuid.UUID, claims: dict = Depends(platform_admin),
+                               db: Session = Depends(db_session)):
+    record = db.get(IntegrationSnapshotRecord, record_id)
+    if not record or record.source_system != "parts" or record.entity_type != "product":
+        raise HTTPException(404, "Staged Parts product record not found")
+    tenant = db.get(Tenant, record.tenant_id)
+    if not tenant or tenant.status != "active":
+        raise HTTPException(404, "Active ERP tenant not found")
+    configured_tenant = os.getenv("PARTS_INTEGRATION_TENANT_ID", "").strip()
+    if not configured_tenant or configured_tenant != str(record.tenant_id):
+        raise HTTPException(409, "Configured Parts integration tenant does not match the staged product tenant")
+    data = record.payload or {}
+    sku = str(data.get("sku") or "").strip()
+    name = str(data.get("name") or "").strip()
+    unit = str(data.get("unit") or "piece").strip()
+    if not sku or not name:
+        raise HTTPException(422, "Parts product must have a non-empty SKU and name before it can be applied")
+    mapping = db.scalar(select(IntegrationMapping).where(
+        IntegrationMapping.tenant_id == record.tenant_id,
+        IntegrationMapping.source_system == "parts",
+        IntegrationMapping.entity_type == "product",
+        IntegrationMapping.external_id == record.external_id,
+    ))
+    if mapping and mapping.status == "active":
+        old_sku = str((mapping.metadata_json or {}).get("sku") or "")
+        if old_sku and old_sku != sku:
+            raise HTTPException(409, "Parts SKU changed; an explicit SKU remapping workflow is required")
+    inventory_url = os.getenv("INVENTORY_API_URL", "").strip().rstrip("/")
+    service_token = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "").strip()
+    if not inventory_url or not service_token:
+        raise HTTPException(503, "Private Inventory service connection is not configured")
+    request_payload = {
+        "tenant_id": str(record.tenant_id), "external_id": record.external_id,
+        "sku": sku, "name": name, "unit": unit,
+        "is_active": bool(data.get("is_active", True)),
+        "update_existing": bool(mapping and mapping.status == "active"),
+    }
+    try:
+        with httpx.Client(timeout=httpx.Timeout(15.0, connect=5.0), follow_redirects=False) as client:
+            response = client.post(inventory_url + "/internal/v1/integrations/parts/products",
+                json=request_payload, headers={
+                    "X-Tenant-ID": str(record.tenant_id),
+                    "X-ERP-Service-Token": service_token,
+                })
+            if response.status_code == 409:
+                raise HTTPException(409, "ERP inventory rejected the product because its unit or mapping conflicts")
+            if response.status_code == 422:
+                raise HTTPException(422, "ERP inventory only accepts supported piece-based SKU records")
+            response.raise_for_status()
+            result = response.json()
+    except HTTPException:
+        raise
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(502, f"ERP inventory returned HTTP {exc.response.status_code}")
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(502, f"ERP inventory product import failed: {type(exc).__name__}")
+    internal_id = str(result.get("item_id") or "")
+    if not internal_id:
+        raise HTTPException(502, "ERP inventory did not return an item identifier")
+    if mapping and mapping.status == "active" and mapping.internal_id != internal_id:
+        raise HTTPException(409, "Existing Parts product mapping points to a different ERP item; manual review is required")
+    if mapping:
+        mapping.internal_id = internal_id
+        mapping.metadata_json = {"sku": sku, "unit": unit, "source_name": name}
+        mapping.status = "active"
+    else:
+        mapping = IntegrationMapping(
+            tenant_id=record.tenant_id, source_system="parts", entity_type="product",
+            external_id=record.external_id, internal_id=internal_id,
+            metadata_json={"sku": sku, "unit": unit, "source_name": name}, status="active",
+        )
+        db.add(mapping)
+    record.status = "mapped"
+    audit_event(db, claims["sub"], "integration.product.applied", "integration_snapshot_record",
+                record.id, record.tenant_id, {"external_id": record.external_id, "sku": sku,
+                                              "internal_id": internal_id, "created": bool(result.get("created"))})
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "ERP item is already mapped to a different Parts product")
+    return {"record_id": str(record.id), "external_id": record.external_id,
+            "internal_id": internal_id, "sku": sku, "created": bool(result.get("created")),
+            "status": "mapped"}
+
+
 @app.get("/api/v1/platform/integrations/parts/records")
 def list_parts_snapshot_records(tenant_id: uuid.UUID, entity_type: str | None = None,
                                 status: str | None = None, limit: int = 100,
