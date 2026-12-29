@@ -393,9 +393,17 @@ def parts_partners_sync_status(ctx=Depends(tenant_context), db: Session = Depend
         PartsPartnerSyncState.tenant_id == tenant_id,
     )).all()
     by_resource = {state.resource: state for state in states}
+    partner_counts = {
+        partner_type: db.scalar(select(func.count(BusinessPartner.id)).where(
+            BusinessPartner.tenant_id == tenant_id,
+            BusinessPartner.partner_type == partner_type,
+        )) or 0
+        for partner_type in ("customer", "marketplace_store", "supplier")
+    }
     return {
         "enabled": enabled,
         "worker_ready": worker_ready,
+        "partner_counts": partner_counts,
         "resources": {
             resource: {
                 "status": by_resource[resource].status if resource in by_resource else "NOT_STARTED",
