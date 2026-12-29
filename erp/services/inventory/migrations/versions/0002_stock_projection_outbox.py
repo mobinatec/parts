@@ -12,7 +12,7 @@ depends_on = None
 def upgrade():
     op.create_table(
         "stock_projection_outbox",
-        sa.Column("id", sa.BigInteger(), sa.Identity(), primary_key=True),
+        sa.Column("id", sa.Integer(), sa.Identity(), primary_key=True),
         sa.Column("tenant_id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("sku", sa.String(length=80), nullable=False),
         sa.Column("available_quantity", sa.BigInteger(), nullable=False),
