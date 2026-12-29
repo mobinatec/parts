@@ -15,14 +15,16 @@ The `commerce.payment.confirmed` envelope contains event ID/type/schema version,
 
 ## Required configuration
 
-The same high-entropy `STATOUR_FINANCE_INTEGRATION_SECRET` must be configured in all three places:
+The same high-entropy `STATOUR_FINANCE_INTEGRATION_SECRET` must be configured as a GitHub Actions production/repository secret and synchronized by both deployment workflows into:
 - Parts production environment file `.env.production`;
-- GitHub Actions `production` environment secret with that exact name (the isolated ERP deploy workflow forwards it to the ERP host);
-- ERP runtime `erp/.env` (the deploy workflow writes/updates it from that secret).
+- ERP runtime `erp/.env`.
 
-Parts also requires:
+The `ERP_FINANCE_TENANT_ID` secret must contain the UUID of the Parts operating company created in ERP. Both deployment workflows require this value and write it into the Parts runtime configuration. Both values must be identical across the two systems; do not generate independent secrets on each host.
+
+Parts runtime configuration:
 - `ERP_FINANCE_INTEGRATION_URL=https://api.erp.partstator.ir/internal/v1/finance/parts/events`
 - `ERP_FINANCE_TENANT_ID=<UUID of the company created in ERP>`
+- `STATOUR_FINANCE_INTEGRATION_SECRET=<shared high-entropy secret>`
 
 The tenant UUID is obtained after the first ERP tenant/company is created. If the URL, secret or tenant mapping is absent, the dispatcher leaves events pending; it does not discard them or send them to an arbitrary tenant.
 
