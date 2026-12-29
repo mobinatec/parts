@@ -154,7 +154,7 @@ jobs:
           )
           (
             cd erp/services/core
-            PYTHONPATH=. pytest -q tests/test_audit.py
+            PYTHONPATH=. pytest -q tests/test_audit.py tests/test_integrations.py
           )
           (
             cd erp/services/api-gateway

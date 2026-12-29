@@ -14,7 +14,7 @@ Status date: 2026-12-29. This is the delivery control document. A green build, d
 |---|---|---|
 | Origin TLS | SNI certificate SAN matches all three ERP hostnames from origin; Nginx config and public smoke tests pass | Unverified; previous mismatch observed |
 | Identity integration | Existing Statour users sign in without duplicate manual accounts; membership/roles provisioned and revoked; refresh/logout tested | Missing / partial isolated IAM |
-| Parts data sync | Customer, seller, product/SKU, order, payment, refund and shipment events imported idempotently; mappings, retries and reconciliation proven | Partial |
+| Parts data sync | Customer, seller, product/SKU, order, payment, refund and shipment events imported idempotently; mappings, retries and reconciliation proven | Partial; mapping/control-plane APIs now exist, importer and live sync remain missing |
 | Inventory authority | ERP reservation is atomic/idempotent; Parts checkout honors it; cancel/ship round-trip; return round-trip; no dual stock writer | Partial / feature-flagged; return and live production proof missing |
 | Finance posting | Payment, fulfillment, refund and settlement reconcile to balanced journals and source IDs | Partial / blocked for live delivery |
 | Calendar | One local component supports Jalali/Gregorian date and month; range/date-time, persisted preference and full edge matrix remain | Partial |
@@ -36,9 +36,12 @@ Acceptance: one existing Statour account signs into ERP; tenant membership appea
 
 ### A2. Master data
 - [ ] Versioned, paginated sync for customers, sellers/stores, products and SKU mappings.
-- [ ] Stable external IDs; explicit mapping conflict workflow; no name-based silent matching.
+- [x] Stable external IDs and audited, tenant-scoped mapping registry with conflict detection; no name-based silent matching.
+- [x] Platform API exposes Parts integration readiness booleans, mapping list/upsert/deactivation, and sync-run/checkpoint read models without revealing secrets.
+- [ ] Connect mapping registry to a running snapshot importer and Integration Center UI; mapping APIs alone do not perform data synchronization.
 - [ ] Cursor/checkpoint sync, deletion/deactivation semantics and backfill.
-- [ ] Integration Center shows last success, cursor, counts, errors and per-record mapping.
+- [x] Core stores per-tenant/resource sync cursors and run summaries; platform API exposes them for an Integration Center.
+- [ ] Build the Integration Center UI and worker that updates these records from real snapshot imports.
 - [ ] Idempotency and replay tests for duplicates, out-of-order events and partial failures.
 
 Acceptance: sandbox snapshot imported twice without duplicates; changed/deactivated source records reconcile; unmapped records are visible and actionable.
