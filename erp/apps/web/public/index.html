@@ -407,7 +407,7 @@ async function loadPartsIntegration(){
  $("partsStockStatus").textContent=status.stock_projection_enabled?"فعال":"غیرفعال";
  $("partsTargetStatus").textContent=yesNo(status.stock_projection_target_configured);
  $("partsSnapshotStatus").textContent=yesNo(status.snapshot_source_configured);
- $("partsProductApplyStatus").textContent=yesNo(status.inventory_product_import_configured);
+ $("partsProductApplyStatus").textContent=yesNo(status.inventory_product_import_configured&&status.selected_tenant_matches);
  $("partsStagedCount").textContent=String(status.staged_records??0);
  const snapshotReady=Boolean(status.secret_configured&&status.selected_tenant_matches&&status.snapshot_source_configured);
  document.querySelectorAll("[data-parts-sync]").forEach(button=>{
