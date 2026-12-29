@@ -17,7 +17,7 @@ Status date: 2026-12-29. This is the delivery control document. A green build, d
 | Parts data sync | Customer, seller, product/SKU, order, payment, refund and shipment events imported idempotently; mappings, retries and reconciliation proven | Partial |
 | Inventory authority | ERP reservation is atomic/idempotent; Parts checkout honors it; cancel/fulfill/return round-trip; no dual stock writer | Missing / blocked |
 | Finance posting | Payment, fulfillment, refund and settlement reconcile to balanced journals and source IDs | Partial / blocked for live delivery |
-| Calendar | One component supports Jalali/Gregorian date, month, range and date-time; preference persists; conversion edge tests pass | Partial |
+| Calendar | One local component supports Jalali/Gregorian date and month; range/date-time, persisted preference and full edge matrix remain | Partial |
 | HR/payroll | Attendance, leave, overtime, statutory rules, approved payroll, payslip and accounting posting tested against approved policies | Partial |
 | Security/tenant isolation | Cross-tenant API/UI tests, resource-level authorization, secret rotation and session lifecycle tests pass | Partial / unverified |
 | Recovery/operations | Automated DB backups, restore drill, queue/DLQ operations, metrics, alerting and rollback evidence | Unverified / partial |
@@ -99,12 +99,13 @@ Acceptance: every operational source transaction has a unique journal reference;
 Acceptance: test cases cover hire, termination, unpaid leave, overtime, commission, retroactive salary change and rounding; approved totals match independent fixtures. No production payroll until jurisdiction rules are signed off.
 
 ## Workstream E — Shared calendar and date/time
-- [ ] Replace per-field ad hoc wrappers with one reusable locally bundled date component/library.
-- [ ] Support Gregorian and Jalali date, month, date range and date-time.
-- [ ] Persist user preference; send canonical ISO values to APIs and localized values to users.
-- [ ] Test leap years, Esfand 29/30, Nowruz/year boundary, month length, timezone and DST.
-- [ ] Keyboard, screen-reader, mobile and no-CDN behavior.
-- [ ] Payroll period is a true month selector; do not ask for a day and strip it.
+- [x] Replace date and payroll-month fields with one reusable, locally bundled React date-picker component; no runtime calendar CDN is required.
+- [x] Support Jalali and Gregorian date selection; date fields persist canonical Gregorian ISO values.
+- [x] Support true Jalali/Gregorian month selection for payroll; backend stores calendar system and exact Gregorian period boundaries.
+- [ ] Add date-range and date-time selection to the shared component.
+- [ ] Persist user calendar preference across sessions; the workspace selector currently controls the active calendar.
+- [ ] Complete edge fixtures for leap years, Esfand 29/30, Nowruz/year boundary, month length, timezone and DST.
+- [ ] Verify keyboard, screen-reader, mobile and offline accessibility.
 
 Acceptance: round-trip conversion fixtures pass for both calendars; month picker selects YYYY-MM without day ambiguity; API payloads remain canonical and timezone-safe.
 
