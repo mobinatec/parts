@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import (
-    BigInteger, DateTime, ForeignKey, Numeric, String, UniqueConstraint, CheckConstraint,
+    BigInteger, Integer, DateTime, ForeignKey, Numeric, String, UniqueConstraint, CheckConstraint,
     Index, func
 )
 from sqlalchemy.dialects.postgresql import UUID
@@ -200,7 +200,7 @@ class StockProjectionOutbox(Base):
         Index("ix_stock_projection_delivery", "status", "available_at"),
         Index("ix_stock_projection_sku_version", "tenant_id", "sku", "source_version"),
     )
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
     sku: Mapped[str] = mapped_column(String(80), nullable=False)
     available_quantity: Mapped[int] = mapped_column(BigInteger, nullable=False)
