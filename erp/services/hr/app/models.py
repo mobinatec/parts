@@ -87,7 +87,11 @@ class PayrollRun(Base):
     __table_args__ = (UniqueConstraint("tenant_id", "period_key", name="uq_payroll_period"),)
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
-    period_key: Mapped[str] = mapped_column(String(7), nullable=False)
+    # Gregorian keys remain YYYY-MM; Jalali keys are stored as JYYYY-MM to avoid collisions.
+    period_key: Mapped[str] = mapped_column(String(8), nullable=False)
+    calendar_system: Mapped[str] = mapped_column(String(12), nullable=False, default="gregorian")
+    period_start: Mapped[date] = mapped_column(Date, nullable=False)
+    period_end: Mapped[date] = mapped_column(Date, nullable=False)  # exclusive
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
 
