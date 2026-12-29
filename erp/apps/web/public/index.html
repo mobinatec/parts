@@ -93,7 +93,7 @@ td{font-size:13px;line-height:1.9}
  <div class="tablewrap"><table><thead><tr><th>منبع</th><th>وضعیت</th><th>مکان‌نما</th><th>آخرین خطا</th></tr></thead><tbody id="partsSyncRows"></tbody></table></div>
  <h4>ثبت یا اصلاح نگاشت شناسه</h4>
  <form id="partsMappingForm" class="form-grid">
-  <input id="partsMappingTenant" class="field" placeholder="شناسه UUID شرکت ERP" required>
+  <select id="partsMappingTenant" class="field" required><option value="">انتخاب شرکت ERP</option></select>
   <select id="partsMappingType" class="field"><option value="product">کالا / SKU</option><option value="customer">مشتری</option><option value="seller">فروشنده</option><option value="supplier">تأمین‌کننده</option><option value="order">سفارش</option><option value="payment">پرداخت</option><option value="warehouse">انبار</option></select>
   <input id="partsMappingExternal" class="field" placeholder="شناسه رکورد در استاتور" required>
   <input id="partsMappingInternal" class="field" placeholder="شناسه رکورد در ERP" required>
@@ -251,7 +251,7 @@ async function callback(){
  sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
  $("login").classList.add("hidden");$("logout").classList.remove("hidden");$("userbox").textContent=idClaims.preferred_username||"ورود موفق";
  const roles=jwtPayload(accessToken).realm_access?.roles||[];
- if(roles.includes("platform-admin")){$("platformPanel").classList.remove("hidden");loadAuditEvents().catch(e=>$("status").textContent=e.message);loadPartsIntegration().catch(e=>$("status").textContent=e.message)}
+ if(roles.includes("platform-admin")){$("platformPanel").classList.remove("hidden");loadAuditEvents().catch(e=>$("status").textContent=e.message);loadPlatformTenants().then(loadPartsIntegration).catch(e=>$("status").textContent=e.message)}
  $("status").textContent="ورود مرکزی موفق؛ در حال بارگذاری شرکت‌ها...";
  await loadTenants();
  $("status").textContent="ورود موفق؛ اطلاعات شرکت و ماژول انبار از طریق API امن بارگذاری شد.";
@@ -353,6 +353,15 @@ async function loadAuditEvents(){const rows=await api("/api/v1/platform/audit-ev
 $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("status").textContent=e.message));
 
 function yesNo(value){return value?"فعال / تنظیم‌شده":"غیرفعال / تنظیم‌نشده"}
+async function loadPlatformTenants(){
+ const tenants=await api("/api/v1/platform/tenants");
+ const select=$("partsMappingTenant"),previous=select.value;
+ select.replaceChildren();
+ const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="انتخاب شرکت ERP";select.appendChild(placeholder);
+ tenants.forEach(tenant=>{const option=document.createElement("option");option.value=tenant.id;option.textContent=tenant.name+" · "+tenant.slug;select.appendChild(option)});
+ if(tenants.some(x=>x.id===previous))select.value=previous;
+ else if(tenants.length)select.value=tenants[0].id;
+}
 async function loadPartsMappings(){
  const tenant=$("partsMappingTenant").value.trim();
  const query=tenant?"?tenant_id="+encodeURIComponent(tenant):"";
