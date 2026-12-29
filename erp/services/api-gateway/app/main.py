@@ -143,6 +143,22 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
         raise HTTPException(422, "tenant_id, non-negative after_id and limit 1..250 are required")
 
     started_cursor = after_id
+
+    async def record_failed_snapshot(error: str):
+        try:
+            await request.app.state.http.post(
+                CORE_URL + "/internal/v1/integrations/parts/sync-runs",
+                json={
+                    "tenant_id": tenant_id, "resource": "products",
+                    "cursor_before": started_cursor, "cursor_after": started_cursor,
+                    "fetched_count": 0, "applied_count": 0, "failed_count": 0,
+                    "status": "failed", "error_summary": error[:1000],
+                },
+                headers={"X-ERP-Service-Token": INTERNAL_TOKEN},
+            )
+        except httpx.HTTPError:
+            pass
+
     snapshot_payload = {"resource": "products", "after_id": after_id, "limit": limit}
     raw = json.dumps(snapshot_payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
     timestamp = str(int(time.time()))
@@ -159,10 +175,13 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
     try:
         source_response = await request.app.state.http.post(PARTS_SNAPSHOT_URL, content=raw, headers=signed_headers)
     except httpx.TimeoutException:
+        await record_failed_snapshot("Parts product snapshot timed out")
         raise HTTPException(504, "Parts product snapshot timed out")
     except httpx.HTTPError:
+        await record_failed_snapshot("Parts product snapshot is unavailable")
         raise HTTPException(502, "Parts product snapshot is unavailable")
     if source_response.status_code >= 400:
+        await record_failed_snapshot(f"Parts product snapshot returned HTTP {source_response.status_code}")
         raise HTTPException(502, f"Parts product snapshot returned HTTP {source_response.status_code}")
     try:
         snapshot = source_response.json()
@@ -171,6 +190,7 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
             raise ValueError("items must be an array")
         next_after_id = int(snapshot.get("next_after_id", after_id))
     except (ValueError, TypeError, KeyError):
+        await record_failed_snapshot("Parts product snapshot response has an invalid schema")
         raise HTTPException(502, "Parts product snapshot response has an invalid schema")
 
     fetched_count = len(items)
