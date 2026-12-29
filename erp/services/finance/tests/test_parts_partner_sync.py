@@ -74,3 +74,27 @@ def test_parts_partner_snapshot_request_is_hmac_signed():
     assert hmac.compare_digest(captured["signature"], expected)
     assert result["supplier_next_after_id"] == 8
     assert json.loads(captured["body"])["supplier_after_id"] == 8
+
+
+def test_parts_partner_sync_status_and_retry_require_tenant_admin(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    tenant = str(uuid.uuid4())
+    monkeypatch.setenv("ERP_PARTS_PARTNER_SYNC_ENABLED", "true")
+    monkeypatch.setenv("ERP_INVENTORY_TENANT_ID", tenant)
+    headers = {
+        "X-ERP-Service-Token": "finance-test-internal-token",
+        "X-Tenant-ID": tenant,
+        "X-ERP-Subject": "test-admin",
+        "X-Tenant-Role": "admin",
+    }
+    with TestClient(app) as client:
+        status = client.get("/api/v1/parts-partners-sync/status", headers=headers)
+        assert status.status_code == 200
+        assert status.json()["enabled"] is True
+        assert status.json()["partner_counts"]["customer"] == 0
+        assert status.json()["resources"]["customers"]["status"] == "NOT_STARTED"
+        queued = client.post("/api/v1/parts-partners-sync/retry?resource=all", headers=headers)
+        assert queued.status_code == 200
+        assert set(queued.json()["queued"]) == {"customers", "sellers"}
