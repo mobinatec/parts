@@ -203,6 +203,10 @@ services:
       SERVICE_NAME: erp-inventory
       DATABASE_URL: postgresql+psycopg://erp_inventory:${INVENTORY_DB_PASSWORD}@inventory-db:5432/erp_inventory
       ERP_INTERNAL_SERVICE_TOKEN: ${ERP_INTERNAL_SERVICE_TOKEN:?Set ERP_INTERNAL_SERVICE_TOKEN}
+      ERP_STOCK_PROJECTION_ENABLED: ${ERP_STOCK_PROJECTION_ENABLED:-false}
+      PARTS_STOCK_PROJECTION_URL: ${PARTS_STOCK_PROJECTION_URL:-https://api.partstator.ir/api/v1/integrations/erp/stock-projection}
+      ERP_INVENTORY_TENANT_ID: ${ERP_INVENTORY_TENANT_ID:-}
+      STATOUR_FINANCE_INTEGRATION_SECRET: ${STATOUR_FINANCE_INTEGRATION_SECRET:-}
       OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
     depends_on:
       inventory-db: {condition: service_healthy}
