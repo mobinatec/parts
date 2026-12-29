@@ -250,6 +250,8 @@ jobs:
               assert "proxy_pass http://erp-web:8080" in second
               assert "proxy_pass http://keycloak:8080" in second
               assert "proxy_pass http://api-gateway:8000" in second
+              assert "listen 443 ssl http2;" not in second
+              assert "http2 on;" in second
               assert "server_name existing.example" in second
               assert second.count("# BEGIN STATOUR ERP ROUTES") == 1
           workflow = pathlib.Path(".github/workflows/erp-deploy.yml").read_text()
