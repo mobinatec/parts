@@ -49,7 +49,7 @@ td{font-size:13px;line-height:1.9}
   <div class="side-bottom"><b>محیط امن سازمانی</b>دسترسی ماژول‌ها بر اساس نقش و عضویت شرکت کنترل می‌شود.</div>
 </aside>
 <div class="main-area">
-<header class="topbar"><div class="topbar-title"><b>داشبورد سازمانی</b>مدیریت یکپارچه عملیات و منابع</div><div class="top-actions"><div id="userbox" class="user-pill">ورود انجام نشده</div><button id="login" class="btn">ورود امن</button><button id="logout" class="btn secondary hidden">خروج</button></div></header>
+<header class="topbar"><div class="topbar-title"><b>داشبورد سازمانی</b>مدیریت یکپارچه عملیات و منابع</div><div class="top-actions"><label for="calendarMode" class="hint">تقویم</label><select id="calendarMode" class="field" aria-label="نوع تقویم" style="width:auto;min-width:118px"><option value="jalali">شمسی</option><option value="gregorian">میلادی</option></select><div id="userbox" class="user-pill">ورود انجام نشده</div><button id="login" class="btn">ورود امن</button><button id="logout" class="btn secondary hidden">خروج</button></div></header>
 <main class="wrap">
 <section class="hero"><div><div class="hero-kicker">STATOUR · BUSINESS PLATFORM</div><h1>همه‌چیز سازمان، در یک نگاه</h1><p>محیط یکپارچه برای کنترل مالی، موجودی، سرمایه انسانی و فرآیندهای کسب‌وکار.</p></div><div class="hero-actions"><button type="button" class="btn" onclick="document.getElementById('workspace').scrollIntoView({behavior:'smooth'})">ورود به فضای کاری</button></div></section>
 <section class="grid">
@@ -295,13 +295,13 @@ async function loadFinance(){
  financeAccounts=accounts;$("finAccountCount").textContent=accounts.length;$("finJournalCount").textContent=journals.length;$("finSettlementCount").textContent=settlements.filter(x=>x.status!=="PAID"&&x.status!=="CANCELLED").length;$("finReviewCount").textContent=events.length;
  $("finAccountRows").replaceChildren();accounts.forEach(a=>{const tr=document.createElement("tr");[a.code,a.name,a.account_type,a.currency,moneyMinor(a.balance_minor,a.currency)].forEach(v=>cell(tr,v));$("finAccountRows").appendChild(tr)});
  ["finDebitAccount","finCreditAccount"].forEach(id=>{$(id).replaceChildren();accounts.filter(a=>a.active).forEach(a=>{const o=document.createElement("option");o.value=a.id;o.textContent=a.code+" · "+a.name+" ("+a.currency+")";$(id).appendChild(o)})});
- $("finJournalRows").replaceChildren();journals.forEach(j=>{const tr=document.createElement("tr");[j.reference,j.description,j.source,j.status,new Date(j.created_at).toLocaleDateString("fa-IR")].forEach(v=>cell(tr,v));const td=cell(tr,"");if(j.status==="POSTED"){const b=document.createElement("button");b.className="btn secondary";b.textContent="معکوس‌سازی";b.addEventListener("click",async()=>{if(!confirm("سند معکوس شود؟"))return;try{await api("/api/v1/finance/journal-entries/"+j.id+"/reverse",{method:"POST"});await loadFinance()}catch(e){$("status").textContent=e.message}});td.appendChild(b)}$("finJournalRows").appendChild(tr)});
+ $("finJournalRows").replaceChildren();journals.forEach(j=>{const tr=document.createElement("tr");[j.reference,j.description,j.source,j.status,formatDualDate(j.created_at)].forEach(v=>cell(tr,v));const td=cell(tr,"");if(j.status==="POSTED"){const b=document.createElement("button");b.className="btn secondary";b.textContent="معکوس‌سازی";b.addEventListener("click",async()=>{if(!confirm("سند معکوس شود؟"))return;try{await api("/api/v1/finance/journal-entries/"+j.id+"/reverse",{method:"POST"});await loadFinance()}catch(e){$("status").textContent=e.message}});td.appendChild(b)}$("finJournalRows").appendChild(tr)});
  $("finContractRows").replaceChildren();contracts.forEach(x=>{const p=document.createElement("p");p.textContent=x.partner_id+" · "+x.name+" · "+x.model+" · "+x.commission_bps+" bps";$("finContractRows").appendChild(p)});
  $("finSettlementRows").replaceChildren();settlements.forEach(x=>{const tr=document.createElement("tr");[x.partner_id,moneyMinor(x.amount_minor,x.currency),x.status,x.destination_ref].forEach(v=>cell(tr,v));const td=cell(tr,"");if(x.status==="PENDING"){const b=document.createElement("button");b.className="btn secondary";b.textContent="تأیید";b.onclick=async()=>{try{await api("/api/v1/finance/settlements/"+x.id+"/approve",{method:"POST"});await loadFinance()}catch(e){$("status").textContent=e.message}};td.appendChild(b)}else if(x.status==="APPROVED"){const inp=document.createElement("input");inp.className="field";inp.placeholder="کد حساب بانکی";inp.style.maxWidth="130px";const b=document.createElement("button");b.className="btn";b.textContent="ثبت پرداخت واقعی";b.onclick=async()=>{try{await api("/api/v1/finance/settlements/"+x.id+"/paid?bank_account_code="+encodeURIComponent(inp.value),{method:"POST"});await loadFinance()}catch(e){$("status").textContent=e.message}};td.append(inp,b)}$("finSettlementRows").appendChild(tr)});
  $("vendorBillRows").replaceChildren();vendorBills.forEach(x=>{const tr=document.createElement("tr");[x.supplier_id,x.invoice_number,moneyMinor(x.amount_minor,x.currency),moneyMinor(x.paid_minor,x.currency),moneyMinor(x.outstanding_minor,x.currency),x.status].forEach(v=>cell(tr,v));const td=cell(tr,"");if(x.status==="DRAFT"){const b=document.createElement("button");b.className="btn secondary";b.textContent="ثبت حسابداری";b.onclick=async()=>{try{await api("/api/v1/finance/vendor-bills/"+x.id+"/post",{method:"POST"});await loadFinance()}catch(e){$("status").textContent=e.message}};td.appendChild(b)}else if(["POSTED","PARTIALLY_PAID"].includes(x.status)){const amount=document.createElement("input");amount.className="field";amount.type="number";amount.min="1";amount.max=String(x.outstanding_minor);amount.placeholder="مبلغ پرداخت";amount.style.maxWidth="120px";const bankCode=document.createElement("input");bankCode.className="field";bankCode.placeholder="کد بانک";bankCode.style.maxWidth="100px";const b=document.createElement("button");b.className="btn";b.textContent="ثبت پرداخت";b.onclick=async()=>{try{await api("/api/v1/finance/vendor-bills/"+x.id+"/payments",{method:"POST",body:JSON.stringify({amount_minor:Number(amount.value),bank_account_code:bankCode.value.trim(),payment_reference:"پرداخت فاکتور "+x.invoice_number,idempotency_key:crypto.randomUUID()})});await loadFinance()}catch(e){$("status").textContent=e.message}};td.append(amount,bankCode,b)}$("vendorBillRows").appendChild(tr)});
- $("customerInvoiceRows").replaceChildren();customerInvoices.forEach(x=>{const tr=document.createElement("tr");[x.customer_id,x.invoice_number,moneyMinor(x.amount_minor,x.currency),moneyMinor(x.received_minor,x.currency),moneyMinor(x.outstanding_minor,x.currency),x.due_date||"—",x.status+(x.overdue_days>0?" · "+x.overdue_days+" روز تأخیر":"")].forEach(v=>cell(tr,v));const td=cell(tr,"");if(x.status==="DRAFT"){const b=document.createElement("button");b.className="btn secondary";b.textContent="ثبت حسابداری";b.onclick=async()=>{try{await api("/api/v1/finance/customer-invoices/"+x.id+"/post",{method:"POST"});await loadFinance()}catch(e){$("status").textContent=e.message}};td.appendChild(b)}else if(["POSTED","PARTIALLY_RECEIVED"].includes(x.status)){const amount=document.createElement("input");amount.className="field";amount.type="number";amount.min="1";amount.max=String(x.outstanding_minor);amount.placeholder="مبلغ وصول";amount.style.maxWidth="110px";const bankCode=document.createElement("input");bankCode.className="field";bankCode.placeholder="کد بانک";bankCode.style.maxWidth="95px";const b=document.createElement("button");b.className="btn";b.textContent="ثبت وصول";b.onclick=async()=>{try{await api("/api/v1/finance/customer-invoices/"+x.id+"/receipts",{method:"POST",body:JSON.stringify({amount_minor:Number(amount.value),bank_account_code:bankCode.value.trim(),receipt_reference:"وصول فاکتور "+x.invoice_number,idempotency_key:crypto.randomUUID()})});await loadFinance()}catch(e){$("status").textContent=e.message}};td.append(amount,bankCode,b)}$("customerInvoiceRows").appendChild(tr)});const ageLabels={"not_due":"سررسیدنشده","days_1_30":"۱ تا ۳۰ روز","days_31_60":"۳۱ تا ۶۰ روز","days_61_90":"۶۱ تا ۹۰ روز","days_over_90":"بیش از ۹۰ روز"};$("customerAging").textContent=Object.entries(aging.buckets||{}).map(([k,v])=>ageLabels[k]+": "+Object.entries(v).map(([cur,z])=>moneyMinor(z.amount_minor,cur)+" ("+z.invoice_count+" فاکتور)").join("، ")).join(" | ");
+ $("customerInvoiceRows").replaceChildren();customerInvoices.forEach(x=>{const tr=document.createElement("tr");[x.customer_id,x.invoice_number,moneyMinor(x.amount_minor,x.currency),moneyMinor(x.received_minor,x.currency),moneyMinor(x.outstanding_minor,x.currency),(x.due_date?formatDualDate(x.due_date):"—"),x.status+(x.overdue_days>0?" · "+x.overdue_days+" روز تأخیر":"")].forEach(v=>cell(tr,v));const td=cell(tr,"");if(x.status==="DRAFT"){const b=document.createElement("button");b.className="btn secondary";b.textContent="ثبت حسابداری";b.onclick=async()=>{try{await api("/api/v1/finance/customer-invoices/"+x.id+"/post",{method:"POST"});await loadFinance()}catch(e){$("status").textContent=e.message}};td.appendChild(b)}else if(["POSTED","PARTIALLY_RECEIVED"].includes(x.status)){const amount=document.createElement("input");amount.className="field";amount.type="number";amount.min="1";amount.max=String(x.outstanding_minor);amount.placeholder="مبلغ وصول";amount.style.maxWidth="110px";const bankCode=document.createElement("input");bankCode.className="field";bankCode.placeholder="کد بانک";bankCode.style.maxWidth="95px";const b=document.createElement("button");b.className="btn";b.textContent="ثبت وصول";b.onclick=async()=>{try{await api("/api/v1/finance/customer-invoices/"+x.id+"/receipts",{method:"POST",body:JSON.stringify({amount_minor:Number(amount.value),bank_account_code:bankCode.value.trim(),receipt_reference:"وصول فاکتور "+x.invoice_number,idempotency_key:crypto.randomUUID()})});await loadFinance()}catch(e){$("status").textContent=e.message}};td.append(amount,bankCode,b)}$("customerInvoiceRows").appendChild(tr)});const ageLabels={"not_due":"سررسیدنشده","days_1_30":"۱ تا ۳۰ روز","days_31_60":"۳۱ تا ۶۰ روز","days_61_90":"۶۱ تا ۹۰ روز","days_over_90":"بیش از ۹۰ روز"};$("customerAging").textContent=Object.entries(aging.buckets||{}).map(([k,v])=>ageLabels[k]+": "+Object.entries(v).map(([cur,z])=>moneyMinor(z.amount_minor,cur)+" ("+z.invoice_count+" فاکتور)").join("، ")).join(" | ");
  $("finBankRows").replaceChildren();bank.forEach(x=>{const tr=document.createElement("tr");[x.value_date,moneyMinor(x.amount_minor,x.currency),x.external_reference,x.matched_journal_line_id?"تطبیق‌شده":"باز"].forEach(v=>cell(tr,v));const td=cell(tr,"");if(!x.matched_journal_line_id){const inp=document.createElement("input");inp.className="field";inp.type="number";inp.placeholder="شناسه ردیف سند";inp.style.maxWidth="130px";const b=document.createElement("button");b.className="btn secondary";b.textContent="تطبیق دقیق";b.onclick=async()=>{try{await api("/api/v1/finance/bank-reconciliation/lines/"+x.id+"/match",{method:"POST",body:JSON.stringify({journal_line_id:Number(inp.value)})});await loadFinance()}catch(e){$("status").textContent=e.message}};td.append(inp,b)}$("finBankRows").appendChild(tr)});
- $("finReviewRows").replaceChildren();events.forEach(x=>{const tr=document.createElement("tr");[x.event_id,x.event_type,x.status,new Date(x.received_at).toLocaleString("fa-IR")].forEach(v=>cell(tr,v));$("finReviewRows").appendChild(tr)});
+ $("finReviewRows").replaceChildren();events.forEach(x=>{const tr=document.createElement("tr");[x.event_id,x.event_type,x.status,formatDualDate(x.received_at)].forEach(v=>cell(tr,v));$("finReviewRows").appendChild(tr)});
 }
 $("finAccountForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/accounts",{method:"POST",body:JSON.stringify({code:$("finAccCode").value.trim(),name:$("finAccName").value.trim(),account_type:$("finAccType").value,currency:$("finAccCurrency").value})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
 $("finJournalForm").addEventListener("submit",async e=>{e.preventDefault();try{const d=Number($("finDebitAmount").value),c=Number($("finCreditAmount").value);if(!Number.isSafeInteger(d)||!Number.isSafeInteger(c)||d<=0||d!==c)throw Error("مبلغ بدهکار و بستانکار باید عدد صحیح و برابر باشد");const currency=$("finJournalCurrency").value;const a=financeAccounts.find(x=>String(x.id)===$("finDebitAccount").value),b=financeAccounts.find(x=>String(x.id)===$("finCreditAccount").value);if(!a||!b||a.currency!==currency||b.currency!==currency)throw Error("ارز هر دو حساب باید با ارز سند برابر باشد");await api("/api/v1/finance/journal-entries",{method:"POST",body:JSON.stringify({reference:$("finJournalRef").value.trim(),source:$("finJournalSource").value.trim(),source_id:$("finJournalSourceId").value.trim(),description:$("finJournalDesc").value,currency,lines:[{account_id:Number(a.id),debit:d,credit:0,memo:"بدهکار"},{account_id:Number(b.id),debit:0,credit:c,memo:"بستانکار"}]})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
@@ -322,7 +322,82 @@ $("leaveForm").addEventListener("submit",async e=>{e.preventDefault();try{await 
 
 $("finReportForm").addEventListener("submit",async e=>{e.preventDefault();try{const [trial,income]=await Promise.all([api("/api/v1/finance/reports/trial-balance"),api("/api/v1/finance/reports/income-statement?start_date="+encodeURIComponent($("finReportStart").value)+"&end_date="+encodeURIComponent($("finReportEnd").value))]);$("finTrialRows").replaceChildren();trial.accounts.forEach(x=>{const tr=document.createElement("tr");[x.code,x.name,x.account_type,moneyMinor(x.debit_total,x.currency),moneyMinor(x.credit_total,x.currency),moneyMinor(x.normal_balance_minor,x.currency)].forEach(v=>cell(tr,v));$("finTrialRows").appendChild(tr)});$("finTrialTotals").textContent=trial.totals_by_currency.map(x=>x.currency+" · بدهکار "+moneyMinor(x.debit_total,x.currency)+" · بستانکار "+moneyMinor(x.credit_total,x.currency)+" · "+(x.balanced?"متوازن":"نامتوازن")).join(" | ");$("finIncomeRows").replaceChildren();income.accounts.forEach(x=>{const tr=document.createElement("tr");[x.code,x.name,x.account_type,moneyMinor(x.activity_minor,x.currency)].forEach(v=>cell(tr,v));$("finIncomeRows").appendChild(tr)});$("finIncomeTotals").textContent=income.totals_by_currency.map(x=>x.currency+" · درآمد "+moneyMinor(x.revenue_minor,x.currency)+" · هزینه "+moneyMinor(x.expense_minor,x.currency)+" · سود/زیان "+moneyMinor(x.net_income_minor,x.currency)).join(" | ")}catch(x){$("status").textContent=x.message}});
 
-async function loadAuditEvents(){const rows=await api("/api/v1/platform/audit-events?limit=100");$("auditRows").replaceChildren();rows.forEach(x=>{const tr=document.createElement("tr");[new Date(x.created_at).toLocaleString("fa-IR"),x.action,x.resource_type,x.resource_id,x.actor_subject,JSON.stringify(x.details)].forEach(v=>cell(tr,v));$("auditRows").appendChild(tr)})}
+async function loadAuditEvents(){const rows=await api("/api/v1/platform/audit-events?limit=100");$("auditRows").replaceChildren();rows.forEach(x=>{const tr=document.createElement("tr");[formatDualDate(x.created_at),x.action,x.resource_type,x.resource_id,x.actor_subject,JSON.stringify(x.details)].forEach(v=>cell(tr,v));$("auditRows").appendChild(tr)})}
 $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("status").textContent=e.message));
+
+/* Dual Jalali/Gregorian date controls. API values remain ISO Gregorian dates. */
+(function initDualCalendar(){
+ const modeSelect=document.getElementById("calendarMode");
+ if(!modeSelect)return;
+ const faDigits="۰۱۲۳۴۵۶۷۸۹";
+ const toLatin=s=>String(s||"").replace(/[۰-۹٠-٩]/g,ch=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(ch)>=0?"۰۱۲۳۴۵۶۷۸۹".indexOf(ch):"٠١٢٣٤٥٦٧٨٩".indexOf(ch)));
+ const jalaliFmt=new Intl.DateTimeFormat("en-US-u-ca-persian",{year:"numeric",month:"numeric",day:"numeric",timeZone:"UTC"});
+ function parts(date){const p={};jalaliFmt.formatToParts(date).forEach(x=>{if(x.type!=="literal")p[x.type]=Number(x.value)});return p}
+ function jalaliString(iso){
+  if(!iso)return "";
+  const [y,m,d]=iso.split("-").map(Number);
+  if(!y||!m||!d)return "";
+  const p=parts(new Date(Date.UTC(y,m-1,d,12)));
+  return [p.year,p.month,p.day].map(x=>String(x).padStart(2,"0")).join("/").replace(/[0-9]/g,n=>faDigits[Number(n)]);
+ }
+ function jalaliToISO(value){
+  const nums=toLatin(value).trim().split(/[\/.-]/).map(Number);
+  if(nums.length!==3||nums.some(x=>!Number.isInteger(x)))return null;
+  const [jy,jm,jd]=nums;
+  if(jy<1200||jy>1600||jm<1||jm>12||jd<1||jd>(jm<=6?31:jm<=11?30:30))return null;
+  const base=Date.UTC(jy+621,2,20,12);
+  for(let delta=-3;delta<=3;delta++){
+   const candidate=new Date(base+delta*86400000),p=parts(candidate);
+   if(p.year===jy&&p.month===jm&&p.day===jd){
+    const y=candidate.getUTCFullYear(),m=String(candidate.getUTCMonth()+1).padStart(2,"0"),d=String(candidate.getUTCDate()).padStart(2,"0");
+    return y+"-"+m+"-"+d;
+   }
+  }
+  return null;
+ }
+ function syncControl(original,proxy,mode){
+  if(mode==="jalali"){
+   original.style.display="none";proxy.style.display="";
+   proxy.value=jalaliString(original.value);
+  }else{
+   original.style.display="";proxy.style.display="none";
+  }
+ }
+ function applyMode(mode){
+  document.querySelectorAll('input[type="date"][data-dual-calendar]').forEach(original=>{
+   const proxy=original.nextElementSibling;
+   if(proxy&&proxy.classList.contains("jalali-date-input"))syncControl(original,proxy,mode);
+  });
+ }
+ document.querySelectorAll('input[type="date"]').forEach(original=>{
+  original.dataset.dualCalendar="1";
+  const proxy=document.createElement("input");
+  proxy.type="text";proxy.className="field jalali-date-input";proxy.placeholder="سال/ماه/روز شمسی";proxy.inputMode="numeric";
+  proxy.autocomplete="off";proxy.setAttribute("aria-label","تاریخ شمسی");
+  original.insertAdjacentElement("afterend",proxy);
+  proxy.addEventListener("input",()=>{
+   const iso=jalaliToISO(proxy.value);
+   if(!iso){proxy.setCustomValidity("تاریخ شمسی معتبر وارد کنید؛ نمونه: ۱۴۰۵/۰۱/۱۵");return}
+   proxy.setCustomValidity("");original.value=iso;
+   original.dispatchEvent(new Event("input",{bubbles:true}));
+   original.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  original.addEventListener("change",()=>{proxy.value=jalaliString(original.value)});
+  const form=original.closest("form");
+  if(form)form.addEventListener("reset",()=>setTimeout(()=>{proxy.value=jalaliString(original.value)},0));
+ });
+ modeSelect.value="jalali";
+ modeSelect.addEventListener("change",()=>applyMode(modeSelect.value));
+ applyMode(modeSelect.value);
+ window.formatDualDate=function(value){
+  if(!value)return "—";
+  const date=new Date(value.length===10?value+"T12:00:00":value);
+  if(Number.isNaN(date.getTime()))return value;
+  const g=new Intl.DateTimeFormat("fa-IR-u-ca-gregory",{year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
+  const j=new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
+  return j+" · "+g;
+ };
+})();
+
 callback().catch(e=>$("status").textContent=e.message);
 </script></body></html>
