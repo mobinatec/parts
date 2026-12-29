@@ -24,7 +24,11 @@ app = FastAPI(title="ERP Inventory", version="0.2.0", docs_url="/docs")
 def enqueue_stock_projection(db, tenant_id: uuid.UUID, item_id: uuid.UUID):
     enabled = os.getenv("ERP_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
     configured_tenant = os.getenv("ERP_INVENTORY_TENANT_ID", "").strip()
-    if not enabled or not configured_tenant or str(tenant_id) != configured_tenant:
+    try:
+        configured_tenant_id = uuid.UUID(configured_tenant)
+    except (ValueError, TypeError):
+        return None
+    if not enabled or tenant_id != configured_tenant_id:
         return None
     item = db.scalar(select(Item).where(Item.id == item_id, Item.tenant_id == tenant_id))
     if not item:
