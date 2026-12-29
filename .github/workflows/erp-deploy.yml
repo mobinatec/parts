@@ -246,6 +246,9 @@ jobs:
                     if "=" in line and not line.lstrip().startswith("#"):
                         key, value = line.split("=", 1)
                         values[key.strip()] = value.strip().strip('"').strip("'")
+            parts_secret = values.get("STATOUR_FINANCE_INTEGRATION_SECRET", "")
+            print("Parts shared HMAC secret configured:", bool(parts_secret))
+            print("Parts shared HMAC key length valid:", len(parts_secret) >= 32)
             for label, key in {
                 "Parts finance event URL": "ERP_FINANCE_INTEGRATION_URL",
                 "Parts finance tenant UUID": "ERP_FINANCE_TENANT_ID",
