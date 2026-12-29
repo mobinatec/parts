@@ -85,7 +85,7 @@ The Core Integration Center uses these server-only environment values:
 - `PARTS_INTEGRATION_TENANT_ID`: exact UUID of the ERP tenant authorized for this Parts connection.
 - `PARTS_STOCK_PROJECTION_ENABLED` and `PARTS_STOCK_PROJECTION_URL`: remain disabled/empty until SKU and warehouse mappings plus opening stock have been reconciled.
 
-Never put these values in browser configuration or commit them. The Integration Center reports readiness booleans only. A platform administrator can run one page per resource; each run records a cursor and immutable source IDs in the staging registry. Staged records are not operational ERP master records until an authorized mapping and domain-specific application workflow are completed.
+Never put these values in browser configuration or commit them. The Integration Center reports readiness booleans only. A platform administrator can run one page per resource; each run records a cursor and immutable source IDs in the staging registry. Staged records are not operational ERP master records until an authorized mapping and domain-specific application workflow are completed. Product records have an operator-triggered application action that creates or matches an Inventory item by tenant + SKU and records the external-ID mapping; only piece-based units are accepted, and this action never creates opening stock. Customer, seller, supplier, order and payment records remain staged pending their domain-specific application workflows.
 
 ## Current implementation boundary
 
