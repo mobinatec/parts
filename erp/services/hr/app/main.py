@@ -304,7 +304,7 @@ def create_payroll_run(
 def list_payroll_runs(x_tenant_id: str = Header(...)):
     tenant_id = tenant_uuid(x_tenant_id)
     with SessionLocal() as db:
-        rows = db.scalars(select(PayrollRun).where(PayrollRun.tenant_id == tenant_id).order_by(PayrollRun.period_key.desc())).all()
+        rows = db.scalars(select(PayrollRun).where(PayrollRun.tenant_id == tenant_id).order_by(PayrollRun.period_start.desc())).all()
         return [{
             "id": str(x.id),
             "period_key": x.period_key[1:] if x.calendar_system == "jalali" and x.period_key.startswith("J") else x.period_key,
