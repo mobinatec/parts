@@ -131,6 +131,7 @@ def sync_products_once(tenant_id: uuid.UUID, url: str, secret: str):
             has_more = bool(result.get("has_more"))
             if has_more and next_cursor <= cursor:
                 raise ValueError("Parts product snapshot cursor did not advance")
+            page_skipped = 0
             with SessionLocal.begin() as db:
                 for product in items:
                     action = upsert_parts_product(db, tenant_id, product)
@@ -142,9 +143,10 @@ def sync_products_once(tenant_id: uuid.UUID, url: str, secret: str):
                         adopted += 1
                     elif action == "skipped_no_sku":
                         skipped += 1
+                        page_skipped += 1
                 state = db.get(PartsCatalogSyncState, (tenant_id, "products"))
                 state.cursor = next_cursor if has_more else 0
-                state.skipped_count += skipped
+                state.skipped_count += page_skipped
                 state.status = "SYNCING" if has_more else ("SYNCED_WITH_WARNINGS" if state.skipped_count else "SYNCED")
                 state.last_error = (f"{state.skipped_count} products skipped because SKU/OEM is missing" if state.skipped_count else "")
                 state.updated_at = datetime.now(timezone.utc)
