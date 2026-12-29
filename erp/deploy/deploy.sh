@@ -181,13 +181,31 @@ python3 "$ROOT/erp/deploy/configure_nginx.py" --stage challenge --config "$EDGE_
 docker exec "$EDGE_CONTAINER" nginx -t
 docker exec "$EDGE_CONTAINER" nginx -s reload
 
+# Certbot and Nginx must share the same host-mounted certificate directory.
+EDGE_CERT_DIR="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/etc/letsencrypt"}}{{.Source}}{{end}}{{end}}' "$EDGE_CONTAINER")"
+if [[ -z "$EDGE_CERT_DIR" || ! -d "$EDGE_CERT_DIR" ]]; then
+  echo "No host certificate directory is mounted at /etc/letsencrypt in $EDGE_CONTAINER." >&2
+  docker inspect "$EDGE_CONTAINER" --format '{{json .Mounts}}'
+  exit 1
+fi
+echo "Using edge-mounted certificate directory: $EDGE_CERT_DIR"
+
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
   docker run --rm \
-    -v /etc/letsencrypt:/etc/letsencrypt \
+    -v "$EDGE_CERT_DIR:/etc/letsencrypt" \
     -v /srv/codesazan/certbot/www:/var/www/certbot \
     certbot/certbot:latest certonly --webroot -w /var/www/certbot \
     --cert-name "$host" -d "$host" --non-interactive --agree-tos \
     --register-unsafely-without-email --keep-until-expiring --no-directory-hooks
+  if ! openssl x509 -in "$EDGE_CERT_DIR/live/$host/fullchain.pem" -noout -ext subjectAltName 2>/dev/null | grep -Fq "DNS:$host"; then
+    echo "Host certificate does not cover $host after issuance." >&2
+    exit 1
+  fi
+  container_cert="$(docker exec "$EDGE_CONTAINER" cat "/etc/letsencrypt/live/$host/fullchain.pem")"
+  if ! printf '%s\n' "$container_cert" | openssl x509 -noout -ext subjectAltName 2>/dev/null | grep -Fq "DNS:$host"; then
+    echo "Edge container does not see the corrected certificate for $host." >&2
+    exit 1
+  fi
 done
 
 python3 "$ROOT/erp/deploy/configure_nginx.py" --stage tls --config "$EDGE_CONFIG"
