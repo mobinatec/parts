@@ -345,9 +345,12 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
   if(nums.length!==3||nums.some(x=>!Number.isInteger(x)))return null;
   const [jy,jm,jd]=nums;
   if(jy<1200||jy>1600||jm<1||jm>12||jd<1||jd>(jm<=6?31:jm<=11?30:30))return null;
-  const base=Date.UTC(jy+621,2,20,12);
-  for(let delta=-3;delta<=3;delta++){
-   const candidate=new Date(base+delta*86400000),p=parts(candidate);
+  // A Jalali year starts around March 20/21 in Gregorian calendar.
+  // Search the full Gregorian year window; checking only Nowruz days would
+  // incorrectly reject every date later in the Jalali year.
+  const base=Date.UTC(jy+621,2,18,12);
+  for(let offset=0;offset<370;offset++){
+   const candidate=new Date(base+offset*86400000),p=parts(candidate);
    if(p.year===jy&&p.month===jm&&p.day===jd){
     const y=candidate.getUTCFullYear(),m=String(candidate.getUTCMonth()+1).padStart(2,"0"),d=String(candidate.getUTCDate()).padStart(2,"0");
     return y+"-"+m+"-"+d;
