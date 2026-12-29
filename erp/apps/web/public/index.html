@@ -251,7 +251,7 @@ async function callback(){
  sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
  $("login").classList.add("hidden");$("logout").classList.remove("hidden");$("userbox").textContent=idClaims.preferred_username||"ورود موفق";
  const roles=jwtPayload(accessToken).realm_access?.roles||[];
- if(roles.includes("platform-admin")){$("platformPanel").classList.remove("hidden");loadAuditEvents().catch(e=>$("status").textContent=e.message)}
+ if(roles.includes("platform-admin")){$("platformPanel").classList.remove("hidden");loadAuditEvents().catch(e=>$("status").textContent=e.message);loadPartsIntegration().catch(e=>$("status").textContent=e.message)}
  $("status").textContent="ورود مرکزی موفق؛ در حال بارگذاری شرکت‌ها...";
  await loadTenants();
  $("status").textContent="ورود موفق؛ اطلاعات شرکت و ماژول انبار از طریق API امن بارگذاری شد.";
@@ -351,6 +351,63 @@ $("finReportForm").addEventListener("submit",async e=>{e.preventDefault();try{co
 
 async function loadAuditEvents(){const rows=await api("/api/v1/platform/audit-events?limit=100");$("auditRows").replaceChildren();rows.forEach(x=>{const tr=document.createElement("tr");[formatDualDate(x.created_at),x.action,x.resource_type,x.resource_id,x.actor_subject,JSON.stringify(x.details)].forEach(v=>cell(tr,v));$("auditRows").appendChild(tr)})}
 $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("status").textContent=e.message));
+
+function yesNo(value){return value?"فعال / تنظیم‌شده":"غیرفعال / تنظیم‌نشده"}
+async function loadPartsMappings(){
+ const tenant=$("partsMappingTenant").value.trim();
+ const query=tenant?"?tenant_id="+encodeURIComponent(tenant):"";
+ const rows=await api("/api/v1/platform/integrations/parts/mappings"+query);
+ const body=$("partsMappingRows");body.replaceChildren();
+ rows.forEach(item=>{
+  const tr=document.createElement("tr");
+  [item.entity_type,item.external_id,item.internal_id,item.status].forEach(value=>{
+   const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);
+  });
+  const action=document.createElement("td");
+  if(item.status==="active"){
+   const button=document.createElement("button");button.type="button";button.className="btn secondary";button.textContent="غیرفعال‌سازی";
+   button.addEventListener("click",async()=>{
+    try{await api("/api/v1/platform/integrations/parts/mappings/"+encodeURIComponent(item.id),{method:"DELETE"});await loadPartsMappings();$("status").textContent="نگاشت غیرفعال شد."}
+    catch(error){$("status").textContent=error.message}
+   });
+   action.appendChild(button);
+  }
+  tr.appendChild(action);body.appendChild(tr);
+ });
+}
+async function loadPartsIntegration(){
+ const status=await api("/api/v1/platform/integrations/parts/status");
+ $("partsSecretStatus").textContent=yesNo(status.secret_configured);
+ $("partsTenantStatus").textContent=yesNo(status.tenant_configured);
+ $("partsStockStatus").textContent=status.stock_projection_enabled?"فعال":"غیرفعال";
+ $("partsTargetStatus").textContent=yesNo(status.stock_projection_target_configured);
+ const body=$("partsSyncRows");body.replaceChildren();
+ (status.sync_states||[]).forEach(item=>{
+  const tr=document.createElement("tr");
+  [item.resource,item.status,String(item.cursor),item.last_error||"—"].forEach(value=>{
+   const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);
+  });
+  body.appendChild(tr);
+ });
+ await loadPartsMappings();
+}
+$("partsIntegrationRefresh").addEventListener("click",()=>loadPartsIntegration().catch(e=>$("status").textContent=e.message));
+$("partsMappingTenant").addEventListener("change",()=>loadPartsMappings().catch(e=>$("status").textContent=e.message));
+$("partsMappingForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ try{
+  const tenant_id=$("partsMappingTenant").value.trim();
+  const external_id=$("partsMappingExternal").value.trim();
+  const internal_id=$("partsMappingInternal").value.trim();
+  let metadata={};const raw=$("partsMappingMeta").value.trim();if(raw)metadata=JSON.parse(raw);
+  if(!tenant_id||!external_id||!internal_id)throw new Error("شناسه شرکت و هر دو شناسه رکورد الزامی هستند.");
+  await api("/api/v1/platform/integrations/parts/mappings",{method:"POST",body:JSON.stringify({
+   tenant_id,entity_type:$("partsMappingType").value,external_id,internal_id,metadata
+  })});
+  $("partsMappingForm").reset();$("partsMappingTenant").value=tenant_id;
+  await loadPartsMappings();$("status").textContent="نگاشت شناسه با موفقیت ذخیره شد.";
+ }catch(error){$("status").textContent=error.message}
+});
 
 /* One locally bundled date-picker component handles both calendar systems.
    Date fields persist Gregorian ISO; month fields persist their selected calendar key. */
