@@ -154,6 +154,65 @@ def reserve_parts_order(payload: PartsReservationInput, x_tenant_id: str = Heade
         db.flush()
         return {"reservation_id": str(row.id), "status": row.status, "available_after_reservation": str(on_hand - reserved - payload.quantity), "replayed": False}
 
+
+
+class PartsReservationTransitionInput(BaseModel):
+    tenant_id: str
+    order_id: str
+    order_line_id: str
+
+
+@app.post("/internal/v1/integrations/parts/reservations/{event_id}/release")
+def release_parts_reservation(event_id: str, payload: PartsReservationTransitionInput, x_tenant_id: str = Header(...), x_erp_service_token: str = Header(default="")):
+    expected_token = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "")
+    if not expected_token or not hmac.compare_digest(x_erp_service_token, expected_token):
+        raise HTTPException(401, "ERP service authentication required")
+    tenant_id = tenant_uuid(x_tenant_id)
+    if tenant_uuid(payload.tenant_id) != tenant_id:
+        raise HTTPException(403, "Payload tenant does not match authenticated tenant")
+    reference = f"parts-order:{payload.order_id}:line:{payload.order_line_id}"
+    with SessionLocal.begin() as db:
+        row = db.scalar(select(StockReservation).where(StockReservation.tenant_id == tenant_id, StockReservation.idempotency_key == event_id, StockReservation.reference == reference).with_for_update())
+        if not row:
+            raise HTTPException(404, "Parts reservation not found")
+        if row.status == "released":
+            return {"reservation_id": str(row.id), "status": row.status, "replayed": True}
+        if row.status != "reserved":
+            raise HTTPException(409, "Only active reservations can be released")
+        row.status = "released"
+        return {"reservation_id": str(row.id), "status": row.status, "replayed": False}
+
+
+@app.post("/internal/v1/integrations/parts/reservations/{event_id}/fulfill")
+def fulfill_parts_reservation(event_id: str, payload: PartsReservationTransitionInput, x_tenant_id: str = Header(...), x_erp_service_token: str = Header(default="")):
+    expected_token = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "")
+    if not expected_token or not hmac.compare_digest(x_erp_service_token, expected_token):
+        raise HTTPException(401, "ERP service authentication required")
+    tenant_id = tenant_uuid(x_tenant_id)
+    if tenant_uuid(payload.tenant_id) != tenant_id:
+        raise HTTPException(403, "Payload tenant does not match authenticated tenant")
+    reference = f"parts-order:{payload.order_id}:line:{payload.order_line_id}"
+    fulfillment_key = f"{event_id}:fulfill"
+    with SessionLocal.begin() as db:
+        row = db.scalar(select(StockReservation).where(StockReservation.tenant_id == tenant_id, StockReservation.idempotency_key == event_id, StockReservation.reference == reference).with_for_update())
+        if not row:
+            raise HTTPException(404, "Parts reservation not found")
+        movement = db.scalar(select(StockMovement).where(StockMovement.tenant_id == tenant_id, StockMovement.idempotency_key == fulfillment_key))
+        if movement:
+            return {"reservation_id": str(row.id), "status": row.status, "replayed": True}
+        if row.status != "reserved":
+            raise HTTPException(409, "Only active reservations can be fulfilled")
+        balance = db.scalar(select(StockBalance).where(StockBalance.tenant_id == tenant_id, StockBalance.item_id == row.item_id, StockBalance.warehouse_id == row.warehouse_id).with_for_update())
+        if not balance or balance.quantity < row.quantity:
+            raise HTTPException(409, "Reserved quantity is no longer available")
+        balance.quantity -= row.quantity
+        row.status = "fulfilled"
+        movement = StockMovement(tenant_id=tenant_id, movement_type="issue", item_id=row.item_id, source_warehouse_id=row.warehouse_id, destination_warehouse_id=None, quantity=row.quantity, reference=f"reservation:{row.id}", idempotency_key=fulfillment_key)
+        db.add(movement)
+        db.flush()
+        return {"reservation_id": str(row.id), "movement_id": str(movement.id), "status": row.status, "replayed": False}
+
+
 @app.get("/health")
 def health():
     with engine.connect() as connection:
