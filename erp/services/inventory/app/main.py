@@ -13,9 +13,10 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import sessionmaker
 
 from .database import engine
-from .models import Base, Item, StockBalance, StockMovement, Warehouse, WarehouseLocation, StockReservation, StockCount, Supplier, PurchaseOrder, PurchaseOrderLine, PurchaseReceipt, PurchaseReceiptLine, StockProjectionOutbox
+from .models import Base, Item, StockBalance, StockMovement, Warehouse, WarehouseLocation, StockReservation, StockCount, Supplier, PurchaseOrder, PurchaseOrderLine, PurchaseReceipt, PurchaseReceiptLine, StockProjectionOutbox, PartsCatalogSyncState
 
 from .stock_projection import stock_projection_worker
+from .parts_catalog_sync import parts_product_sync_worker
 
 SERVICE = os.getenv("SERVICE_NAME", "erp-inventory")
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
@@ -59,17 +60,19 @@ def enqueue_stock_projection(db, tenant_id: uuid.UUID, item_id: uuid.UUID):
 @app.on_event("startup")
 async def start_stock_projection_worker():
     app.state.stock_projection_task = asyncio.create_task(stock_projection_worker())
+    app.state.parts_product_sync_task = asyncio.create_task(parts_product_sync_worker())
 
 
 @app.on_event("shutdown")
 async def stop_stock_projection_worker():
-    task = getattr(app.state, "stock_projection_task", None)
-    if task:
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
+    for task_name in ("stock_projection_task", "parts_product_sync_task"):
+        task = getattr(app.state, task_name, None)
+        if task:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
 
 
