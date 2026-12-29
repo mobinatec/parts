@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import Base, Tenant, TenantMembership, WorkflowTask
-from app.main import PartsCommerceEvent, escalate_overdue_tasks, resolve_parts_workflow_assignee
+from app.main import PartsCommerceEvent, escalate_overdue_tasks, resolve_parts_workflow_assignee, list_tenant_members
 
 
 def test_workflow_tasks_are_tenant_scoped_and_source_idempotent():
@@ -117,3 +117,25 @@ def test_parts_workflow_tasks_route_to_tenant_role_owners():
         assert resolve_parts_workflow_assignee(db, tenant_id, "commerce.order.fulfilled") == "finance-user-001"
         assert resolve_parts_workflow_assignee(db, tenant_id, "commerce.payment.refunded") == "finance-user-001"
         assert resolve_parts_workflow_assignee(db, uuid.uuid4(), "commerce.payment.confirmed") is None
+
+
+def test_platform_member_directory_exposes_tenant_roles_and_active_state():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id = uuid.uuid4()
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="member-directory", name="Member Directory"))
+        db.flush()
+        db.add_all([
+            TenantMembership(tenant_id=tenant_id, subject="inventory-subject-001", role="inventory", active=True),
+            TenantMembership(tenant_id=tenant_id, subject="finance-subject-001", role="finance", active=True),
+            TenantMembership(tenant_id=tenant_id, subject="viewer-subject-001", role="viewer", active=False),
+        ])
+        db.commit()
+        rows = list_tenant_members(tenant_id, {}, db)
+        assert [(row["role"], row["active"]) for row in rows] == [
+            ("finance", True), ("inventory", True), ("viewer", False)
+        ]
+        assert {row["subject"] for row in rows} == {
+            "finance-subject-001", "inventory-subject-001", "viewer-subject-001"
+        }
