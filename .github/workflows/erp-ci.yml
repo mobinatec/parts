@@ -2,7 +2,7 @@ name: ERP Modular Foundation CI
 
 on:
   push:
-    branches: ["erp/**"]
+    branches: ["erp/**", "main"]
     paths:
       - "erp/**"
       - "finance-service/**"
