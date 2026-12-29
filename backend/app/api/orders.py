@@ -206,6 +206,8 @@ async def tracking(order_id:int,user=Depends(current_user),db:AsyncSession=Depen
 
 @router.post('/{order_id}/inventory/retry')
 async def retry_inventory_events(order_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    if os.getenv('ERP_INVENTORY_RESERVATIONS_ENABLED','false').strip().lower() not in {'1','true','yes','on'}:
+        raise HTTPException(409,'اتصال موجودی ERP در حال حاضر فعال نیست.')
     if user.role not in {'ADMIN','SUPER_ADMIN','STAFF'}:
         raise HTTPException(403,'فقط کاربران مجاز می‌توانند همگام‌سازی موجودی را دوباره اجرا کنند.')
     tenant_id=os.getenv('ERP_INVENTORY_TENANT_ID','').strip()
