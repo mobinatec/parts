@@ -191,3 +191,24 @@ class PurchaseReceiptLine(Base):
     purchase_receipt_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("purchase_receipts.id", ondelete="RESTRICT"), nullable=False)
     purchase_order_line_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("purchase_order_lines.id", ondelete="RESTRICT"), nullable=False)
     quantity: Mapped[Decimal] = mapped_column(Numeric(20, 6), nullable=False)
+
+
+class StockProjectionOutbox(Base):
+    __tablename__ = "stock_projection_outbox"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "event_id", name="uq_stock_projection_event"),
+        Index("ix_stock_projection_delivery", "status", "available_at"),
+        Index("ix_stock_projection_sku_version", "tenant_id", "sku", "source_version"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    sku: Mapped[str] = mapped_column(String(80), nullable=False)
+    available_quantity: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    source_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    event_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="PENDING", nullable=False)
+    attempts: Mapped[int] = mapped_column(default=0, nullable=False)
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
