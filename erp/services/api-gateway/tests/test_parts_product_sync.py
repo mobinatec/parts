@@ -60,7 +60,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                         },
                     ],
                     "count": 2,
-                    "next_after_id": 20,
+                    "next_after_id": 101,
                     "has_more": True,
                 })
             if request.url.host == "inventory.test":
@@ -102,7 +102,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                 assert payload["applied_count"] == 1
                 assert payload["failed_count"] == 1
                 assert payload["cursor_before"] == 0
-                assert payload["cursor_after"] == 20
+                assert payload["cursor_after"] == 101
                 return httpx.Response(201, json={"id": "sync-run-1", "cursor": 0})
             raise AssertionError(f"Unexpected upstream request: {request.method} {request.url}")
 
@@ -122,7 +122,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                 assert result["applied_count"] == 1
                 assert result["failed_count"] == 1
                 assert result["cursor"] == 0
-                assert result["next_after_id"] == 20
+                assert result["next_after_id"] == 101
                 assert result["has_more"] is True
                 assert result["legacy_site_quantity_imported"] is False
                 assert result["sku_only"] is True
