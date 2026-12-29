@@ -246,6 +246,8 @@ async def update_order(order_id: int, data: dict, user=Depends(require_roles('AD
         status = str(data['status']).upper()
         if status not in {'PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED','CANCELLED','COMPLETED'}:
             raise HTTPException(status_code=422, detail='وضعیت سفارش معتبر نیست')
+        if status == 'CANCELLED' and previous_status in {'DELIVERED', 'COMPLETED'}:
+            raise HTTPException(status_code=409, detail='سفارش تحویل‌شده قابل لغو نیست؛ فرایند مرجوعی باید ثبت شود')
         if status in {'DELIVERED','COMPLETED'} and previous_status not in {'DELIVERED','COMPLETED'}:
             if row.payment_status != 'PAID':
                 raise HTTPException(status_code=409, detail='ثبت تحویل مالی فقط پس از تأیید پرداخت مجاز است')
