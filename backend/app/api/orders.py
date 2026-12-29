@@ -271,8 +271,8 @@ async def cancel_order(order_id:int,user=Depends(current_user),db:AsyncSession=D
         return {'order_id':order.id,'status':order.status,'replayed':True}
     if order.payment_status in {'PENDING','PAID'}:
         raise HTTPException(409,'سفارش دارای تراکنش پرداخت فعال یا موفق است و از این مسیر قابل لغو نیست.')
-    if order.status in {'FULFILLED','SHIPPED'}:
-        raise HTTPException(409,'سفارش ارسال‌شده از این مسیر قابل لغو نیست.')
+    if order.status in {'FULFILLED','SHIPPED','FULFILLMENT_PENDING'}:
+        raise HTTPException(409,'سفارش ارسال‌شده یا در حال تحویل از این مسیر قابل لغو نیست.')
     items=(await db.scalars(select(OrderItem).where(OrderItem.order_id==order.id).order_by(OrderItem.id))).all()
     for item in items:
         reservation_event_id=f'parts-reserve-{order.id}-{item.id}'
