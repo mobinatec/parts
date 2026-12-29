@@ -464,6 +464,7 @@ def reserve_stock(payload: ReservationInput, idempotency_key: str = Header(..., 
         row = StockReservation(tenant_id=tenant_id, **payload.model_dump(), idempotency_key=idempotency_key)
         db.add(row)
         db.flush()
+        enqueue_stock_projection(db, tenant_id, item.id)
         return {"id": str(row.id), "status": row.status, "available_after_reservation": str(on_hand - reserved - payload.quantity), "replayed": False}
 
 
