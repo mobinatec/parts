@@ -14,11 +14,12 @@ The inventory integration is implemented but intentionally disabled by default. 
 
 ## 2. Reconcile SKU master data and opening balances
 
-1. Export the sellable Parts catalog with stable OEM/SKU identifiers and on-hand quantities.
-2. Verify each ERP inventory item SKU matches exactly one Parts `Part.oem`; resolve missing and duplicate mappings before activation.
-3. Import opening stock into ERP by warehouse, preserving the agreed unit of measure.
-4. Compare per-SKU available quantity in Parts with ERP aggregate on-hand minus active reservations.
-5. Record an approved reconciliation snapshot and sign-off before enabling projection or reservation.
+1. Configure the Parts product snapshot URL and shared HMAC secret, then enable `ERP_PARTS_PRODUCT_SYNC_ENABLED=true` for the configured tenant.
+2. Review the Integration Center product sync status. The worker imports products by stable external ID and SKU, adopts an existing manual ERP item only when its SKU matches exactly, and never overwrites stock balances.
+3. Resolve missing OEM/SKU records and any conflicting ERP SKU assignments. Products without a SKU are skipped and counted as warnings.
+4. Import opening stock into ERP by warehouse, preserving the agreed unit of measure.
+5. Compare per-SKU available quantity in Parts with ERP aggregate on-hand minus active reservations.
+6. Record an approved reconciliation snapshot and sign-off before enabling projection or reservation.
 
 The projection receiver rejects duplicate OEM matches and missing SKUs. Missing/ambiguous mappings remain visible in the ERP projection outbox and can be retried after correction.
 
@@ -32,12 +33,13 @@ The projection receiver rejects duplicate OEM matches and missing SKUs. Missing/
 
 ## 4. Enable in stages
 
-1. Enable `ERP_STOCK_PROJECTION_ENABLED=true` first. Verify receipt, reservation, release, fulfillment and count adjustments update Parts stock correctly. Monitor `/api/v1/inventory/stock-projections/status` and use `/api/v1/inventory/stock-projections/retry` only after fixing the reported cause.
-2. Reconcile the full catalog again after projection is flowing.
-3. Enable `ERP_INVENTORY_RESERVATIONS_ENABLED=true` in Parts only after projection and opening balances are accepted.
-4. Test one controlled direct-catalog order: order creation → ERP reservation → payment gate → payment → warehouse fulfillment → ERP issue → Parts stock projection.
-5. Test unpaid cancellation before payment: release reservation and verify available stock returns.
-6. Test duplicate event delivery and a temporary ERP outage; confirm retries are idempotent and payment remains blocked until reservation is confirmed.
+1. Confirm product sync status is `SYNCED` or `SYNCED_WITH_WARNINGS` and all warnings are understood.
+2. Enable `ERP_STOCK_PROJECTION_ENABLED=true`. Verify receipt, reservation, release, fulfillment and count adjustments update Parts stock correctly. Monitor `/api/v1/inventory/stock-projections/status` and use `/api/v1/inventory/stock-projections/retry` only after fixing the reported cause.
+3. Reconcile the full catalog and available quantities again after projection is flowing.
+4. Enable `ERP_INVENTORY_RESERVATIONS_ENABLED=true` in Parts only after projection and opening balances are accepted.
+5. Test one controlled direct-catalog order: order creation → ERP reservation → payment gate → payment → warehouse fulfillment → ERP issue → Parts stock projection.
+6. Test unpaid cancellation before payment: release reservation and verify available stock returns.
+7. Test duplicate event delivery and a temporary ERP outage; confirm retries are idempotent and payment remains blocked until reservation is confirmed.
 
 Marketplace-offer orders are intentionally unsupported in ERP reservation mode until seller/warehouse mapping is implemented.
 

@@ -7,7 +7,8 @@ os.environ["DATABASE_URL"] = f"sqlite:///{DB_FILE}"
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from app.main import app, SessionLocal
-from app.models import StockProjectionOutbox
+from app.models import StockProjectionOutbox, Item, StockBalance, PartsCatalogSyncState
+from app.parts_catalog_sync import upsert_parts_product, _signed_request
 
 
 def test_transfer_reservations_and_count_adjustments():
@@ -345,3 +346,96 @@ def test_stock_projection_worker_signs_and_sends_versioned_payload(monkeypatch):
         captured["timestamp"].encode("ascii") + b"." + captured["body"], hashlib.sha256).hexdigest()
     assert hmac.compare_digest(captured["signature"], expected)
     assert finished == [(41, True, "")]
+
+
+def test_parts_product_catalog_upsert_adopts_manual_sku_without_overwriting_stock():
+    import uuid
+    suffix = uuid.uuid4().hex[:8]
+    tenant = uuid.UUID("2f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10")
+    headers = {"X-Tenant-ID": str(tenant)}
+    with TestClient(app) as client:
+        warehouse = client.post("/api/v1/warehouses", headers=headers,
+            json={"code": "CAT-" + suffix, "name": "Catalog warehouse"})
+        item = client.post("/api/v1/items", headers=headers,
+            json={"sku": "CAT-SKU-" + suffix, "name": "Manual item"})
+        assert warehouse.status_code == 201 and item.status_code == 201
+        receipt = client.post("/api/v1/movements",
+            headers={**headers, "Idempotency-Key": "cat-receipt-" + suffix},
+            json={"item_id": item.json()["id"], "quantity": "17", "movement_type": "receipt",
+                  "warehouse_id": warehouse.json()["id"]})
+        assert receipt.status_code == 201, receipt.text
+
+        with SessionLocal.begin() as db:
+            mapped = db.scalar(select(Item).where(Item.tenant_id == tenant, Item.sku == "CAT-SKU-" + suffix))
+            action = upsert_parts_product(db, tenant, {
+                "external_id": "parts-product-" + suffix, "sku": mapped.sku,
+                "name": "Parts catalog name", "category": "brakes", "brand": "OEM",
+                "unit": "piece", "is_active": True,
+            })
+            assert action == "adopted"
+            action = upsert_parts_product(db, tenant, {
+                "external_id": "parts-product-" + suffix, "sku": mapped.sku,
+                "name": "Updated catalog name", "category": "engine", "brand": "Brand",
+                "unit": "piece", "is_active": False,
+            })
+            assert action == "updated"
+            balance = db.scalar(select(StockBalance).where(
+                StockBalance.tenant_id == tenant, StockBalance.item_id == mapped.id,
+                StockBalance.warehouse_id == uuid.UUID(warehouse.json()["id"]),
+            ))
+            assert balance.quantity == 17
+            assert mapped.name == "Updated catalog name" and mapped.is_active is False
+            assert mapped.source_system == "parts" and mapped.source_external_id == "parts-product-" + suffix
+
+            try:
+                upsert_parts_product(db, tenant, {
+                    "external_id": "different-parts-id", "sku": mapped.sku,
+                    "name": "Conflicting product", "unit": "piece",
+                })
+            except ValueError as exc:
+                assert "already mapped" in str(exc)
+            else:
+                raise AssertionError("Conflicting external product ID must be rejected")
+
+
+def test_parts_snapshot_request_uses_shared_hmac_signature():
+    import hashlib
+    import hmac
+    import httpx
+
+    captured = {}
+    payload = {"resource": "products", "after_id": 25, "limit": 250}
+
+    def handler(request):
+        captured["body"] = request.content
+        captured["timestamp"] = request.headers["X-Statour-Timestamp"]
+        captured["signature"] = request.headers["X-Statour-Signature"]
+        return httpx.Response(200, json={"resource": "products", "items": [], "has_more": False, "next_after_id": 25})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        result = _signed_request(client, "https://api.partstator.ir/api/v1/integrations/erp/snapshot",
+            "catalog-sync-test-secret", payload)
+    expected = hmac.new(b"catalog-sync-test-secret",
+        captured["timestamp"].encode("ascii") + b"." + captured["body"], hashlib.sha256).hexdigest()
+    assert hmac.compare_digest(captured["signature"], expected)
+    assert result["resource"] == "products" and result["next_after_id"] == 25
+
+
+def test_parts_catalog_sync_status_and_retry_are_tenant_scoped(monkeypatch):
+    import uuid
+    tenant = "2f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
+    monkeypatch.setenv("ERP_PARTS_PRODUCT_SYNC_ENABLED", "true")
+    monkeypatch.setenv("ERP_INVENTORY_TENANT_ID", tenant)
+    headers = {"X-Tenant-ID": tenant}
+    with TestClient(app) as client:
+        status = client.get("/api/v1/parts-catalog-sync/status", headers=headers)
+        assert status.status_code == 200
+        assert status.json()["enabled"] is True
+        assert status.json()["status"] == "NOT_STARTED"
+        assert status.json()["worker_ready"] is False
+
+        queued = client.post("/api/v1/parts-catalog-sync/retry", headers=headers)
+        assert queued.status_code == 200 and queued.json()["status"] == "PENDING"
+        with SessionLocal() as db:
+            state = db.get(PartsCatalogSyncState, (uuid.UUID(tenant), "products"))
+            assert state is not None and state.status == "PENDING"

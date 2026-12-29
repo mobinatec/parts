@@ -102,7 +102,8 @@ td{font-size:13px;line-height:1.9}
   <p class="hint">وضعیت صف همگام‌سازی موجودی را مشاهده کنید. ارسال موجودی تا زمان تأیید تطبیق SKU، انبار و کلید مشترک به‌صورت پیش‌فرض خاموش است.</p>
   <div class="rowline">
     <button id="refreshIntegrationStatus" class="btn secondary" type="button">به‌روزرسانی وضعیت</button>
-    <button id="retryStockProjections" class="btn" type="button" disabled>ارسال مجدد رویدادهای ناموفق</button>
+    <button id="retryStockProjections" class="btn" type="button" disabled>ارسال مجدد رویدادهای ناموفق موجودی</button>
+    <button id="retryPartsCatalogSync" class="btn secondary" type="button" disabled>تلاش مجدد همگام‌سازی کالاها</button>
   </div>
   <div class="metricgrid">
     <div class="metric">ارسال موجودی <b id="projectionEnabled">—</b></div>
@@ -118,12 +119,22 @@ td{font-size:13px;line-height:1.9}
     <div id="projectionLatestEvent" class="hint">—</div>
   </div>
   <div class="subpanel">
+    <h3>همگام‌سازی کاتالوگ کالاها از استاتور</h3>
+    <div class="metricgrid">
+      <div class="metric">وضعیت <b id="catalogSyncStatus">—</b></div>
+      <div class="metric">آمادگی <b id="catalogSyncReady">—</b></div>
+      <div class="metric">بدون SKU <b id="catalogSyncSkipped">0</b></div>
+      <div class="metric">آخرین همگام‌سازی <b id="catalogSyncLast">—</b></div>
+    </div>
+    <div id="catalogSyncError" class="hint">—</div>
+  </div>
+  <div class="subpanel">
     <h3>محدوده فعلی اتصال</h3>
     <ul class="hint">
       <li>همگام‌سازی موجودی برای یک مستأجر تنظیم‌شده انجام می‌شود.</li>
       <li>کد SKU در ERP باید دقیقاً با کد OEM کالای استاتور تطبیق داشته باشد.</li>
       <li>رویدادهای ناموفق پس از اصلاح نگاشت یا تنظیمات از همین صفحه قابل ارسال مجدد هستند.</li>
-      <li>همگام‌سازی مشتریان، فروشندگان و کاتالوگ و رابط کامل تطبیق داده هنوز در حال توسعه است.</li>
+      <li>همگام‌سازی کاتالوگ محصولات با شناسه خارجی و SKU انجام می‌شود؛ مشتریان، فروشندگان، سفارش‌ها و پرداخت‌ها هنوز به گردش‌کارهای ERP متصل نشده‌اند.</li>
     </ul>
   </div>
 </section>
@@ -196,7 +207,10 @@ async function login(){
 }
 async function loadIntegrationStatus(){
  try{
-  const data=await api("/api/v1/inventory/stock-projections/status");
+  const [data,catalog]=await Promise.all([
+   api("/api/v1/inventory/stock-projections/status"),
+   api("/api/v1/inventory/parts-catalog-sync/status")
+  ]);
   const counts=data.counts||{};
   $("projectionEnabled").textContent=data.enabled?"فعال":"خاموش";
   $("projectionReady").textContent=data.worker_ready?"آماده ارسال":"نیازمند تنظیمات";
@@ -214,9 +228,16 @@ async function loadIntegrationStatus(){
   $("integrationStatusMessage").textContent=data.enabled
     ?(data.worker_ready?"ارسال موجودی فعال و تنظیمات پایه موجود است. وضعیت تحویل رویدادها را بررسی کنید.":"ارسال موجودی فعال شده اما URL، شناسه مستأجر یا کلید مشترک کامل نیست.")
     :"ارسال موجودی خاموش است. پس از تطبیق SKU و موجودی افتتاحیه، تنظیمات را تکمیل و قابلیت را فعال کنید.";
+  $("catalogSyncStatus").textContent=catalog.status||"—";
+  $("catalogSyncReady").textContent=catalog.worker_ready?"آماده":"نیازمند تنظیمات";
+  $("catalogSyncSkipped").textContent=catalog.skipped_count??0;
+  $("catalogSyncLast").textContent=catalog.last_synced_at?new Date(catalog.last_synced_at).toLocaleString("fa-IR"):"هنوز انجام نشده";
+  $("catalogSyncError").textContent=catalog.last_error||"خطای ثبت‌شده‌ای وجود ندارد.";
+  $("retryPartsCatalogSync").disabled=!catalog.enabled||!(catalog.status==="FAILED"||catalog.status==="SYNCED_WITH_WARNINGS");
  }catch(error){
   $("integrationStatusMessage").textContent="دریافت وضعیت اتصال ناموفق بود: "+error.message;
   $("retryStockProjections").disabled=true;
+  $("retryPartsCatalogSync").disabled=true;
  }
 }
 async function api(path, options={}){
@@ -299,6 +320,13 @@ $("retryStockProjections").addEventListener("click",async()=>{
   $("integrationStatusMessage").textContent=result.retried+" رویداد برای ارسال مجدد در صف قرار گرفت.";
   await loadIntegrationStatus();
  }catch(error){$("integrationStatusMessage").textContent="ارسال مجدد ناموفق بود: "+error.message;}
+});
+$("retryPartsCatalogSync").addEventListener("click",async()=>{
+ try{
+  await api("/api/v1/inventory/parts-catalog-sync/retry",{method:"POST"});
+  $("catalogSyncError").textContent="درخواست همگام‌سازی مجدد ثبت شد؛ وضعیت پس از اجرای Worker به‌روزرسانی می‌شود.";
+  await loadIntegrationStatus();
+ }catch(error){$("catalogSyncError").textContent="ارسال مجدد همگام‌سازی ناموفق بود: "+error.message;}
 });
 
 $("tenantForm").addEventListener("submit",async e=>{e.preventDefault();try{const t=await api("/api/v1/platform/tenants",{method:"POST",body:JSON.stringify({slug:$("tenantSlug").value.trim(),name:$("tenantName").value.trim()})});$("tenantSlug").value="";$("tenantName").value="";await loadTenants();$("status").textContent="شرکت ساخته شد: "+t.name+" ("+t.id+")"}catch(err){$("status").textContent=err.message}});
