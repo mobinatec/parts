@@ -37,21 +37,20 @@ jobs:
           script: |
             set -eu
             ROOT=/srv/statour-erp
-            # The ERP checkout and Docker daemon are managed by root on this host.
-            sudo -n git config --global --add safe.directory "$ROOT"
-            sudo -n git -C "$ROOT" fetch https://github.com/mobinatec/parts.git erp/modular-foundation
-            sudo -n git -C "$ROOT" checkout -B erp/modular-foundation FETCH_HEAD
+            # The deploy user owns the ERP checkout and belongs to the docker group.
+            git -C "$ROOT" fetch origin erp/modular-foundation
+            git -C "$ROOT" checkout -B erp/modular-foundation FETCH_HEAD
             cd "$ROOT/erp"
-            sudo -n docker compose --env-file .env config --quiet
-            sudo -n docker compose --env-file .env build erp-web
-            sudo -n docker compose --env-file .env up -d --no-deps --force-recreate erp-web
+            docker compose --env-file .env config --quiet
+            docker compose --env-file .env build erp-web
+            docker compose --env-file .env up -d --no-deps --force-recreate erp-web
             for attempt in $(seq 1 30); do
               if curl --fail --silent http://127.0.0.1:18160/ >/dev/null; then
                 echo "ERP_WEB_LOCAL_OK"
                 break
               fi
               if [ "$attempt" -eq 30 ]; then
-                sudo -n docker compose --env-file .env logs --tail=100 erp-web
+                docker compose --env-file .env logs --tail=100 erp-web
                 exit 1
               fi
               sleep 2
