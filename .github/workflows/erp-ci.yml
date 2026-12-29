@@ -123,6 +123,11 @@ jobs:
       - name: Test Core tenant registry and gateway fail-closed behavior
         run: |
           pip install -r erp/services/core/requirements.txt -r erp/services/api-gateway/requirements.txt -r erp/services/finance/requirements.txt -r erp/services/inventory/requirements.txt -r erp/services/hr/requirements.txt pyyaml==6.0.2 pytest==8.3.4
+          python - <<'PY'
+          compose = open("erp/docker-compose.yml", encoding="utf-8").read()
+          assert "PARTS_SNAPSHOT_URL: ${PARTS_SNAPSHOT_URL:-https://partstator.ir/api/v1/integrations/erp/snapshot}" in compose
+          print("PASS: Core snapshot importer has a versioned Parts API default endpoint")
+          PY
           for service in core finance inventory hr; do
             (
               cd "erp/services/$service"
