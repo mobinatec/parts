@@ -336,7 +336,7 @@ def update_workflow_task(task_id: uuid.UUID, payload: WorkflowTaskUpdate,
 
 class PartsCommerceEvent(BaseModel):
     event_id: str = Field(min_length=8, max_length=160)
-    event_type: str = Field(pattern=r"^commerce\\.(payment\\.(confirmed|refunded)|order\\.fulfilled)$")
+    event_type: str = Field(pattern=r"^commerce\.(payment\.(confirmed|refunded)|order\.fulfilled)$")
     tenant_id: uuid.UUID
     order_id: str | int
     amount_minor: int | None = Field(default=None, ge=0)
