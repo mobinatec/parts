@@ -422,6 +422,7 @@ def test_parts_snapshot_request_uses_shared_hmac_signature():
 
 
 def test_parts_catalog_sync_status_and_retry_are_tenant_scoped(monkeypatch):
+    import uuid
     tenant = "2f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
     monkeypatch.setenv("ERP_PARTS_PRODUCT_SYNC_ENABLED", "true")
     monkeypatch.setenv("ERP_INVENTORY_TENANT_ID", tenant)
