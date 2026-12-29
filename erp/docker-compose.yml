@@ -217,6 +217,8 @@ services:
       SERVICE_NAME: erp-inventory
       DATABASE_URL: postgresql+psycopg://erp_inventory:${INVENTORY_DB_PASSWORD}@inventory-db:5432/erp_inventory
       OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
+      ERP_INTERNAL_SERVICE_TOKEN: ${ERP_INTERNAL_SERVICE_TOKEN:?Set ERP_INTERNAL_SERVICE_TOKEN}
+      ERP_FINANCE_TENANT_ID: ${ERP_FINANCE_TENANT_ID:?Set ERP_FINANCE_TENANT_ID}
     depends_on:
       inventory-db: {condition: service_healthy}
       events-broker: {condition: service_healthy}
