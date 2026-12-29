@@ -34,7 +34,9 @@ table{font-size:13px}
 th{font-size:13px}
 td{font-size:13px;line-height:1.9}
 
-</style></head>
+</style>
+<link rel="stylesheet" href="https://unpkg.com/@majidh1/jalalidatepicker@1.0.0/dist/jalalidatepicker.min.css">
+</head>
 <body>
 <div class="app-shell">
 <aside class="sidebar">
@@ -143,6 +145,7 @@ td{font-size:13px;line-height:1.9}
 <div id="status" class="status">برای ورود، از حساب سازمانی مرکزی استفاده کنید. دسترسی هر ماژول پس از احراز هویت و بررسی عضویت شرکت کنترل می‌شود.</div>
 <div class="foot">Statour ERP · Modular enterprise platform</div>
 </main>
+<script src="https://unpkg.com/@majidh1/jalalidatepicker@1.0.0/dist/jalalidatepicker.min.js"></script>
 <script>
 const issuer = "https://identity.partstator.ir/realms/statour";
 const apiBase = "https://api.erp.partstator.ir";
@@ -325,38 +328,22 @@ $("finReportForm").addEventListener("submit",async e=>{e.preventDefault();try{co
 async function loadAuditEvents(){const rows=await api("/api/v1/platform/audit-events?limit=100");$("auditRows").replaceChildren();rows.forEach(x=>{const tr=document.createElement("tr");[formatDualDate(x.created_at),x.action,x.resource_type,x.resource_id,x.actor_subject,JSON.stringify(x.details)].forEach(v=>cell(tr,v));$("auditRows").appendChild(tr)})}
 $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("status").textContent=e.message));
 
-/* Dual Jalali/Gregorian date controls. API values remain ISO Gregorian dates. */
+/* Dual calendar using real date-picker components:
+   - Gregorian: browser native date picker
+   - Jalali: @majidh1/jalalidatepicker component
+   Both write ISO Gregorian values to the original API field. */
 (function initDualCalendar(){
  const modeSelect=document.getElementById("calendarMode");
  if(!modeSelect)return;
  const faDigits="۰۱۲۳۴۵۶۷۸۹";
- const toLatin=s=>String(s||"").replace(/[۰-۹٠-٩]/g,ch=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(ch)>=0?"۰۱۲۳۴۵۶۷۸۹".indexOf(ch):"٠١٢٣٤٥٦٧٨٩".indexOf(ch)));
- const jalaliFmt=new Intl.DateTimeFormat("en-US-u-ca-persian",{year:"numeric",month:"numeric",day:"numeric",timeZone:"UTC"});
- function parts(date){const p={};jalaliFmt.formatToParts(date).forEach(x=>{if(x.type!=="literal")p[x.type]=Number(x.value)});return p}
+ const jalaliFmt=new Intl.DateTimeFormat("en-US-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"UTC"});
  function jalaliString(iso){
   if(!iso)return "";
   const [y,m,d]=iso.split("-").map(Number);
   if(!y||!m||!d)return "";
-  const p=parts(new Date(Date.UTC(y,m-1,d,12)));
-  return [p.year,p.month,p.day].map(x=>String(x).padStart(2,"0")).join("/").replace(/[0-9]/g,n=>faDigits[Number(n)]);
- }
- function jalaliToISO(value){
-  const nums=toLatin(value).trim().split(/[\/.-]/).map(Number);
-  if(nums.length!==3||nums.some(x=>!Number.isInteger(x)))return null;
-  const [jy,jm,jd]=nums;
-  if(jy<1200||jy>1600||jm<1||jm>12||jd<1||jd>(jm<=6?31:jm<=11?30:30))return null;
-  // A Jalali year starts around March 20/21 in Gregorian calendar.
-  // Search the full Gregorian year window; checking only Nowruz days would
-  // incorrectly reject every date later in the Jalali year.
-  const base=Date.UTC(jy+621,2,18,12);
-  for(let offset=0;offset<370;offset++){
-   const candidate=new Date(base+offset*86400000),p=parts(candidate);
-   if(p.year===jy&&p.month===jm&&p.day===jd){
-    const y=candidate.getUTCFullYear(),m=String(candidate.getUTCMonth()+1).padStart(2,"0"),d=String(candidate.getUTCDate()).padStart(2,"0");
-    return y+"-"+m+"-"+d;
-   }
-  }
-  return null;
+  const parts={};
+  jalaliFmt.formatToParts(new Date(Date.UTC(y,m-1,d,12))).forEach(p=>{if(p.type!=="literal")parts[p.type]=p.value});
+  return [parts.year,parts.month,parts.day].map(x=>String(x).padStart(2,"0")).join("/").replace(/[0-9]/g,n=>faDigits[Number(n)]);
  }
  function syncControl(original,proxy,mode){
   if(mode==="jalali"){
@@ -374,24 +361,38 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
    if(proxy&&proxy.classList.contains("jalali-date-input"))syncControl(original,proxy,mode);
   });
  }
- document.querySelectorAll('input[type="date"]').forEach(original=>{
+ document.querySelectorAll('input[type="date"]').forEach((original,index)=>{
   original.dataset.dualCalendar="1";
   original.dataset.wasRequired=original.required?"true":"false";
+  if(!original.id)original.id="erpDateField"+index;
   const proxy=document.createElement("input");
-  proxy.type="text";proxy.className="field jalali-date-input";proxy.placeholder="سال/ماه/روز شمسی";proxy.inputMode="numeric";
-  proxy.autocomplete="off";proxy.setAttribute("aria-label","تاریخ شمسی");
+  proxy.type="text";proxy.className="field jalali-date-input";
+  proxy.placeholder="انتخاب تاریخ شمسی از تقویم";
+  proxy.readOnly=true;proxy.autocomplete="off";
+  proxy.setAttribute("aria-label","انتخاب تاریخ شمسی");
+  proxy.setAttribute("data-jdp","");
+  proxy.setAttribute("data-jdp-target-value-input","#"+original.id);
+  proxy.setAttribute("data-jdp-target-value-type","gregorian");
   original.insertAdjacentElement("afterend",proxy);
-  proxy.addEventListener("input",()=>{
-   const iso=jalaliToISO(proxy.value);
-   if(!iso){proxy.setCustomValidity("تاریخ شمسی معتبر وارد کنید؛ نمونه: ۱۴۰۵/۰۱/۱۵");return}
-   proxy.setCustomValidity("");original.value=iso;
-   original.dispatchEvent(new Event("input",{bubbles:true}));
-   original.dispatchEvent(new Event("change",{bubbles:true}));
-  });
   original.addEventListener("change",()=>{proxy.value=jalaliString(original.value)});
   const form=original.closest("form");
   if(form)form.addEventListener("reset",()=>setTimeout(()=>{proxy.value=jalaliString(original.value)},0));
  });
+ if(window.jalaliDatepicker){
+  jalaliDatepicker.startWatch({
+   selector:'input[data-jdp].jalali-date-input',
+   targetValueInput:"attr",
+   targetValueType:"attr",
+   persianDigits:true,
+   autoShow:true,
+   autoHide:true,
+   hideAfterChange:true,
+   date:true,
+   time:false
+  });
+ }else{
+  console.error("Jalali DatePicker component failed to load; Gregorian native date pickers remain available.");
+ }
  modeSelect.value="jalali";
  modeSelect.addEventListener("change",()=>applyMode(modeSelect.value));
  applyMode(modeSelect.value);
@@ -404,6 +405,5 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
   return j+" · "+g;
  };
 })();
-
 callback().catch(e=>$("status").textContent=e.message);
 </script></body></html>
