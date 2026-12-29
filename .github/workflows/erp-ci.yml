@@ -32,6 +32,7 @@ jobs:
           python -m py_compile erp/services/core/app/main.py
           python -m py_compile erp/services/core/app/models.py
           python -m py_compile erp/services/core/app/database.py
+          python -m py_compile erp/services/core/migrations/versions/0002_workflow_tasks.py
           python -m py_compile erp/services/inventory/app/main.py
           python -m py_compile erp/services/inventory/app/models.py
           python -m py_compile erp/services/hr/app/main.py
@@ -98,7 +99,7 @@ jobs:
           )
           (
             cd erp/services/core
-            PYTHONPATH=. pytest -q tests/test_audit.py
+            PYTHONPATH=. pytest -q tests/test_audit.py tests/test_workflow_tasks.py
           )
           (
             cd erp/services/api-gateway
