@@ -244,6 +244,9 @@ jobs:
           assert 'Parts snapshot URL' in workflow
           assert 'Parts finance event URL' in workflow
           assert 'Parts shared HMAC key length valid:' in workflow
+          assert 'ERP/Parts shared HMAC keys match:' in workflow
+          assert 'Parts finance tenant matches ERP tenant:' in workflow
+          assert 'Parts inventory tenant matches ERP tenant:' in workflow
           assert 'Parts inventory reservations enabled:' in workflow
           assert 'Core HMAC key length valid:' in workflow
           assert 'Core Parts tenant UUID valid:' in workflow
