@@ -193,6 +193,7 @@ if [[ -z "$EDGE_CERT_SOURCE" || -z "$EDGE_ACME_SOURCE" ]]; then
 fi
 echo "Using edge certificate volume: $EDGE_CERT_SOURCE"
 echo "Using edge ACME webroot volume: $EDGE_ACME_SOURCE"
+docker run --rm -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest certificates
 
 NGINX_BACKUP="$EDGE_CONFIG.backup.erp.$(date +%Y%m%d%H%M%S)"
 cp -p "$EDGE_CONFIG" "$NGINX_BACKUP"
@@ -212,7 +213,7 @@ for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
     -v "$EDGE_ACME_SOURCE:/var/www/certbot" \
     certbot/certbot:latest certonly --webroot -w /var/www/certbot \
     --cert-name "$host" -d "$host" --non-interactive --agree-tos \
-    --register-unsafely-without-email --expand --no-directory-hooks
+    --register-unsafely-without-email --renew-with-new-domains --no-directory-hooks
 done
 
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
