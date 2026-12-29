@@ -104,7 +104,7 @@ td{font-size:13px;line-height:1.9}
   <button class="btn secondary" type="button" data-parts-sync="orders">سفارش‌ها</button>
   <button class="btn secondary" type="button" data-parts-sync="payments">پرداخت‌ها</button>
  </div>
- <div class="tablewrap"><table><thead><tr><th>نوع</th><th>شناسه استاتور</th><th>وضعیت</th><th>خلاصه داده</th><th>آخرین دریافت</th></tr></thead><tbody id="partsRecordRows"></tbody></table></div>
+ <div class="tablewrap"><table><thead><tr><th>نوع</th><th>شناسه استاتور</th><th>وضعیت</th><th>خلاصه داده</th><th>آخرین دریافت</th><th>عملیات</th></tr></thead><tbody id="partsRecordRows"></tbody></table></div>
  <h4>ثبت یا اصلاح نگاشت شناسه</h4>
  <form id="partsMappingForm" class="form-grid">
   <select id="partsMappingTenant" class="field" required><option value="">انتخاب شرکت ERP</option></select>
@@ -439,6 +439,24 @@ async function loadPartsSnapshotRecords(){
   };
   tr.addEventListener("click",prepareMapping);
   tr.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();prepareMapping()}});
+  const action=document.createElement("td");
+  if(record.entity_type==="product"){
+   const apply=document.createElement("button");apply.type="button";apply.className="btn secondary";
+   apply.textContent=record.status==="mapped"?"به‌روزرسانی کالای ERP":"ایجاد کالا در ERP";
+   apply.addEventListener("click",async event=>{
+    event.stopPropagation();apply.disabled=true;
+    try{
+     const result=await api("/api/v1/platform/integrations/parts/records/"+encodeURIComponent(record.id)+"/apply-product",{method:"POST"});
+     $("status").textContent="کالا در انبار ERP "+(result.created?"ایجاد":"به‌روزرسانی/تطبیق")+" شد؛ شناسه ERP: "+result.internal_id;
+     await loadPartsIntegration();
+    }catch(error){$("status").textContent=error.message}
+    finally{apply.disabled=false}
+   });
+   action.appendChild(apply);
+  }else{
+   action.textContent="نگاشت دستی";
+  }
+  tr.appendChild(action);
   body.appendChild(tr);
  });
 }
