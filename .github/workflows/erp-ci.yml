@@ -221,6 +221,7 @@ jobs:
           python - <<'PY'
           import ast
           import re
+          import subprocess
           import textwrap
           import yaml
           workflow = open('.github/workflows/erp-deploy.yml', encoding='utf-8').read()
@@ -228,6 +229,7 @@ jobs:
           for source in (workflow, manual):
               for match in re.finditer(r"<<'PY'\s*\n(.*?)\n\s*PY\b", source, re.DOTALL):
                   ast.parse(textwrap.dedent(match.group(1)))
+          subprocess.run(["bash", "-n", "erp/deploy/deploy.sh"], check=True)
           parsed = yaml.safe_load(workflow)
           assert isinstance(parsed, dict) and isinstance(parsed.get('jobs'), dict)
           assert '--renew-with-new-domains --no-directory-hooks' in workflow
