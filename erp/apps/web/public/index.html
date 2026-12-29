@@ -400,7 +400,8 @@ async function loadPartsMappings(){
  });
 }
 async function loadPartsIntegration(){
- const status=await api("/api/v1/platform/integrations/parts/status");
+ const selectedTenant=$("partsMappingTenant").value.trim();
+ const status=await api("/api/v1/platform/integrations/parts/status"+(selectedTenant?"?tenant_id="+encodeURIComponent(selectedTenant):""));
  $("partsSecretStatus").textContent=yesNo(status.secret_configured);
  $("partsTenantStatus").textContent=yesNo(status.tenant_configured);
  $("partsStockStatus").textContent=status.stock_projection_enabled?"فعال":"غیرفعال";
@@ -408,7 +409,7 @@ async function loadPartsIntegration(){
  $("partsSnapshotStatus").textContent=yesNo(status.snapshot_source_configured);
  $("partsProductApplyStatus").textContent=yesNo(status.inventory_product_import_configured);
  $("partsStagedCount").textContent=String(status.staged_records??0);
- const snapshotReady=Boolean(status.secret_configured&&status.tenant_configured&&status.snapshot_source_configured);
+ const snapshotReady=Boolean(status.secret_configured&&status.selected_tenant_matches&&status.snapshot_source_configured);
  document.querySelectorAll("[data-parts-sync]").forEach(button=>{
   button.disabled=!snapshotReady;
   button.title=snapshotReady?"دریافت صفحه بعدی اطلاعات از استاتور":"برای همگام‌سازی، نشانی منبع، کلید مشترک و شناسه شرکت باید در سرور تنظیم شوند.";
