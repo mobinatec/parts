@@ -38,7 +38,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                     secret.encode(), timestamp.encode("ascii") + b"." + raw, hashlib.sha256
                 ).hexdigest()
                 assert hmac.compare_digest(expected, request.headers["X-Statour-Signature"])
-                assert json.loads(raw) == {"after_id": 0, "limit": 10, "require_sku": True, "resource": "products"}
+                assert json.loads(raw) == {"after_id": 0, "limit": 2, "require_sku": True, "resource": "products"}
                 return httpx.Response(200, json={
                     "resource": "products",
                     "items": [
@@ -115,7 +115,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                 response = await client.post(
                     "/api/v1/platform/integrations/parts/sync/products",
                     headers={"Authorization": "Bearer platform-admin-token"},
-                    json={"tenant_id": tenant_id, "after_id": 0, "limit": 10},
+                    json={"tenant_id": tenant_id, "after_id": 0, "limit": 2},
                 )
                 assert response.status_code == 200, response.text
                 result = response.json()
