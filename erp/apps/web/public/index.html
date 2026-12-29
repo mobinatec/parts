@@ -207,7 +207,10 @@ async function login(){
 }
 async function loadIntegrationStatus(){
  try{
-  const data=await api("/api/v1/inventory/stock-projections/status");
+  const [data,catalog]=await Promise.all([
+   api("/api/v1/inventory/stock-projections/status"),
+   api("/api/v1/inventory/parts-catalog-sync/status")
+  ]);
   const counts=data.counts||{};
   $("projectionEnabled").textContent=data.enabled?"فعال":"خاموش";
   $("projectionReady").textContent=data.worker_ready?"آماده ارسال":"نیازمند تنظیمات";
@@ -225,9 +228,16 @@ async function loadIntegrationStatus(){
   $("integrationStatusMessage").textContent=data.enabled
     ?(data.worker_ready?"ارسال موجودی فعال و تنظیمات پایه موجود است. وضعیت تحویل رویدادها را بررسی کنید.":"ارسال موجودی فعال شده اما URL، شناسه مستأجر یا کلید مشترک کامل نیست.")
     :"ارسال موجودی خاموش است. پس از تطبیق SKU و موجودی افتتاحیه، تنظیمات را تکمیل و قابلیت را فعال کنید.";
+  $("catalogSyncStatus").textContent=catalog.status||"—";
+  $("catalogSyncReady").textContent=catalog.worker_ready?"آماده":"نیازمند تنظیمات";
+  $("catalogSyncSkipped").textContent=catalog.skipped_count??0;
+  $("catalogSyncLast").textContent=catalog.last_synced_at?new Date(catalog.last_synced_at).toLocaleString("fa-IR"):"هنوز انجام نشده";
+  $("catalogSyncError").textContent=catalog.last_error||"خطای ثبت‌شده‌ای وجود ندارد.";
+  $("retryPartsCatalogSync").disabled=!catalog.enabled||!(catalog.status==="FAILED"||catalog.status==="SYNCED_WITH_WARNINGS");
  }catch(error){
   $("integrationStatusMessage").textContent="دریافت وضعیت اتصال ناموفق بود: "+error.message;
   $("retryStockProjections").disabled=true;
+  $("retryPartsCatalogSync").disabled=true;
  }
 }
 async function api(path, options={}){
