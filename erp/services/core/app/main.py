@@ -589,6 +589,94 @@ def apply_parts_product_record(record_id: uuid.UUID, claims: dict = Depends(plat
             "status": "mapped"}
 
 
+@app.post("/api/v1/platform/integrations/parts/records/{record_id}/apply-partner")
+def apply_parts_partner_record(record_id: uuid.UUID, claims: dict = Depends(platform_admin),
+                               db: Session = Depends(db_session)):
+    record = db.get(IntegrationSnapshotRecord, record_id)
+    if not record or record.source_system != "parts" or record.entity_type not in {"customer", "supplier"}:
+        raise HTTPException(404, "Staged Parts customer/supplier record not found")
+    tenant = db.get(Tenant, record.tenant_id)
+    if not tenant or tenant.status != "active":
+        raise HTTPException(404, "Active ERP tenant not found")
+    configured_tenant = os.getenv("PARTS_INTEGRATION_TENANT_ID", "").strip()
+    if not configured_tenant or configured_tenant != str(record.tenant_id):
+        raise HTTPException(409, "Configured Parts integration tenant does not match the staged partner tenant")
+    data = record.payload or {}
+    name = str(data.get("name") or "").strip()
+    if not name:
+        raise HTTPException(422, "Parts customer/supplier name is required")
+    mapping = db.scalar(select(IntegrationMapping).where(
+        IntegrationMapping.tenant_id == record.tenant_id,
+        IntegrationMapping.source_system == "parts",
+        IntegrationMapping.entity_type == record.entity_type,
+        IntegrationMapping.external_id == record.external_id,
+    ))
+    finance_url = os.getenv("FINANCE_API_URL", "").strip().rstrip("/")
+    service_token = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "").strip()
+    if not finance_url or not service_token:
+        raise HTTPException(503, "Private Finance service connection is not configured")
+    request_payload = {
+        "tenant_id": str(record.tenant_id),
+        "external_id": record.external_id,
+        "partner_type": record.entity_type,
+        "name": name,
+        "company_name": data.get("company_name"),
+        "phone": data.get("phone"),
+        "email": data.get("email"),
+        "city": data.get("city"),
+        "address": data.get("address"),
+        "postal_code": data.get("postal_code"),
+        "active": bool(data.get("is_active", True)),
+    }
+    try:
+        with httpx.Client(timeout=httpx.Timeout(15.0, connect=5.0), follow_redirects=False) as client:
+            response = client.post(finance_url + "/internal/v1/integrations/parts/partners",
+                json=request_payload, headers={
+                    "X-Tenant-ID": str(record.tenant_id),
+                    "X-ERP-Service-Token": service_token,
+                })
+            if response.status_code == 409:
+                raise HTTPException(409, "Finance rejected the source record because its partner type conflicts")
+            response.raise_for_status()
+            result = response.json()
+    except HTTPException:
+        raise
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(502, f"ERP Finance returned HTTP {exc.response.status_code}")
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(502, "ERP Finance partner import failed")
+    internal_id = str(result.get("partner_id") or "")
+    if not internal_id:
+        raise HTTPException(502, "ERP Finance did not return a partner identifier")
+    if mapping and mapping.status == "active" and mapping.internal_id != internal_id:
+        raise HTTPException(409, "Existing Parts partner mapping points to a different ERP partner")
+    metadata = {"partner_type": record.entity_type, "name": name}
+    if mapping:
+        mapping.internal_id = internal_id
+        mapping.metadata_json = metadata
+        mapping.status = "active"
+    else:
+        mapping = IntegrationMapping(
+            tenant_id=record.tenant_id, source_system="parts", entity_type=record.entity_type,
+            external_id=record.external_id, internal_id=internal_id,
+            metadata_json=metadata, status="active",
+        )
+        db.add(mapping)
+    record.status = "mapped"
+    audit_event(db, claims["sub"], "integration.partner.applied", "integration_snapshot_record",
+                record.id, record.tenant_id, {"external_id": record.external_id,
+                                              "partner_type": record.entity_type,
+                                              "internal_id": internal_id})
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "ERP partner is already mapped to a different Parts record")
+    return {"record_id": str(record.id), "external_id": record.external_id,
+            "internal_id": internal_id, "partner_type": record.entity_type, "status": "mapped",
+            "created": bool(result.get("created"))}
+
+
 @app.get("/api/v1/platform/integrations/parts/records")
 def list_parts_snapshot_records(tenant_id: uuid.UUID, entity_type: str | None = None,
                                 status: str | None = None, limit: int = 100,
