@@ -205,6 +205,10 @@ def parts_integration_status(_: dict = Depends(platform_admin), db: Session = De
         "stock_projection_enabled": os.getenv("PARTS_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes"},
         "stock_projection_target_configured": bool(os.getenv("PARTS_STOCK_PROJECTION_URL", "").strip()),
         "snapshot_source_configured": bool(os.getenv("PARTS_SNAPSHOT_URL", "").strip()),
+        "inventory_product_import_configured": bool(
+            os.getenv("INVENTORY_API_URL", "").strip() and
+            os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "").strip()
+        ),
         "staged_records": db.query(IntegrationSnapshotRecord).filter(
             IntegrationSnapshotRecord.source_system == "parts",
             IntegrationSnapshotRecord.status == "staged",
