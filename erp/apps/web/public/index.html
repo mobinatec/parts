@@ -96,6 +96,7 @@ td{font-size:13px;line-height:1.9}
  <h4>دریافت اطلاعات از استاتور</h4>
  <p class="hint">هر اجرا یک صفحه از منبع امضاشده را دریافت و در مخزن واسط ذخیره می‌کند. این مرحله داده را وارد ERP می‌کند اما بدون نگاشت معتبر، کالا یا سند مالی عملیاتی نمی‌سازد.</p>
  <div class="rowline" id="partsSyncActions">
+  <label class="hint"><input id="partsSyncReset" type="checkbox"> بازخوانی کامل از ابتدا (به‌روزرسانی رکوردهای قبلی)</label>
   <button class="btn secondary" type="button" data-parts-sync="customers">مشتریان</button>
   <button class="btn secondary" type="button" data-parts-sync="sellers">فروشندگان</button>
   <button class="btn secondary" type="button" data-parts-sync="suppliers">تأمین‌کنندگان</button>
@@ -445,8 +446,9 @@ async function syncPartsResource(resource){
  const tenant_id=$("partsMappingTenant").value.trim();
  if(!tenant_id)throw new Error("ابتدا شرکت ERP را انتخاب کنید.");
  const result=await api("/api/v1/platform/integrations/parts/sync/"+encodeURIComponent(resource),{
-  method:"POST",body:JSON.stringify({tenant_id,limit:100})
+  method:"POST",body:JSON.stringify({tenant_id,limit:100,reset_cursor:$("partsSyncReset").checked})
  });
+ $("partsSyncReset").checked=false;
  $("status").textContent="دریافت "+resource+" انجام شد: "+result.applied_count+" رکورد؛ مکان‌نما "+result.cursor_after+(result.has_more?" · صفحه بعدی موجود است":"");
  await loadPartsIntegration();
 }
