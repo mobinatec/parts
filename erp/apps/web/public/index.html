@@ -88,9 +88,22 @@ td{font-size:13px;line-height:1.9}
   <div class="metric">کلید اتصال<b id="partsSecretStatus">—</b></div>
   <div class="metric">شناسه شرکت<b id="partsTenantStatus">—</b></div>
   <div class="metric">ارسال موجودی<b id="partsStockStatus">—</b></div>
-  <div class="metric">نشانی مقصد<b id="partsTargetStatus">—</b></div>
+  <div class="metric">نشانی مقصد موجودی<b id="partsTargetStatus">—</b></div>
+  <div class="metric">منبع دریافت اطلاعات<b id="partsSnapshotStatus">—</b></div>
+  <div class="metric">رکوردهای در انتظار نگاشت<b id="partsStagedCount">—</b></div>
  </div>
  <div class="tablewrap"><table><thead><tr><th>منبع</th><th>وضعیت</th><th>مکان‌نما</th><th>آخرین خطا</th></tr></thead><tbody id="partsSyncRows"></tbody></table></div>
+ <h4>دریافت اطلاعات از استاتور</h4>
+ <p class="hint">هر اجرا یک صفحه از منبع امضاشده را دریافت و در مخزن واسط ذخیره می‌کند. این مرحله داده را وارد ERP می‌کند اما بدون نگاشت معتبر، کالا یا سند مالی عملیاتی نمی‌سازد.</p>
+ <div class="rowline" id="partsSyncActions">
+  <button class="btn secondary" type="button" data-parts-sync="customers">مشتریان</button>
+  <button class="btn secondary" type="button" data-parts-sync="sellers">فروشندگان</button>
+  <button class="btn secondary" type="button" data-parts-sync="suppliers">تأمین‌کنندگان</button>
+  <button class="btn secondary" type="button" data-parts-sync="products">کالاها</button>
+  <button class="btn secondary" type="button" data-parts-sync="orders">سفارش‌ها</button>
+  <button class="btn secondary" type="button" data-parts-sync="payments">پرداخت‌ها</button>
+ </div>
+ <div class="tablewrap"><table><thead><tr><th>نوع</th><th>شناسه استاتور</th><th>وضعیت</th><th>خلاصه داده</th><th>آخرین دریافت</th></tr></thead><tbody id="partsRecordRows"></tbody></table></div>
  <h4>ثبت یا اصلاح نگاشت شناسه</h4>
  <form id="partsMappingForm" class="form-grid">
   <select id="partsMappingTenant" class="field" required><option value="">انتخاب شرکت ERP</option></select>
