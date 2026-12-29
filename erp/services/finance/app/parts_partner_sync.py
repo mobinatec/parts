@@ -170,7 +170,11 @@ def sync_resource_once(tenant_id: uuid.UUID, resource: str, url: str, secret: st
                             "plan_code": record.get("plan_code"),
                             "owner_user_external_id": record.get("owner_user_external_id"),
                         }
-                        upsert_business_partner(db, tenant_id, "marketplace_store", record, attrs)
+                        store_payload = {
+                            **record,
+                            "is_active": str(record.get("status") or "").upper() in {"ACTIVE", "APPROVED"},
+                        }
+                        upsert_business_partner(db, tenant_id, "marketplace_store", store_payload, attrs)
                         upsert_marketplace_contract(db, tenant_id, record)
                 for supplier in supplier_entities:
                     attrs = {
@@ -179,7 +183,8 @@ def sync_resource_once(tenant_id: uuid.UUID, resource: str, url: str, secret: st
                         "delivery_days": supplier.get("delivery_days"),
                         "owner_user_external_id": supplier.get("owner_user_external_id"),
                     }
-                    upsert_business_partner(db, tenant_id, "supplier", supplier, attrs)
+                    supplier_payload = {**supplier, "is_active": bool(supplier.get("verified"))}
+                    upsert_business_partner(db, tenant_id, "supplier", supplier_payload, attrs)
                 state = db.scalar(select(PartsPartnerSyncState).where(
                     PartsPartnerSyncState.tenant_id == tenant_id,
                     PartsPartnerSyncState.resource == resource,
