@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import Base, Tenant, WorkflowTask
+from app.main import PartsCommerceEvent
 
 
 def test_workflow_tasks_are_tenant_scoped_and_source_idempotent():
@@ -42,3 +43,33 @@ def test_workflow_tasks_are_tenant_scoped_and_source_idempotent():
         with pytest.raises(IntegrityError):
             db.commit()
         db.rollback()
+
+
+
+def test_parts_commerce_event_contract_accepts_supported_lifecycle_events():
+    base = {
+        "event_id": "parts-payment-1001",
+        "tenant_id": str(uuid.uuid4()),
+        "order_id": 1001,
+        "amount_minor": 125000,
+        "currency": "IRR",
+    }
+    for event_type in (
+        "commerce.payment.confirmed",
+        "commerce.payment.refunded",
+        "commerce.order.fulfilled",
+    ):
+        event = PartsCommerceEvent(**base, event_type=event_type)
+        assert event.event_type == event_type
+
+
+def test_parts_commerce_event_contract_rejects_unknown_event_types():
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        PartsCommerceEvent(
+            event_id="parts-event-1001",
+            event_type="commerce.order.created",
+            tenant_id=str(uuid.uuid4()),
+            order_id=1001,
+        )
