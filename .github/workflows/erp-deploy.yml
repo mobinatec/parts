@@ -193,7 +193,8 @@ jobs:
             done
 
             $COMPOSE exec -T core-api python - <<'PY'
-            import os
+            import os, uuid
+            from urllib.parse import urlparse
             checks = {
                 "Core shared HMAC secret": "STATOUR_FINANCE_INTEGRATION_SECRET",
                 "Parts snapshot URL": "PARTS_SNAPSHOT_URL",
@@ -203,9 +204,19 @@ jobs:
             }
             for label, key in checks.items():
                 print(f"{label}: {'configured' if os.getenv(key, '').strip() else 'missing'}")
+            secret = os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "")
+            print("Core HMAC key length valid:", len(secret) >= 32)
+            try:
+                uuid.UUID(os.getenv("PARTS_INTEGRATION_TENANT_ID", ""))
+                print("Core Parts tenant UUID valid: True")
+            except ValueError:
+                print("Core Parts tenant UUID valid: False")
+            snapshot_url = urlparse(os.getenv("PARTS_SNAPSHOT_URL", ""))
+            print("Parts snapshot HTTPS URL valid:", snapshot_url.scheme == "https" and bool(snapshot_url.hostname))
             PY
             $COMPOSE exec -T inventory-api python - <<'PY'
-            import os
+            import os, uuid
+            from urllib.parse import urlparse
             checks = {
                 "Inventory shared HMAC secret": "STATOUR_FINANCE_INTEGRATION_SECRET",
                 "Parts tenant UUID": "PARTS_INTEGRATION_TENANT_ID",
@@ -213,10 +224,21 @@ jobs:
             }
             for label, key in checks.items():
                 print(f"{label}: {'configured' if os.getenv(key, '').strip() else 'missing'}")
+            secret = os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "")
+            print("Inventory HMAC key length valid:", len(secret) >= 32)
+            try:
+                uuid.UUID(os.getenv("PARTS_INTEGRATION_TENANT_ID", ""))
+                print("Inventory Parts tenant UUID valid: True")
+            except ValueError:
+                print("Inventory Parts tenant UUID valid: False")
+            projection_url = urlparse(os.getenv("PARTS_STOCK_PROJECTION_URL", ""))
+            print("Parts stock projection HTTPS URL valid:", projection_url.scheme == "https" and bool(projection_url.hostname))
             print("Parts stock projection enabled:", os.getenv("PARTS_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes"})
             PY
             python3 - <<'PY'
             from pathlib import Path
+            from urllib.parse import urlparse
+            import uuid
             env_file = Path("/srv/auto-parts/app/.env.production")
             values = {}
             if env_file.exists():
@@ -232,6 +254,22 @@ jobs:
                 "Parts inventory warehouse code": "ERP_INVENTORY_WAREHOUSE_CODE",
             }.items():
                 print(f"{label}: {'configured' if values.get(key) else 'missing'}")
+            for label, key in {
+                "Parts finance event URL": "ERP_FINANCE_INTEGRATION_URL",
+                "Parts inventory URL": "ERP_INVENTORY_INTEGRATION_URL",
+            }.items():
+                parsed = urlparse(values.get(key, ""))
+                print(f"{label} HTTPS URL valid:", parsed.scheme == "https" and bool(parsed.hostname))
+            for label, key in {
+                "Parts finance tenant UUID": "ERP_FINANCE_TENANT_ID",
+                "Parts inventory tenant UUID": "ERP_INVENTORY_TENANT_ID",
+            }.items():
+                try:
+                    uuid.UUID(values.get(key, ""))
+                    valid = True
+                except ValueError:
+                    valid = False
+                print(f"{label} valid:", valid)
             print("Parts inventory reservations enabled:", values.get("ERP_INVENTORY_RESERVATIONS_ENABLED", "false").lower() in {"1", "true", "yes", "on"})
             PY
 
