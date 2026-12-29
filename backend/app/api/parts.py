@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, Depends, Request, UploadFile, File, Form, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, func
 from ..models import SupplierInventory, PricingPolicy
@@ -18,12 +18,12 @@ from ..models import PluginConfiguration
 from ..integrations import decrypt_config
 router=APIRouter(prefix='/parts',tags=['Parts'])
 @router.get('',response_model=list[PartOut])
-async def list_parts(request:Request,q:str='',category:str='',db:AsyncSession=Depends(get_db)):
+async def list_parts(request:Request,q:str='',category:str='',limit:int=Query(default=100,ge=1,le=500),offset:int=Query(default=0,ge=0),db:AsyncSession=Depends(get_db)):
     await check_limit(request,'parts',120,60)
     stmt=select(Part).where(Part.active==True)
     if q: stmt=stmt.where(or_(Part.name.ilike(f'%{q}%'),Part.oem.ilike(f'%{q}%'),Part.brand.ilike(f'%{q}%')))
     if category: stmt=stmt.where(Part.category==category)
-    rows=(await db.scalars(stmt.order_by(Part.id.desc()).limit(100))).all()
+    rows=(await db.scalars(stmt.order_by(Part.id.desc()).offset(offset).limit(limit))).all()
     ids=[x.id for x in rows]
     inventory_rows=(await db.execute(select(SupplierInventory.part_id,func.max(SupplierInventory.stock),func.min(SupplierInventory.unit_price)).where(SupplierInventory.part_id.in_(ids),SupplierInventory.stock>0,SupplierInventory.unit_price>0).group_by(SupplierInventory.part_id))).all() if ids else []
     inventory={int(pid):(int(stock or 0),float(price or 0)) for pid,stock,price in inventory_rows}
