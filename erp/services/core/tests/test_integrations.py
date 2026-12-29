@@ -17,6 +17,7 @@ from app.main import (
     sync_parts_snapshot,
     PartsSnapshotSyncInput,
     list_parts_snapshot_records,
+    apply_parts_product_record,
 )
 from app.models import Base, Tenant, AuditEvent, IntegrationMapping, IntegrationSnapshotRecord, IntegrationSyncRun
 
@@ -87,17 +88,22 @@ def test_integration_status_never_exposes_secret_values(monkeypatch):
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     monkeypatch.setenv("STATOUR_FINANCE_INTEGRATION_SECRET", "must-never-be-returned")
-    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", "tenant-configured")
+    configured_tenant = str(uuid.uuid4())
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", configured_tenant)
     monkeypatch.setenv("PARTS_STOCK_PROJECTION_ENABLED", "true")
     monkeypatch.setenv("PARTS_STOCK_PROJECTION_URL", "https://api.partstator.ir/internal/stock")
     monkeypatch.setenv("PARTS_SNAPSHOT_URL", "https://api.partstator.ir/integrations/erp/snapshot")
+    monkeypatch.setenv("INVENTORY_API_URL", "http://inventory-api:8000")
     with Session(engine) as db:
-        status = parts_integration_status(_={"sub": "platform-admin"}, db=db)
+        status = parts_integration_status(tenant_id=uuid.UUID(configured_tenant),
+                                           _={"sub": "platform-admin"}, db=db)
     assert status["secret_configured"] is True
     assert status["tenant_configured"] is True
+    assert status["selected_tenant_matches"] is True
     assert status["stock_projection_enabled"] is True
     assert status["stock_projection_target_configured"] is True
     assert status["snapshot_source_configured"] is True
+    assert status["inventory_product_import_configured"] is True
     assert "must-never-be-returned" not in repr(status)
     assert "tenant-configured" not in repr(status)
 
@@ -190,3 +196,57 @@ def test_parts_snapshot_request_uses_exact_raw_body_hmac(monkeypatch):
     assert result["next_after_id"] == 7
     assert len(received) == 1
     assert received[0].url.host == "parts.test.invalid"
+
+
+def test_apply_staged_parts_product_creates_inventory_item_and_mapping(monkeypatch):
+    import httpx
+    from app import main as core_main
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id = uuid.uuid4()
+    record_id = uuid.uuid4()
+    item_id = uuid.uuid4()
+    claims = {"sub": "platform-admin-subject"}
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", str(tenant_id))
+    monkeypatch.setenv("INVENTORY_API_URL", "http://inventory-api:8000")
+    monkeypatch.setenv("ERP_INTERNAL_SERVICE_TOKEN", "internal-test-token")
+    received = []
+    def handler(request):
+        assert request.headers["X-Tenant-ID"] == str(tenant_id)
+        assert request.headers["X-ERP-Service-Token"] == "internal-test-token"
+        body = __import__("json").loads(request.content)
+        received.append(body)
+        return httpx.Response(201, json={"item_id": str(item_id), "sku": body["sku"],
+                                         "created": not body["update_existing"]})
+    original_client = httpx.Client
+    monkeypatch.setattr(core_main.httpx, "Client", lambda **kwargs: original_client(
+        transport=httpx.MockTransport(handler), **kwargs))
+
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="parts-product-apply", name="Parts Product Apply"))
+        record = IntegrationSnapshotRecord(
+            id=record_id, tenant_id=tenant_id, source_system="parts", entity_type="product",
+            external_id="parts-product-42", source_cursor=42,
+            payload={"external_id": "parts-product-42", "sku": "OEM-42", "name": "Brake pad",
+                     "unit": "piece", "is_active": True}, status="staged",
+        )
+        db.add(record)
+        db.commit()
+        first = apply_parts_product_record(record_id, claims, db)
+        assert first["internal_id"] == str(item_id) and first["created"] is True
+        mapping = db.scalar(select(IntegrationMapping).where(
+            IntegrationMapping.tenant_id == tenant_id, IntegrationMapping.external_id == "parts-product-42"))
+        assert mapping and mapping.internal_id == str(item_id) and mapping.status == "active"
+        assert record.status == "mapped"
+        second = apply_parts_product_record(record_id, claims, db)
+        assert second["created"] is False
+        assert received[1]["update_existing"] is True
+        assert received[1]["expected_item_id"] == str(item_id)
+        record.payload = {**record.payload, "sku": "OEM-42-CHANGED"}
+        try:
+            apply_parts_product_record(record_id, claims, db)
+            assert False, "SKU changes must require explicit remapping"
+        except Exception as error:
+            from fastapi import HTTPException
+            assert isinstance(error, HTTPException) and error.status_code == 409
+        assert len(received) == 2

@@ -86,10 +86,11 @@ td{font-size:13px;line-height:1.9}
  <button id="partsIntegrationRefresh" class="btn secondary" type="button">به‌روزرسانی وضعیت اتصال</button>
  <div class="metricgrid">
   <div class="metric">کلید اتصال<b id="partsSecretStatus">—</b></div>
-  <div class="metric">شناسه شرکت<b id="partsTenantStatus">—</b></div>
+  <div class="metric">تطبیق شرکت انتخاب‌شده<b id="partsTenantStatus">—</b></div>
   <div class="metric">ارسال موجودی<b id="partsStockStatus">—</b></div>
   <div class="metric">نشانی مقصد موجودی<b id="partsTargetStatus">—</b></div>
   <div class="metric">منبع دریافت اطلاعات<b id="partsSnapshotStatus">—</b></div>
+  <div class="metric">اعمال کالا در انبار<b id="partsProductApplyStatus">—</b></div>
   <div class="metric">رکوردهای در انتظار نگاشت<b id="partsStagedCount">—</b></div>
  </div>
  <div class="tablewrap"><table><thead><tr><th>منبع</th><th>وضعیت</th><th>مکان‌نما</th><th>آخرین خطا</th></tr></thead><tbody id="partsSyncRows"></tbody></table></div>
@@ -104,7 +105,7 @@ td{font-size:13px;line-height:1.9}
   <button class="btn secondary" type="button" data-parts-sync="orders">سفارش‌ها</button>
   <button class="btn secondary" type="button" data-parts-sync="payments">پرداخت‌ها</button>
  </div>
- <div class="tablewrap"><table><thead><tr><th>نوع</th><th>شناسه استاتور</th><th>وضعیت</th><th>خلاصه داده</th><th>آخرین دریافت</th></tr></thead><tbody id="partsRecordRows"></tbody></table></div>
+ <div class="tablewrap"><table><thead><tr><th>نوع</th><th>شناسه استاتور</th><th>وضعیت</th><th>خلاصه داده</th><th>آخرین دریافت</th><th>عملیات</th></tr></thead><tbody id="partsRecordRows"></tbody></table></div>
  <h4>ثبت یا اصلاح نگاشت شناسه</h4>
  <form id="partsMappingForm" class="form-grid">
   <select id="partsMappingTenant" class="field" required><option value="">انتخاب شرکت ERP</option></select>
@@ -399,13 +400,20 @@ async function loadPartsMappings(){
  });
 }
 async function loadPartsIntegration(){
- const status=await api("/api/v1/platform/integrations/parts/status");
+ const selectedTenant=$("partsMappingTenant").value.trim();
+ const status=await api("/api/v1/platform/integrations/parts/status"+(selectedTenant?"?tenant_id="+encodeURIComponent(selectedTenant):""));
  $("partsSecretStatus").textContent=yesNo(status.secret_configured);
- $("partsTenantStatus").textContent=yesNo(status.tenant_configured);
+ $("partsTenantStatus").textContent=yesNo(status.selected_tenant_matches);
  $("partsStockStatus").textContent=status.stock_projection_enabled?"فعال":"غیرفعال";
  $("partsTargetStatus").textContent=yesNo(status.stock_projection_target_configured);
  $("partsSnapshotStatus").textContent=yesNo(status.snapshot_source_configured);
+ $("partsProductApplyStatus").textContent=yesNo(status.inventory_product_import_configured&&status.selected_tenant_matches);
  $("partsStagedCount").textContent=String(status.staged_records??0);
+ const snapshotReady=Boolean(status.secret_configured&&status.selected_tenant_matches&&status.snapshot_source_configured);
+ document.querySelectorAll("[data-parts-sync]").forEach(button=>{
+  button.disabled=!snapshotReady;
+  button.title=snapshotReady?"دریافت صفحه بعدی اطلاعات از استاتور":"برای همگام‌سازی، نشانی منبع، کلید مشترک و شناسه شرکت باید در سرور تنظیم شوند.";
+ });
  const body=$("partsSyncRows");body.replaceChildren();
  (status.sync_states||[]).forEach(item=>{
   const tr=document.createElement("tr");
@@ -438,7 +446,28 @@ async function loadPartsSnapshotRecords(){
    $("status").textContent="شناسه استاتور در فرم نگاشت قرار گرفت؛ شناسه متناظر ERP را وارد کنید.";
   };
   tr.addEventListener("click",prepareMapping);
-  tr.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();prepareMapping()}});
+  tr.addEventListener("keydown",event=>{if(event.target!==tr)return;if(event.key==="Enter"||event.key===" "){event.preventDefault();prepareMapping()}});
+  const action=document.createElement("td");
+  if(record.entity_type==="product"){
+   const apply=document.createElement("button");apply.type="button";apply.className="btn secondary";
+   const productApplyReady=$("partsProductApplyStatus").textContent.startsWith("فعال");
+   apply.disabled=!productApplyReady;
+   apply.title=productApplyReady?"اعمال کالای دریافت‌شده در انبار ERP":"اتصال داخلی سرویس انبار هنوز پیکربندی نشده است";
+   apply.textContent=record.status==="mapped"?"به‌روزرسانی کالای ERP":"ایجاد کالا در ERP";
+   apply.addEventListener("click",async event=>{
+    event.stopPropagation();apply.disabled=true;
+    try{
+     const result=await api("/api/v1/platform/integrations/parts/records/"+encodeURIComponent(record.id)+"/apply-product",{method:"POST"});
+     $("status").textContent="کالا در انبار ERP "+(result.created?"ایجاد":"به‌روزرسانی/تطبیق")+" شد؛ شناسه ERP: "+result.internal_id;
+     await loadPartsIntegration();
+    }catch(error){$("status").textContent=error.message}
+    finally{apply.disabled=false}
+   });
+   action.appendChild(apply);
+  }else{
+   action.textContent="نگاشت دستی";
+  }
+  tr.appendChild(action);
   body.appendChild(tr);
  });
 }
@@ -461,7 +490,7 @@ document.querySelectorAll("[data-parts-sync]").forEach(button=>{
  });
 });
 $("partsIntegrationRefresh").addEventListener("click",()=>loadPartsIntegration().catch(e=>$("status").textContent=e.message));
-$("partsMappingTenant").addEventListener("change",()=>Promise.all([loadPartsMappings(),loadPartsSnapshotRecords()]).catch(e=>$("status").textContent=e.message));
+$("partsMappingTenant").addEventListener("change",()=>loadPartsIntegration().catch(e=>$("status").textContent=e.message));
 $("partsMappingForm").addEventListener("submit",async event=>{
  event.preventDefault();
  try{
