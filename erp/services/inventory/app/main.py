@@ -324,6 +324,47 @@ def release_reservation(reservation_id: uuid.UUID, x_tenant_id: str = Header(...
         return {"id": str(row.id), "status": row.status}
 
 
+@app.post("/api/v1/reservations/{reservation_id}/fulfill")
+def fulfill_reservation(reservation_id: uuid.UUID, x_tenant_id: str = Header(...)):
+    """Convert an active reservation into an auditable stock issue exactly once."""
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        row = db.scalar(select(StockReservation).where(
+            StockReservation.id == reservation_id,
+            StockReservation.tenant_id == tenant_id,
+        ).with_for_update())
+        if not row:
+            raise HTTPException(404, "Reservation not found")
+        if row.status == "fulfilled":
+            movement = db.scalar(select(StockMovement).where(
+                StockMovement.tenant_id == tenant_id,
+                StockMovement.idempotency_key == f"reservation-fulfill-{row.id}",
+            ))
+            return {"id": str(row.id), "status": row.status,
+                    "movement_id": str(movement.id) if movement else None, "replayed": True}
+        if row.status != "reserved":
+            raise HTTPException(409, "Only active reservations can be fulfilled")
+        balance = db.scalar(select(StockBalance).where(
+            StockBalance.tenant_id == tenant_id,
+            StockBalance.item_id == row.item_id,
+            StockBalance.warehouse_id == row.warehouse_id,
+        ).with_for_update())
+        if balance is None or balance.quantity < row.quantity:
+            raise HTTPException(409, "On-hand stock is lower than the reserved quantity")
+        balance.quantity -= row.quantity
+        movement = StockMovement(
+            tenant_id=tenant_id, movement_type="issue", item_id=row.item_id,
+            source_warehouse_id=row.warehouse_id, destination_warehouse_id=None,
+            quantity=row.quantity, reference=row.reference or f"reservation:{row.id}",
+            idempotency_key=f"reservation-fulfill-{row.id}",
+        )
+        db.add(movement)
+        row.status = "fulfilled"
+        db.flush()
+        return {"id": str(row.id), "status": row.status,
+                "movement_id": str(movement.id), "balance": str(balance.quantity), "replayed": False}
+
+
 @app.post("/api/v1/counts", status_code=201)
 def create_stock_count(payload: StockCountInput, x_tenant_id: str = Header(...)):
     tenant_id = tenant_uuid(x_tenant_id)
