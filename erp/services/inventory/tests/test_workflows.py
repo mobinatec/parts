@@ -368,3 +368,31 @@ def test_stock_projection_delivery_uses_parts_hmac_contract(monkeypatch):
     asyncio.run(deliver())
     assert len(received) == 1
     assert finished == [(42, True, "")]
+
+
+def test_parts_product_import_requires_service_token_and_is_idempotent(monkeypatch):
+    import uuid
+    tenant = str(uuid.uuid4())
+    token = "parts-product-import-test-token"
+    monkeypatch.setenv("ERP_INTERNAL_SERVICE_TOKEN", token)
+    payload = {"tenant_id": tenant, "external_id": "parts-product-42",
+        "sku": "PARTS-OEM-42", "name": "Brake pad", "unit": "piece", "is_active": True}
+    headers = {"X-Tenant-ID": tenant, "X-ERP-Service-Token": token}
+    with TestClient(app) as client:
+        denied = client.post("/internal/v1/integrations/parts/products",
+            headers={"X-Tenant-ID": tenant, "X-ERP-Service-Token": "wrong"}, json=payload)
+        assert denied.status_code == 401
+        first = client.post("/internal/v1/integrations/parts/products", headers=headers, json=payload)
+        assert first.status_code == 201 and first.json()["created"] is True
+        replay = client.post("/internal/v1/integrations/parts/products", headers=headers, json=payload)
+        assert replay.status_code == 201 and replay.json()["created"] is False
+        assert replay.json()["item_id"] == first.json()["item_id"]
+        update = client.post("/internal/v1/integrations/parts/products", headers=headers,
+            json={**payload, "name": "Brake pad updated", "update_existing": True})
+        assert update.status_code == 201 and update.json()["created"] is False
+        items = client.get("/api/v1/items", headers={"X-Tenant-ID": tenant})
+        assert any(row["sku"] == "PARTS-OEM-42" and row["name"] == "Brake pad updated"
+                   for row in items.json())
+        bad_unit = client.post("/internal/v1/integrations/parts/products", headers=headers,
+            json={**payload, "sku": "PARTS-OEM-43", "unit": "box"})
+        assert bad_unit.status_code == 422
