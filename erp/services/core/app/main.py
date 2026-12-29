@@ -193,7 +193,8 @@ def check_membership(tenant_id: uuid.UUID, subject: str, x_erp_service_token: st
 
 
 @app.get("/api/v1/platform/integrations/parts/status")
-def parts_integration_status(_: dict = Depends(platform_admin), db: Session = Depends(db_session)):
+def parts_integration_status(tenant_id: uuid.UUID | None = None,
+                            _: dict = Depends(platform_admin), db: Session = Depends(db_session)):
     """Expose readiness booleans only; never return integration secrets or credentials."""
     tenants = db.scalars(select(Tenant).where(Tenant.status == "active")).all()
     states = db.scalars(select(IntegrationSyncState).where(IntegrationSyncState.source_system == "parts")).all()
@@ -202,6 +203,9 @@ def parts_integration_status(_: dict = Depends(platform_admin), db: Session = De
         "source_system": "parts",
         "secret_configured": bool(os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip()),
         "tenant_configured": bool(os.getenv("PARTS_INTEGRATION_TENANT_ID", "").strip()),
+        "selected_tenant_matches": bool(
+            tenant_id and os.getenv("PARTS_INTEGRATION_TENANT_ID", "").strip() == str(tenant_id)
+        ),
         "stock_projection_enabled": os.getenv("PARTS_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes"},
         "stock_projection_target_configured": bool(os.getenv("PARTS_STOCK_PROJECTION_URL", "").strip()),
         "snapshot_source_configured": bool(os.getenv("PARTS_SNAPSHOT_URL", "").strip()),
