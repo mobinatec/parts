@@ -205,6 +205,46 @@ async def parts_inventory_reservation(request: Request):
     return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
 
 
+
+
+@app.post("/internal/v1/inventory/parts/reservations/{event_id}/{action}")
+async def parts_inventory_reservation_transition(event_id: str, action: str, request: Request):
+    if action not in {"release", "fulfill"}:
+        raise HTTPException(404, "Unsupported reservation transition")
+    raw = await request.body()
+    if len(raw) > 64_000:
+        raise HTTPException(413, "Inventory integration payload too large")
+    timestamp = request.headers.get("X-Statour-Timestamp", "")
+    signature = request.headers.get("X-Statour-Signature", "")
+    if not PARTS_INTEGRATION_SECRET:
+        raise HTTPException(503, "Parts integration secret is not configured")
+    try:
+        sent_at = int(timestamp)
+    except (TypeError, ValueError):
+        raise HTTPException(401, "Invalid integration timestamp")
+    if abs(int(time.time()) - sent_at) > 300:
+        raise HTTPException(401, "Integration request expired")
+    expected = hmac.new(PARTS_INTEGRATION_SECRET.encode(), timestamp.encode("ascii") + b"." + raw, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(401, "Invalid integration signature")
+    try:
+        payload = json.loads(raw or b"{}")
+        tenant_id = str(uuid.UUID(str(payload["tenant_id"])))
+    except (ValueError, TypeError, KeyError):
+        raise HTTPException(422, "tenant_id is required")
+    target = UPSTREAMS["inventory"].rstrip("/") + f"/internal/v1/integrations/parts/reservations/{quote(event_id, safe='')}/{action}"
+    try:
+        response = await request.app.state.http.post(target, content=raw, headers={
+            "Content-Type": "application/json", "X-Tenant-ID": tenant_id,
+            "X-ERP-Service-Token": INTERNAL_TOKEN,
+        })
+    except httpx.TimeoutException:
+        raise HTTPException(504, "Inventory reservation transition timed out")
+    except httpx.HTTPError:
+        raise HTTPException(502, "Inventory integration is unavailable")
+    return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
+
+
 @app.api_route("/api/v1/{module}/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 @app.api_route("/api/v1/{module}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 async def proxy_module(request: Request, module: str, path: str = "", authorization: str | None = Header(default=None), x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID")):
