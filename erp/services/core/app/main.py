@@ -491,8 +491,9 @@ def sync_parts_snapshot(resource: Literal["customers", "sellers", "suppliers", "
         if failed:
             run.status = "partial"
             run.cursor_after = cursor_before
+            run.error_summary = "; ".join(errors[:10])[:1000]
             state.status = "partial"
-            state.last_error = "; ".join(errors[:10])[:1000]
+            state.last_error = run.error_summary
         else:
             run.status = "succeeded"
             run.cursor_after = next_cursor
