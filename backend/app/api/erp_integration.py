@@ -13,7 +13,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
-from ..models import Base, User, Part, Order, OrderItem, PaymentTransaction
+from ..models import Base, User, Part, Order, OrderItem, PaymentTransaction, MarketplaceStore, Supplier
 
 router = APIRouter(prefix="/integrations/erp", tags=["ERP integration"])
 
@@ -85,15 +85,29 @@ async def export_snapshot(
 ):
     payload = await _signed_body(request, x_statour_timestamp, x_statour_signature)
     query = SnapshotRequest.model_validate(payload)
-    if query.resource in {"customers", "sellers"}:
-        roles = ["CUSTOMER"] if query.resource == "customers" else ["SUPPLIER", "SUPPLIER_ADMIN", "SHOPKEEPER"]
-        rows = (await db.scalars(select(User).where(User.id > query.after_id, User.role.in_(roles)).order_by(User.id).limit(query.limit))).all()
+    if query.resource == "customers":
+        rows = (await db.scalars(select(User).where(User.id > query.after_id, User.role == "CUSTOMER").order_by(User.id).limit(query.limit))).all()
         data = [{
             "external_id": str(x.id), "name": x.full_name, "phone": x.phone, "email": x.email,
             "company_name": x.company_name, "city": x.city, "address": x.address,
-            "postal_code": x.postal_code, "role": x.role, "is_active": x.is_active,
+            "postal_code": x.postal_code, "is_active": x.is_active,
             "created_at": x.created_at.isoformat() if x.created_at else None,
         } for x in rows]
+    elif query.resource == "sellers":
+        stores = (await db.scalars(select(MarketplaceStore).where(MarketplaceStore.id > query.after_id).order_by(MarketplaceStore.id).limit(query.limit))).all()
+        supplier_rows = (await db.scalars(select(Supplier).where(Supplier.id > query.after_id).order_by(Supplier.id).limit(query.limit))).all()
+        data = [{
+            "external_id": str(x.id), "entity_type": "marketplace_store", "owner_user_external_id": str(x.owner_user_id),
+            "name": x.name, "slug": x.slug, "phone": x.phone, "city": x.city, "address": x.address,
+            "activity_type": x.activity_type, "status": x.status, "plan_code": x.plan_code,
+            "commission_rate": str(x.commission_rate or 0), "payout_iban": x.payout_iban,
+            "payout_name": x.payout_name, "created_at": x.created_at.isoformat() if x.created_at else None,
+        } for x in stores]
+        supplier_entities = [{
+            "external_id": str(x.id), "entity_type": "supplier", "name": x.name, "city": x.city,
+            "phone": x.phone, "verified": x.verified, "rating": str(x.rating or 0),
+            "delivery_days": x.delivery_days, "owner_user_external_id": str(x.owner_user_id) if x.owner_user_id else None,
+        } for x in supplier_rows]
     elif query.resource == "products":
         rows = (await db.scalars(select(Part).where(Part.id > query.after_id).order_by(Part.id).limit(query.limit))).all()
         data = [{
