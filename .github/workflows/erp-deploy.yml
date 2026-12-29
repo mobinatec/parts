@@ -1,12 +1,16 @@
 name: Statour ERP Deploy
 
 on:
+  workflow_run:
+    workflows: ["ERP Modular Foundation CI"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       deploy_ref:
         description: Git branch, tag, or commit to deploy
         required: true
-        default: erp/modular-foundation
+        default: main
         type: string
 
 permissions:
@@ -19,20 +23,21 @@ concurrency:
 jobs:
   deploy:
     name: Deploy isolated ERP and append its three vhosts
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     environment: production
     steps:
       - name: Checkout ERP branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.deploy_ref }}
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.deploy_ref }}
 
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
         env:
           STATOUR_FINANCE_INTEGRATION_SECRET: ${{ secrets.STATOUR_FINANCE_INTEGRATION_SECRET }}
           ERP_FINANCE_TENANT_ID: ${{ secrets.ERP_FINANCE_TENANT_ID }}
-          DEPLOY_REF: ${{ inputs.deploy_ref }}
+          DEPLOY_REF: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.deploy_ref }}
         with:
           envs: STATOUR_FINANCE_INTEGRATION_SECRET,ERP_FINANCE_TENANT_ID,DEPLOY_REF
           host: ${{ secrets.DEPLOY_HOST }}
