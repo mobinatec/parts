@@ -437,11 +437,11 @@ def import_parts_product(payload: PartsProductImportInput, x_tenant_id: str = He
             Item.tenant_id == tenant_id, Item.sku == sku
         ).with_for_update())
         if item:
+            if item.unit != payload.unit:
+                raise HTTPException(409, "Existing ERP item unit differs; an approved unit-conversion workflow is required")
             if payload.update_existing:
                 if payload.expected_item_id and str(item.id) != payload.expected_item_id:
                     raise HTTPException(409, "Existing product mapping points to a different ERP item")
-                if item.unit != payload.unit:
-                    raise HTTPException(409, "Mapped product unit changed; an approved unit-conversion workflow is required")
                 item.name = name
                 item.is_active = payload.is_active
             return {"item_id": str(item.id), "sku": item.sku, "unit": item.unit,
