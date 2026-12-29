@@ -1,6 +1,7 @@
 import os
 import uuid
 import hmac
+import hashlib
 from decimal import Decimal
 from typing import Literal
 
@@ -171,6 +172,8 @@ def release_parts_reservation(event_id: str, payload: PartsReservationTransition
     if tenant_uuid(payload.tenant_id) != tenant_id:
         raise HTTPException(403, "Payload tenant does not match authenticated tenant")
     reference = f"parts-order:{payload.order_id}:line:{payload.order_line_id}"
+    if len(reference) > 120:
+        raise HTTPException(422, "Order and line identifiers exceed the supported reference length")
     with SessionLocal.begin() as db:
         row = db.scalar(select(StockReservation).where(StockReservation.tenant_id == tenant_id, StockReservation.idempotency_key == event_id, StockReservation.reference == reference).with_for_update())
         if not row:
@@ -192,7 +195,7 @@ def fulfill_parts_reservation(event_id: str, payload: PartsReservationTransition
     if tenant_uuid(payload.tenant_id) != tenant_id:
         raise HTTPException(403, "Payload tenant does not match authenticated tenant")
     reference = f"parts-order:{payload.order_id}:line:{payload.order_line_id}"
-    fulfillment_key = f"{event_id}:fulfill"
+    fulfillment_key = hashlib.sha256(f"{event_id}:fulfill".encode("utf-8")).hexdigest()
     with SessionLocal.begin() as db:
         row = db.scalar(select(StockReservation).where(StockReservation.tenant_id == tenant_id, StockReservation.idempotency_key == event_id, StockReservation.reference == reference).with_for_update())
         if not row:
