@@ -37,6 +37,7 @@ jobs:
           script: |
             set -eu
             ROOT=/srv/statour-erp
+            git config --global --add safe.directory "$ROOT"
             git -C "$ROOT" fetch https://github.com/mobinatec/parts.git erp/modular-foundation
             git -C "$ROOT" checkout -B erp/modular-foundation FETCH_HEAD
             cd "$ROOT/erp"
