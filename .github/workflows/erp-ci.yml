@@ -115,7 +115,41 @@ jobs:
                   assert health.status_code == 200
                   denied = await client.get("/api/v1/inventory/items")
                   assert denied.status_code == 401
-              print("PASS: gateway health and unauthenticated API rejection")
+
+                  seen = []
+                  async def upstream(request):
+                      seen.append((request.url.host, request.url.path))
+                      if request.url.host == "finance-api":
+                          return httpx.Response(200, json={"accepted": True, "status": "POSTED"})
+                      if request.url.host == "core-api":
+                          import json
+                          payload = json.loads(request.content)
+                          assert payload["event_id"] == "parts-payment-123"
+                          assert payload["event_type"] == "commerce.payment.confirmed"
+                          assert payload["order_id"] == 456
+                          assert payload["amount_minor"] == 125000
+                          assert payload["tenant_id"] == "00000000-0000-0000-0000-000000000001"
+                          return httpx.Response(200, json={"id": "workflow-task"})
+                      return httpx.Response(404)
+                  app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(upstream))
+                  event = {
+                      "event_id": "parts-payment-123",
+                      "event_type": "commerce.payment.confirmed",
+                      "tenant_id": "00000000-0000-0000-0000-000000000001",
+                      "data": {"order_id": 456, "amount_minor": 125000, "currency": "IRR"},
+                  }
+                  delivered = await client.post(
+                      "/internal/v1/finance/parts/events",
+                      json=event,
+                      headers={"X-Statour-Timestamp": "123", "X-Statour-Signature": "signed"},
+                  )
+                  assert delivered.status_code == 200, delivered.text
+                  assert [path for _, path in seen] == [
+                      "/internal/v1/integrations/parts/events",
+                      "/internal/v1/integrations/parts/events",
+                  ]
+                  await app.state.http.aclose()
+              print("PASS: gateway health, auth rejection and Parts-to-Finance/Core fan-out contract")
           asyncio.run(main())
           PY
           )
