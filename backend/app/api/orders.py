@@ -204,11 +204,58 @@ async def tracking(order_id:int,user=Depends(current_user),db:AsyncSession=Depen
     rows=(await db.scalars(select(OrderTrackingEvent).where(OrderTrackingEvent.order_id==order_id).order_by(OrderTrackingEvent.id))).all()
     return [{'id':x.id,'status':x.status,'title':x.title,'description':x.description,'carrier':x.carrier,'tracking_code':x.tracking_code,'created_at':x.created_at.isoformat() if x.created_at else None} for x in rows]
 
+@router.post('/{order_id}/cancel')
+async def cancel_order(order_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    inventory_enabled=os.getenv('ERP_INVENTORY_RESERVATIONS_ENABLED','false').strip().lower() in {'1','true','yes','on'}
+    if not inventory_enabled:
+        raise HTTPException(409,'لغو خودکار سفارش تا زمان فعال‌سازی امن اتصال موجودی ERP در دسترس نیست.')
+    tenant_id=os.getenv('ERP_INVENTORY_TENANT_ID','').strip()
+    endpoint=os.getenv('ERP_INVENTORY_INTEGRATION_URL','').strip()
+    secret=os.getenv('STATOUR_FINANCE_INTEGRATION_SECRET','').strip()
+    if not all((tenant_id,endpoint,secret)):
+        raise HTTPException(503,'پیکربندی اتصال موجودی ERP کامل نیست.')
+    order=await db.scalar(select(Order).where(Order.id==order_id).with_for_update())
+    if not order or (order.user_id!=user.id and user.role not in {'ADMIN','SUPER_ADMIN','STAFF'}):
+        raise HTTPException(404,'سفارش پیدا نشد')
+    if order.status=='CANCELLED':
+        return {'order_id':order.id,'status':order.status,'replayed':True}
+    if order.payment_status=='PAID':
+        raise HTTPException(409,'سفارش پرداخت‌شده باید از مسیر بازپرداخت لغو شود.')
+    if order.status in {'FULFILLED','SHIPPED'}:
+        raise HTTPException(409,'سفارش ارسال‌شده از این مسیر قابل لغو نیست.')
+    items=(await db.scalars(select(OrderItem).where(OrderItem.order_id==order.id).order_by(OrderItem.id))).all()
+    for item in items:
+        reservation_event_id=f'parts-reserve-{order.id}-{item.id}'
+        release_event_id=f'parts-release-{order.id}-{item.id}'
+        db.add(FinanceOutboxEvent(
+            event_id=release_event_id,
+            event_type='inventory.reservation.release_requested',
+            tenant_id=tenant_id,
+            payload={
+                'tenant_id':tenant_id,
+                'order_id':str(order.id),
+                'order_line_id':str(item.id),
+                'reservation_event_id':reservation_event_id,
+            },
+            status='PENDING',
+        ))
+    order.status='CANCELLED'
+    db.add(OrderTrackingEvent(
+        order_id=order.id,
+        status='CANCELLED',
+        title='سفارش لغو شد',
+        description='درخواست آزادسازی رزرو اقلام در ERP ثبت شد؛ آزادسازی به‌صورت امن در صف همگام‌سازی انجام می‌شود.',
+    ))
+    await db.commit()
+    return {'order_id':order.id,'status':order.status,'release_events_created':len(items),'replayed':False}
+
+
 @router.post('/{order_id}/pay')
 async def start_payment(order_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
     order=await db.get(Order,order_id)
     if not order or order.user_id!=user.id: raise HTTPException(404,'سفارش پیدا نشد')
     if order.payment_status=='PAID': return {'paid':True,'order_id':order.id}
+    if order.status=='CANCELLED': raise HTTPException(409,'سفارش لغو شده و امکان پرداخت ندارد.')
     if order.status == 'STOCK_REVIEW':
         raise HTTPException(409, 'رزرو موجودی سفارش در ERP نیازمند بررسی است؛ پرداخت تا رفع مغایرت مسدود شده است.')
     if os.getenv('ERP_INVENTORY_RESERVATIONS_ENABLED', 'false').strip().lower() in {'1','true','yes','on'}:
