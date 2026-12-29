@@ -111,6 +111,48 @@ def initialize_schema():
         Base.metadata.create_all(bind=engine)
 
 
+
+
+class PartsReservationInput(BaseModel):
+    tenant_id: str
+    event_id: str = Field(min_length=8, max_length=120)
+    order_id: str = Field(min_length=1, max_length=80)
+    order_line_id: str = Field(min_length=1, max_length=80)
+    sku: str = Field(min_length=1, max_length=80)
+    quantity: Decimal = Field(gt=0, max_digits=20, decimal_places=6)
+    warehouse_code: str = Field(min_length=1, max_length=40)
+
+
+@app.post("/internal/v1/integrations/parts/reservations", status_code=201)
+def reserve_parts_order(payload: PartsReservationInput, x_tenant_id: str = Header(...), x_erp_service_token: str = Header(default="")):
+    expected_token = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "")
+    if not expected_token or not hmac.compare_digest(x_erp_service_token, expected_token):
+        raise HTTPException(401, "ERP service authentication required")
+    tenant_id = tenant_uuid(x_tenant_id)
+    if tenant_uuid(payload.tenant_id) != tenant_id:
+        raise HTTPException(403, "Payload tenant does not match authenticated tenant")
+    with SessionLocal.begin() as db:
+        item = db.scalar(select(Item).where(Item.tenant_id == tenant_id, Item.sku == payload.sku, Item.is_active.is_(True)))
+        warehouse = db.scalar(select(Warehouse).where(Warehouse.tenant_id == tenant_id, Warehouse.code == payload.warehouse_code, Warehouse.is_active.is_(True)))
+        if not item or not warehouse:
+            raise HTTPException(404, "ERP item SKU or warehouse mapping was not found")
+        reference = f"parts-order:{payload.order_id}:line:{payload.order_line_id}"
+        existing = db.scalar(select(StockReservation).where(StockReservation.tenant_id == tenant_id, StockReservation.idempotency_key == payload.event_id))
+        if existing:
+            same_request = existing.item_id == item.id and existing.warehouse_id == warehouse.id and existing.quantity == payload.quantity and existing.reference == reference
+            if not same_request:
+                raise HTTPException(409, "Event ID was already used for a different reservation")
+            return {"reservation_id": str(existing.id), "status": existing.status, "replayed": True}
+        balance = db.scalar(select(StockBalance).where(StockBalance.tenant_id == tenant_id, StockBalance.item_id == item.id, StockBalance.warehouse_id == warehouse.id).with_for_update())
+        on_hand = balance.quantity if balance else Decimal("0")
+        reserved = db.scalar(select(func.coalesce(func.sum(StockReservation.quantity), 0)).where(StockReservation.tenant_id == tenant_id, StockReservation.item_id == item.id, StockReservation.warehouse_id == warehouse.id, StockReservation.status == "reserved")) or Decimal("0")
+        if on_hand - reserved < payload.quantity:
+            raise HTTPException(409, "Insufficient available stock to reserve")
+        row = StockReservation(tenant_id=tenant_id, item_id=item.id, warehouse_id=warehouse.id, quantity=payload.quantity, reference=reference, idempotency_key=payload.event_id)
+        db.add(row)
+        db.flush()
+        return {"reservation_id": str(row.id), "status": row.status, "available_after_reservation": str(on_hand - reserved - payload.quantity), "replayed": False}
+
 @app.get("/health")
 def health():
     with engine.connect() as connection:
