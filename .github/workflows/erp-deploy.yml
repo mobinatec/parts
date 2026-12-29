@@ -147,8 +147,7 @@ jobs:
             docker exec "$EDGE_CONTAINER" nginx -s reload
 
             for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
-              if docker run --rm --entrypoint sh -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot:latest \
-                -c "openssl x509 -in /etc/letsencrypt/live/$host/fullchain.pem -noout -ext subjectAltName 2>/dev/null | grep -Fq 'DNS:$host'"; then
+              if openssl x509 -in "/etc/letsencrypt/live/$host/fullchain.pem" -noout -ext subjectAltName 2>/dev/null | grep -Fq "DNS:$host"; then
                 echo "Existing certificate SAN covers $host; no renewal needed."
               else
                 echo "Certificate missing or SAN mismatch for $host; issuing a corrected certificate."
@@ -168,7 +167,7 @@ jobs:
             # Diagnose the exact certificate presented by the edge proxy before smoke tests.
             for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
               echo "Certificate presented for $host:"
-              docker run --rm --network host --entrypoint sh certbot/certbot:latest -c "echo | openssl s_client -connect 127.0.0.1:443 -servername $host 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName"
+              echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName
             done
 
             # Public smoke tests. Existing virtual hosts are never edited.
