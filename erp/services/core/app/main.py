@@ -268,6 +268,14 @@ def upsert_parts_mapping(payload: IntegrationMappingInput, claims: dict = Depend
         )
         db.add(row)
     try:
+        snapshot = db.scalar(select(IntegrationSnapshotRecord).where(
+            IntegrationSnapshotRecord.tenant_id == payload.tenant_id,
+            IntegrationSnapshotRecord.source_system == "parts",
+            IntegrationSnapshotRecord.entity_type == payload.entity_type,
+            IntegrationSnapshotRecord.external_id == payload.external_id,
+        ))
+        if snapshot:
+            snapshot.status = "mapped"
         db.flush()
         audit_event(db, claims["sub"], "integration.mapping.upserted", "integration_mapping", row.id,
                     payload.tenant_id, {"source_system": "parts", "entity_type": row.entity_type,
@@ -288,6 +296,14 @@ def deactivate_parts_mapping(mapping_id: uuid.UUID, claims: dict = Depends(platf
     if not row or row.source_system != "parts":
         raise HTTPException(404, "Integration mapping not found")
     row.status = "inactive"
+    snapshot = db.scalar(select(IntegrationSnapshotRecord).where(
+        IntegrationSnapshotRecord.tenant_id == row.tenant_id,
+        IntegrationSnapshotRecord.source_system == "parts",
+        IntegrationSnapshotRecord.entity_type == row.entity_type,
+        IntegrationSnapshotRecord.external_id == row.external_id,
+    ))
+    if snapshot:
+        snapshot.status = "staged"
     audit_event(db, claims["sub"], "integration.mapping.deactivated", "integration_mapping", row.id,
                 row.tenant_id, {"source_system": "parts", "entity_type": row.entity_type,
                 "external_id": row.external_id, "internal_id": row.internal_id})
