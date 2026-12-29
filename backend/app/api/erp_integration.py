@@ -67,6 +67,7 @@ class SnapshotRequest(BaseModel):
     resource: Literal["customers", "sellers", "products", "orders", "payments"]
     after_id: int = Field(default=0, ge=0)
     limit: int = Field(default=100, ge=1, le=250)
+    require_sku: bool = False
 
 
 class StockProjection(BaseModel):
@@ -85,6 +86,8 @@ async def export_snapshot(
 ):
     payload = await _signed_body(request, x_statour_timestamp, x_statour_signature)
     query = SnapshotRequest.model_validate(payload)
+    if query.require_sku and query.resource != "products":
+        raise HTTPException(422, "require_sku is supported only for product snapshots")
     if query.resource == "customers":
         rows = (await db.scalars(select(User).where(User.id > query.after_id, User.role == "CUSTOMER").order_by(User.id).limit(query.limit))).all()
         data = [{
@@ -109,7 +112,10 @@ async def export_snapshot(
             "delivery_days": x.delivery_days, "owner_user_external_id": str(x.owner_user_id) if x.owner_user_id else None,
         } for x in supplier_rows]
     elif query.resource == "products":
-        rows = (await db.scalars(select(Part).where(Part.id > query.after_id).order_by(Part.id).limit(query.limit))).all()
+        product_query = select(Part).where(Part.id > query.after_id)
+        if query.require_sku:
+            product_query = product_query.where(Part.oem.is_not(None), Part.oem != "")
+        rows = (await db.scalars(product_query.order_by(Part.id).limit(query.limit))).all()
         data = [{
             "external_id": str(x.id), "sku": x.oem, "name": x.name, "category": x.category,
             "brand": x.brand, "unit": "piece", "price": str(x.price or 0),
@@ -148,7 +154,7 @@ async def export_snapshot(
             "verified_at": x.verified_at.isoformat() if x.verified_at else None,
         } for x in rows]
     next_after_id = int(data[-1]["external_id"]) if data else query.after_id
-    result = {"resource": query.resource, "items": data, "count": len(data), "next_after_id": next_after_id, "has_more": len(data) == query.limit}
+    result = {"resource": query.resource, "items": data, "count": len(data), "next_after_id": next_after_id, "has_more": len(data) == query.limit, "sku_only": bool(query.require_sku)}
     if query.resource == "sellers":
         result["supplier_entities"] = supplier_entities
         result["supplier_next_after_id"] = int(supplier_entities[-1]["external_id"]) if supplier_entities else query.after_id
