@@ -66,6 +66,7 @@ async def _signed_body(request: Request, x_statour_timestamp: str = Header(defau
 class SnapshotRequest(BaseModel):
     resource: Literal["customers", "sellers", "products", "orders", "payments"]
     after_id: int = Field(default=0, ge=0)
+    supplier_after_id: int = Field(default=0, ge=0)
     limit: int = Field(default=100, ge=1, le=250)
 
 
@@ -95,7 +96,7 @@ async def export_snapshot(
         } for x in rows]
     elif query.resource == "sellers":
         stores = (await db.scalars(select(MarketplaceStore).where(MarketplaceStore.id > query.after_id).order_by(MarketplaceStore.id).limit(query.limit))).all()
-        supplier_rows = (await db.scalars(select(Supplier).where(Supplier.id > query.after_id).order_by(Supplier.id).limit(query.limit))).all()
+        supplier_rows = (await db.scalars(select(Supplier).where(Supplier.id > query.supplier_after_id).order_by(Supplier.id).limit(query.limit))).all()
         data = [{
             "external_id": str(x.id), "entity_type": "marketplace_store", "owner_user_external_id": str(x.owner_user_id),
             "name": x.name, "slug": x.slug, "phone": x.phone, "city": x.city, "address": x.address,
@@ -151,7 +152,7 @@ async def export_snapshot(
     result = {"resource": query.resource, "items": data, "count": len(data), "next_after_id": next_after_id, "has_more": len(data) == query.limit}
     if query.resource == "sellers":
         result["supplier_entities"] = supplier_entities
-        result["supplier_next_after_id"] = int(supplier_entities[-1]["external_id"]) if supplier_entities else query.after_id
+        result["supplier_next_after_id"] = int(supplier_entities[-1]["external_id"]) if supplier_entities else query.supplier_after_id
         result["supplier_has_more"] = len(supplier_entities) == query.limit
     return result
 
