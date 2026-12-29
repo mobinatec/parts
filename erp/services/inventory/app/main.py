@@ -323,6 +323,62 @@ def release_reservation(reservation_id: uuid.UUID, x_tenant_id: str = Header(...
         return {"id": str(row.id), "status": row.status}
 
 
+
+@app.post("/api/v1/reservations/{reservation_id}/fulfill", status_code=201)
+def fulfill_reservation(
+    reservation_id: uuid.UUID,
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=120),
+    x_tenant_id: str = Header(...),
+):
+    """Convert a live reservation into an outbound stock movement exactly once."""
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        existing_movement = db.scalar(select(StockMovement).where(
+            StockMovement.tenant_id == tenant_id,
+            StockMovement.idempotency_key == idempotency_key,
+        ))
+        if existing_movement:
+            if existing_movement.reference != f"reservation:{reservation_id}":
+                raise HTTPException(409, "Idempotency key was already used for another stock movement")
+            return {"id": str(existing_movement.id), "reservation_id": str(reservation_id),
+                    "status": "fulfilled", "replayed": True}
+
+        reservation = db.scalar(select(StockReservation).where(
+            StockReservation.id == reservation_id,
+            StockReservation.tenant_id == tenant_id,
+        ).with_for_update())
+        if not reservation:
+            raise HTTPException(404, "Reservation not found")
+        if reservation.status != "reserved":
+            raise HTTPException(409, "Only active reservations can be fulfilled")
+
+        balance = db.scalar(select(StockBalance).where(
+            StockBalance.tenant_id == tenant_id,
+            StockBalance.item_id == reservation.item_id,
+            StockBalance.warehouse_id == reservation.warehouse_id,
+        ).with_for_update())
+        if not balance or balance.quantity < reservation.quantity:
+            raise HTTPException(409, "Reserved quantity is no longer available in the stock balance")
+
+        balance.quantity -= reservation.quantity
+        reservation.status = "fulfilled"
+        movement = StockMovement(
+            tenant_id=tenant_id,
+            movement_type="issue",
+            item_id=reservation.item_id,
+            source_warehouse_id=reservation.warehouse_id,
+            destination_warehouse_id=None,
+            quantity=reservation.quantity,
+            reference=f"reservation:{reservation.id}",
+            idempotency_key=idempotency_key,
+        )
+        db.add(movement)
+        db.flush()
+        return {"id": str(movement.id), "reservation_id": str(reservation.id),
+                "status": reservation.status, "quantity": str(reservation.quantity),
+                "balance": str(balance.quantity), "replayed": False}
+
+
 @app.post("/api/v1/counts", status_code=201)
 def create_stock_count(payload: StockCountInput, x_tenant_id: str = Header(...)):
     tenant_id = tenant_uuid(x_tenant_id)
