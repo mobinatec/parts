@@ -255,6 +255,8 @@ def test_parts_internal_reservation_bridge_is_idempotent_and_supports_transition
     tenant = "4f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
     service_token = "ci-inventory-internal-token"
     monkeypatch.setenv("ERP_INTERNAL_SERVICE_TOKEN", service_token)
+    monkeypatch.setenv("PARTS_STOCK_PROJECTION_ENABLED", "true")
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", tenant)
     headers = {"X-Tenant-ID": tenant, "X-ERP-Service-Token": service_token}
     with TestClient(app) as client:
         warehouse = client.post("/api/v1/warehouses", headers=headers,
@@ -307,3 +309,14 @@ def test_parts_internal_reservation_bridge_is_idempotent_and_supports_transition
         replay_released = client.post(f"/internal/v1/integrations/parts/reservations/{second_event}/release",
             headers=headers, json={**transition_payload, "order_id": second_payload["order_id"]})
         assert replay_released.status_code == 200 and replay_released.json()["replayed"] is True
+
+        from sqlalchemy import select
+        from app.main import SessionLocal
+        from app.models import StockProjectionOutbox
+        with SessionLocal() as db:
+            projections = db.scalars(select(StockProjectionOutbox).where(
+                StockProjectionOutbox.tenant_id == uuid.UUID(tenant),
+                StockProjectionOutbox.sku == item.json()["sku"],
+            ).order_by(StockProjectionOutbox.source_version)).all()
+            assert [row.source_version for row in projections] == [1, 2, 3, 4, 5]
+            assert projections[-1].payload["available_quantity"] == 5
