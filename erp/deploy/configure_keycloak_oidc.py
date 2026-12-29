@@ -123,6 +123,16 @@ def main():
         "introspection.token.claim": "true",
         "lightweight.claim": "true",
     })
+    ensure_mapper(basic, "erp-realm-roles", "oidc-usermodel-realm-role-mapper", {
+        "claim.name": "realm_access.roles",
+        "jsonType.label": "String",
+        "multivalued": "true",
+        "usermodel.realmRoleMapping.rolePrefix": "",
+        "id.token.claim": "false",
+        "access.token.claim": "true",
+        "userinfo.token.claim": "false",
+        "lightweight.claim": "true",
+    })
     ensure_mapper(audience, "erp-api-audience", "oidc-audience-mapper", {
         "included.custom.audience": "erp-api",
         "id.token.claim": "false",
@@ -199,7 +209,17 @@ def main():
         )
     if not sample.get("sub"):
         raise KeycloakError("Keycloak's simulated access token is missing sub.")
-    print("VERIFY generated example token: sub=present aud=erp-api")
+    realm_access = sample.get("realm_access") or {}
+    sample_roles = realm_access.get("roles") or []
+    required_roles = {"erp-user", "platform-admin"}
+    if not required_roles.intersection(sample_roles):
+        raise KeycloakError(
+            "Keycloak's simulated access token has no ERP authorization role. "
+            f"Returned realm_access.roles={sample_roles!r}. Assign erp-user and "
+            "platform-admin directly to mobina, then run this script again."
+        )
+    print("VERIFY generated example token: sub=present aud=erp-api "
+          f"required_roles={sorted(required_roles.intersection(sample_roles))}")
     print("\\nSUCCESS: Keycloak configuration and generated token claims are verified.")
     print("Now sign out of ERP, close old ERP tabs, and sign in again.")
     print("Do not remove the recovery administrator until normal admin access is confirmed.")
