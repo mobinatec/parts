@@ -171,9 +171,12 @@ async def apply_stock_projection(
         if existing.payload_hash != digest:
             raise HTTPException(409, "Event ID was already used with a different payload")
         return {"ok": True, "duplicate": True, "event_id": event.event_id, "status": existing.status}
-    product = await db.scalar(select(Part).where(Part.oem == event.sku).with_for_update())
-    if not product:
+    products = (await db.scalars(select(Part).where(Part.oem == event.sku).order_by(Part.id).with_for_update())).all()
+    if not products:
         raise HTTPException(404, "Product SKU is not mapped in Parts")
+    if len(products) != 1:
+        raise HTTPException(409, "Product SKU mapping is ambiguous in Parts; resolve duplicates before projection")
+    product = products[0]
     state = await db.scalar(select(ERPStockProjectionState).where(ERPStockProjectionState.sku == event.sku).with_for_update())
     if state and event.source_version <= state.source_version:
         raise HTTPException(409, "Stale stock projection version")
