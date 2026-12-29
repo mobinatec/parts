@@ -103,7 +103,7 @@ Acceptance: test cases cover hire, termination, unpaid leave, overtime, commissi
 - [x] Support Jalali and Gregorian date selection; date fields persist canonical Gregorian ISO values.
 - [x] Support true Jalali/Gregorian month selection for payroll; backend stores calendar system and exact Gregorian period boundaries.
 - [ ] Add date-range and date-time selection to the shared component.
-- [ ] Persist user calendar preference across sessions; the workspace selector currently controls the active calendar.
+- [x] Persist user calendar preference across sessions in browser-local preference storage.
 - [ ] Complete edge fixtures for leap years, Esfand 29/30, Nowruz/year boundary, month length, timezone and DST.
 - [ ] Verify keyboard, screen-reader, mobile and offline accessibility.
 
