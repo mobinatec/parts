@@ -262,6 +262,7 @@ jobs:
           print("PASS: automated and manual deployments write certificates to the edge proxy's actual mounted volume and verify SANs")
           print("PASS: Nginx configurator preserves unrelated vhosts and updates only its marker block")
           PY
+          bash -n erp/deploy/deploy.sh
       - name: Validate isolated Compose configuration
         working-directory: erp
         env:
