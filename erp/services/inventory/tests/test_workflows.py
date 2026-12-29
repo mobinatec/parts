@@ -202,3 +202,48 @@ def test_parts_internal_reservation_maps_sku_and_is_idempotent(monkeypatch):
         assert any(row["item_id"] == item.json()["id"] and row["quantity"] == "12.000000" for row in stock)
         reservations = client.get("/api/v1/reservations", headers=headers).json()
         assert any(row["id"] == first.json()["reservation_id"] and row["status"] == "reserved" for row in reservations)
+
+
+def test_parts_reservation_release_and_fulfillment_transitions(monkeypatch):
+    import uuid
+    suffix = uuid.uuid4().hex[:8]
+    monkeypatch.setenv("ERP_INTERNAL_SERVICE_TOKEN", "test-transition-token")
+    tenant_id = "4f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
+    headers = {"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "test-transition-token"}
+    with TestClient(app) as client:
+        warehouse = client.post("/api/v1/warehouses", headers={"X-Tenant-ID": tenant_id},
+            json={"code": "TRANS-" + suffix, "name": "Transition"})
+        item = client.post("/api/v1/items", headers={"X-Tenant-ID": tenant_id},
+            json={"sku": "TRANS-SKU-" + suffix, "name": "Transition item"})
+        assert warehouse.status_code == 201 and item.status_code == 201
+        client.post("/api/v1/movements",
+            headers={"X-Tenant-ID": tenant_id, "Idempotency-Key": "trans-stock-" + suffix},
+            json={"item_id": item.json()["id"], "quantity": "10",
+                  "movement_type": "receipt", "warehouse_id": warehouse.json()["id"]})
+        payload = {"tenant_id": tenant_id, "order_id": "order-" + suffix,
+            "order_line_id": "line-" + suffix, "sku": "TRANS-SKU-" + suffix,
+            "quantity": "3", "warehouse_code": "TRANS-" + suffix}
+        event_id = "trans-event-" + suffix
+        created = client.post("/internal/v1/integrations/parts/reservations",
+            headers=headers, json={**payload, "event_id": event_id})
+        assert created.status_code == 201, created.text
+
+        released = client.post(f"/internal/v1/integrations/parts/reservations/{event_id}/release",
+            headers=headers, json={k: payload[k] for k in ("tenant_id", "order_id", "order_line_id")})
+        assert released.status_code == 200 and released.json()["status"] == "released"
+        released_again = client.post(f"/internal/v1/integrations/parts/reservations/{event_id}/release",
+            headers=headers, json={k: payload[k] for k in ("tenant_id", "order_id", "order_line_id")})
+        assert released_again.status_code == 200 and released_again.json()["replayed"] is True
+
+        event_id2 = event_id + "-fulfill"
+        created2 = client.post("/internal/v1/integrations/parts/reservations",
+            headers=headers, json={**payload, "event_id": event_id2})
+        assert created2.status_code == 201, created2.text
+        transition_payload = {k: payload[k] for k in ("tenant_id", "order_id", "order_line_id")}
+        fulfilled = client.post(f"/internal/v1/integrations/parts/reservations/{event_id2}/fulfill",
+            headers=headers, json=transition_payload)
+        assert fulfilled.status_code == 200, fulfilled.text
+        assert fulfilled.json()["status"] == "fulfilled"
+        fulfilled_again = client.post(f"/internal/v1/integrations/parts/reservations/{event_id2}/fulfill",
+            headers=headers, json=transition_payload)
+        assert fulfilled_again.status_code == 200 and fulfilled_again.json()["replayed"] is True
