@@ -22,9 +22,22 @@ When `source_system` and `source_ref` are supplied together, a unique tenant-sco
 
 Existing deployments must run the Core Alembic migration `0002_workflow_tasks` before using these routes. The migration creates the task table and indexes without touching existing tenant or audit data. Tests cover tenant isolation and source-event uniqueness.
 
+## Parts commerce event bridge
+
+The signed Parts outbox event first reaches the Gateway finance ingress. Finance validates the HMAC over the original raw body and durably records the financial event. After Finance accepts it, the Gateway forwards supported lifecycle events to Core over the private network using `ERP_INTERNAL_SERVICE_TOKEN`.
+
+Core currently creates an idempotent operational task for:
+- `commerce.payment.confirmed`: high-priority order preparation and dispatch follow-up.
+- `commerce.order.fulfilled`: seller settlement review.
+- `commerce.payment.refunded`: urgent refund review.
+
+Parts event payloads carry `order_id`, `amount_minor` and `currency` inside the `data` object; the Gateway maps that envelope into the Core integration contract. The original `event_id` is the tenant-scoped idempotency reference. If Core is temporarily unavailable after Finance has accepted the event, the Gateway returns a retryable error; the Parts outbox retries delivery, Finance deduplicates the financial event, and Core can complete task creation on retry.
+
+This bridge automates the first operational handoffs only. It does not yet assign tasks to named staff, reserve stock, trigger shipment, execute bank transfers, or complete returns/refunds automatically.
+
 ## Next automation increments
 
-1. Event-to-task rules for commerce, finance, procurement and HR events.
+1. Event-to-task rules for procurement and HR events, plus named team assignment and SLA policies.
 2. Approval policies with role-based approvers, deadlines, escalation and immutable decisions.
 3. Scheduled due-date and SLA monitoring with notification delivery and retry/dead-letter handling.
 4. A unified operational workbench with queues, ownership, aging and exception management.
