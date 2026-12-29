@@ -197,10 +197,10 @@ docker exec "$EDGE_CONTAINER" nginx -s reload
 # Verify origin SNI certificates directly; public CDN HTTPS checks are not sufficient.
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
   presented_cert="$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName)"
-  printf 'Origin certificate for %s:\\n%s\\n' "$host" "$presented_cert"
-  if ! printf '%s\\n' "$presented_cert" | grep -Fq "DNS:$host"; then
+  printf 'Origin certificate for %s:\n%s\n' "$host" "$presented_cert"
+  if ! printf '%s\n' "$presented_cert" | grep -Fq "DNS:$host"; then
     echo "FATAL: origin Nginx is not presenting a certificate whose SAN covers $host." >&2
-    docker exec "$EDGE_CONTAINER" nginx -T 2>&1 | grep -B 8 -A 12 -E "server_name[[:space:]].*\\b$host\\b|ssl_certificate[[:space:]]" || true
+    docker exec "$EDGE_CONTAINER" nginx -T 2>&1 | grep -B 8 -A 12 -E "server_name[[:space:]].*\b$host\b|ssl_certificate[[:space:]]" || true
     exit 1
   fi
 done
