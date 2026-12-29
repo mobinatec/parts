@@ -18,6 +18,10 @@ Statuses and transitions:
 
 When `source_system` and `source_ref` are supplied together, a unique tenant-scoped constraint makes repeated source events idempotent. Every create/update writes a Core audit event. The API derives tenant membership from the verified OIDC subject and Core membership table; it does not trust a caller-supplied role.
 
+## Scheduled SLA escalation
+
+The Core image also runs as a dedicated `core-sla-scheduler` worker in Compose. It sweeps overdue open, in-progress and blocked tasks every 60 seconds by default (configurable with `WORKFLOW_SLA_INTERVAL_SECONDS`). Escalations are persisted with an audit event and are idempotent for each task. The internal endpoint remains available for controlled/manual runs. The scheduler uses the Core database directly and does not expose a public port.
+
 ## Migration and tests
 
 Existing deployments must run the Core Alembic migration `0002_workflow_tasks` before using these routes. The migration creates the task table and indexes without touching existing tenant or audit data. Tests cover tenant isolation and source-event uniqueness.
@@ -39,5 +43,5 @@ This bridge automates the first operational handoffs only. It does not yet assig
 
 1. Event-to-task rules for procurement and HR events, plus named team assignment and SLA policies.
 2. Approval policies with role-based approvers, deadlines, escalation and immutable decisions.
-3. Scheduled due-date and SLA monitoring with notification delivery and retry/dead-letter handling.
+3. Notification delivery and retry/dead-letter handling for scheduled SLA escalations.
 4. A unified operational workbench with queues, ownership, aging and exception management.
