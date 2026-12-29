@@ -365,7 +365,21 @@ def sync_parts_snapshot(resource: Literal["customers", "sellers", "suppliers", "
         db.add(state)
         db.flush()
     if state.status == "running":
-        raise HTTPException(409, "A sync for this resource is already marked as running")
+        started = state.last_started_at
+        if started and started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        if started and (datetime.now(timezone.utc) - started).total_seconds() < 900:
+            raise HTTPException(409, "A sync for this resource is already marked as running")
+        stale_runs = db.scalars(select(IntegrationSyncRun).where(
+            IntegrationSyncRun.tenant_id == payload.tenant_id,
+            IntegrationSyncRun.source_system == "parts",
+            IntegrationSyncRun.resource == resource,
+            IntegrationSyncRun.status == "running",
+        )).all()
+        for stale_run in stale_runs:
+            stale_run.status = "failed"
+            stale_run.error_summary = "Recovered stale sync lease after 15 minutes without completion."
+            stale_run.finished_at = datetime.now(timezone.utc)
     cursor_before = state.cursor
     run = IntegrationSyncRun(tenant_id=payload.tenant_id, source_system="parts", resource=resource,
                              status="running", cursor_before=cursor_before, cursor_after=cursor_before,
