@@ -290,7 +290,7 @@ def test_stock_projection_outbox_tracks_available_quantity_across_reservation_li
 
         with SessionLocal() as db:
             rows = db.scalars(select(StockProjectionOutbox).where(
-                StockProjectionOutbox.tenant_id == tenant,
+                StockProjectionOutbox.tenant_id == uuid.UUID(tenant),
                 StockProjectionOutbox.sku == "PROJ-SKU-" + suffix,
             ).order_by(StockProjectionOutbox.id)).all()
             assert [row.available_quantity for row in rows] == [12, 7, 12, 7, 7]
