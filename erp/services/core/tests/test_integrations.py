@@ -131,6 +131,17 @@ def test_parts_snapshot_import_is_idempotent_and_advances_resource_cursor(monkey
         assert db.query(IntegrationSnapshotRecord).filter_by(tenant_id=tenant_id).count() == 2
         assert db.query(IntegrationSyncRun).filter_by(tenant_id=tenant_id, status="succeeded").count() == 2
         assert calls == [("products", 0, 100), ("products", 102, 100)]
+        mapped = upsert_parts_mapping(IntegrationMappingInput(
+            tenant_id=tenant_id, entity_type="product", external_id="101", internal_id="erp-item-101",
+            metadata={"sku": "OEM-101"},
+        ), claims, db)
+        record = db.scalar(select(IntegrationSnapshotRecord).where(
+            IntegrationSnapshotRecord.tenant_id == tenant_id,
+            IntegrationSnapshotRecord.external_id == "101",
+        ))
+        assert mapped["status"] == "active" and record.status == "mapped"
+        deactivate_parts_mapping(uuid.UUID(mapped["id"]), claims, db)
+        assert record.status == "staged"
 
 
 def test_parts_snapshot_import_rejects_unconfigured_or_wrong_tenant(monkeypatch):
