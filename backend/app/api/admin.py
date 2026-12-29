@@ -246,8 +246,39 @@ async def update_order(order_id: int, data: dict, user=Depends(require_roles('AD
         status = str(data['status']).upper()
         if status not in {'PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED','CANCELLED','COMPLETED'}:
             raise HTTPException(status_code=422, detail='وضعیت سفارش معتبر نیست')
-        if status == 'CANCELLED' and previous_status in {'DELIVERED', 'COMPLETED'}:
-            raise HTTPException(status_code=409, detail='سفارش تحویل‌شده قابل لغو نیست؛ فرایند مرجوعی باید ثبت شود')
+        if status == 'CANCELLED' and previous_status in {'SHIPPED', 'DELIVERED', 'COMPLETED'}:
+            raise HTTPException(status_code=409, detail='سفارش ارسال‌شده قابل لغو نیست؛ ابتدا باید فرایند مرجوعی ثبت شود')
+        # Physical stock leaves the warehouse at dispatch, not at delivery confirmation.
+        if status in {'SHIPPED', 'DELIVERED', 'COMPLETED'} and previous_status not in {'SHIPPED', 'DELIVERED', 'COMPLETED'}:
+            dispatch_items = (await db.scalars(select(OrderItem).where(OrderItem.order_id == row.id).order_by(OrderItem.id))).all()
+            for item in dispatch_items:
+                reservation_event_id = f'parts-reserve-{row.id}-{item.id}'
+                reservation_event = await db.scalar(select(FinanceOutboxEvent).where(
+                    FinanceOutboxEvent.event_id == reservation_event_id,
+                    FinanceOutboxEvent.event_type == 'inventory.reservation.requested',
+                ))
+                if reservation_event:
+                    if reservation_event.status == 'FAILED':
+                        raise HTTPException(status_code=409, detail='رزرو موجودی ERP ناموفق است؛ ارسال سفارش تا رفع مغایرت مسدود شد')
+                    if reservation_event.status != 'SENT':
+                        raise HTTPException(status_code=409, detail='تأیید رزرو موجودی ERP هنوز دریافت نشده است؛ ارسال سفارش مجاز نیست')
+                    transition_event_id = f'parts-fulfill-{row.id}-{item.id}'
+                    existing_transition = await db.scalar(select(FinanceOutboxEvent).where(
+                        FinanceOutboxEvent.event_id == transition_event_id))
+                    if not existing_transition:
+                        db.add(FinanceOutboxEvent(
+                            event_id=transition_event_id,
+                            event_type='inventory.reservation.fulfill_requested',
+                            tenant_id=reservation_event.tenant_id,
+                            payload={
+                                'event_id': transition_event_id,
+                                'reservation_event_id': reservation_event_id,
+                                'tenant_id': reservation_event.tenant_id,
+                                'order_id': str(row.id),
+                                'order_line_id': str(item.id),
+                            },
+                            status='PENDING',
+                        ))
         if status in {'DELIVERED','COMPLETED'} and previous_status not in {'DELIVERED','COMPLETED'}:
             if row.payment_status != 'PAID':
                 raise HTTPException(status_code=409, detail='ثبت تحویل مالی فقط پس از تأیید پرداخت مجاز است')
@@ -282,33 +313,6 @@ async def update_order(order_id: int, data: dict, user=Depends(require_roles('AD
                 db.add(FinanceOutboxEvent(event_id=event_id, event_type='commerce.order.fulfilled',
                     tenant_id=tenant_id, payload=event_payload, status='PENDING'))
 
-            # Release each ERP reservation only after the order is cancelled.
-            # The dispatcher waits for the corresponding reservation event to finish first.
-            if status in {'DELIVERED', 'COMPLETED'}:
-                for item in order_items:
-                    reservation_event_id = f'parts-reserve-{row.id}-{item.id}'
-                    reservation_event = await db.scalar(select(FinanceOutboxEvent).where(
-                        FinanceOutboxEvent.event_id == reservation_event_id,
-                        FinanceOutboxEvent.event_type == 'inventory.reservation.requested',
-                    ))
-                    if reservation_event and reservation_event.status == 'SENT':
-                        transition_event_id = f'parts-fulfill-{row.id}-{item.id}'
-                        existing_transition = await db.scalar(select(FinanceOutboxEvent).where(
-                            FinanceOutboxEvent.event_id == transition_event_id))
-                        if not existing_transition:
-                            db.add(FinanceOutboxEvent(
-                                event_id=transition_event_id,
-                                event_type='inventory.reservation.fulfill_requested',
-                                tenant_id=reservation_event.tenant_id,
-                                payload={
-                                    'event_id': transition_event_id,
-                                    'reservation_event_id': reservation_event_id,
-                                    'tenant_id': reservation_event.tenant_id,
-                                    'order_id': str(row.id),
-                                    'order_line_id': str(item.id),
-                                },
-                                status='PENDING',
-                            ))
         if status == 'CANCELLED' and previous_status != 'CANCELLED':
             order_items = (await db.scalars(select(OrderItem).where(OrderItem.order_id == row.id).order_by(OrderItem.id))).all()
             for item in order_items:
