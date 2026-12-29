@@ -95,6 +95,6 @@ def test_overdue_workflow_tasks_escalate_once_and_write_audit():
         assert [row.id for row in escalated] == [task.id]
         db.refresh(task)
         assert task.priority == "urgent"
-        assert task.escalated_at == now
+        assert task.escalated_at.replace(tzinfo=timezone.utc) == now
         assert escalate_overdue_tasks(db, now=now + timedelta(hours=1)) == []
         assert db.query(AuditEvent).filter_by(action="workflow.task.sla_escalated").count() == 1
