@@ -96,7 +96,7 @@ def test_parts_sync_checkpoint_advances_only_after_clean_page():
                 tenant_id=tenant_id, resource="products", cursor_before=0, cursor_after=250,
                 fetched_count=250, applied_count=250, failed_count=0, status="succeeded",
             ),
-            x_erp_service_token="test-internal-token", db=db,
+            x_erp_service_token=os.environ["ERP_INTERNAL_SERVICE_TOKEN"], db=db,
         )
         assert success["cursor"] == 250
 
@@ -106,7 +106,7 @@ def test_parts_sync_checkpoint_advances_only_after_clean_page():
                 fetched_count=250, applied_count=248, failed_count=2, status="partial",
                 error_summary="2 SKU mappings require review",
             ),
-            x_erp_service_token="test-internal-token", db=db,
+            x_erp_service_token=os.environ["ERP_INTERNAL_SERVICE_TOKEN"], db=db,
         )
         assert partial["cursor"] == 250
 
