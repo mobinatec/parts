@@ -408,6 +408,11 @@ async function loadPartsIntegration(){
  $("partsSnapshotStatus").textContent=yesNo(status.snapshot_source_configured);
  $("partsProductApplyStatus").textContent=yesNo(status.inventory_product_import_configured);
  $("partsStagedCount").textContent=String(status.staged_records??0);
+ const snapshotReady=Boolean(status.secret_configured&&status.tenant_configured&&status.snapshot_source_configured);
+ document.querySelectorAll("[data-parts-sync]").forEach(button=>{
+  button.disabled=!snapshotReady;
+  button.title=snapshotReady?"دریافت صفحه بعدی اطلاعات از استاتور":"برای همگام‌سازی، نشانی منبع، کلید مشترک و شناسه شرکت باید در سرور تنظیم شوند.";
+ });
  const body=$("partsSyncRows");body.replaceChildren();
  (status.sync_states||[]).forEach(item=>{
   const tr=document.createElement("tr");
