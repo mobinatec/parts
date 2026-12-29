@@ -386,7 +386,9 @@ async function loadWorkflow(){
   cell(tr,priority[t.priority]||t.priority);
   cell(tr,t.due_at?new Date(t.due_at).toLocaleDateString("fa-IR"):"بدون مهلت");
   cell(tr,labels[t.status]||t.status);
-  cell(tr,t.source_system==="parts"?"قطعه‌یار":(t.source_system||"دستی"));
+  const source=cell(tr,t.source_system==="parts"?"قطعه‌یار":(t.source_system||"دستی"));
+  if(t.source_ref){const ref=document.createElement("div");ref.className="hint";ref.textContent=t.source_ref;source.appendChild(ref)}
+  if(t.escalated_at){const escalated=document.createElement("div");escalated.className="hint";escalated.textContent="تشدید SLA: "+new Date(t.escalated_at).toLocaleString("fa-IR");source.appendChild(escalated)}
   const td=cell(tr,"");
   if((canManage||t.assignee_subject===mySub)&&!["completed","cancelled"].includes(t.status)){
    const choices=t.status==="open"?[["شروع","in_progress"],["توقف","blocked"],["تکمیل","completed"]]:t.status==="in_progress"?[["باز","open"],["توقف","blocked"],["تکمیل","completed"]]:[["ادامه","in_progress"],["باز","open"]];
