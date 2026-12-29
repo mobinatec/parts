@@ -62,9 +62,11 @@ class StatourDatePicker extends HTMLElement {
       calendarPosition: "bottom-right",
       onChange: (date) => {
         if (!date) return;
-        const value = type === "month"
+        const rawValue = type === "month"
           ? date.format("YYYY-MM")
           : date.convert(gregorian).format("YYYY-MM-DD");
+        const value = rawValue.replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+          .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
         this.setAttribute("value", value);
         this.dispatchEvent(new CustomEvent(type === "month" ? "month-change" : "date-change", {
           bubbles: true,
