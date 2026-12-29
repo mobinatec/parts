@@ -1,0 +1,15 @@
+{
+  "name": "statour-erp-web-calendar",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build:calendar": "esbuild calendar-entry.js --bundle --format=iife --target=es2020 --outfile=public/vendor/jb-calendar.js"
+  },
+  "dependencies": {
+    "jb-calendar": "6.2.0",
+    "jalaali-js": "1.2.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  }
+}
