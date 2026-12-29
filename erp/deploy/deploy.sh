@@ -44,11 +44,11 @@ docker inspect "$EDGE_CONTAINER" >/dev/null
 test -f "$EDGE_CONFIG"
 
 if [[ -d "$ROOT/.git" ]]; then
-  git -C "$ROOT" fetch https://github.com/mobinatec/parts.git erp/modular-foundation
-  git -C "$ROOT" checkout -B erp/modular-foundation FETCH_HEAD
+  git -C "$ROOT" fetch https://github.com/mobinatec/parts.git main
+  git -C "$ROOT" checkout -B main FETCH_HEAD
 else
   mkdir -p "$(dirname "$ROOT")"
-  git clone --single-branch --branch erp/modular-foundation https://github.com/mobinatec/parts.git "$ROOT"
+  git clone --single-branch --branch main https://github.com/mobinatec/parts.git "$ROOT"
 fi
 
 cd "$ROOT/erp"
@@ -175,6 +175,16 @@ for spec in "18160|http://127.0.0.1:18160/" "18150|http://127.0.0.1:18150/health
   fi
 done
 
+EDGE_CERT_SOURCE="$(docker inspect "$EDGE_CONTAINER" --format '{{range .Mounts}}{{if eq .Destination "/etc/letsencrypt"}}{{.Source}}{{end}}{{end}}')"
+EDGE_ACME_SOURCE="$(docker inspect "$EDGE_CONTAINER" --format '{{range .Mounts}}{{if eq .Destination "/var/www/certbot"}}{{.Source}}{{end}}{{end}}')"
+if [[ -z "$EDGE_CERT_SOURCE" || -z "$EDGE_ACME_SOURCE" ]]; then
+  echo "FATAL: could not resolve the edge proxy's certificate and ACME webroot mounts." >&2
+  docker inspect "$EDGE_CONTAINER" --format '{{json .Mounts}}'
+  exit 1
+fi
+echo "Using edge certificate volume: $EDGE_CERT_SOURCE"
+echo "Using edge ACME webroot volume: $EDGE_ACME_SOURCE"
+
 NGINX_BACKUP="$EDGE_CONFIG.backup.erp.$(date +%Y%m%d%H%M%S)"
 cp -p "$EDGE_CONFIG" "$NGINX_BACKUP"
 python3 "$ROOT/erp/deploy/configure_nginx.py" --stage challenge --config "$EDGE_CONFIG"
@@ -182,16 +192,22 @@ docker exec "$EDGE_CONTAINER" nginx -t
 docker exec "$EDGE_CONTAINER" nginx -s reload
 
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
+  cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"
+  if openssl x509 -in "$cert_file" -noout -ext subjectAltName 2>/dev/null | grep -Fq "DNS:$host"; then
+    echo "Existing edge certificate SAN covers $host; no renewal needed."
+    continue
+  fi
+  echo "Issuing certificate into the edge proxy's actual certificate volume for $host."
   docker run --rm \
-    -v /etc/letsencrypt:/etc/letsencrypt \
-    -v /srv/codesazan/certbot/www:/var/www/certbot \
+    -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" \
+    -v "$EDGE_ACME_SOURCE:/var/www/certbot" \
     certbot/certbot:latest certonly --webroot -w /var/www/certbot \
     --cert-name "$host" -d "$host" --non-interactive --agree-tos \
-    --register-unsafely-without-email --renew-with-new-domains --no-directory-hooks
+    --register-unsafely-without-email --force-renewal --no-directory-hooks
 done
 
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
-  cert_file="/etc/letsencrypt/live/$host/fullchain.pem"
+  cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"
   file_san="$(openssl x509 -in "$cert_file" -noout -ext subjectAltName 2>/dev/null || true)"
   printf 'Certificate file SAN for %s:\n%s\n' "$host" "$file_san"
   if ! printf '%s\n' "$file_san" | grep -Fq "DNS:$host"; then

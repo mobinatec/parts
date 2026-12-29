@@ -224,11 +224,13 @@ jobs:
           manual = open('erp/deploy/deploy.sh', encoding='utf-8').read()
           parsed = yaml.safe_load(workflow)
           assert isinstance(parsed, dict) and isinstance(parsed.get('jobs'), dict)
-          assert '--renew-with-new-domains' in workflow
-          assert '--renew-with-new-domains' in manual
-          assert '--force-renewal' not in workflow
-          assert '--force-renewal' not in manual
-          print('PASS: deployment YAML valid; certificate issuance is not force-renewed')
+          assert '--force-renewal --no-directory-hooks' in workflow
+          assert '--force-renewal --no-directory-hooks' in manual
+          assert 'if openssl x509 -in "$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in workflow
+          assert 'if openssl x509 -in "$cert_file"' in manual
+          assert 'EDGE_CERT_SOURCE="$(docker inspect' in workflow
+          assert 'EDGE_CERT_SOURCE="$(docker inspect' in manual
+          print('PASS: deployment YAML valid; SAN mismatch is reissued into the edge-mounted certificate volume')
           PY
       - name: Test append-only ERP Nginx configurator
         run: |
@@ -248,10 +250,24 @@ jobs:
               assert "proxy_pass http://erp-web:8080" in second
               assert "proxy_pass http://keycloak:8080" in second
               assert "proxy_pass http://api-gateway:8000" in second
+              assert "listen 443 ssl http2;" not in second
+              assert "http2 on;" in second
               assert "server_name existing.example" in second
               assert second.count("# BEGIN STATOUR ERP ROUTES") == 1
+          workflow = pathlib.Path(".github/workflows/erp-deploy.yml").read_text()
+          manual = pathlib.Path("erp/deploy/deploy.sh").read_text()
+          for source in (workflow, manual):
+              assert 'docker inspect "$EDGE_CONTAINER" --format' in source
+              assert 'eq .Destination "/etc/letsencrypt"' in source
+              assert '-v "$EDGE_CERT_SOURCE:/etc/letsencrypt"' in source
+              assert 'cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in source
+              assert 'grep -Fq "DNS:$host"' in source
+              assert '--force-renewal --no-directory-hooks' in source
+          assert "erp/modular-foundation" not in manual
+          print("PASS: automated and manual deployments write certificates to the edge proxy's actual mounted volume and verify SANs")
           print("PASS: Nginx configurator preserves unrelated vhosts and updates only its marker block")
           PY
+          bash -n erp/deploy/deploy.sh
       - name: Validate isolated Compose configuration
         working-directory: erp
         env:
