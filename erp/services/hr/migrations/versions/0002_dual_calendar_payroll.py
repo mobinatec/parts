@@ -46,8 +46,9 @@ def upgrade():
             sa.text("UPDATE payroll_runs SET period_start=:start, period_end=:end WHERE id=:id"),
             {"start": start, "end": end, "id": row.id},
         )
-    op.alter_column("payroll_runs", "period_start", nullable=False)
-    op.alter_column("payroll_runs", "period_end", nullable=False)
+    if bind.dialect.name != "sqlite":
+        op.alter_column("payroll_runs", "period_start", nullable=False)
+        op.alter_column("payroll_runs", "period_end", nullable=False)
 
 
 def downgrade():
