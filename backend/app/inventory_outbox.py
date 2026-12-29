@@ -158,7 +158,19 @@ async def _deliver(client: httpx.AsyncClient, item, url: str, secret: str):
             "X-Statour-Signature": signature,
         })
         if event_type == "inventory.reservation.release_requested" and response.status_code == 404:
-            await _finish(event_pk, success=True)
+            # Do not let a release overtake a reservation still being delivered by
+            # another worker. A 404 is a no-op only after the reserve command is
+            # terminal, or when no reserve command ever existed.
+            reservation_event_id = str(payload.get("reservation_event_id", ""))
+            async with SessionLocal() as db:
+                reservation_event = await db.scalar(select(FinanceOutboxEvent).where(
+                    FinanceOutboxEvent.event_id == reservation_event_id,
+                ))
+                reserve_pending = reservation_event and reservation_event.status in {"PENDING", "PROCESSING"}
+            if reserve_pending:
+                await _finish(event_pk, success=False, error="Reservation command is still in flight; retry release after it completes")
+            else:
+                await _finish(event_pk, success=True)
             return
         response.raise_for_status()
         await _finish(event_pk, success=True)
