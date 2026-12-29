@@ -31,9 +31,10 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         env:
           STATOUR_FINANCE_INTEGRATION_SECRET: ${{ secrets.STATOUR_FINANCE_INTEGRATION_SECRET }}
+          ERP_FINANCE_TENANT_ID: ${{ secrets.ERP_FINANCE_TENANT_ID }}
           DEPLOY_REF: ${{ inputs.deploy_ref }}
         with:
-          envs: STATOUR_FINANCE_INTEGRATION_SECRET
+          envs: STATOUR_FINANCE_INTEGRATION_SECRET,ERP_FINANCE_TENANT_ID,DEPLOY_REF
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -43,6 +44,7 @@ jobs:
           script: |
             set -eu
             : "${STATOUR_FINANCE_INTEGRATION_SECRET:?Set production secret STATOUR_FINANCE_INTEGRATION_SECRET in the GitHub environment}"
+            : "${ERP_FINANCE_TENANT_ID:?Set production secret ERP_FINANCE_TENANT_ID to the UUID of the Statour ERP tenant used by Parts}"
             NGINX_BACKUP=""
             DEPLOY_SUCCESS=0
             cleanup() {
@@ -94,6 +96,22 @@ jobs:
             else
               printf '\nSTATOUR_FINANCE_INTEGRATION_SECRET=%s\n' "$STATOUR_FINANCE_INTEGRATION_SECRET" >> .env
             fi
+            chmod 600 .env
+            set_env_value() {
+              key="$1"
+              value="$2"
+              tmp_file="$(mktemp)"
+              awk -v key="$key" -v value="$value" '
+                BEGIN { FS=OFS="="; replaced=0 }
+                $1 == key { print key "=" value; replaced=1; next }
+                { print }
+                END { if (!replaced) print key "=" value }
+              ' .env > "$tmp_file"
+              cat "$tmp_file" > .env
+              rm -f "$tmp_file"
+            }
+            set_env_value ERP_FINANCE_INTEGRATION_URL "https://api.erp.partstator.ir/internal/v1/finance/parts/events"
+            set_env_value ERP_FINANCE_TENANT_ID "$ERP_FINANCE_TENANT_ID"
             chmod 600 .env
 
             COMPOSE="docker compose --env-file .env"
