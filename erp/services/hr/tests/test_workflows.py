@@ -78,3 +78,21 @@ def test_jalali_payroll_period_uses_exact_gregorian_boundaries():
         slips = client.get(f"/api/v1/payroll/runs/{run.json()['id']}/payslips", headers=headers)
         assert slips.status_code == 200 and len(slips.json()) == 1
         assert slips.json()[0]["commission_total"] == "500000.00"
+
+
+def test_jalali_esfand_leap_and_common_year_month_lengths():
+    import jdatetime
+
+    leap_start = jdatetime.date(1399, 12, 1).togregorian()
+    leap_next = jdatetime.date(1400, 1, 1).togregorian()
+    common_start = jdatetime.date(1400, 12, 1).togregorian()
+    common_next = jdatetime.date(1401, 1, 1).togregorian()
+    assert (leap_next - leap_start).days == 30
+    assert (common_next - common_start).days == 29
+    assert jdatetime.date(1399, 12, 30).day == 30
+    try:
+        jdatetime.date(1400, 12, 30)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esfand 30 must be invalid in a non-leap Jalali year")
