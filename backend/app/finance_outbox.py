@@ -31,6 +31,7 @@ async def _claim_batch():
         query = (
             select(FinanceOutboxEvent)
             .where(
+                FinanceOutboxEvent.event_type.like("commerce.%"),
                 FinanceOutboxEvent.available_at <= now,
                 or_(
                     FinanceOutboxEvent.status == "PENDING",
