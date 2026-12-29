@@ -18,6 +18,10 @@ Statuses and transitions:
 
 When `source_system` and `source_ref` are supplied together, a unique tenant-scoped constraint makes repeated source events idempotent. Every create/update writes a Core audit event. The API derives tenant membership from the verified OIDC subject and Core membership table; it does not trust a caller-supplied role.
 
+## Role-based Parts task routing
+
+Parts payment-confirmed events are assigned to the earliest active tenant member with the `inventory` role, falling back to `admin` and then `owner`. Fulfillment and refund review events are assigned to `finance`, then `admin`, then `owner`. If no matching active membership exists, the task remains explicitly unassigned for an administrator to route. Assignment is tenant-scoped and recorded in the task-creation audit event.
+
 ## Scheduled SLA escalation
 
 The Core image also runs as a dedicated `core-sla-scheduler` worker in Compose. It sweeps overdue open, in-progress and blocked tasks every 60 seconds by default (configurable with `WORKFLOW_SLA_INTERVAL_SECONDS`). Escalations are persisted with an audit event and are idempotent for each task. The internal endpoint remains available for controlled/manual runs. The scheduler uses the Core database directly and does not expose a public port.
