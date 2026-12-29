@@ -9,19 +9,31 @@ depends_on = None
 
 
 def upgrade():
-    op.add_column(
-        "payroll_runs",
-        sa.Column("calendar_system", sa.String(length=12), nullable=False, server_default="gregorian"),
-    )
-    op.add_column("payroll_runs", sa.Column("period_start", sa.Date(), nullable=True))
-    op.add_column("payroll_runs", sa.Column("period_end", sa.Date(), nullable=True))
-    op.alter_column(
-        "payroll_runs",
-        "period_key",
-        existing_type=sa.String(length=7),
-        type_=sa.String(length=8),
-        existing_nullable=False,
-    )
+    bind = op.get_bind()
+    columns = {column["name"]: column for column in sa.inspect(bind).get_columns("payroll_runs")}
+
+    # The initial baseline uses current metadata on a brand-new database. In that
+    # case these columns already exist; older deployed databases still need them.
+    if "calendar_system" not in columns:
+        op.add_column(
+            "payroll_runs",
+            sa.Column("calendar_system", sa.String(length=12), nullable=False, server_default="gregorian"),
+        )
+    if "period_start" not in columns:
+        op.add_column("payroll_runs", sa.Column("period_start", sa.Date(), nullable=True))
+    if "period_end" not in columns:
+        op.add_column("payroll_runs", sa.Column("period_end", sa.Date(), nullable=True))
+
+    period_key_column = columns.get("period_key")
+    if period_key_column and getattr(period_key_column["type"], "length", None) == 7:
+        op.alter_column(
+            "payroll_runs",
+            "period_key",
+            existing_type=sa.String(length=7),
+            type_=sa.String(length=8),
+            existing_nullable=False,
+        )
+
     op.execute(
         """
         UPDATE payroll_runs
