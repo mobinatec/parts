@@ -6,6 +6,10 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+  # One-time retry after the observed Let's Encrypt exact-set rate limit resets.
+  # Remove this schedule after the 2026-12-30 retry has completed.
+  schedule:
+    - cron: "0 7 30 12 *"
 
 permissions:
   contents: read
@@ -17,7 +21,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy isolated ERP and append its three vhosts
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha)
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -26,7 +30,20 @@ jobs:
         with:
           ref: main
 
+      - name: Guard the one-time certificate retry
+        id: retry
+        shell: bash
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" != "schedule" ]]; then
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$(date -u +%F)" == "2026-12-30" ]]; then
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Scheduled certificate retry is only valid on 2026-12-30; skipping."
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Deploy over SSH
+        if: steps.retry.outputs.should_deploy == 'true'
         uses: appleboy/ssh-action@v1.2.0
         env:
           STATOUR_FINANCE_INTEGRATION_SECRET: ${{ secrets.STATOUR_FINANCE_INTEGRATION_SECRET }}
