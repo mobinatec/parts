@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -20,11 +21,16 @@ MAX_ATTEMPTS = 12
 
 def _configuration():
     enabled = os.getenv("ERP_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    tenant_value = os.getenv("ERP_INVENTORY_TENANT_ID", "").strip()
+    try:
+        tenant_id = uuid.UUID(tenant_value)
+    except (ValueError, TypeError):
+        tenant_id = None
     return (
         enabled,
         os.getenv("PARTS_STOCK_PROJECTION_URL", "").strip(),
         os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip(),
-        os.getenv("ERP_INVENTORY_TENANT_ID", "").strip(),
+        tenant_id,
     )
 
 
