@@ -1,4 +1,5 @@
 import os
+import asyncio
 import secrets
 import uuid
 import hashlib
@@ -13,11 +14,13 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import engine, SessionLocal
-from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner, PartsPartnerSyncState
 
 SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
 app=FastAPI(title="ERP Finance",version="0.1.0",docs_url=None,redoc_url=None)
+
+from .parts_partner_sync import parts_partner_sync_worker
 
 @app.on_event("startup")
 def initialize_schema():
@@ -25,6 +28,22 @@ def initialize_schema():
     runtime = os.getenv("ERP_ENV", os.getenv("ENVIRONMENT", "development")).lower()
     if runtime != "production":
         Base.metadata.create_all(bind=engine)
+
+
+@app.on_event("startup")
+async def start_parts_partner_sync_worker():
+    app.state.parts_partner_sync_task = asyncio.create_task(parts_partner_sync_worker())
+
+
+@app.on_event("shutdown")
+async def stop_parts_partner_sync_worker():
+    task = getattr(app.state, "parts_partner_sync_task", None)
+    if task:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
 
 
 def db_session():
@@ -354,6 +373,67 @@ async def ingest_parts_event(
         if existing: return {"accepted":True,"duplicate":True,"event_id":event_id,"status":existing.status}
         raise HTTPException(409,"Finance event could not be committed")
     return {"accepted":True,"duplicate":False,"event_id":event_id,"status":event.status}
+
+
+@app.get("/api/v1/parts-partners-sync/status")
+def parts_partners_sync_status(ctx=Depends(tenant_context), db: Session = Depends(db_session)):
+    tenant_id = ctx["tenant_id"]
+    enabled = os.getenv("ERP_PARTS_PARTNER_SYNC_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    try:
+        configured_tenant = uuid.UUID(os.getenv("ERP_INVENTORY_TENANT_ID", "").strip())
+        tenant_ready = configured_tenant == tenant_id
+    except (ValueError, TypeError):
+        tenant_ready = False
+    worker_ready = bool(
+        enabled and tenant_ready
+        and os.getenv("PARTS_SNAPSHOT_URL", "").strip()
+        and PARTS_INTEGRATION_SECRET
+    )
+    states = db.scalars(select(PartsPartnerSyncState).where(
+        PartsPartnerSyncState.tenant_id == tenant_id,
+    )).all()
+    by_resource = {state.resource: state for state in states}
+    return {
+        "enabled": enabled,
+        "worker_ready": worker_ready,
+        "resources": {
+            resource: {
+                "status": by_resource[resource].status if resource in by_resource else "NOT_STARTED",
+                "after_id": by_resource[resource].after_id if resource in by_resource else 0,
+                "supplier_after_id": by_resource[resource].supplier_after_id if resource in by_resource else 0,
+                "last_synced_at": by_resource[resource].last_synced_at.isoformat() if resource in by_resource and by_resource[resource].last_synced_at else None,
+                "last_error": by_resource[resource].last_error if resource in by_resource else "",
+            }
+            for resource in ("customers", "sellers")
+        },
+    }
+
+
+@app.post("/api/v1/parts-partners-sync/retry")
+def retry_parts_partners_sync(resource: Literal["customers", "sellers", "all"] = "all", ctx=Depends(can_write), db: Session = Depends(db_session)):
+    if os.getenv("ERP_PARTS_PARTNER_SYNC_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise HTTPException(409, "Parts partner sync is disabled")
+    tenant_id = ctx["tenant_id"]
+    resources = ("customers", "sellers") if resource == "all" else (resource,)
+    queued = []
+    for name in resources:
+        state = db.scalar(select(PartsPartnerSyncState).where(
+            PartsPartnerSyncState.tenant_id == tenant_id,
+            PartsPartnerSyncState.resource == name,
+        ).with_for_update())
+        if state is None:
+            state = PartsPartnerSyncState(tenant_id=tenant_id, resource=name, status="PENDING")
+            db.add(state)
+        else:
+            if state.status == "SYNCED":
+                state.after_id = 0
+                state.supplier_after_id = 0
+            state.status = "PENDING"
+            state.last_error = ""
+            state.updated_at = datetime.now(timezone.utc)
+        queued.append(name)
+    db.commit()
+    return {"queued": queued}
 
 
 @app.get("/health")
