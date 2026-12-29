@@ -7,8 +7,9 @@ EDGE_CONFIG=/srv/codesazan/deploy/nginx/default.conf
 NGINX_BACKUP=""
 DEPLOY_SUCCESS=0
 
-if [[ -z "${STATOUR_FINANCE_INTEGRATION_SECRET:-}" && -f /srv/auto-parts/app/.env.production ]]; then
-  STATOUR_FINANCE_INTEGRATION_SECRET="$(python3 - <<'PY'
+PARTS_FINANCE_SECRET=""
+if [[ -f /srv/auto-parts/app/.env.production ]]; then
+  PARTS_FINANCE_SECRET="$(python3 - <<'PY'
 from pathlib import Path
 for line in Path("/srv/auto-parts/app/.env.production").read_text().splitlines():
     if line.startswith("STATOUR_FINANCE_INTEGRATION_SECRET="):
@@ -17,6 +18,14 @@ for line in Path("/srv/auto-parts/app/.env.production").read_text().splitlines()
 PY
   )"
 fi
+if [[ -n "${STATOUR_FINANCE_INTEGRATION_SECRET:-}" && -n "$PARTS_FINANCE_SECRET" && "$STATOUR_FINANCE_INTEGRATION_SECRET" != "$PARTS_FINANCE_SECRET" ]]; then
+  echo "GitHub/shell and Parts production integration secrets differ; refusing deployment." >&2
+  exit 2
+fi
+if [[ -z "${STATOUR_FINANCE_INTEGRATION_SECRET:-}" && -n "$PARTS_FINANCE_SECRET" ]]; then
+  STATOUR_FINANCE_INTEGRATION_SECRET="$PARTS_FINANCE_SECRET"
+fi
+unset PARTS_FINANCE_SECRET
 if [[ -z "${STATOUR_FINANCE_INTEGRATION_SECRET:-}" ]]; then
   read -rsp "Parts ↔ ERP integration secret (same value configured in Parts production): " STATOUR_FINANCE_INTEGRATION_SECRET
   printf '\n'
