@@ -27,7 +27,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
             "Authorization": authorization,
         })
 
-        seen = {"source": 0, "inventory": 0, "mapping": 0, "checkpoint": 0}
+        seen = {"tenant_lookup": 0, "source": 0, "inventory": 0, "mapping": 0, "checkpoint": 0}
 
         async def upstream(request: httpx.Request):
             if request.url.host == "parts.test":
@@ -79,6 +79,12 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                 return httpx.Response(200, json={
                     "id": "erp-item-1", "sku": "OEM-001", "created": True,
                 })
+            if request.url.host == "core.test" and request.url.path.endswith("/platform/tenants"):
+                seen["tenant_lookup"] += 1
+                assert request.headers["Authorization"] == "Bearer platform-admin-token"
+                return httpx.Response(200, json=[{
+                    "id": tenant_id, "slug": "tenant", "name": "Tenant", "status": "active",
+                }])
             if request.url.host == "core.test" and request.url.path.endswith("/mappings"):
                 seen["mapping"] += 1
                 payload = json.loads(await request.aread())
@@ -119,7 +125,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                 assert result["next_after_id"] == 20
                 assert result["has_more"] is True
                 assert result["legacy_site_quantity_imported"] is False
-                assert seen == {"source": 1, "inventory": 1, "mapping": 1, "checkpoint": 1}
+                assert seen == {"tenant_lookup": 1, "source": 1, "inventory": 1, "mapping": 1, "checkpoint": 1}
         finally:
             await gateway.app.state.http.aclose()
 
