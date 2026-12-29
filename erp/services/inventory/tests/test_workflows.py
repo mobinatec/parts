@@ -7,8 +7,8 @@ os.environ["DATABASE_URL"] = f"sqlite:///{DB_FILE}"
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from app.main import app, SessionLocal
-from app.models import StockProjectionOutbox, Item, StockBalance
-from app.parts_catalog_sync import upsert_parts_product
+from app.models import StockProjectionOutbox, Item, StockBalance, PartsCatalogSyncState
+from app.parts_catalog_sync import upsert_parts_product, _signed_request
 
 
 def test_transfer_reservations_and_count_adjustments():
@@ -396,3 +396,45 @@ def test_parts_product_catalog_upsert_adopts_manual_sku_without_overwriting_stoc
                 assert "already mapped" in str(exc)
             else:
                 raise AssertionError("Conflicting external product ID must be rejected")
+
+
+def test_parts_snapshot_request_uses_shared_hmac_signature():
+    import hashlib
+    import hmac
+    import httpx
+
+    captured = {}
+    payload = {"resource": "products", "after_id": 25, "limit": 250}
+
+    def handler(request):
+        captured["body"] = request.content
+        captured["timestamp"] = request.headers["X-Statour-Timestamp"]
+        captured["signature"] = request.headers["X-Statour-Signature"]
+        return httpx.Response(200, json={"resource": "products", "items": [], "has_more": False, "next_after_id": 25})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        result = _signed_request(client, "https://api.partstator.ir/api/v1/integrations/erp/snapshot",
+            "catalog-sync-test-secret", payload)
+    expected = hmac.new(b"catalog-sync-test-secret",
+        captured["timestamp"].encode("ascii") + b"." + captured["body"], hashlib.sha256).hexdigest()
+    assert hmac.compare_digest(captured["signature"], expected)
+    assert result["resource"] == "products" and result["next_after_id"] == 25
+
+
+def test_parts_catalog_sync_status_and_retry_are_tenant_scoped(monkeypatch):
+    tenant = "2f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
+    monkeypatch.setenv("ERP_PARTS_PRODUCT_SYNC_ENABLED", "true")
+    monkeypatch.setenv("ERP_INVENTORY_TENANT_ID", tenant)
+    headers = {"X-Tenant-ID": tenant}
+    with TestClient(app) as client:
+        status = client.get("/api/v1/parts-catalog-sync/status", headers=headers)
+        assert status.status_code == 200
+        assert status.json()["enabled"] is True
+        assert status.json()["status"] == "NOT_STARTED"
+        assert status.json()["worker_ready"] is False
+
+        queued = client.post("/api/v1/parts-catalog-sync/retry", headers=headers)
+        assert queued.status_code == 200 and queued.json()["status"] == "PENDING"
+        with SessionLocal() as db:
+            state = db.get(PartsCatalogSyncState, (uuid.UUID(tenant), "products"))
+            assert state is not None and state.status == "PENDING"
