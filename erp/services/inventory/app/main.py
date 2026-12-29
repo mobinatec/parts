@@ -602,12 +602,16 @@ def approve_stock_count(count_id: uuid.UUID, x_tenant_id: str = Header(...)):
 def stock_projection_status(x_tenant_id: str = Header(...)):
     tenant_id = tenant_uuid(x_tenant_id)
     with SessionLocal() as db:
-        rows = list(db.scalars(select(StockProjectionOutbox).where(
+        grouped = db.execute(
+            select(StockProjectionOutbox.status, func.count(StockProjectionOutbox.id))
+            .where(StockProjectionOutbox.tenant_id == tenant_id)
+            .group_by(StockProjectionOutbox.status)
+        ).all()
+        counts = {status: 0 for status in ("PENDING", "PROCESSING", "SENT", "FAILED")}
+        counts.update({status: count for status, count in grouped})
+        latest = db.scalar(select(StockProjectionOutbox).where(
             StockProjectionOutbox.tenant_id == tenant_id,
-        )).all())
-        counts = {status: sum(1 for row in rows if row.status == status)
-                  for status in ("PENDING", "PROCESSING", "SENT", "FAILED")}
-        latest = max(rows, key=lambda row: row.id, default=None)
+        ).order_by(StockProjectionOutbox.id.desc()).limit(1))
         return {
             "counts": counts,
             "latest_event": None if latest is None else {
