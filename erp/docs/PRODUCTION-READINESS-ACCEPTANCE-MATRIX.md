@@ -14,7 +14,7 @@ Status date: 2026-12-29. This is the delivery control document. A green build, d
 |---|---|---|
 | Origin TLS | SNI certificate SAN matches all three ERP hostnames from origin; Nginx config and public smoke tests pass | Unverified; previous mismatch observed |
 | Identity integration | Existing Statour users sign in without duplicate manual accounts; membership/roles provisioned and revoked; refresh/logout tested | Missing / partial isolated IAM |
-| Parts data sync | Customer, seller, product/SKU, order, payment, refund and shipment events imported idempotently; mappings, retries and reconciliation proven | Partial; mapping/control-plane APIs now exist, importer and live sync remain missing |
+| Parts data sync | Customer, seller, product/SKU, order, payment, refund and shipment events imported idempotently; mappings, retries and reconciliation proven | Partial; product snapshot import is manual and paginated; other master data and live event reconciliation remain |
 | Inventory authority | ERP reservation is atomic/idempotent; Parts checkout honors it; cancel/ship round-trip; return round-trip; no dual stock writer | Partial / feature-flagged; return and live production proof missing |
 | Finance posting | Payment, fulfillment, refund and settlement reconcile to balanced journals and source IDs | Partial / blocked for live delivery |
 | Calendar | One local component supports Jalali/Gregorian date and month; range/date-time, persisted preference and full edge matrix remain | Partial |
@@ -35,10 +35,12 @@ Status date: 2026-12-29. This is the delivery control document. A green build, d
 Acceptance: one existing Statour account signs into ERP; tenant membership appears from its authoritative source; role changes/offboarding take effect; refresh/logout work; cross-tenant API tests deny access.
 
 ### A2. Master data
-- [ ] Versioned, paginated sync for customers, sellers/stores, products and SKU mappings.
+- [x] Manual, platform-admin paginated product snapshot import with HMAC verification, idempotent SKU upsert, external-ID mapping and cursor checkpoint; legacy Parts stock is deliberately not imported.
+- [ ] Extend the importer to customers, sellers/stores, suppliers, orders and payments; add scheduled/background synchronization.
 - [x] Stable external IDs and audited, tenant-scoped mapping registry with conflict detection; no name-based silent matching.
 - [x] Platform API exposes Parts integration readiness booleans, mapping list/upsert/deactivation, and sync-run/checkpoint read models without revealing secrets.
-- [ ] Connect mapping registry to a running snapshot importer and Integration Center UI; mapping APIs alone do not perform data synchronization.
+- [x] Connect product mapping registry to a manual snapshot importer and Integration Center UI.
+- [ ] Extend the importer beyond products and add scheduled/background synchronization.
 - [ ] Cursor/checkpoint sync, deletion/deactivation semantics and backfill.
 - [x] Core stores per-tenant/resource sync cursors and run summaries; platform API exposes them for an Integration Center.
 - [ ] Build the Integration Center UI and worker that updates these records from real snapshot imports.
