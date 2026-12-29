@@ -184,12 +184,14 @@ def sync_resource_once(tenant_id: uuid.UUID, resource: str, url: str, secret: st
                     PartsPartnerSyncState.tenant_id == tenant_id,
                     PartsPartnerSyncState.resource == resource,
                 ).with_for_update())
-                state.after_id = next_after_id if has_more else 0
-                state.supplier_after_id = next_supplier_after_id if supplier_has_more else 0
+                state.after_id = next_after_id
+                state.supplier_after_id = next_supplier_after_id
                 state.status = "SYNCING" if (has_more or supplier_has_more) else "SYNCED"
                 state.last_error = ""
                 state.updated_at = datetime.now(timezone.utc)
                 if state.status == "SYNCED":
+                    state.after_id = 0
+                    state.supplier_after_id = 0
                     state.last_synced_at = datetime.now(timezone.utc)
 
             after_id = next_after_id
