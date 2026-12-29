@@ -91,6 +91,18 @@ class IntegrationMappingInput(BaseModel):
     metadata: dict = Field(default_factory=dict)
 
 
+class IntegrationSyncInput(BaseModel):
+    tenant_id: uuid.UUID
+    resource: Literal["products"]
+    cursor_before: int = Field(default=0, ge=0)
+    cursor_after: int = Field(default=0, ge=0)
+    fetched_count: int = Field(default=0, ge=0)
+    applied_count: int = Field(default=0, ge=0)
+    failed_count: int = Field(default=0, ge=0)
+    status: Literal["succeeded", "partial", "failed"]
+    error_summary: str = Field(default="", max_length=1000)
+
+
 
 
 @app.get("/health")
@@ -185,6 +197,63 @@ def check_membership(tenant_id: uuid.UUID, subject: str, x_erp_service_token: st
     ))
     return {"allowed": bool(row), "role": row.role if row else None}
 
+
+
+@app.post("/internal/v1/integrations/parts/sync-runs", status_code=201)
+def record_parts_sync_run(
+    payload: IntegrationSyncInput,
+    x_erp_service_token: str | None = Header(default=None),
+    db: Session = Depends(db_session),
+):
+    if not x_erp_service_token or not secrets.compare_digest(x_erp_service_token, SERVICE_TOKEN):
+        raise HTTPException(401, "Service authentication failed")
+    tenant = db.get(Tenant, payload.tenant_id)
+    if not tenant or tenant.status != "active":
+        raise HTTPException(404, "Active ERP tenant not found")
+    now = datetime.now(timezone.utc)
+    state = db.scalar(select(IntegrationSyncState).where(
+        IntegrationSyncState.tenant_id == payload.tenant_id,
+        IntegrationSyncState.source_system == "parts",
+        IntegrationSyncState.resource == payload.resource,
+    ))
+    if state is None:
+        state = IntegrationSyncState(
+            tenant_id=payload.tenant_id, source_system="parts",
+            resource=payload.resource, cursor=0,
+        )
+        db.add(state)
+    state.last_started_at = now
+    state.status = payload.status
+    state.last_error = payload.error_summary[:1000]
+    # Advance only after a fully clean page. Partial failures are replayed from
+    # the previous cursor; external-ID upserts make that replay safe.
+    committed_cursor = payload.cursor_after if payload.status == "succeeded" and payload.failed_count == 0 else payload.cursor_before
+    if committed_cursor > state.cursor:
+        state.cursor = committed_cursor
+    if payload.status == "succeeded" and payload.failed_count == 0:
+        state.last_succeeded_at = now
+    run = IntegrationSyncRun(
+        tenant_id=payload.tenant_id, source_system="parts", resource=payload.resource,
+        status=payload.status, fetched_count=payload.fetched_count,
+        applied_count=payload.applied_count, failed_count=payload.failed_count,
+        cursor_before=payload.cursor_before, cursor_after=committed_cursor,
+        error_summary=payload.error_summary[:1000], started_at=now, finished_at=now,
+    )
+    db.add(run)
+    audit_event(
+        db, "parts-integration-worker", "integration.sync.recorded",
+        "integration_sync_run", run.id, payload.tenant_id,
+        {"resource": payload.resource, "status": payload.status,
+         "fetched_count": payload.fetched_count, "applied_count": payload.applied_count,
+         "failed_count": payload.failed_count, "cursor": committed_cursor},
+    )
+    db.commit()
+    db.refresh(run)
+    return {
+        "id": str(run.id), "status": run.status, "resource": run.resource,
+        "cursor": committed_cursor, "fetched_count": run.fetched_count,
+        "applied_count": run.applied_count, "failed_count": run.failed_count,
+    }
 
 
 @app.get("/api/v1/platform/integrations/parts/status")
