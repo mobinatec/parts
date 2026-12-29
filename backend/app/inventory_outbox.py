@@ -38,16 +38,43 @@ async def _claim_batch():
                 ),
             )
             .order_by(FinanceOutboxEvent.id)
-            .limit(BATCH_SIZE)
+            .limit(BATCH_SIZE * 10)
             .with_for_update(skip_locked=True)
         )
         rows = list((await db.scalars(query)).all())
+        claimed = []
         for row in rows:
+            if row.event_type in {
+                "inventory.reservation.release_requested",
+                "inventory.reservation.fulfill_requested",
+            }:
+                dependency_id = str((row.payload or {}).get("reservation_event_id") or "")
+                dependency = await db.scalar(select(FinanceOutboxEvent).where(
+                    FinanceOutboxEvent.event_id == dependency_id,
+                    FinanceOutboxEvent.event_type == "inventory.reservation.requested",
+                ))
+                if not dependency:
+                    # Do not release/fulfill without a known reservation command.
+                    continue
+                if dependency.status == "FAILED":
+                    if row.event_type.endswith("release_requested"):
+                        # The reservation never existed; release is a safe no-op.
+                        row.status = "SENT"
+                        row.delivered_at = now
+                        row.last_error = "Skipped: reservation command permanently failed; no ERP hold exists."
+                    else:
+                        row.status = "FAILED"
+                        row.last_error = "Reservation command permanently failed; fulfillment cannot proceed."
+                    continue
+                if dependency.status != "SENT":
+                    continue
             row.status = "PROCESSING"
             row.locked_at = now
+            claimed.append((row.id, row.event_id, row.event_type, dict(row.payload)))
+            if len(claimed) >= BATCH_SIZE:
+                break
         await db.commit()
-        return [(row.id, row.event_id, dict(row.payload)) for row in rows]
-
+        return claimed
 
 async def _finish(event_pk: int, *, success: bool, error: str = ""):
     now = datetime.utcnow()
@@ -85,13 +112,24 @@ async def _finish(event_pk: int, *, success: bool, error: str = ""):
 
 
 async def _deliver(client: httpx.AsyncClient, item, url: str, secret: str):
-    event_pk, event_id, payload = item
+    event_pk, event_id, event_type, payload = item
     payload["event_id"] = event_id
+    target_url = url
+    if event_type in {
+        "inventory.reservation.release_requested",
+        "inventory.reservation.fulfill_requested",
+    }:
+        reservation_event_id = str(payload.get("reservation_event_id") or "")
+        if not reservation_event_id:
+            await _finish(event_pk, success=False, error="Missing reservation_event_id dependency")
+            return
+        action = "release" if event_type.endswith("release_requested") else "fulfill"
+        target_url = f"{url.rstrip('/')}/{reservation_event_id}/{action}"
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
     timestamp = str(int(time.time()))
     signature = hmac.new(secret.encode("utf-8"), timestamp.encode("ascii") + b"." + raw, hashlib.sha256).hexdigest()
     try:
-        response = await client.post(url, content=raw, headers={
+        response = await client.post(target_url, content=raw, headers={
             "Content-Type": "application/json",
             "X-Statour-Timestamp": timestamp,
             "X-Statour-Signature": signature,
