@@ -612,6 +612,10 @@ def stock_projection_status(x_tenant_id: str = Header(...)):
         latest = db.scalar(select(StockProjectionOutbox).where(
             StockProjectionOutbox.tenant_id == tenant_id,
         ).order_by(StockProjectionOutbox.id.desc()).limit(1))
+        latest_failed = db.scalar(select(StockProjectionOutbox).where(
+            StockProjectionOutbox.tenant_id == tenant_id,
+            StockProjectionOutbox.status == "FAILED",
+        ).order_by(StockProjectionOutbox.id.desc()).limit(1))
         projection_enabled = os.getenv("ERP_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         try:
             uuid.UUID(os.getenv("ERP_INVENTORY_TENANT_ID", "").strip())
@@ -635,6 +639,13 @@ def stock_projection_status(x_tenant_id: str = Header(...)):
                 "source_version": latest.source_version,
                 "status": latest.status,
                 "last_error": latest.last_error,
+            },
+            "latest_failed": None if latest_failed is None else {
+                "event_id": latest_failed.event_id,
+                "sku": latest_failed.sku,
+                "available_quantity": latest_failed.available_quantity,
+                "source_version": latest_failed.source_version,
+                "last_error": latest_failed.last_error,
             },
         }
 
