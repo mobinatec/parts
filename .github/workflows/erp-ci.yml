@@ -37,6 +37,7 @@ jobs:
           python -m py_compile erp/services/core/migrations/versions/0002_workflow_tasks.py
           python -m py_compile erp/services/inventory/app/main.py
           python -m py_compile erp/services/inventory/app/models.py
+          python -m py_compile erp/services/inventory/migrations/versions/0002_parts_product_mapping.py
           python -m py_compile erp/services/hr/app/main.py
           python -m py_compile erp/services/hr/app/database.py
           python -m py_compile erp/services/hr/app/models.py
@@ -122,6 +123,13 @@ jobs:
                       seen.append((request.url.host, request.url.path))
                       if request.url.host == "finance-api":
                           return httpx.Response(200, json={"accepted": True, "status": "POSTED"})
+                      if request.url.host == "inventory-api":
+                          import json
+                          payload = json.loads(request.content)
+                          assert payload["event_id"] == "parts-payment-123"
+                          assert payload["order_id"] == "456"
+                          assert payload["items"] == [{"order_item_id": "line-456", "part_id": "part-9", "quantity": 2}]
+                          return httpx.Response(200, json={"status": "reserved", "reserved": [], "unmapped": []})
                       if request.url.host == "core-api":
                           import json
                           payload = json.loads(request.content)
@@ -137,7 +145,7 @@ jobs:
                       "event_id": "parts-payment-123",
                       "event_type": "commerce.payment.confirmed",
                       "tenant_id": "00000000-0000-0000-0000-000000000001",
-                      "data": {"order_id": 456, "amount_minor": 125000, "currency": "IRR"},
+                      "data": {"order_id": 456, "amount_minor": 125000, "currency": "IRR", "items": [{"order_item_id": "line-456", "part_id": "part-9", "quantity": 2}]},
                   }
                   delivered = await client.post(
                       "/internal/v1/finance/parts/events",
@@ -145,9 +153,10 @@ jobs:
                       headers={"X-Statour-Timestamp": "123", "X-Statour-Signature": "signed"},
                   )
                   assert delivered.status_code == 200, delivered.text
-                  assert [path for _, path in seen] == [
-                      "/internal/v1/integrations/parts/events",
-                      "/internal/v1/integrations/parts/events",
+                  assert seen == [
+                      ("finance-api", "/internal/v1/integrations/parts/events"),
+                      ("inventory-api", "/internal/v1/integrations/parts/payment-confirmed"),
+                      ("core-api", "/internal/v1/integrations/parts/events"),
                   ]
                   await app.state.http.aclose()
               print("PASS: gateway health, auth rejection and Parts-to-Finance/Core fan-out contract")
@@ -175,7 +184,7 @@ jobs:
           engine = create_engine("sqlite://")
           Base.metadata.create_all(engine)
           tables = set(inspect(engine).get_table_names())
-          expected = {"warehouses", "warehouse_locations", "items", "stock_balances", "stock_movements", "stock_reservations", "stock_counts", "suppliers", "purchase_orders", "purchase_order_lines", "purchase_receipts", "purchase_receipt_lines"}
+          expected = {"warehouses", "warehouse_locations", "items", "stock_balances", "stock_movements", "stock_reservations", "stock_counts", "suppliers", "purchase_orders", "purchase_order_lines", "purchase_receipts", "purchase_receipt_lines", "parts_product_mappings"}
           assert expected <= tables, expected - tables
           print("PASS: isolated inventory warehouse, transfer, reservation and stock-count schema")
           PY
@@ -239,6 +248,7 @@ jobs:
           IAM_DB_PASSWORD: ci_iam_db_password
           AUTHZ_DB_PASSWORD: ci_authz_db_password
           ERP_INTERNAL_SERVICE_TOKEN: ci_internal_service_token_012345678901234567890123
+          ERP_FINANCE_TENANT_ID: 00000000-0000-0000-0000-000000000001
           IAM_PUBLIC_URL: https://identity.ci.invalid
           IAM_BOOTSTRAP_ADMIN_USERNAME: ci_admin
           IAM_BOOTSTRAP_ADMIN_PASSWORD: ci_iam_bootstrap_password
