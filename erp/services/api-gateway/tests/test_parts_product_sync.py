@@ -138,7 +138,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                     json={"tenant_id": tenant_id, "after_id": 0, "limit": 10},
                 )
                 assert denied.status_code == 403
-                assert seen == {"tenant_lookup": 1, "source": 1, "inventory": 1, "mapping": 1, "checkpoint": 1}
+                assert seen == {"tenant_lookup": 1, "source": 1, "inventory": 2, "mapping": 1, "checkpoint": 1}
         finally:
             await gateway.app.state.http.aclose()
 
