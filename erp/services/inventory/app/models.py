@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger, DateTime, ForeignKey, Numeric, String, UniqueConstraint, CheckConstraint,
-    Index, func
+    Index, func, JSON, Integer
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -63,6 +63,40 @@ class StockBalance(Base):
     item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("items.id"), nullable=False)
     quantity: Mapped[Decimal] = mapped_column(Numeric(20, 6), default=Decimal("0"), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class StockProjectionState(Base):
+    __tablename__ = "stock_projection_states"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "sku", name="uq_stock_projection_state_tenant_sku"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    sku: Mapped[str] = mapped_column(String(80), nullable=False)
+    source_version: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class StockProjectionOutbox(Base):
+    __tablename__ = "stock_projection_outbox"
+    __table_args__ = (
+        UniqueConstraint("event_id", name="uq_stock_projection_event_id"),
+        UniqueConstraint("tenant_id", "sku", "source_version", name="uq_stock_projection_version"),
+        Index("ix_stock_projection_outbox_delivery", "status", "available_at", "id"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    sku: Mapped[str] = mapped_column(String(80), nullable=False)
+    source_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    event_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str] = mapped_column(String(1000), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
 
 
 class StockMovement(Base):

@@ -1,21 +1,174 @@
 import os
 import uuid
+import asyncio
+import json
+import time
+from datetime import datetime, timedelta
 import hmac
 import hashlib
-from decimal import Decimal
+from decimal import Decimal, ROUND_FLOOR
 from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import select, func, and_, or_
 from sqlalchemy.orm import sessionmaker
 
 from .database import engine
-from .models import Base, Item, StockBalance, StockMovement, Warehouse, WarehouseLocation, StockReservation, StockCount, Supplier, PurchaseOrder, PurchaseOrderLine, PurchaseReceipt, PurchaseReceiptLine
+from .models import Base, Item, StockBalance, StockMovement, Warehouse, WarehouseLocation, StockReservation, StockCount, Supplier, PurchaseOrder, PurchaseOrderLine, PurchaseReceipt, PurchaseReceiptLine, StockProjectionState, StockProjectionOutbox
 
 SERVICE = os.getenv("SERVICE_NAME", "erp-inventory")
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 app = FastAPI(title="ERP Inventory", version="0.2.0", docs_url="/docs")
+
+
+def enqueue_parts_stock_projection(db, tenant_id, item_id):
+    """Persist a versioned snapshot in the same transaction as the stock change."""
+    if os.getenv("PARTS_STOCK_PROJECTION_ENABLED", "false").strip().lower() not in {"1", "true", "yes"}:
+        return
+    target_tenant = os.getenv("PARTS_INTEGRATION_TENANT_ID", "").strip()
+    if not target_tenant or str(tenant_id) != target_tenant:
+        return
+    item = db.scalar(select(Item).where(
+        Item.id == item_id, Item.tenant_id == tenant_id, Item.is_active.is_(True)
+    ).with_for_update())
+    if not item or not item.sku or item.unit not in {"piece", "pcs", "unit"}:
+        # Parts currently exposes integer stock per SKU; non-piece units require an explicit conversion mapping.
+        return
+    state = db.scalar(select(StockProjectionState).where(
+        StockProjectionState.tenant_id == tenant_id,
+        StockProjectionState.sku == item.sku,
+    ).with_for_update())
+    if state is None:
+        state = StockProjectionState(tenant_id=tenant_id, sku=item.sku, source_version=0)
+        db.add(state)
+        db.flush()
+    state.source_version += 1
+    on_hand = db.scalar(select(func.coalesce(func.sum(StockBalance.quantity), 0)).where(
+        StockBalance.tenant_id == tenant_id, StockBalance.item_id == item.id
+    )) or Decimal("0")
+    reserved = db.scalar(select(func.coalesce(func.sum(StockReservation.quantity), 0)).where(
+        StockReservation.tenant_id == tenant_id,
+        StockReservation.item_id == item.id,
+        StockReservation.status == "reserved",
+    )) or Decimal("0")
+    available = max(Decimal("0"), Decimal(on_hand) - Decimal(reserved))
+    available_units = int(available.to_integral_value(rounding=ROUND_FLOOR))
+    sku_namespace = uuid.uuid5(uuid.NAMESPACE_URL, f"{tenant_id}:{item.sku}").hex[:40]
+    event_id = f"erp-stock-{sku_namespace}-{state.source_version}"
+    payload = {
+        "event_id": event_id,
+        "sku": item.sku,
+        "available_quantity": available_units,
+        "source_version": state.source_version,
+    }
+    db.add(StockProjectionOutbox(
+        tenant_id=tenant_id,
+        sku=item.sku,
+        source_version=state.source_version,
+        event_id=event_id,
+        payload=payload,
+        status="PENDING",
+    ))
+    db.flush()
+
+
+def _claim_stock_projection_batch():
+    now = datetime.utcnow()
+    stale = now - timedelta(minutes=5)
+    with SessionLocal.begin() as db:
+        rows = db.scalars(
+            select(StockProjectionOutbox).where(
+                StockProjectionOutbox.available_at <= now,
+                or_(
+                    StockProjectionOutbox.status == "PENDING",
+                    and_(StockProjectionOutbox.status == "PROCESSING", StockProjectionOutbox.locked_at < stale),
+                ),
+            ).order_by(StockProjectionOutbox.id).limit(10).with_for_update(skip_locked=True)
+        ).all()
+        claimed = []
+        for row in rows:
+            row.status = "PROCESSING"
+            row.locked_at = now
+            claimed.append((row.id, row.event_id, dict(row.payload)))
+        return claimed
+
+
+def _finish_stock_projection(event_pk, success, error=""):
+    now = datetime.utcnow()
+    with SessionLocal.begin() as db:
+        row = db.get(StockProjectionOutbox, event_pk)
+        if not row:
+            return
+        row.locked_at = None
+        if success:
+            row.status = "SENT"
+            row.delivered_at = now
+            row.last_error = ""
+        else:
+            row.attempts += 1
+            row.last_error = error[:1000]
+            if row.attempts >= 12:
+                row.status = "FAILED"
+            else:
+                row.status = "PENDING"
+                row.available_at = now + timedelta(seconds=min(3600, 2 ** min(row.attempts, 11)))
+
+
+async def _deliver_stock_projection(client, item, url, secret):
+    event_pk, event_id, payload = item
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    timestamp = str(int(time.time()))
+    signature = hmac.new(secret.encode("utf-8"), timestamp.encode("ascii") + b"." + raw, hashlib.sha256).hexdigest()
+    try:
+        response = await client.post(url, content=raw, headers={
+            "Content-Type": "application/json",
+            "X-Statour-Timestamp": timestamp,
+            "X-Statour-Signature": signature,
+        })
+        response.raise_for_status()
+        await asyncio.to_thread(_finish_stock_projection, event_pk, True)
+    except Exception as exc:
+        await asyncio.to_thread(_finish_stock_projection, event_pk, False, f"{type(exc).__name__}: {exc}")
+
+
+async def stock_projection_worker():
+    while True:
+        enabled = os.getenv("PARTS_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes"}
+        tenant = os.getenv("PARTS_INTEGRATION_TENANT_ID", "").strip()
+        url = os.getenv("PARTS_STOCK_PROJECTION_URL", "").strip()
+        secret = os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip()
+        if not enabled or not tenant or not url or not secret:
+            await asyncio.sleep(30)
+            continue
+        try:
+            batch = await asyncio.to_thread(_claim_stock_projection_batch)
+            if not batch:
+                await asyncio.sleep(5)
+                continue
+            async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=5.0), follow_redirects=False) as client:
+                for item in batch:
+                    await _deliver_stock_projection(client, item, url, secret)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            await asyncio.sleep(5)
+
+
+@app.on_event("startup")
+async def start_stock_projection_worker():
+    app.state.stock_projection_task = asyncio.create_task(stock_projection_worker())
+
+
+@app.on_event("shutdown")
+async def stop_stock_projection_worker():
+    task = getattr(app.state, "stock_projection_task", None)
+    if task:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
 
 
 class WarehouseInput(BaseModel):
@@ -153,6 +306,7 @@ def reserve_parts_order(payload: PartsReservationInput, x_tenant_id: str = Heade
         row = StockReservation(tenant_id=tenant_id, item_id=item.id, warehouse_id=warehouse.id, quantity=payload.quantity, reference=reference, idempotency_key=payload.event_id)
         db.add(row)
         db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, item.id)
         return {"reservation_id": str(row.id), "status": row.status, "available_after_reservation": str(on_hand - reserved - payload.quantity), "replayed": False}
 
 
@@ -183,6 +337,8 @@ def release_parts_reservation(event_id: str, payload: PartsReservationTransition
         if row.status != "reserved":
             raise HTTPException(409, "Only active reservations can be released")
         row.status = "released"
+        db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, row.item_id)
         return {"reservation_id": str(row.id), "status": row.status, "replayed": False}
 
 
@@ -213,6 +369,7 @@ def fulfill_parts_reservation(event_id: str, payload: PartsReservationTransition
         movement = StockMovement(tenant_id=tenant_id, movement_type="issue", item_id=row.item_id, source_warehouse_id=row.warehouse_id, destination_warehouse_id=None, quantity=row.quantity, reference=f"reservation:{row.id}", idempotency_key=fulfillment_key)
         db.add(movement)
         db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, row.item_id)
         return {"reservation_id": str(row.id), "movement_id": str(movement.id), "status": row.status, "replayed": False}
 
 
@@ -323,6 +480,7 @@ def create_movement(
         )
         db.add(movement)
         db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, item.id)
         return {"id": str(movement.id), "movement_type": movement.movement_type, "quantity": str(movement.quantity), "balance": str(balance.quantity), "replayed": False}
 
 
@@ -380,6 +538,7 @@ def transfer_stock(payload: TransferInput, idempotency_key: str = Header(..., al
         movement = StockMovement(tenant_id=tenant_id, movement_type="transfer", item_id=item.id, source_warehouse_id=payload.source_warehouse_id, destination_warehouse_id=payload.destination_warehouse_id, quantity=payload.quantity, reference=payload.reference, idempotency_key=idempotency_key)
         db.add(movement)
         db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, item.id)
         return {"id": str(movement.id), "movement_type": "transfer", "quantity": str(payload.quantity), "source_balance": str(source.quantity), "destination_balance": str(balances[payload.destination_warehouse_id].quantity), "replayed": False}
 
 
@@ -410,6 +569,7 @@ def reserve_stock(payload: ReservationInput, idempotency_key: str = Header(..., 
         row = StockReservation(tenant_id=tenant_id, **payload.model_dump(), idempotency_key=idempotency_key)
         db.add(row)
         db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, item.id)
         return {"id": str(row.id), "status": row.status, "available_after_reservation": str(on_hand - reserved - payload.quantity), "replayed": False}
 
 
@@ -433,6 +593,8 @@ def release_reservation(reservation_id: uuid.UUID, x_tenant_id: str = Header(...
         if row.status != "reserved":
             raise HTTPException(409, "Only active reservations can be released")
         row.status = "released"
+        db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, row.item_id)
         return {"id": str(row.id), "status": row.status}
 
 
@@ -487,6 +649,7 @@ def fulfill_reservation(
         )
         db.add(movement)
         db.flush()
+        enqueue_parts_stock_projection(db, tenant_id, reservation.item_id)
         return {"id": str(movement.id), "reservation_id": str(reservation.id),
                 "status": reservation.status, "quantity": str(reservation.quantity),
                 "balance": str(balance.quantity), "replayed": False}
@@ -530,6 +693,8 @@ def approve_stock_count(count_id: uuid.UUID, x_tenant_id: str = Header(...)):
             movement = StockMovement(tenant_id=tenant_id, movement_type="adjustment_in" if variance > 0 else "adjustment_out", item_id=count.item_id, source_warehouse_id=count.warehouse_id if variance < 0 else None, destination_warehouse_id=count.warehouse_id if variance > 0 else None, quantity=abs(variance), reference=f"stock-count:{count.id}", idempotency_key=f"count-{count.id}")
             db.add(movement)
             balance.quantity = count.counted_quantity
+            db.flush()
+            enqueue_parts_stock_projection(db, tenant_id, count.item_id)
         count.status = "approved"
         return {"id": str(count.id), "status": count.status, "variance": str(variance), "adjustment_created": variance != 0}
 
@@ -713,6 +878,7 @@ def receive_purchase_order(order_id: uuid.UUID, payload: PurchaseReceiptInput,
                 db.flush()
             line.received_quantity += requested.quantity
             balance.quantity += requested.quantity
+            enqueue_parts_stock_projection(db, tenant_id, item.id)
             receipt_line = PurchaseReceiptLine(tenant_id=tenant_id, purchase_receipt_id=receipt.id,
                 purchase_order_line_id=line.id, quantity=requested.quantity)
             db.add(receipt_line)

@@ -15,7 +15,7 @@ Status date: 2026-12-29. This is the delivery control document. A green build, d
 | Origin TLS | SNI certificate SAN matches all three ERP hostnames from origin; Nginx config and public smoke tests pass | Unverified; previous mismatch observed |
 | Identity integration | Existing Statour users sign in without duplicate manual accounts; membership/roles provisioned and revoked; refresh/logout tested | Missing / partial isolated IAM |
 | Parts data sync | Customer, seller, product/SKU, order, payment, refund and shipment events imported idempotently; mappings, retries and reconciliation proven | Partial |
-| Inventory authority | ERP reservation is atomic/idempotent; Parts checkout honors it; cancel/fulfill/return round-trip; no dual stock writer | Missing / blocked |
+| Inventory authority | ERP reservation is atomic/idempotent; Parts checkout honors it; cancel/ship round-trip; return round-trip; no dual stock writer | Partial / feature-flagged; return and live production proof missing |
 | Finance posting | Payment, fulfillment, refund and settlement reconcile to balanced journals and source IDs | Partial / blocked for live delivery |
 | Calendar | One component supports Jalali/Gregorian date, month, range and date-time; preference persists; conversion edge tests pass | Partial |
 | HR/payroll | Attendance, leave, overtime, statutory rules, approved payroll, payslip and accounting posting tested against approved policies | Partial |
@@ -46,9 +46,10 @@ Acceptance: sandbox snapshot imported twice without duplicates; changed/deactiva
 ### A3. Orders and fulfillment
 - [ ] Consume order-created/paid/cancelled events with immutable order and line IDs.
 - [ ] Validate tenant, warehouse, SKU mapping and quantity before reservation.
-- [ ] Atomic reservation with unique idempotency key and concurrency protection.
+- [x] Atomic reservation with unique idempotency key, stock-balance locking and concurrency protection (ERP code; production proof pending).
+- [x] Parts outbox sends signed reservation commands; payment initiation is gated until every reservation is acknowledged.
+- [x] Cancellation releases an active reservation; shipment converts reservation to one issue movement, with idempotent retries and dependency ordering.
 - [ ] Return reservation outcome and available-to-sell projection to Parts.
-- [ ] Cancellation releases reservation; fulfillment converts reservation to issue movement.
 - [ ] Returns enter inspection; only accepted returns become sellable.
 - [ ] Outage policy prevents unreserved oversell; no silent fallback to stale stock.
 

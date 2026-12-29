@@ -247,3 +247,124 @@ def test_parts_reservation_release_and_fulfillment_transitions(monkeypatch):
         fulfilled_again = client.post(f"/internal/v1/integrations/parts/reservations/{event_id2}/fulfill",
             headers=headers, json=transition_payload)
         assert fulfilled_again.status_code == 200 and fulfilled_again.json()["replayed"] is True
+
+
+def test_parts_internal_reservation_bridge_is_idempotent_and_supports_transitions(monkeypatch):
+    import uuid
+    suffix = uuid.uuid4().hex[:8]
+    tenant = "4f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
+    service_token = "ci-inventory-internal-token"
+    monkeypatch.setenv("ERP_INTERNAL_SERVICE_TOKEN", service_token)
+    monkeypatch.setenv("PARTS_STOCK_PROJECTION_ENABLED", "true")
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", tenant)
+    headers = {"X-Tenant-ID": tenant, "X-ERP-Service-Token": service_token}
+    with TestClient(app) as client:
+        warehouse = client.post("/api/v1/warehouses", headers=headers,
+            json={"code": "PARTS-" + suffix, "name": "Parts bridge"})
+        item = client.post("/api/v1/items", headers=headers,
+            json={"sku": "PARTS-SKU-" + suffix, "name": "Parts bridge item"})
+        assert warehouse.status_code == 201 and item.status_code == 201
+        warehouse_code = warehouse.json()["code"]
+        item_id = item.json()["id"]
+        receipt = client.post("/api/v1/movements",
+            headers={**headers, "Idempotency-Key": "parts-receipt-" + suffix},
+            json={"item_id": item_id, "quantity": "8", "movement_type": "receipt",
+                  "warehouse_id": warehouse.json()["id"]})
+        assert receipt.status_code == 201, receipt.text
+
+        event_id = "parts-reserve-" + suffix
+        payload = {
+            "tenant_id": tenant, "event_id": event_id, "order_id": "order-" + suffix,
+            "order_line_id": "line-" + suffix, "sku": item.json()["sku"],
+            "quantity": "3", "warehouse_code": warehouse_code,
+        }
+        reserved = client.post("/internal/v1/integrations/parts/reservations",
+            headers=headers, json=payload)
+        assert reserved.status_code == 201, reserved.text
+        replay = client.post("/internal/v1/integrations/parts/reservations",
+            headers=headers, json=payload)
+        assert replay.status_code == 201 and replay.json()["replayed"] is True
+
+        transition_payload = {
+            "tenant_id": tenant, "order_id": payload["order_id"],
+            "order_line_id": payload["order_line_id"],
+        }
+        fulfilled = client.post(f"/internal/v1/integrations/parts/reservations/{event_id}/fulfill",
+            headers=headers, json=transition_payload)
+        assert fulfilled.status_code == 200, fulfilled.text
+        replay_fulfilled = client.post(f"/internal/v1/integrations/parts/reservations/{event_id}/fulfill",
+            headers=headers, json=transition_payload)
+        assert replay_fulfilled.status_code == 200 and replay_fulfilled.json()["replayed"] is True
+        stock = client.get("/api/v1/stock", headers=headers)
+        assert any(row["item_id"] == item_id and row["quantity"] == "5.000000" for row in stock.json())
+
+        second_event = "parts-reserve-release-" + suffix
+        second_payload = {**payload, "event_id": second_event, "order_id": "cancel-" + suffix}
+        second = client.post("/internal/v1/integrations/parts/reservations",
+            headers=headers, json=second_payload)
+        assert second.status_code == 201, second.text
+        released = client.post(f"/internal/v1/integrations/parts/reservations/{second_event}/release",
+            headers=headers, json={**transition_payload, "order_id": second_payload["order_id"]})
+        assert released.status_code == 200 and released.json()["status"] == "released"
+        replay_released = client.post(f"/internal/v1/integrations/parts/reservations/{second_event}/release",
+            headers=headers, json={**transition_payload, "order_id": second_payload["order_id"]})
+        assert replay_released.status_code == 200 and replay_released.json()["replayed"] is True
+
+        from sqlalchemy import select
+        from app.main import SessionLocal
+        from app.models import StockProjectionOutbox
+        with SessionLocal() as db:
+            projections = db.scalars(select(StockProjectionOutbox).where(
+                StockProjectionOutbox.tenant_id == uuid.UUID(tenant),
+                StockProjectionOutbox.sku == item.json()["sku"],
+            ).order_by(StockProjectionOutbox.source_version)).all()
+            assert [row.source_version for row in projections] == [1, 2, 3, 4, 5]
+            assert projections[-1].payload["available_quantity"] == 5
+
+
+def test_stock_projection_delivery_uses_parts_hmac_contract(monkeypatch):
+    import asyncio
+    import hashlib
+    import hmac
+    import json
+    import time
+    import httpx
+    from app import main as inventory_main
+
+    secret = "parts-projection-test-secret"
+    payload = {
+        "event_id": "erp-stock-test-1",
+        "sku": "SKU-PROJECTION-1",
+        "available_quantity": 7,
+        "source_version": 1,
+    }
+    received = []
+    finished = []
+
+    async def handler(request):
+        received.append(request)
+        timestamp = request.headers["X-Statour-Timestamp"]
+        raw = request.content
+        expected = hmac.new(secret.encode(), timestamp.encode("ascii") + b"." + raw, hashlib.sha256).hexdigest()
+        assert hmac.compare_digest(request.headers["X-Statour-Signature"], expected)
+        assert json.loads(raw)["event_id"] == payload["event_id"]
+        return httpx.Response(200, json={"ok": True})
+
+    monkeypatch.setattr(
+        inventory_main,
+        "_finish_stock_projection",
+        lambda event_pk, success, error="": finished.append((event_pk, success, error)),
+    )
+
+    async def deliver():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            await inventory_main._deliver_stock_projection(
+                client,
+                (42, payload["event_id"], payload),
+                "https://parts.example/api/v1/integrations/erp/stock-projection",
+                secret,
+            )
+
+    asyncio.run(deliver())
+    assert len(received) == 1
+    assert finished == [(42, True, "")]

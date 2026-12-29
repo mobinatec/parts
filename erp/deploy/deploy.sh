@@ -187,7 +187,17 @@ for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
     -v /srv/codesazan/certbot/www:/var/www/certbot \
     certbot/certbot:latest certonly --webroot -w /var/www/certbot \
     --cert-name "$host" -d "$host" --non-interactive --agree-tos \
-    --register-unsafely-without-email --keep-until-expiring --no-directory-hooks
+    --register-unsafely-without-email --renew-with-new-domains --no-directory-hooks
+done
+
+for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
+  cert_file="/etc/letsencrypt/live/$host/fullchain.pem"
+  file_san="$(openssl x509 -in "$cert_file" -noout -ext subjectAltName 2>/dev/null || true)"
+  printf 'Certificate file SAN for %s:\n%s\n' "$host" "$file_san"
+  if ! printf '%s\n' "$file_san" | grep -Fq "DNS:$host"; then
+    echo "FATAL: certificate file does not cover $host; refusing to publish TLS vhost." >&2
+    exit 1
+  fi
 done
 
 python3 "$ROOT/erp/deploy/configure_nginx.py" --stage tls --config "$EDGE_CONFIG"
