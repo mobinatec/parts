@@ -34,12 +34,14 @@ jobs:
         id: retry
         shell: bash
         run: |
-          if [[ "${GITHUB_EVENT_NAME}" != "schedule" ]]; then
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            echo "Manual deployment explicitly requested."
             echo "should_deploy=true" >> "$GITHUB_OUTPUT"
-          elif [[ "$(date -u +%F)" == "2026-12-30" ]]; then
+          elif [[ "$(date -u +%s)" -ge "$(date -u -d '2026-12-30 05:15:00' +%s)" ]]; then
+            echo "Let's Encrypt retry window has elapsed; deployment may proceed."
             echo "should_deploy=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Scheduled certificate retry is only valid on 2026-12-30; skipping."
+            echo "Skipping automatic deploy until the exact-set certificate rate limit resets at 2026-12-30 05:14 UTC."
             echo "should_deploy=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Deploy over SSH
@@ -100,19 +102,37 @@ jobs:
             EOF
               chmod 600 .env
             fi
-            # Prefer the shared Parts secret. If it is not configured in the
-            # production GitHub environment, preserve an existing ERP-only secret
-            # or create one locally. Parts event delivery remains fail-closed until
-            # both systems are configured with the same secret.
+            # Prefer the shared secret already used by the Parts production app.
+            # Never print secret values. If GitHub also supplies a value, require an
+            # exact match so a deploy cannot silently split the two integration keys.
+            PARTS_FINANCE_SECRET=""
+            if [ -f /srv/auto-parts/app/.env.production ]; then
+              PARTS_FINANCE_SECRET="$(python3 - <<'PY'
+            from pathlib import Path
+            for line in Path("/srv/auto-parts/app/.env.production").read_text().splitlines():
+                if line.startswith("STATOUR_FINANCE_INTEGRATION_SECRET="):
+                    print(line.split("=", 1)[1])
+                    break
+            PY
+              )"
+            fi
+            if [ -n "${STATOUR_FINANCE_INTEGRATION_SECRET:-}" ] && [ -n "$PARTS_FINANCE_SECRET" ] && [ "$STATOUR_FINANCE_INTEGRATION_SECRET" != "$PARTS_FINANCE_SECRET" ]; then
+              echo "FATAL: GitHub and Parts production integration secrets differ; refusing deployment."
+              exit 1
+            fi
             if [ -n "${STATOUR_FINANCE_INTEGRATION_SECRET:-}" ]; then
               ERP_FINANCE_SECRET="$STATOUR_FINANCE_INTEGRATION_SECRET"
+            elif [ -n "$PARTS_FINANCE_SECRET" ]; then
+              ERP_FINANCE_SECRET="$PARTS_FINANCE_SECRET"
+              echo "Using the shared integration secret read from Parts production configuration."
             elif grep -q '^STATOUR_FINANCE_INTEGRATION_SECRET=.' .env; then
               ERP_FINANCE_SECRET="$(sed -n 's/^STATOUR_FINANCE_INTEGRATION_SECRET=//p' .env | head -n 1)"
-              echo "Using the existing ERP finance integration secret; configure the same value in Parts production before enabling live event delivery."
+              echo "Using the existing ERP-only integration secret; live Parts event delivery remains disabled until the keys are aligned."
             else
               ERP_FINANCE_SECRET="$(openssl rand -hex 48)"
-              echo "Generated an ERP-only finance integration secret. Parts event delivery is not active until the same secret is configured on the Parts backend."
+              echo "Generated an ERP-only integration secret; live Parts event delivery remains disabled until the keys are aligned."
             fi
+            unset PARTS_FINANCE_SECRET
             if grep -q '^STATOUR_FINANCE_INTEGRATION_SECRET=' .env; then
               sed -i "s|^STATOUR_FINANCE_INTEGRATION_SECRET=.*|STATOUR_FINANCE_INTEGRATION_SECRET=$ERP_FINANCE_SECRET|" .env
             else
