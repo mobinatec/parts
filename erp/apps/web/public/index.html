@@ -446,7 +446,7 @@ async function loadPartsSnapshotRecords(){
    $("status").textContent="شناسه استاتور در فرم نگاشت قرار گرفت؛ شناسه متناظر ERP را وارد کنید.";
   };
   tr.addEventListener("click",prepareMapping);
-  tr.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();prepareMapping()}});
+  tr.addEventListener("keydown",event=>{if(event.target!==tr)return;if(event.key==="Enter"||event.key===" "){event.preventDefault();prepareMapping()}});
   const action=document.createElement("td");
   if(record.entity_type==="product"){
    const apply=document.createElement("button");apply.type="button";apply.className="btn secondary";
