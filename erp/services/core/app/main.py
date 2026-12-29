@@ -332,6 +332,64 @@ def update_workflow_task(task_id: uuid.UUID, payload: WorkflowTaskUpdate,
 
 
 
+
+
+class PartsCommerceEvent(BaseModel):
+    event_id: str = Field(min_length=8, max_length=160)
+    event_type: str = Field(pattern=r"^commerce\\.(payment\\.(confirmed|refunded)|order\\.fulfilled)$")
+    tenant_id: uuid.UUID
+    order_id: str | int
+    amount_minor: int | None = Field(default=None, ge=0)
+    currency: str = Field(default="IRR", min_length=3, max_length=3)
+
+
+@app.post("/internal/v1/integrations/parts/events")
+def parts_commerce_workflow_event(
+    payload: PartsCommerceEvent,
+    x_erp_service_token: str | None = Header(default=None),
+    db: Session = Depends(db_session),
+):
+    if not x_erp_service_token or not secrets.compare_digest(x_erp_service_token, SERVICE_TOKEN):
+        raise HTTPException(401, "Service authentication failed")
+    tenant = db.get(Tenant, payload.tenant_id)
+    if not tenant or tenant.status != "active":
+        raise HTTPException(404, "Active ERP tenant not found")
+    order_ref = str(payload.order_id)
+    if payload.event_type == "commerce.payment.confirmed":
+        title = f"پیگیری آماده‌سازی سفارش قطعه‌یار #{order_ref}"
+        description = "پرداخت سفارش در قطعه‌یار تأیید شده است. وضعیت آماده‌سازی، موجودی و ارسال را بررسی کنید."
+        priority = "high"
+    elif payload.event_type == "commerce.order.fulfilled":
+        title = f"بررسی تسویه فروشنده سفارش #{order_ref}"
+        description = "سفارش قطعه‌یار تحویل/تکمیل شده است. سهم فروشنده و کارمزد پلتفرم را برای تسویه بررسی کنید."
+        priority = "normal"
+    else:
+        title = f"بررسی بازپرداخت سفارش قطعه‌یار #{order_ref}"
+        description = "رویداد بازپرداخت دریافت شده است. وضعیت مالی و ارتباط آن با تحویل سفارش را بررسی کنید."
+        priority = "urgent"
+    existing = db.scalar(select(WorkflowTask).where(
+        WorkflowTask.tenant_id == payload.tenant_id,
+        WorkflowTask.source_system == "parts",
+        WorkflowTask.source_ref == payload.event_id
+    ))
+    if existing:
+        return {**task_payload(existing), "duplicate": True}
+    row = WorkflowTask(
+        tenant_id=payload.tenant_id, title=title, description=description,
+        priority=priority, status="open", created_by="system:parts-integration",
+        source_system="parts", source_ref=payload.event_id,
+    )
+    db.add(row)
+    db.flush()
+    audit_event(db, "system:parts-integration", "workflow.task.created",
+                "workflow_task", row.id, payload.tenant_id,
+                {"source_system": "parts", "event_type": payload.event_type,
+                 "event_id": payload.event_id, "order_id": order_ref})
+    db.commit()
+    db.refresh(row)
+    return task_payload(row)
+
+
 @app.get("/api/v1/platform/audit-events")
 def list_audit_events(tenant_id: uuid.UUID | None = None, limit: int = 100,
                       _: dict = Depends(platform_admin), db: Session = Depends(db_session)):
