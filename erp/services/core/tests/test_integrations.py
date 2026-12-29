@@ -125,14 +125,17 @@ def test_parts_snapshot_import_is_idempotent_and_advances_resource_cursor(monkey
         db.commit()
         first = sync_parts_snapshot("products", PartsSnapshotSyncInput(tenant_id=tenant_id, limit=100), claims, db)
         second = sync_parts_snapshot("products", PartsSnapshotSyncInput(tenant_id=tenant_id, limit=100), claims, db)
+        refreshed = sync_parts_snapshot("products", PartsSnapshotSyncInput(
+            tenant_id=tenant_id, limit=100, reset_cursor=True), claims, db)
         records = list_parts_snapshot_records(tenant_id=tenant_id, entity_type="product", status="staged",
                                               limit=100, _=claims, db=db)
         assert first["applied_count"] == 2 and first["cursor_after"] == 102
         assert second["applied_count"] == 2 and second["cursor_before"] == 102
+        assert refreshed["applied_count"] == 2 and refreshed["cursor_before"] == 0
         assert len(records) == 2
         assert db.query(IntegrationSnapshotRecord).filter_by(tenant_id=tenant_id).count() == 2
-        assert db.query(IntegrationSyncRun).filter_by(tenant_id=tenant_id, status="succeeded").count() == 2
-        assert calls == [("products", 0, 100), ("products", 102, 100)]
+        assert db.query(IntegrationSyncRun).filter_by(tenant_id=tenant_id, status="succeeded").count() == 3
+        assert calls == [("products", 0, 100), ("products", 102, 100), ("products", 0, 100)]
         mapped = upsert_parts_mapping(IntegrationMappingInput(
             tenant_id=tenant_id, entity_type="product", external_id="101", internal_id="erp-item-101",
             metadata={"sku": "OEM-101"},
