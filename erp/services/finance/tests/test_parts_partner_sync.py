@@ -7,8 +7,8 @@ import httpx
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from app.models import Base, BusinessPartner, PartnerContract
-from app.parts_partner_sync import _signed_snapshot, upsert_business_partner, upsert_marketplace_contract
+from app.models import Base, BusinessPartner, PartnerContract, ExternalCommerceOrder, ExternalCommercePayment
+from app.parts_partner_sync import _signed_snapshot, upsert_business_partner, upsert_marketplace_contract, upsert_external_order, upsert_external_payment
 
 
 def test_upsert_customer_and_seller_contract_without_sensitive_payout_fields():
@@ -97,4 +97,45 @@ def test_parts_partner_sync_status_and_retry_require_tenant_admin(monkeypatch):
         assert status.json()["resources"]["customers"]["status"] == "NOT_STARTED"
         queued = client.post("/api/v1/parts-partners-sync/retry?resource=all", headers=headers)
         assert queued.status_code == 200
-        assert set(queued.json()["queued"]) == {"customers", "sellers"}
+        assert set(queued.json()["queued"]) == {"customers", "sellers", "orders", "payments"}
+
+
+def test_upsert_external_orders_and_payments_is_idempotent():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id = uuid.uuid4()
+    with Session(engine) as db:
+        order_payload = {
+            "external_id": "order-500",
+            "customer_external_id": "customer-100",
+            "total": "1250000",
+            "subtotal": "1300000",
+            "discount": "50000",
+            "shipping_cost": "0",
+            "status": "CONFIRMED",
+            "payment_status": "PAID",
+            "items": [{"external_id": "line-1", "sku": "SKU-1", "quantity": 2}],
+            "created_at": "2026-12-29T10:00:00+00:00",
+        }
+        order = upsert_external_order(db, tenant_id, order_payload)
+        order_id = order.id
+        updated_order = upsert_external_order(db, tenant_id, {**order_payload, "status": "FULFILLED"})
+        assert updated_order.id == order_id and updated_order.status == "FULFILLED"
+        payment_payload = {
+            "external_id": "payment-700",
+            "order_external_id": "order-500",
+            "customer_external_id": "customer-100",
+            "gateway": "gateway-x",
+            "provider_reference": "ref-123",
+            "amount": "1250000",
+            "status": "VERIFIED",
+            "created_at": "2026-12-29T10:01:00+00:00",
+            "verified_at": "2026-12-29T10:02:00+00:00",
+        }
+        payment = upsert_external_payment(db, tenant_id, payment_payload)
+        payment_id = payment.id
+        updated_payment = upsert_external_payment(db, tenant_id, {**payment_payload, "status": "REFUNDED"})
+        assert updated_payment.id == payment_id and updated_payment.status == "REFUNDED"
+        db.commit()
+        assert db.query(ExternalCommerceOrder).filter_by(tenant_id=tenant_id).count() == 1
+        assert db.query(ExternalCommercePayment).filter_by(tenant_id=tenant_id).count() == 1

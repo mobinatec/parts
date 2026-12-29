@@ -14,7 +14,7 @@ Status date: 2026-12-29. This is the delivery control document. A green build, d
 |---|---|---|
 | Origin TLS | SNI certificate SAN matches all three ERP hostnames from origin; Nginx config and public smoke tests pass | Unverified; previous mismatch observed |
 | Identity integration | Existing Statour users sign in without duplicate manual accounts; membership/roles provisioned and revoked; refresh/logout tested | Missing / partial isolated IAM |
-| Parts data sync | Product catalog, customer, marketplace-store and supplier snapshots sync by stable external ID; seller commission contracts are mirrored behind flags; orders, payments, refunds and full mapping/reconciliation remain | Partial / blocked pending activation and broader resources |
+| Parts data sync | Product, customer, seller, supplier, order and payment snapshots sync by stable external IDs behind flags; order/payment snapshots are reconciliation-only; refunds, operational sales workflow and full mapping/reconciliation remain | Partial / blocked pending activation and broader resources |
 | Inventory authority | ERP reservation, unpaid cancellation/release and paid fulfillment/issue paths are implemented behind flags; versioned stock projection is implemented behind a separate flag; return inspection, live reconciliation and production acceptance remain | Partial / blocked pending mapping and live tests |
 | Finance posting | Payment, fulfillment, refund and settlement reconcile to balanced journals and source IDs | Partial / blocked for live delivery |
 | Calendar | One component supports Jalali/Gregorian date, month, range and date-time; preference persists; conversion edge tests pass | Partial |

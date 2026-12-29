@@ -13,11 +13,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from .database import engine
-from .models import BusinessPartner, PartnerContract, PartsPartnerSyncState
+from .models import BusinessPartner, PartnerContract, PartsPartnerSyncState, ExternalCommerceOrder, ExternalCommercePayment
 
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 PAGE_SIZE = 200
-RESOURCES = ("customers", "sellers")
+RESOURCES = ("customers", "sellers", "orders", "payments")
 
 
 def _configuration():
@@ -84,6 +84,66 @@ def upsert_business_partner(db, tenant_id: uuid.UUID, partner_type: str, payload
     partner.synced_at = datetime.now(timezone.utc)
     db.flush()
     return partner
+
+
+def _decimal_value(value):
+    try:
+        return Decimal(str(value or "0"))
+    except Exception as exc:
+        raise ValueError(f"Invalid numeric value in Parts snapshot: {value!r}") from exc
+
+
+def upsert_external_order(db, tenant_id: uuid.UUID, payload: dict):
+    external_id = str(payload.get("external_id") or "").strip()
+    if not external_id:
+        raise ValueError("Parts order snapshot is missing external_id")
+    row = db.scalar(select(ExternalCommerceOrder).where(
+        ExternalCommerceOrder.tenant_id == tenant_id,
+        ExternalCommerceOrder.external_id == external_id,
+    ).with_for_update())
+    if row is None:
+        row = ExternalCommerceOrder(tenant_id=tenant_id, external_id=external_id)
+        db.add(row)
+    row.customer_external_id = str(payload.get("customer_external_id") or "")
+    row.status = str(payload.get("status") or "")[:32]
+    row.payment_status = str(payload.get("payment_status") or "")[:32]
+    row.total = _decimal_value(payload.get("total"))
+    row.subtotal = _decimal_value(payload.get("subtotal"))
+    row.discount = _decimal_value(payload.get("discount"))
+    row.shipping_cost = _decimal_value(payload.get("shipping_cost"))
+    row.shipping_name = str(payload.get("shipping_name") or "")[:180]
+    row.shipping_phone = str(payload.get("shipping_phone") or "")[:40]
+    row.shipping_city = str(payload.get("shipping_city") or "")[:100]
+    row.shipping_address = str(payload.get("shipping_address") or "")
+    row.items = payload.get("items") if isinstance(payload.get("items"), list) else []
+    row.source_created_at = _source_datetime(payload.get("created_at"))
+    row.synced_at = datetime.now(timezone.utc)
+    db.flush()
+    return row
+
+
+def upsert_external_payment(db, tenant_id: uuid.UUID, payload: dict):
+    external_id = str(payload.get("external_id") or "").strip()
+    if not external_id:
+        raise ValueError("Parts payment snapshot is missing external_id")
+    row = db.scalar(select(ExternalCommercePayment).where(
+        ExternalCommercePayment.tenant_id == tenant_id,
+        ExternalCommercePayment.external_id == external_id,
+    ).with_for_update())
+    if row is None:
+        row = ExternalCommercePayment(tenant_id=tenant_id, external_id=external_id)
+        db.add(row)
+    row.order_external_id = str(payload.get("order_external_id") or "")
+    row.customer_external_id = str(payload.get("customer_external_id") or "")
+    row.gateway = str(payload.get("gateway") or "")[:80]
+    row.provider_reference = str(payload.get("provider_reference") or "")[:180]
+    row.amount = _decimal_value(payload.get("amount"))
+    row.status = str(payload.get("status") or "")[:32]
+    row.source_created_at = _source_datetime(payload.get("created_at"))
+    row.verified_at = _source_datetime(payload.get("verified_at"))
+    row.synced_at = datetime.now(timezone.utc)
+    db.flush()
+    return row
 
 
 def upsert_marketplace_contract(db, tenant_id: uuid.UUID, store: dict):
@@ -162,7 +222,7 @@ def sync_resource_once(tenant_id: uuid.UUID, resource: str, url: str, secret: st
                 for record in items:
                     if resource == "customers":
                         upsert_business_partner(db, tenant_id, "customer", record)
-                    else:
+                    elif resource == "sellers":
                         attrs = {
                             "slug": record.get("slug"),
                             "activity_type": record.get("activity_type"),
@@ -176,6 +236,10 @@ def sync_resource_once(tenant_id: uuid.UUID, resource: str, url: str, secret: st
                         }
                         upsert_business_partner(db, tenant_id, "marketplace_store", store_payload, attrs)
                         upsert_marketplace_contract(db, tenant_id, record)
+                    elif resource == "orders":
+                        upsert_external_order(db, tenant_id, record)
+                    elif resource == "payments":
+                        upsert_external_payment(db, tenant_id, record)
                 for supplier in supplier_entities:
                     attrs = {
                         "verified": supplier.get("verified"),
