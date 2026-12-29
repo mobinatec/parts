@@ -181,6 +181,8 @@ services:
     environment:
       ERP_ENV: ${ERP_ENV:-development}
       DATABASE_URL: postgresql+psycopg://erp_core:${CORE_DB_PASSWORD}@core-db:5432/erp_core
+      OIDC_ISSUER: ${IAM_PUBLIC_URL}/realms/statour
+      ERP_INTERNAL_SERVICE_TOKEN: ${ERP_INTERNAL_SERVICE_TOKEN:?Set ERP_INTERNAL_SERVICE_TOKEN}
       WORKFLOW_SLA_INTERVAL_SECONDS: ${WORKFLOW_SLA_INTERVAL_SECONDS:-60}
     depends_on:
       core-db: {condition: service_healthy}
