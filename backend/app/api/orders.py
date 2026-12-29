@@ -204,6 +204,56 @@ async def tracking(order_id:int,user=Depends(current_user),db:AsyncSession=Depen
     rows=(await db.scalars(select(OrderTrackingEvent).where(OrderTrackingEvent.order_id==order_id).order_by(OrderTrackingEvent.id))).all()
     return [{'id':x.id,'status':x.status,'title':x.title,'description':x.description,'carrier':x.carrier,'tracking_code':x.tracking_code,'created_at':x.created_at.isoformat() if x.created_at else None} for x in rows]
 
+@router.post('/{order_id}/fulfill')
+async def fulfill_order(order_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
+    if user.role not in {'ADMIN','SUPER_ADMIN','STAFF'}:
+        raise HTTPException(403,'فقط کاربران مجاز انبار می‌توانند تحویل سفارش را ثبت کنند.')
+    inventory_enabled=os.getenv('ERP_INVENTORY_RESERVATIONS_ENABLED','false').strip().lower() in {'1','true','yes','on'}
+    if not inventory_enabled:
+        raise HTTPException(409,'ثبت تحویل ERP تا زمان فعال‌سازی امن اتصال موجودی در دسترس نیست.')
+    tenant_id=os.getenv('ERP_INVENTORY_TENANT_ID','').strip()
+    endpoint=os.getenv('ERP_INVENTORY_INTEGRATION_URL','').strip()
+    secret=os.getenv('STATOUR_FINANCE_INTEGRATION_SECRET','').strip()
+    if not all((tenant_id,endpoint,secret)):
+        raise HTTPException(503,'پیکربندی اتصال موجودی ERP کامل نیست.')
+    order=await db.scalar(select(Order).where(Order.id==order_id).with_for_update())
+    if not order:
+        raise HTTPException(404,'سفارش پیدا نشد')
+    if order.status=='FULFILLED':
+        return {'order_id':order.id,'status':order.status,'replayed':True}
+    if order.status=='FULFILLMENT_PENDING':
+        return {'order_id':order.id,'status':order.status,'replayed':True}
+    if order.payment_status!='PAID' or order.status!='CONFIRMED':
+        raise HTTPException(409,'فقط سفارش پرداخت‌شده و تأییدشده قابل تحویل است.')
+    items=(await db.scalars(select(OrderItem).where(OrderItem.order_id==order.id).order_by(OrderItem.id))).all()
+    if not items:
+        raise HTTPException(409,'سفارش فاقد اقلام قابل تحویل است.')
+    for item in items:
+        reservation_event_id=f'parts-reserve-{order.id}-{item.id}'
+        fulfillment_event_id=f'parts-fulfill-{order.id}-{item.id}'
+        db.add(FinanceOutboxEvent(
+            event_id=fulfillment_event_id,
+            event_type='inventory.reservation.fulfill_requested',
+            tenant_id=tenant_id,
+            payload={
+                'tenant_id':tenant_id,
+                'order_id':str(order.id),
+                'order_line_id':str(item.id),
+                'reservation_event_id':reservation_event_id,
+            },
+            status='PENDING',
+        ))
+    order.status='FULFILLMENT_PENDING'
+    db.add(OrderTrackingEvent(
+        order_id=order.id,
+        status='FULFILLMENT_PENDING',
+        title='درخواست حواله خروج در ERP ثبت شد',
+        description='پس از تأیید حواله خروج تمام اقلام در ERP، وضعیت سفارش به تحویل‌شده تغییر می‌کند.',
+    ))
+    await db.commit()
+    return {'order_id':order.id,'status':order.status,'fulfillment_events_created':len(items),'replayed':False}
+
+
 @router.post('/{order_id}/cancel')
 async def cancel_order(order_id:int,user=Depends(current_user),db:AsyncSession=Depends(get_db)):
     inventory_enabled=os.getenv('ERP_INVENTORY_RESERVATIONS_ENABLED','false').strip().lower() in {'1','true','yes','on'}
