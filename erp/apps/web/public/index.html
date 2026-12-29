@@ -34,8 +34,13 @@ table{font-size:13px}
 th{font-size:13px}
 td{font-size:13px;line-height:1.9}
 
+
+.calendar-component-input{cursor:pointer;min-width:190px}
+.calendar-component-popover{position:absolute;z-index:1000;margin-top:6px;padding:12px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.18);width:min(340px,calc(100vw - 48px))}
+.calendar-component-popover[hidden]{display:none}
+.calendar-component-popover jb-calendar{display:block;width:100%;--jb-calendar-day-bg-color-selected:var(--accent,#2563eb);--jb-calendar-day-color-selected:#fff}
 </style>
-<link rel="stylesheet" href="https://unpkg.com/@majidh1/jalalidatepicker@1.0.0/dist/jalalidatepicker.min.css">
+
 </head>
 <body>
 <div class="app-shell">
@@ -139,13 +144,13 @@ td{font-size:13px;line-height:1.9}
 <h3>درخواست مرخصی</h3><form id="leaveForm" class="form-grid"><select id="leaveEmployee" class="field" required></select><input id="leaveStart" class="field" type="date" required><input id="leaveEnd" class="field" type="date" required><select id="leaveType" class="field"><option value="annual">استحقاقی</option><option value="sick">استعلاجی</option><option value="unpaid">بدون حقوق</option><option value="other">سایر</option></select><input id="leaveNote" class="field" placeholder="توضیحات"><button class="btn secondary" type="submit">ثبت درخواست مرخصی</button></form><div class="tablewrap"><table><thead><tr><th>کارمند</th><th>از</th><th>تا</th><th>نوع</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="leaveRows"></tbody></table></div>
 <h3>پورسانت‌های در انتظار تأیید</h3><div id="commissionRows" class="tablewrap">در حال بارگذاری...</div>
 <h3>حقوق و دستمزد</h3>
-<form id="payrollForm" class="rowline"><label class="hint" for="payrollPeriod">انتخاب تاریخ در ماه حقوق (شمسی یا میلادی)</label><input id="payrollPeriod" class="field" type="date" required><span class="hint">روز انتخابی ملاک نیست؛ فقط ماه و سال برای دوره حقوق ثبت می‌شود.</span><button class="btn" type="submit">ساخت پیش‌نویس حقوق</button></form>
+<form id="payrollForm" class="rowline"><label class="hint" for="payrollPeriod">انتخاب تاریخ در ماه حقوق (شمسی یا میلادی)</label><input id="payrollPeriod" class="field" type="month" required><span class="hint">دوره حقوق با انتخاب مستقیم ماه شمسی یا میلادی ثبت می‌شود؛ انتخاب روز لازم نیست.</span><button class="btn" type="submit">ساخت پیش‌نویس حقوق</button></form>
 <div class="tablewrap"><table><thead><tr><th>دوره</th><th>وضعیت</th><th>شناسه</th><th>عملیات</th></tr></thead><tbody id="payrollRows"><tr><td colspan="4">هنوز دوره‌ای ثبت نشده است.</td></tr></tbody></table></div>
 </section>
 <div id="status" class="status">برای ورود، از حساب سازمانی مرکزی استفاده کنید. دسترسی هر ماژول پس از احراز هویت و بررسی عضویت شرکت کنترل می‌شود.</div>
 <div class="foot">Statour ERP · Modular enterprise platform</div>
 </main>
-<script src="https://unpkg.com/@majidh1/jalalidatepicker@1.0.0/dist/jalalidatepicker.min.js"></script>
+<script src="/vendor/jb-calendar.js"></script>
 <script>
 const issuer = "https://identity.partstator.ir/realms/statour";
 const apiBase = "https://api.erp.partstator.ir";
@@ -328,74 +333,145 @@ $("finReportForm").addEventListener("submit",async e=>{e.preventDefault();try{co
 async function loadAuditEvents(){const rows=await api("/api/v1/platform/audit-events?limit=100");$("auditRows").replaceChildren();rows.forEach(x=>{const tr=document.createElement("tr");[formatDualDate(x.created_at),x.action,x.resource_type,x.resource_id,x.actor_subject,JSON.stringify(x.details)].forEach(v=>cell(tr,v));$("auditRows").appendChild(tr)})}
 $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("status").textContent=e.message));
 
-/* Dual calendar using real date-picker components:
-   - Gregorian: browser native date picker
-   - Jalali: @majidh1/jalalidatepicker component
-   Both write ISO Gregorian values to the original API field. */
+/* Shared Jalali/Gregorian web component.
+   All date fields keep canonical ISO Gregorian values for APIs.
+   Payroll month fields keep the selected calendar's YYYY-MM key; HR converts Jalali
+   month boundaries to Gregorian dates before applying contract and commission rules. */
 (function initDualCalendar(){
  const modeSelect=document.getElementById("calendarMode");
  if(!modeSelect)return;
  const faDigits="۰۱۲۳۴۵۶۷۸۹";
- const jalaliFmt=new Intl.DateTimeFormat("en-US-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"UTC"});
- function jalaliString(iso){
-  if(!iso)return "";
-  const [y,m,d]=iso.split("-").map(Number);
-  if(!y||!m||!d)return "";
-  const parts={};
-  jalaliFmt.formatToParts(new Date(Date.UTC(y,m-1,d,12))).forEach(p=>{if(p.type!=="literal")parts[p.type]=p.value});
-  return [parts.year,parts.month,parts.day].map(x=>String(x).padStart(2,"0")).join("/").replace(/[0-9]/g,n=>faDigits[Number(n)]);
- }
- function syncControl(original,proxy,mode){
-  if(mode==="jalali"){
-   original.required=false;proxy.required=original.dataset.wasRequired==="true";
-   original.style.display="none";proxy.style.display="";
-   proxy.value=jalaliString(original.value);
-  }else{
-   proxy.required=false;original.required=original.dataset.wasRequired==="true";
-   original.style.display="";proxy.style.display="none";
-  }
- }
- function applyMode(mode){
-  document.querySelectorAll('input[type="date"][data-dual-calendar]').forEach(original=>{
-   const proxy=original.nextElementSibling;
-   if(proxy&&proxy.classList.contains("jalali-date-input"))syncControl(original,proxy,mode);
-  });
- }
- document.querySelectorAll('input[type="date"]').forEach((original,index)=>{
+ const pad=n=>String(n).padStart(2,"0");
+ const toFa=value=>String(value).replace(/[0-9]/g,n=>faDigits[Number(n)]);
+ const savedMode=(()=>{try{return localStorage.getItem("statour.calendar.mode")}catch(_){return null}})();
+ const initialMode=savedMode==="gregorian"?"gregorian":"jalali";
+ const componentReady=!!window.StatourCalendar&&!!customElements.get("jb-calendar");
+ const fields=[...document.querySelectorAll('input[type="date"],input[type="month"]')];
+
+ function makePicker(original,index){
+  const kind=original.type==="month"?"month":"date";
   original.dataset.dualCalendar="1";
+  original.dataset.calendarKind=kind;
   original.dataset.wasRequired=original.required?"true":"false";
-  if(!original.id)original.id="erpDateField"+index;
+  if(!original.id)original.id="erpCalendarField"+index;
+
   const proxy=document.createElement("input");
-  proxy.type="text";proxy.className="field jalali-date-input";
-  proxy.placeholder="انتخاب تاریخ شمسی از تقویم";
-  proxy.readOnly=true;proxy.autocomplete="off";
-  proxy.setAttribute("aria-label","انتخاب تاریخ شمسی");
-  proxy.setAttribute("data-jdp","");
-  proxy.setAttribute("data-jdp-target-value-input","#"+original.id);
-  proxy.setAttribute("data-jdp-target-value-type","gregorian");
+  proxy.type="text";
+  proxy.className="field calendar-component-input";
+  proxy.readOnly=true;
+  proxy.autocomplete="off";
+  proxy.placeholder=kind==="month"?"انتخاب ماه از تقویم":"انتخاب تاریخ از تقویم";
+  proxy.setAttribute("aria-label",kind==="month"?"انتخاب ماه شمسی یا میلادی":"انتخاب تاریخ شمسی یا میلادی");
+
+  const popover=document.createElement("div");
+  popover.className="calendar-component-popover";
+  popover.hidden=true;
+  const calendar=document.createElement("jb-calendar");
+  calendar.dir="rtl";
+  calendar.showPersianNumber=true;
+  popover.appendChild(calendar);
   original.insertAdjacentElement("afterend",proxy);
-  original.addEventListener("change",()=>{proxy.value=jalaliString(original.value)});
-  const form=original.closest("form");
-  if(form)form.addEventListener("reset",()=>setTimeout(()=>{proxy.value=jalaliString(original.value)},0));
- });
- if(window.jalaliDatepicker){
-  jalaliDatepicker.startWatch({
-   selector:'input[data-jdp].jalali-date-input',
-   targetValueInput:"attr",
-   targetValueType:"attr",
-   persianDigits:true,
-   autoShow:true,
-   autoHide:true,
-   hideAfterChange:true,
-   date:true,
-   time:false
+  proxy.insertAdjacentElement("afterend",popover);
+
+  function setComponentValue(mode){
+   const system=mode==="jalali"?"JALALI":"GREGORIAN";
+   calendar.inputType=system;
+   calendar.activeSection=kind==="month"?"MONTH":"DAY";
+   calendar.showPersianNumber=mode==="jalali";
+   calendar.dir=mode==="jalali"?"rtl":"ltr";
+   if(!original.value)return;
+   if(kind==="month"){
+    const [year,month]=original.value.split("-").map(Number);
+    const isJalaliKey=year<1700;
+    if((mode==="jalali")!==isJalaliKey)return;
+    calendar.value={year,month,day:null};
+   }else{
+    const parts=mode==="jalali"?window.StatourCalendar.toJalali(original.value):(()=>{const [year,month,day]=original.value.split("-").map(Number);return {year,month,day}})();
+    if(parts)calendar.value=parts;
+   }
+  }
+
+  function displayValue(mode){
+   if(!original.value)return "";
+   if(kind==="month"){
+    const [year,month]=original.value.split("-").map(Number);
+    if((mode==="jalali")!==(year<1700))return "";
+    return mode==="jalali"?toFa(year+"/"+pad(month)):year+"-"+pad(month);
+   }
+   if(mode==="jalali"){
+    const value=window.StatourCalendar.toJalali(original.value);
+    return value?toFa(value.year+"/"+pad(value.month)+"/"+pad(value.day)):"";
+   }
+   return original.value;
+  }
+
+  proxy.addEventListener("click",()=>{
+   const mode=modeSelect.value;
+   setComponentValue(mode);
+   popover.hidden=false;
+   calendar.focus?.();
   });
- }else{
-  console.error("Jalali DatePicker component failed to load; Gregorian native date pickers remain available.");
+  document.addEventListener("click",event=>{
+   if(!popover.hidden&&!popover.contains(event.target)&&event.target!==proxy)popover.hidden=true;
+  });
+  calendar.addEventListener("select",event=>{
+   const value=event.target.value||calendar.value;
+   if(!value||!value.year||!value.month)return;
+   const mode=modeSelect.value;
+   if(kind==="month"){
+    original.value=String(value.year)+"-"+pad(value.month);
+   }else{
+    if(!value.day)return;
+    original.value=mode==="jalali"
+      ?window.StatourCalendar.toGregorian(value)
+      :String(value.year)+"-"+pad(value.month)+"-"+pad(value.day);
+   }
+   proxy.value=displayValue(mode);
+   original.dispatchEvent(new Event("input",{bubbles:true}));
+   original.dispatchEvent(new Event("change",{bubbles:true}));
+   popover.hidden=true;
+  });
+
+  const form=original.closest("form");
+  if(form)form.addEventListener("reset",()=>setTimeout(()=>{proxy.value=displayValue(modeSelect.value)},0));
+  return {original,proxy,popover,calendar,kind,setComponentValue,displayValue};
  }
- modeSelect.value="jalali";
- modeSelect.addEventListener("change",()=>applyMode(modeSelect.value));
+
+ const controls=componentReady?fields.map(makePicker):[];
+ function applyMode(mode){
+  if(!componentReady){
+   fields.forEach(field=>{field.style.display="";field.required=field.dataset.wasRequired==="true"});
+   return;
+  }
+  controls.forEach(control=>{
+   const jalali=mode==="jalali";
+   control.original.style.display=jalali?"none":"";
+   control.original.required=!jalali&&control.original.dataset.wasRequired==="true";
+   control.proxy.style.display=jalali?"":"none";
+   control.proxy.required=jalali&&control.original.dataset.wasRequired==="true";
+   control.popover.hidden=true;
+   if(control.kind==="month"&&control.original.value){
+    const year=Number(control.original.value.slice(0,4));
+    if((mode==="jalali")!==(year<1700)){
+     control.original.value="";
+     control.proxy.value="";
+    }else{
+     control.proxy.value=control.displayValue(mode);
+    }
+   }else{
+    control.proxy.value=control.displayValue(mode);
+   }
+   control.setComponentValue(mode);
+  });
+ }
+ modeSelect.value=initialMode;
+ modeSelect.addEventListener("change",()=>{
+  try{localStorage.setItem("statour.calendar.mode",modeSelect.value)}catch(_){}
+  applyMode(modeSelect.value);
+ });
+ if(!componentReady)console.error("Local jb-calendar component is unavailable; native Gregorian fields remain active.");
  applyMode(modeSelect.value);
+
  window.formatDualDate=function(value){
   if(!value)return "—";
   const date=new Date(value.length===10?value+"T12:00:00":value);
