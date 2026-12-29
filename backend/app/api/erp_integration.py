@@ -4,10 +4,12 @@ import json
 import os
 import time
 from typing import Literal
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, String, DateTime, func, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
@@ -18,14 +20,12 @@ router = APIRouter(prefix="/integrations/erp", tags=["ERP integration"])
 
 class ERPIntegrationInbox(Base):
     __tablename__ = "erp_integration_inbox"
-    from sqlalchemy import String, DateTime, Text, func, UniqueConstraint
-    from sqlalchemy.orm import Mapped, mapped_column
     id: Mapped[int] = mapped_column(primary_key=True)
     event_id: Mapped[str] = mapped_column(String(120), nullable=False)
     event_type: Mapped[str] = mapped_column(String(80), nullable=False)
     payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="APPLIED")
-    created_at: Mapped[object] = mapped_column(DateTime, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     __table_args__ = (UniqueConstraint("event_id", name="uq_erp_integration_event_id"),)
 
 
