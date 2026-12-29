@@ -132,7 +132,7 @@ async function login(){
  const verifier=randomString(48),state=randomString(24),nonce=randomString(24);
  sessionStorage.setItem("pkce_verifier",verifier);sessionStorage.setItem("oidc_state",state);sessionStorage.setItem("oidc_nonce",nonce);
  const challenge=b64url(await digest(verifier)),u=new URL(issuer+"/protocol/openid-connect/auth");
- Object.entries({client_id:clientId,response_type:"code",scope:"openid profile email",redirect_uri:location.origin+"/",state,nonce,code_challenge:challenge,code_challenge_method:"S256"}).forEach(([k,v])=>u.searchParams.set(k,v));
+ Object.entries({client_id:clientId,response_type:"code",scope:"openid",redirect_uri:location.origin+"/",state,nonce,code_challenge:challenge,code_challenge_method:"S256"}).forEach(([k,v])=>u.searchParams.set(k,v));
  location.assign(u.toString());
 }
 async function api(path, options={}){
@@ -174,9 +174,27 @@ async function callback(){
  if(q.get("state")!==sessionStorage.getItem("oidc_state"))throw Error("OIDC state mismatch");
  const body=new URLSearchParams({grant_type:"authorization_code",client_id:clientId,code,redirect_uri:location.origin+"/",code_verifier:sessionStorage.getItem("pkce_verifier")||""});
  const r=await fetch(issuer+"/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
- if(!r.ok)throw Error("Token exchange failed");
+ if(!r.ok){const detail=await r.text();throw Error("Token exchange failed ("+r.status+"): "+detail.slice(0,500));}
  const data=await r.json(),idClaims=jwtPayload(data.id_token||""),expectedNonce=sessionStorage.getItem("oidc_nonce");
- if(!data.id_token||idClaims.nonce!==expectedNonce||idClaims.iss!==issuer||!(Array.isArray(idClaims.aud)?idClaims.aud.includes(clientId):idClaims.aud===clientId)||idClaims.exp*1000<Date.now())throw Error("OIDC ID token validation failed");
+ const clockResponse=await fetch(apiBase+"/api/v1/server-time",{cache:"no-store"});
+ if(!clockResponse.ok)throw Error("Server clock unavailable ("+clockResponse.status+")");
+ const clockData=await clockResponse.json();
+ const serverNowMs=Number(clockData.unix_time)*1000;
+ if(!Number.isFinite(serverNowMs)||serverNowMs<=0)throw Error("Invalid server clock response");
+ const checks={
+  hasToken:!!data.id_token,
+  nonceMatch:idClaims.nonce===expectedNonce,
+  issuerMatch:idClaims.iss===issuer,
+  audience:idClaims.aud,
+  clientId,
+  notExpired:!!idClaims.exp&&idClaims.exp*1000>serverNowMs
+ };
+ const audienceMatch=Array.isArray(idClaims.aud)?idClaims.aud.includes(clientId):idClaims.aud===clientId;
+ checks.audienceMatch=audienceMatch;
+ if(!checks.hasToken||!checks.nonceMatch||!checks.issuerMatch||!audienceMatch||!checks.notExpired){
+  console.error("OIDC validation diagnostics",checks);
+  throw Error("OIDC validation failed: "+Object.entries(checks).map(([k,v])=>k+"="+JSON.stringify(v)).join(" | "));
+ }
  accessToken=data.access_token;history.replaceState({},document.title,location.pathname);
  sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
  $("login").classList.add("hidden");$("logout").classList.remove("hidden");$("userbox").textContent=idClaims.preferred_username||"ورود موفق";

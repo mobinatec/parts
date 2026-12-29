@@ -1,4 +1,5 @@
 import os
+import logging
 import uuid
 from contextlib import asynccontextmanager
 from typing import Any
@@ -36,6 +37,12 @@ app = FastAPI(title="Statour ERP API Gateway", version="0.2.0", lifespan=lifespa
 app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("ERP_WEB_ORIGIN", "https://erp.partstator.ir")], allow_credentials=False, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Tenant-ID"])
 
 
+@app.get("/api/v1/server-time")
+async def server_time():
+    import time
+    return {"unix_time": int(time.time())}
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok", "service": "erp-api-gateway"}
@@ -56,7 +63,35 @@ def verify_access_token(authorization: str | None) -> dict[str, Any]:
         signing_key = JWKS.get_signing_key_from_jwt(token).key
         claims = jwt.decode(token, signing_key, algorithms=["RS256"], issuer=ISSUER, audience=AUDIENCE,
                             options={"require": ["exp", "iat", "iss", "sub", "aud"]}, leeway=30)
-    except Exception:
+    except Exception as exc:
+        try:
+            diagnostic = jwt.decode(
+                token,
+                options={
+                    "verify_signature": False,
+                    "verify_exp": False,
+                    "verify_aud": False,
+                    "verify_iss": False,
+                },
+            )
+            logging.getLogger("erp.auth").warning(
+                "JWT diagnostic: keys=%s has_sub=%s issuer=%s audience=%s client=%s has_exp=%s has_iat=%s",
+                sorted(diagnostic.keys()),
+                bool(diagnostic.get("sub")),
+                diagnostic.get("iss"),
+                diagnostic.get("aud"),
+                diagnostic.get("azp"),
+                bool(diagnostic.get("exp")),
+                bool(diagnostic.get("iat")),
+            )
+        except Exception as diagnostic_error:
+            logging.getLogger("erp.auth").warning(
+                "JWT diagnostic decode failed: %s", type(diagnostic_error).__name__
+            )
+        logging.getLogger("erp.auth").warning(
+            "Access token validation failed: %s: %s",
+            type(exc).__name__, str(exc)[:300]
+        )
         raise HTTPException(401, "Access token is invalid or expired", headers={"WWW-Authenticate": "Bearer"})
     if claims.get("azp") not in ALLOWED_CLIENTS:
         raise HTTPException(403, "Token client is not permitted")
