@@ -52,20 +52,25 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                         },
                         {
                             "external_id": "102",
-                            "sku": "",
-                            "name": "Missing SKU",
+                            "sku": "OEM-002",
+                            "name": "Product Two",
                             "unit": "piece",
                             "is_active": True,
                             "legacy_site_quantity": 500,
                         },
                     ],
                     "count": 2,
-                    "next_after_id": 101,
+                    "next_after_id": 102,
                     "has_more": True,
                 })
             if request.url.host == "inventory.test":
                 seen["inventory"] += 1
                 payload = json.loads(await request.aread())
+                assert "legacy_site_quantity" not in payload
+                assert request.headers["X-Tenant-ID"] == tenant_id
+                assert request.headers["X-ERP-Service-Token"] == internal_token
+                if payload["sku"] == "OEM-002":
+                    return httpx.Response(409, json={"detail": "unit mismatch"})
                 assert payload == {
                     "external_id": "101",
                     "sku": "OEM-001",
@@ -73,9 +78,6 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                     "unit": "piece",
                     "is_active": True,
                 }
-                assert "legacy_site_quantity" not in payload
-                assert request.headers["X-Tenant-ID"] == tenant_id
-                assert request.headers["X-ERP-Service-Token"] == internal_token
                 return httpx.Response(200, json={
                     "id": "erp-item-1", "sku": "OEM-001", "created": True,
                 })
@@ -102,7 +104,7 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                 assert payload["applied_count"] == 1
                 assert payload["failed_count"] == 1
                 assert payload["cursor_before"] == 0
-                assert payload["cursor_after"] == 101
+                assert payload["cursor_after"] == 102
                 return httpx.Response(201, json={"id": "sync-run-1", "cursor": 0})
             raise AssertionError(f"Unexpected upstream request: {request.method} {request.url}")
 
@@ -122,11 +124,11 @@ def test_platform_admin_product_sync_is_signed_mapped_and_does_not_import_legacy
                 assert result["applied_count"] == 1
                 assert result["failed_count"] == 1
                 assert result["cursor"] == 0
-                assert result["next_after_id"] == 101
+                assert result["next_after_id"] == 102
                 assert result["has_more"] is True
                 assert result["legacy_site_quantity_imported"] is False
                 assert result["sku_only"] is True
-                assert seen == {"tenant_lookup": 1, "source": 1, "inventory": 1, "mapping": 1, "checkpoint": 1}
+                assert seen == {"tenant_lookup": 1, "source": 1, "inventory": 2, "mapping": 1, "checkpoint": 1}
                 monkeypatch.setattr(gateway, "verify_access_token", lambda _: {
                     "sub": "ordinary-user", "realm_access": {"roles": ["member"]},
                 })
