@@ -14,6 +14,8 @@ from app.main import (
     upsert_parts_mapping,
     list_parts_mappings,
     deactivate_parts_mapping,
+    IntegrationSyncInput,
+    record_parts_sync_run,
 )
 from app.models import Base, Tenant, AuditEvent, IntegrationMapping
 
@@ -78,6 +80,41 @@ def test_parts_mapping_rejects_reusing_an_internal_record():
             assert False, "internal mapping conflict should be rejected"
         except HTTPException as error:
             assert error.status_code == 409
+
+
+
+def test_parts_sync_checkpoint_advances_only_after_clean_page():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id = uuid.uuid4()
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="sync-cursor-test", name="Sync Cursor Test"))
+        db.commit()
+
+        success = record_parts_sync_run(
+            IntegrationSyncInput(
+                tenant_id=tenant_id, resource="products", cursor_before=0, cursor_after=250,
+                fetched_count=250, applied_count=250, failed_count=0, status="succeeded",
+            ),
+            x_erp_service_token="test-internal-token", db=db,
+        )
+        assert success["cursor"] == 250
+
+        partial = record_parts_sync_run(
+            IntegrationSyncInput(
+                tenant_id=tenant_id, resource="products", cursor_before=250, cursor_after=500,
+                fetched_count=250, applied_count=248, failed_count=2, status="partial",
+                error_summary="2 SKU mappings require review",
+            ),
+            x_erp_service_token="test-internal-token", db=db,
+        )
+        assert partial["cursor"] == 250
+
+        status = parts_integration_status(_={"sub": "platform-admin"}, db=db)
+        product_state = next(x for x in status["sync_states"] if x["tenant_id"] == str(tenant_id))
+        assert product_state["cursor"] == 250
+        assert product_state["status"] == "partial"
+        assert len([x for x in status["recent_runs"] if x["tenant_id"] == str(tenant_id)]) == 2
 
 
 def test_integration_status_never_exposes_secret_values(monkeypatch):
