@@ -1,6 +1,5 @@
 """Add tenant-scoped Parts customer/supplier master records."""
 from alembic import op
-from . import __name__  # keep Alembic revision module importable
 from app.models import Base
 
 revision = "0002_parts_business_partners"
