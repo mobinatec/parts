@@ -53,7 +53,7 @@ class StatourDatePicker extends HTMLElement {
       calendar: selectedCalendar,
       locale: selectedLocale,
       value: pickerValue,
-      id: this.id || undefined,
+      id: this.id ? this.id + "Input" : undefined,
       format,
       editable: false,
       required: this.hasAttribute("required"),
