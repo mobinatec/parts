@@ -150,7 +150,7 @@ async def sync_parts_products(request: Request, authorization: str | None = Head
         )
     except httpx.HTTPError:
         raise HTTPException(502, "ERP tenant registry is unavailable")
-    if tenant_response.status_code >= 400:
+    if not 200 <= tenant_response.status_code < 300:
         raise HTTPException(502, "ERP could not validate the target tenant")
     try:
         tenants = tenant_response.json()
