@@ -163,3 +163,40 @@ def test_reservation_fulfillment_is_atomic_and_idempotent():
                    for row in stock.json())
         movements = client.get("/api/v1/movements", headers=headers).json()
         assert sum(1 for row in movements if row["reference"] == f"reservation:{reservation_id}") == 1
+
+
+def test_parts_internal_reservation_maps_sku_and_is_idempotent(monkeypatch):
+    import uuid
+    suffix = uuid.uuid4().hex[:8]
+    service_token = "test-internal-token"
+    monkeypatch.setenv("ERP_INTERNAL_SERVICE_TOKEN", service_token)
+    tenant_id = "4f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a10"
+    with TestClient(app) as client:
+        headers = {"X-Tenant-ID": tenant_id}
+        warehouse = client.post("/api/v1/warehouses", headers=headers,
+            json={"code": "PARTS-" + suffix, "name": "Parts integration"})
+        item = client.post("/api/v1/items", headers=headers,
+            json={"sku": "PARTS-SKU-" + suffix, "name": "Parts item"})
+        assert warehouse.status_code == 201 and item.status_code == 201
+        receipt = client.post("/api/v1/movements",
+            headers={**headers, "Idempotency-Key": "parts-stock-" + suffix},
+            json={"item_id": item.json()["id"], "quantity": "12",
+                  "movement_type": "receipt", "warehouse_id": warehouse.json()["id"]})
+        assert receipt.status_code == 201
+        payload = {"tenant_id": tenant_id, "event_id": "parts-event-" + suffix,
+            "order_id": "order-" + suffix, "order_line_id": "line-" + suffix,
+            "sku": "PARTS-SKU-" + suffix, "quantity": "5",
+            "warehouse_code": "PARTS-" + suffix}
+        internal_headers = {"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": service_token}
+        first = client.post("/internal/v1/integrations/parts/reservations",
+            headers=internal_headers, json=payload)
+        assert first.status_code == 201, first.text
+        assert first.json()["status"] == "reserved"
+        replay = client.post("/internal/v1/integrations/parts/reservations",
+            headers=internal_headers, json=payload)
+        assert replay.status_code == 201 and replay.json()["replayed"] is True
+        bad_auth = client.post("/internal/v1/integrations/parts/reservations",
+            headers={"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "wrong"}, json=payload)
+        assert bad_auth.status_code == 401
+        stock = client.get("/api/v1/stock", headers=headers).json()
+        assert any(row["item_id"] == item.json()["id"] and row["available_quantity"] == "7.000000" for row in stock)
