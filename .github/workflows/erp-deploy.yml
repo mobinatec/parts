@@ -17,7 +17,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy isolated ERP and append its three vhosts
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha)
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -102,6 +102,9 @@ jobs:
               printf '\\nSTATOUR_FINANCE_INTEGRATION_SECRET=%s\\n' "$ERP_FINANCE_SECRET" >> .env
             fi
             unset ERP_FINANCE_SECRET
+            # The SSH action exports this variable even when its GitHub secret is empty.
+            # Remove it so Docker Compose reads the persisted value from .env instead.
+            unset STATOUR_FINANCE_INTEGRATION_SECRET
             chmod 600 .env
 
             COMPOSE="docker compose --env-file .env"
