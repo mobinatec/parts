@@ -18,7 +18,7 @@ from app.main import (
     PartsSnapshotSyncInput,
     list_parts_snapshot_records,
 )
-from app.models import Base, Tenant, AuditEvent, IntegrationMapping, IntegrationSnapshotRecord, IntegrationSyncRun
+from app.models import Base, Tenant, AuditEvent, IntegrationMapping, IntegrationSnapshotRecord, IntegrationSyncRun, IntegrationSyncState
 
 
 def test_parts_mapping_upsert_is_idempotent_audited_and_tenant_scoped():
