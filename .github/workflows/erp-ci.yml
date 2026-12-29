@@ -94,7 +94,7 @@ jobs:
               print("PASS: signed reservation, release and fulfillment events route to the correct ERP endpoints")
           asyncio.run(main())
           PY
-          python -m py_compile backend/app/api/admin.py backend/app/inventory_outbox.py
+          python -m py_compile app/api/admin.py app/inventory_outbox.py
       - name: Validate ERP web JavaScript syntax
         run: |
           python - <<'PY'
