@@ -30,6 +30,7 @@ jobs:
       - name: Compile isolated service apps
         run: |
           python -m py_compile erp/services/core/app/main.py
+          python -m py_compile erp/services/core/app/scheduler.py
           python -m py_compile erp/services/core/app/models.py
           python -m py_compile erp/services/core/app/database.py
           python -m py_compile erp/services/core/migrations/versions/0002_workflow_tasks.py
