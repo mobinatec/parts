@@ -374,6 +374,24 @@ class PartsCommerceEvent(BaseModel):
     currency: str = Field(default="IRR", min_length=3, max_length=3)
 
 
+def resolve_parts_workflow_assignee(db: Session, tenant_id: uuid.UUID, event_type: str) -> str | None:
+    """Route commerce work to the first active tenant member with the relevant role."""
+    role_order = {
+        "commerce.payment.confirmed": ("inventory", "admin", "owner"),
+        "commerce.order.fulfilled": ("finance", "admin", "owner"),
+        "commerce.payment.refunded": ("finance", "admin", "owner"),
+    }.get(event_type, ("admin", "owner"))
+    for role in role_order:
+        subject = db.scalar(select(TenantMembership.subject).where(
+            TenantMembership.tenant_id == tenant_id,
+            TenantMembership.active.is_(True),
+            TenantMembership.role == role,
+        ).order_by(TenantMembership.created_at, TenantMembership.subject).limit(1))
+        if subject:
+            return subject
+    return None
+
+
 @app.post("/internal/v1/integrations/parts/events")
 def parts_commerce_workflow_event(
     payload: PartsCommerceEvent,
@@ -406,9 +424,11 @@ def parts_commerce_workflow_event(
     if existing:
         return {**task_payload(existing), "duplicate": True}
     sla_hours = {"urgent": 1, "high": 4, "normal": 24}
+    assignee = resolve_parts_workflow_assignee(db, payload.tenant_id, payload.event_type)
     row = WorkflowTask(
         tenant_id=payload.tenant_id, title=title, description=description,
-        priority=priority, status="open", created_by="system:parts-integration",
+        priority=priority, status="open", assignee_subject=assignee,
+        created_by="system:parts-integration",
         due_at=datetime.now(timezone.utc) + __import__("datetime").timedelta(hours=sla_hours[priority]),
         source_system="parts", source_ref=payload.event_id,
     )
@@ -417,7 +437,8 @@ def parts_commerce_workflow_event(
     audit_event(db, "system:parts-integration", "workflow.task.created",
                 "workflow_task", row.id, payload.tenant_id,
                 {"source_system": "parts", "event_type": payload.event_type,
-                 "event_id": payload.event_id, "order_id": order_ref})
+                 "event_id": payload.event_id, "order_id": order_ref,
+                 "assignee_subject": assignee})
     db.commit()
     db.refresh(row)
     return task_payload(row)
