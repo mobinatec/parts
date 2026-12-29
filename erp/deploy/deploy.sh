@@ -203,7 +203,7 @@ for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
     -v "$EDGE_ACME_SOURCE:/var/www/certbot" \
     certbot/certbot:latest certonly --webroot -w /var/www/certbot \
     --cert-name "$host" -d "$host" --non-interactive --agree-tos \
-    --register-unsafely-without-email --renew-with-new-domains --no-directory-hooks
+    --register-unsafely-without-email --force-renewal --no-directory-hooks
 done
 
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
