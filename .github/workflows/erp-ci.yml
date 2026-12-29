@@ -131,6 +131,7 @@ jobs:
           assert expected <= tables, expected - tables
           print("PASS: isolated HR employee, attendance, leave and payroll schema")
           PY
+            PYTHONPATH=. pytest -q tests/test_workflows.py
           )
           (
             cd erp/services/inventory
