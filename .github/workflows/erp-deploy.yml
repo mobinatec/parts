@@ -147,12 +147,18 @@ jobs:
             docker exec "$EDGE_CONTAINER" nginx -s reload
 
             for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
-              docker run --rm \
-                -v /etc/letsencrypt:/etc/letsencrypt \
-                -v /srv/codesazan/certbot/www:/var/www/certbot \
-                certbot/certbot:latest certonly --webroot -w /var/www/certbot \
-                --cert-name "$host" -d "$host" --non-interactive --agree-tos \
-                --register-unsafely-without-email --force-renewal
+              if docker run --rm -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot:latest \
+                sh -c "openssl x509 -in /etc/letsencrypt/live/$host/fullchain.pem -noout -ext subjectAltName 2>/dev/null | grep -Fq 'DNS:$host'"; then
+                echo "Existing certificate SAN covers $host; no renewal needed."
+              else
+                echo "Certificate missing or SAN mismatch for $host; issuing a corrected certificate."
+                docker run --rm \
+                  -v /etc/letsencrypt:/etc/letsencrypt \
+                  -v /srv/codesazan/certbot/www:/var/www/certbot \
+                  certbot/certbot:latest certonly --webroot -w /var/www/certbot \
+                  --cert-name "$host" -d "$host" --non-interactive --agree-tos \
+                  --register-unsafely-without-email --force-renewal
+              fi
             done
 
             python3 "$ROOT/erp/deploy/configure_nginx.py" --stage tls --config "$EDGE_CONFIG"
