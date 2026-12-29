@@ -38,7 +38,9 @@ Parts order/payment outbox integration, supplier purchasing, purchase receipts, 
 
 ## Milestone 6 — Workflow, notifications and reporting
 - [x] Finance trial balance and income statement reporting.
-- [ ] Central audit log, approval matrices, due-date engine, reminders, email/SMS/in-app channels, retry/dead-letter queues, operational dashboards and audit-linked reports.
+- [x] Tenant-scoped Core workflow task queue with assignee validation, due dates, priorities, controlled status transitions, audit events and source-event idempotency.
+- [ ] Event-to-task rules for commerce, finance, procurement and HR events.
+- [ ] Approval matrices, escalation/SLA engine, reminders, email/SMS/in-app channels, retry/dead-letter queues, operational dashboards and audit-linked reports.
 
 ## Release gate
 No module is marked production-ready until automated tests, security review, migration/rollback plan, backup restore test, monitoring, documentation and live smoke tests pass.
