@@ -164,10 +164,18 @@ jobs:
             docker exec "$EDGE_CONTAINER" nginx -t
             docker exec "$EDGE_CONTAINER" nginx -s reload
 
-            # Diagnose the exact certificate presented by the edge proxy before smoke tests.
+            # Assert the certificate actually served by Nginx matches each SNI hostname.
+            # A successful public/CDN HTTPS request is not proof of correct origin TLS.
             for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
-              echo "Certificate presented for $host:"
-              echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName
+              echo "Verifying origin certificate for $host:"
+              presented_cert="$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName)"
+              printf '%s\\n' "$presented_cert"
+              if ! printf '%s\\n' "$presented_cert" | grep -Fq "DNS:$host"; then
+                echo "FATAL: Nginx is not presenting a certificate whose SAN covers $host."
+                echo "Effective Nginx TLS configuration for this hostname:"
+                docker exec "$EDGE_CONTAINER" nginx -T 2>&1 | grep -B 8 -A 12 -E "server_name[[:space:]].*\\b$host\\b|ssl_certificate[[:space:]]" || true
+                exit 1
+              fi
             done
 
             # Public smoke tests. Existing virtual hosts are never edited.
