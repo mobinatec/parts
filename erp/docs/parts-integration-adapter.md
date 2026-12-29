@@ -19,12 +19,12 @@ Timestamps outside a five-minute window are rejected. Bodies over 1 MB are rejec
 Request body:
 
 ```json
-{"resource":"products","after_id":0,"limit":100}
+{"resource":"products","after_id":0,"limit":100,"require_sku":true}
 ```
 
 Supported resources: `customers`, `sellers`, `products`, `orders`, `payments`. Results are ordered by the stable Parts numeric ID and use `next_after_id` for cursor pagination. The response preserves the source identifier as `external_id`; ERP must store it as an external reference, not replace its own primary key.
 
-The seller export returns marketplace stores in `items` and supplier master records in `supplier_entities`, each with its own cursor. Store owners are linked through `owner_user_external_id`. Product SKU is the Parts OEM value. The product export labels the site's existing stock as `legacy_site_quantity`; ERP must not treat it as authoritative. ERP item SKU mapping must be explicit and must not silently match on product name.
+The seller export returns marketplace stores in `items` and supplier master records in `supplier_entities`, each with its own cursor. Store owners are linked through `owner_user_external_id`. Product SKU is the Parts OEM value. ERP inventory imports request `require_sku=true`, so products without a usable OEM/SKU are excluded from inventory pages rather than blocking pagination. The product export labels the site's existing stock as `legacy_site_quantity`; ERP must not treat it as authoritative. ERP item SKU mapping must be explicit and must not silently match on product name.
 
 ## ERP → Parts stock projection
 
@@ -49,7 +49,7 @@ The projection updates the Parts product stock field only after HMAC verificatio
 
 Implemented in this change:
 - Signed, paginated snapshot export for customer, seller, product, order, and payment records.
-- Manual, platform-admin initiated, paginated product import from Parts into ERP inventory, with HMAC verification, tenant-scoped external-ID mapping, idempotent SKU upsert, conflict detection, and persisted sync runs/checkpoints.
+- Manual, platform-admin initiated, paginated SKU-bearing product import from Parts into ERP inventory, with HMAC verification, tenant-scoped external-ID mapping, idempotent SKU upsert, conflict detection, and persisted sync runs/checkpoints.
 - Product imports deliberately ignore `legacy_site_quantity`; ERP stock remains separate and authoritative only after warehouse mappings and sellable-quantity projection are configured.
 - Signed stock projection receiver in Parts.
 - Event idempotency and per-SKU source-version protection.
