@@ -224,7 +224,7 @@ jobs:
           manual = open('erp/deploy/deploy.sh', encoding='utf-8').read()
           parsed = yaml.safe_load(workflow)
           assert isinstance(parsed, dict) and isinstance(parsed.get('jobs'), dict)
-          assert '--expand --no-directory-hooks' in workflow
+          assert '--renew-with-new-domains --no-directory-hooks' in workflow
           assert '--force-renewal' not in workflow
           assert '0 7 30 12 *' in workflow
           assert '2026-12-30' in workflow
@@ -234,8 +234,10 @@ jobs:
           assert 'GitHub and Parts production integration secrets differ' in workflow
           assert 'Path("/srv/auto-parts/app/.env.production")' in manual
           assert 'Parts production integration secrets differ' in manual
-          assert '--expand --no-directory-hooks' in manual
+          assert '--renew-with-new-domains --no-directory-hooks' in manual
           assert '--force-renewal' not in manual
+          assert 'docker run --rm -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest certificates' in workflow
+          assert 'docker run --rm -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest certificates' in manual
           assert 'if openssl x509 -in "$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in workflow
           assert 'if openssl x509 -in "$cert_file"' in manual
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in workflow
@@ -272,7 +274,7 @@ jobs:
               assert '-v "$EDGE_CERT_SOURCE:/etc/letsencrypt"' in source
               assert 'cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in source
               assert 'grep -Fq "DNS:$host"' in source
-              assert '--expand --no-directory-hooks' in source
+              assert '--renew-with-new-domains --no-directory-hooks' in source
               assert '--force-renewal' not in source
           assert "erp/modular-foundation" not in manual
           print("PASS: automated and manual deployments write certificates to the edge proxy's actual mounted volume and verify SANs")
