@@ -342,7 +342,9 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
    $("payrollCalendarSystem").value=event.detail.calendarSystem;
   });
  }
- const initialMode=modeSelect.value||"jalali";
+ let savedMode=null;
+ try{savedMode=localStorage.getItem("erp-calendar-mode")}catch(_){}
+ const initialMode=savedMode==="gregorian"||savedMode==="jalali"?savedMode:(modeSelect.value||"jalali");
  document.querySelectorAll('input[type="date"]').forEach((original,index)=>{
   const wasRequired=original.required;
   const picker=document.createElement("statour-date-picker");
@@ -383,7 +385,10 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
   }
  }
  modeSelect.value=initialMode;
- modeSelect.addEventListener("change",()=>applyMode(modeSelect.value));
+ modeSelect.addEventListener("change",()=>{
+  try{localStorage.setItem("erp-calendar-mode",modeSelect.value)}catch(_){}
+  applyMode(modeSelect.value);
+ });
  applyMode(modeSelect.value);
  window.formatDualDate=function(value){
   if(!value)return "—";
