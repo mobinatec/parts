@@ -449,7 +449,7 @@ document.querySelectorAll("[data-parts-sync]").forEach(button=>{
  });
 });
 $("partsIntegrationRefresh").addEventListener("click",()=>loadPartsIntegration().catch(e=>$("status").textContent=e.message));
-$("partsMappingTenant").addEventListener("change",()=>loadPartsMappings().catch(e=>$("status").textContent=e.message));
+$("partsMappingTenant").addEventListener("change",()=>Promise.all([loadPartsMappings(),loadPartsSnapshotRecords()]).catch(e=>$("status").textContent=e.message));
 $("partsMappingForm").addEventListener("submit",async event=>{
  event.preventDefault();
  try{
