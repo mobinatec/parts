@@ -3,3 +3,4 @@ uvicorn[standard]==0.34.0
 SQLAlchemy==2.0.45
 psycopg[binary]==3.2.3
 alembic==1.14.1
+jdatetime==6.1.1
