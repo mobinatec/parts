@@ -105,10 +105,74 @@ table{font-size:11px}td,th{padding:9px 10px}
 @media(max-width:760px){.authenticated .app-shell{grid-template-columns:minmax(0,1fr);gap:12px}.app-sidebar{position:relative;top:auto;min-height:0;max-height:none;padding:9px;overflow:visible}.sidebar-brand,.sidebar-caption,.sidebar-footer{display:none}.app-sidebar nav{display:flex;gap:5px;overflow-x:auto}.side-link{white-space:nowrap;flex:0 0 auto;width:auto;padding:9px 11px;margin:0;font-size:11px}.side-link .side-icon{width:19px;height:19px}.top{min-height:65px}.brand-lockup img{width:145px}.brand-meta{display:none}.wrap{padding:13px}.hero{padding:24px 21px;min-height:0}.hero h1{font-size:23px}.panel{padding:16px}.command-strip{gap:7px}.command-intro,.command-stat{padding:11px}.grid{gap:9px}.card{padding:14px;min-height:120px}}
 @media(max-width:430px){.grid{grid-template-columns:1fr 1fr}.command-strip{grid-template-columns:1fr 1fr}.hero p{font-size:11px}.workspace-head{align-items:flex-start}.workspace-head .rowline{width:100%}#tenantSelect{max-width:none!important}}
 
+
+/* Final shell layout and usability pass */
+.app-shell{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start;max-width:1680px;margin:0 auto;padding:22px clamp(12px,2.2vw,34px)}
+.authenticated .app-shell{grid-template-columns:252px minmax(0,1fr)}
+.app-sidebar{display:none;position:sticky;top:94px;min-width:0}
+.authenticated .app-sidebar{display:block}
+.main-content{min-width:0;width:100%}
+.top{gap:18px}
+#userbox{max-width:min(42vw,360px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:26px}
+.hero>div:first-child{max-width:850px}
+.hero>div:last-child{display:flex;gap:9px;flex-wrap:wrap}
+.hero .btn{min-width:116px}
+.grid .card{transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+.grid .card:hover{transform:translateY(-2px);box-shadow:0 10px 24px #253c3c12;border-color:#d6c6b5}
+.panel h2{display:flex;align-items:center;gap:10px}
+.panel h2:after{content:"";height:1px;background:var(--st-line);flex:1}
+h3{color:var(--st-ink2);font-size:14px;margin:22px 0 12px}
+h4{color:var(--st-ink2);font-size:13px;margin:18px 0 9px}
+.form-grid{align-items:center}
+.form-grid>*{min-width:0}
+.field,select.field,input.field,textarea.field{min-height:40px}
+.btn{min-height:39px;transition:transform .15s ease,filter .15s ease,box-shadow .15s ease}
+.btn:active{transform:translateY(1px)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #c58d62;outline-offset:2px}
+.tablewrap{border:1px solid var(--st-line);border-radius:11px;background:#fff;max-width:100%}
+table{min-width:620px}
+thead th{position:sticky;top:0;z-index:1}
+tbody tr:hover{background:#faf7f1}
+td{vertical-align:middle}
+.metricgrid{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+.subpanel{scroll-margin-top:100px}
+.status{overflow-wrap:anywhere}
+.foot{padding:18px 0 8px;border-top:1px solid var(--st-line)}
+@media(max-width:980px){
+ .authenticated .app-shell{grid-template-columns:1fr}
+ .authenticated .app-sidebar{position:relative;top:auto;min-height:0;max-height:none}
+ .app-sidebar nav{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:5px;padding-bottom:3px}
+ .side-link{flex:0 0 auto;width:auto;white-space:nowrap}
+ .sidebar-brand,.sidebar-caption,.sidebar-footer{display:none}
+}
+@media(max-width:600px){
+ .app-shell{padding:12px}
+ .top{padding:10px 13px;min-height:60px}
+ .brand-lockup img{width:128px}
+ #userbox{max-width:46vw;padding:7px 9px}
+ .hero{align-items:flex-start;flex-direction:column;gap:17px}
+ .hero>div:last-child{width:100%}
+ .hero .btn{flex:1}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .card{min-width:0}
+ .command-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .command-intro{grid-column:1/-1}
+ .workspace-head{align-items:flex-start}
+ .workspace-head .rowline{width:100%}
+ .workspace-head .rowline>*{flex:1 1 100%}
+ #tenantSelect{max-width:none!important}
+ .panel{padding:14px}
+ .form-grid{grid-template-columns:1fr}
+ .rowline>*{min-width:0}
+}
+@media(max-width:360px){.grid{grid-template-columns:1fr}.command-strip{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
+
 </style></head>
 <body>
 <header class="top"><div class="brand-lockup"><img src="/statour-logo.svg" alt="استاتور؛ شبکه تأمین قطعات صنعتی"><div class="brand-meta">اتاق فرمان کسب‌وکار<br>سامانه اتوماسیون یکپارچه</div></div><div id="userbox" class="tag">ورود انجام نشده</div></header>
-<main class="wrap">
+<main class="wrap app-shell">
 <aside id="appSidebar" class="app-sidebar" aria-label="ناوبری اتاق فرمان">
  <div class="sidebar-brand"><strong>استاتور | اتاق فرمان</strong><span>مدیریت یکپارچه عملیات، منابع و عملکرد کسب‌وکار</span></div>
  <div class="sidebar-caption">نمای کلی</div>
