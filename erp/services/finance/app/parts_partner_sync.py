@@ -221,7 +221,7 @@ def sync_resource_once(tenant_id: uuid.UUID, resource: str, url: str, secret: st
             with SessionLocal.begin() as db:
                 for record in items:
                     if resource == "customers":
-                        upsert_business_partner(db, tenant_id, "customer", record)
+                        upsert_business_partner(db, tenant_id, "customer", record, {"user_external_id": record.get("user_external_id")})
                     elif resource == "sellers":
                         attrs = {
                             "slug": record.get("slug"),
