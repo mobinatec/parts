@@ -86,7 +86,7 @@ td{font-size:13px;line-height:1.9}
  <button id="partsIntegrationRefresh" class="btn secondary" type="button">به‌روزرسانی وضعیت اتصال</button>
  <div class="metricgrid">
   <div class="metric">کلید اتصال<b id="partsSecretStatus">—</b></div>
-  <div class="metric">شناسه شرکت<b id="partsTenantStatus">—</b></div>
+  <div class="metric">تطبیق شرکت انتخاب‌شده<b id="partsTenantStatus">—</b></div>
   <div class="metric">ارسال موجودی<b id="partsStockStatus">—</b></div>
   <div class="metric">نشانی مقصد موجودی<b id="partsTargetStatus">—</b></div>
   <div class="metric">منبع دریافت اطلاعات<b id="partsSnapshotStatus">—</b></div>
@@ -403,7 +403,7 @@ async function loadPartsIntegration(){
  const selectedTenant=$("partsMappingTenant").value.trim();
  const status=await api("/api/v1/platform/integrations/parts/status"+(selectedTenant?"?tenant_id="+encodeURIComponent(selectedTenant):""));
  $("partsSecretStatus").textContent=yesNo(status.secret_configured);
- $("partsTenantStatus").textContent=yesNo(status.tenant_configured);
+ $("partsTenantStatus").textContent=yesNo(status.selected_tenant_matches);
  $("partsStockStatus").textContent=status.stock_projection_enabled?"فعال":"غیرفعال";
  $("partsTargetStatus").textContent=yesNo(status.stock_projection_target_configured);
  $("partsSnapshotStatus").textContent=yesNo(status.snapshot_source_configured);
