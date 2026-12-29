@@ -358,8 +358,10 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
   const proxy=document.createElement("input");
   proxy.type="text";
   proxy.className="field calendar-component-input";
-  proxy.readOnly=true;
+  proxy.readOnly=false;
+  proxy.inputMode="none";
   proxy.autocomplete="off";
+  proxy.setAttribute("aria-readonly","true");
   proxy.placeholder=kind==="month"?"انتخاب ماه از تقویم":"انتخاب تاریخ از تقویم";
   proxy.setAttribute("aria-label",kind==="month"?"انتخاب ماه شمسی یا میلادی":"انتخاب تاریخ شمسی یا میلادی");
 
@@ -406,13 +408,24 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
    return original.value;
   }
 
-  proxy.addEventListener("click",()=>{
+  function openCalendar(){
    const mode=modeSelect.value;
    setComponentValue(mode);
    monthPickerActive=kind==="month";
    if(kind==="month")calendar.activeSection="MONTH";
    popover.hidden=false;
    calendar.focus?.();
+  }
+  proxy.addEventListener("click",openCalendar);
+  proxy.addEventListener("keydown",event=>{
+   if(event.key==="Enter"||event.key===" "){
+    event.preventDefault();
+    openCalendar();
+   }else if(event.key==="Escape"){
+    popover.hidden=true;
+   }else if(event.key!=="Tab"){
+    event.preventDefault();
+   }
   });
   document.addEventListener("click",event=>{
    if(!popover.hidden&&!popover.contains(event.target)&&event.target!==proxy)popover.hidden=true;
