@@ -321,6 +321,13 @@ $("retryStockProjections").addEventListener("click",async()=>{
   await loadIntegrationStatus();
  }catch(error){$("integrationStatusMessage").textContent="ارسال مجدد ناموفق بود: "+error.message;}
 });
+$("retryPartsCatalogSync").addEventListener("click",async()=>{
+ try{
+  await api("/api/v1/inventory/parts-catalog-sync/retry",{method:"POST"});
+  $("catalogSyncError").textContent="درخواست همگام‌سازی مجدد ثبت شد؛ وضعیت پس از اجرای Worker به‌روزرسانی می‌شود.";
+  await loadIntegrationStatus();
+ }catch(error){$("catalogSyncError").textContent="ارسال مجدد همگام‌سازی ناموفق بود: "+error.message;}
+});
 
 $("tenantForm").addEventListener("submit",async e=>{e.preventDefault();try{const t=await api("/api/v1/platform/tenants",{method:"POST",body:JSON.stringify({slug:$("tenantSlug").value.trim(),name:$("tenantName").value.trim()})});$("tenantSlug").value="";$("tenantName").value="";await loadTenants();$("status").textContent="شرکت ساخته شد: "+t.name+" ("+t.id+")"}catch(err){$("status").textContent=err.message}});
 $("memberForm").addEventListener("submit",async e=>{e.preventDefault();try{if(!activeTenantId)throw Error("ابتدا شرکت فعال را انتخاب کنید");const x=await api("/api/v1/platform/tenants/"+activeTenantId+"/members",{method:"POST",body:JSON.stringify({subject:$("memberSubject").value.trim(),role:$("memberRole").value})});$("status").textContent="عضویت کاربر ثبت شد: "+x.subject;$("memberSubject").value=""}catch(err){$("status").textContent=err.message}});
