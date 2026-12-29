@@ -190,3 +190,38 @@ class CustomerReceipt(TenantScoped, Base):
         UniqueConstraint("tenant_id", "idempotency_key", name="uq_customer_receipt_idempotency"),
         CheckConstraint("amount_minor > 0", name="ck_customer_receipt_positive"),
     )
+
+
+class BusinessPartner(TenantScoped, Base):
+    __tablename__ = "erp_business_partners"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "partner_type", "external_id", name="uq_erp_business_partner_external"),
+        Index("ix_erp_business_partner_name", "tenant_id", "partner_type", "name"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    partner_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    external_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    name: Mapped[str] = mapped_column(String(180), nullable=False)
+    phone: Mapped[str] = mapped_column(String(40), default="", nullable=False)
+    email: Mapped[str] = mapped_column(String(180), default="", nullable=False)
+    company_name: Mapped[str] = mapped_column(String(180), default="", nullable=False)
+    city: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    address: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    postal_code: Mapped[str] = mapped_column(String(20), default="", nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    attributes: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    source_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class PartsPartnerSyncState(TenantScoped, Base):
+    __tablename__ = "erp_parts_partner_sync_state"
+    __table_args__ = (UniqueConstraint("tenant_id", "resource", name="uq_erp_parts_partner_sync_resource"),)
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    resource: Mapped[str] = mapped_column(String(30), nullable=False)
+    after_id: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    supplier_after_id: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="IDLE", nullable=False)
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
