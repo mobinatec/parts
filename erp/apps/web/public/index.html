@@ -569,7 +569,7 @@ async function loadTenants(){
  tenantList.forEach(t=>{const o=document.createElement("option");o.value=t.id;o.textContent=t.name+" · "+t.role;select.appendChild(o)});
  $("workspace").classList.remove("hidden");
  if(tenantList.length){
-   activeTenantId=tenantList[0].id;select.value=activeTenantId;
+   activeTenantId=sessionStorage.getItem("erp_active_tenant")&&tenantList.some(t=>t.id===sessionStorage.getItem("erp_active_tenant"))?sessionStorage.getItem("erp_active_tenant"):tenantList[0].id;select.value=activeTenantId;sessionStorage.setItem("erp_active_tenant",activeTenantId);
    $("tenantInfo").textContent="شرکت فعال انتخاب شد. سطح دسترسی: "+tenantList[0].role;
    // A failure in one service must never prevent the other ERP modules from loading.
    const moduleResults=await Promise.allSettled([loadInventory(),loadHR(),loadFinance(),loadWorkflow()]);
@@ -577,7 +577,7 @@ async function loadTenants(){
    const failures=moduleResults.map((result,index)=>result.status==="rejected"?moduleNames[index]+": "+(result.reason?.message||"خطای نامشخص"):null).filter(Boolean);
    if(failures.length)$("tenantInfo").textContent="شرکت فعال است؛ برخی سرویس‌ها پاسخ ندادند: "+failures.join(" | ");
  }else{
-   activeTenantId="";$("inventoryPanel").classList.add("hidden");
+   activeTenantId="";sessionStorage.removeItem("erp_active_tenant");$("inventoryPanel").classList.add("hidden");
    $("tenantInfo").textContent="برای حساب شما هنوز عضویت شرکتی ثبت نشده است. مدیر پلتفرم باید شما را به یک شرکت اضافه کند.";
  }
 }
@@ -600,56 +600,65 @@ async function refreshModule(panel){
  try{await loader();if(status)status.textContent="اطلاعات ماژول با موفقیت بارگذاری شد."}
  catch(error){if(status)status.textContent="صفحه ماژول باز است، اما دریافت اطلاعات از سرویس مربوطه ناموفق بود: "+(error?.message||"خطای نامشخص")}
 }
-async function callback(){
- const q=new URLSearchParams(location.search),code=q.get("code");if(!code)return;
- if(q.get("state")!==sessionStorage.getItem("oidc_state"))throw Error("OIDC state mismatch");
- const body=new URLSearchParams({grant_type:"authorization_code",client_id:clientId,code,redirect_uri:location.origin+"/",code_verifier:sessionStorage.getItem("pkce_verifier")||""});
- const r=await fetch(issuer+"/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
- if(!r.ok){const detail=await r.text();throw Error("Token exchange failed ("+r.status+"): "+detail.slice(0,500));}
- const data=await r.json(),idClaims=jwtPayload(data.id_token||""),expectedNonce=sessionStorage.getItem("oidc_nonce");
- const clockResponse=await fetch(apiBase+"/api/v1/server-time",{cache:"no-store"});
- if(!clockResponse.ok)throw Error("Server clock unavailable ("+clockResponse.status+")");
- const clockData=await clockResponse.json();
- const serverNowMs=Number(clockData.unix_time)*1000;
- if(!Number.isFinite(serverNowMs)||serverNowMs<=0)throw Error("Invalid server clock response");
- const checks={
-  hasToken:!!data.id_token,
-  nonceMatch:idClaims.nonce===expectedNonce,
-  issuerMatch:idClaims.iss===issuer,
-  audience:idClaims.aud,
-  clientId,
-  notExpired:!!idClaims.exp&&idClaims.exp*1000>serverNowMs
- };
- const audienceMatch=Array.isArray(idClaims.aud)?idClaims.aud.includes(clientId):idClaims.aud===clientId;
- checks.audienceMatch=audienceMatch;
- if(!checks.hasToken||!checks.nonceMatch||!checks.issuerMatch||!audienceMatch||!checks.notExpired){
-  console.error("OIDC validation diagnostics",checks);
-  throw Error("OIDC validation failed: "+Object.entries(checks).map(([k,v])=>k+"="+JSON.stringify(v)).join(" | "));
- }
- accessToken=data.access_token;history.replaceState({},document.title,location.pathname);
- sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
- $("login").classList.add("hidden");$("logout").classList.remove("hidden");$("userbox").textContent=idClaims.preferred_username||"ورود موفق";
+async function initializeAuthenticatedSession(data,username){
+ if(!data?.access_token)throw Error("توکن دسترسی از سرویس هویت دریافت نشد.");
+ accessToken=data.access_token;
+ if(data.refresh_token)sessionStorage.setItem("erp_refresh_token",data.refresh_token);
+ if(username)sessionStorage.setItem("erp_username",username);
+ history.replaceState({},document.title,location.pathname);
+ $("login").classList.add("hidden");$("logout").classList.remove("hidden");
+ $("userbox").textContent=username||sessionStorage.getItem("erp_username")||"ورود موفق";
  const roles=jwtPayload(accessToken).realm_access?.roles||[];
  if(roles.includes("platform-admin")){
   $("platformPanel").classList.remove("hidden");document.querySelector('.side-nav [data-group="platformPanel"]')?.classList.remove("hidden");
   loadAuditEvents().catch(e=>$("status").textContent=e.message);
   loadPlatformTenants().then(loadPartsIntegration).catch(e=>$("status").textContent=e.message);
-  // Ensure the platform administrator can select every company without replacing its owner.
   try{
-    const tenants=await api("/api/v1/platform/tenants");
-    for(const tenant of tenants){
-      await api("/api/v1/platform/tenants/"+encodeURIComponent(tenant.id)+"/claim-owner",{method:"POST"});
-    }
+   const tenants=await api("/api/v1/platform/tenants");
+   for(const tenant of tenants)await api("/api/v1/platform/tenants/"+encodeURIComponent(tenant.id)+"/claim-owner",{method:"POST"});
   }catch(error){$("status").textContent="بازیابی دسترسی شرکت‌ها انجام نشد: "+error.message}
-}
-$("status").textContent="ورود مرکزی موفق؛ در حال بارگذاری شرکت‌ها...";
+ }
+ $("status").textContent="ورود مرکزی موفق؛ در حال بارگذاری شرکت‌ها...";
  await loadTenants();
  if(roles.includes("platform-admin"))await loadTenantMembers();
- $("status").textContent="ورود موفق؛ اطلاعات شرکت و ماژول انبار از طریق API امن بارگذاری شد.";
+ $("status").textContent="ورود موفق؛ نشست شما برای همین زبانه بازیابی شد.";
+}
+async function callback(){
+ const q=new URLSearchParams(location.search),code=q.get("code");
+ if(code){
+  if(q.get("state")!==sessionStorage.getItem("oidc_state"))throw Error("OIDC state mismatch");
+  const body=new URLSearchParams({grant_type:"authorization_code",client_id:clientId,code,redirect_uri:location.origin+"/",code_verifier:sessionStorage.getItem("pkce_verifier")||""});
+  const r=await fetch(issuer+"/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
+  if(!r.ok){const detail=await r.text();throw Error("Token exchange failed ("+r.status+"): "+detail.slice(0,500));}
+  const data=await r.json(),idClaims=jwtPayload(data.id_token||""),expectedNonce=sessionStorage.getItem("oidc_nonce");
+  const clockResponse=await fetch(apiBase+"/api/v1/server-time",{cache:"no-store"});
+  if(!clockResponse.ok)throw Error("Server clock unavailable ("+clockResponse.status+")");
+  const clockData=await clockResponse.json(),serverNowMs=Number(clockData.unix_time)*1000;
+  if(!Number.isFinite(serverNowMs)||serverNowMs<=0)throw Error("Invalid server clock response");
+  const audienceMatch=Array.isArray(idClaims.aud)?idClaims.aud.includes(clientId):idClaims.aud===clientId;
+  if(!data.id_token||idClaims.nonce!==expectedNonce||idClaims.iss!==issuer||!audienceMatch||!idClaims.exp||idClaims.exp*1000<=serverNowMs){
+   throw Error("OIDC validation failed: identity token, nonce, issuer, audience or expiry check failed");
+  }
+  sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
+  await initializeAuthenticatedSession(data,idClaims.preferred_username||"ورود موفق");
+  return;
+ }
+ const savedRefreshToken=sessionStorage.getItem("erp_refresh_token");
+ if(!savedRefreshToken){$("userbox").textContent="ورود انجام نشده";return;}
+ const body=new URLSearchParams({grant_type:"refresh_token",client_id:clientId,refresh_token:savedRefreshToken});
+ const response=await fetch(issuer+"/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
+ if(!response.ok){
+  sessionStorage.removeItem("erp_refresh_token");sessionStorage.removeItem("erp_username");sessionStorage.removeItem("erp_active_tenant");
+  $("userbox").textContent="نشست منقضی شده؛ دوباره وارد شوید.";
+  $("login").classList.remove("hidden");$("logout").classList.add("hidden");
+  return;
+ }
+ const refreshed=await response.json();
+ await initializeAuthenticatedSession(refreshed,sessionStorage.getItem("erp_username")||"ورود موفق");
 }
 $("login").addEventListener("click",()=>login().catch(e=>$("status").textContent=e.message));
-$("logout").addEventListener("click",()=>{accessToken=null;location.assign(issuer+"/protocol/openid-connect/logout?client_id="+encodeURIComponent(clientId)+"&post_logout_redirect_uri="+encodeURIComponent(location.origin+"/"))});
-$("tenantSelect").addEventListener("change",async e=>{activeTenantId=e.target.value;const t=tenantList.find(x=>x.id===activeTenantId);$("tenantInfo").textContent=t?"شرکت فعال: "+t.name+" · سطح دسترسی: "+t.role:"شرکتی انتخاب نشده";try{await loadInventory();await loadHR();await loadFinance();await loadWorkflow();if((jwtPayload(accessToken||"").realm_access?.roles||[]).includes("platform-admin"))await loadTenantMembers()}catch(err){$("tenantInfo").textContent=err.message}});
+$("logout").addEventListener("click",()=>{accessToken=null;sessionStorage.removeItem("erp_refresh_token");sessionStorage.removeItem("erp_username");sessionStorage.removeItem("erp_active_tenant");location.assign(issuer+"/protocol/openid-connect/logout?client_id="+encodeURIComponent(clientId)+"&post_logout_redirect_uri="+encodeURIComponent(location.origin+"/"))});
+$("tenantSelect").addEventListener("change",async e=>{activeTenantId=e.target.value;sessionStorage.setItem("erp_active_tenant",activeTenantId);const t=tenantList.find(x=>x.id===activeTenantId);$("tenantInfo").textContent=t?"شرکت فعال: "+t.name+" · سطح دسترسی: "+t.role:"شرکتی انتخاب نشده";try{await loadInventory();await loadHR();await loadFinance();await loadWorkflow();if((jwtPayload(accessToken||"").realm_access?.roles||[]).includes("platform-admin"))await loadTenantMembers()}catch(err){$("tenantInfo").textContent=err.message}});
 $("refreshInventory").addEventListener("click",()=>loadInventory().catch(e=>$("tenantInfo").textContent=e.message));
 async function loadTenantRegistry(){
  const rows=await api("/api/v1/platform/tenants"),body=$("tenantRows");body.replaceChildren();
