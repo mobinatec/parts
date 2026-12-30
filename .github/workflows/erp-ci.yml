@@ -342,8 +342,8 @@ jobs:
           assert 'realm_ready=0' in workflow
           assert "SELECT count(*) FROM tenants WHERE status='active'" in workflow
           assert "SELECT count(*) FROM tenants WHERE slug='statour'" in workflow
-          assert "INSERT INTO tenants (id, slug, name, status)" in workflow
-          assert "INSERT INTO warehouses (id, tenant_id, code, name, is_active)" in workflow
+          assert "INSERT INTO tenants (id, slug, name, status, created_at)" in workflow
+          assert "INSERT INTO warehouses (id, tenant_id, code, name, is_active, created_at)" in workflow
           assert 'identifier withheld' in workflow
           assert 'PARTS_SNAPSHOT_SYNC_ENABLED=true' in workflow
           assert '$COMPOSE up -d --no-deps --force-recreate core-api core-sla-scheduler inventory-api' in workflow
