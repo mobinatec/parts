@@ -152,33 +152,34 @@ def add_member(tenant_id: uuid.UUID, payload: MembershipInput, claims: dict = De
 
 @app.post("/api/v1/platform/tenants/{tenant_id}/claim-owner")
 def claim_tenant_owner(tenant_id: uuid.UUID, claims: dict = Depends(platform_admin), db: Session = Depends(db_session)):
-    """Recover ownership only when a tenant has no active owner."""
+    """Ensure platform admins can enter every tenant without replacing its owner."""
     tenant = db.get(Tenant, tenant_id)
     if not tenant or tenant.status != "active":
         raise HTTPException(404, "Active tenant not found")
+    membership = db.scalar(select(TenantMembership).where(
+        TenantMembership.tenant_id == tenant_id, TenantMembership.subject == claims["sub"]))
+    if membership and membership.active:
+        return {"tenant_id": str(tenant_id), "subject": claims["sub"],
+                "role": membership.role, "recovered": False}
     active_owner = db.scalar(select(TenantMembership.id).where(
         TenantMembership.tenant_id == tenant_id, TenantMembership.role == "owner",
         TenantMembership.active.is_(True)).limit(1))
-    if active_owner:
-        existing = db.scalar(select(TenantMembership).where(
-            TenantMembership.tenant_id == tenant_id, TenantMembership.subject == claims["sub"],
-            TenantMembership.active.is_(True)))
-        if existing:
-            return {"tenant_id": str(tenant_id), "subject": existing.subject, "role": existing.role, "recovered": False}
-        raise HTTPException(409, "Tenant already has an active owner")
-    membership = db.scalar(select(TenantMembership).where(
-        TenantMembership.tenant_id == tenant_id, TenantMembership.subject == claims["sub"]))
+    # Preserve an existing owner. A global platform-admin receives tenant admin access.
+    role = "admin" if active_owner else "owner"
     if membership:
-        membership.role = "owner"
+        membership.role = role
         membership.active = True
     else:
-        membership = TenantMembership(tenant_id=tenant_id, subject=claims["sub"], role="owner", active=True)
+        membership = TenantMembership(tenant_id=tenant_id, subject=claims["sub"],
+                                      role=role, active=True)
         db.add(membership)
     db.flush()
-    audit_event(db, claims["sub"], "membership.owner_recovered", "membership", membership.id,
-                tenant_id, {"subject": claims["sub"], "role": "owner"})
+    action = "membership.platform_admin_access_granted" if active_owner else "membership.owner_recovered"
+    audit_event(db, claims["sub"], action, "membership", membership.id,
+                tenant_id, {"subject": claims["sub"], "role": role})
     db.commit()
-    return {"tenant_id": str(tenant_id), "subject": claims["sub"], "role": "owner", "recovered": True}
+    return {"tenant_id": str(tenant_id), "subject": claims["sub"],
+            "role": role, "recovered": True}
 
 @app.delete("/api/v1/platform/tenants/{tenant_id}/members/{subject}")
 def revoke_member(tenant_id: uuid.UUID, subject: str, claims: dict = Depends(platform_admin), db: Session = Depends(db_session)):
