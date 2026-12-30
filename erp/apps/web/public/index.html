@@ -560,7 +560,7 @@ async function api(path, options={}){
  if(activeTenantId)headers["X-Tenant-ID"]=activeTenantId;
  const r=await fetch(apiBase+path,{...options,headers});
  const data=await r.json().catch(()=>({}));
- if(!r.ok)throw Error(data.detail||data.message||("API error "+r.status));
+ if(!r.ok){const method=(options.method||"GET").toUpperCase();const detail=typeof data.detail==="string"?data.detail:(data.message||"");throw Error("HTTP "+r.status+" "+r.statusText+" · "+method+" "+path+(detail?" · "+detail:""));}
  return data;
 }
 async function loadTenants(){
