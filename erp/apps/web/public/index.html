@@ -618,14 +618,13 @@ async function callback(){
   $("platformPanel").classList.remove("hidden");document.querySelector('.side-nav [data-group="platformPanel"]')?.classList.remove("hidden");
   loadAuditEvents().catch(e=>$("status").textContent=e.message);
   loadPlatformTenants().then(loadPartsIntegration).catch(e=>$("status").textContent=e.message);
-  // Claim ownership only for orphaned tenants; an existing active owner is never replaced.
+  // Ensure the platform administrator can select every company without replacing its owner.
   try{
     const tenants=await api("/api/v1/platform/tenants");
     for(const tenant of tenants){
-      try{await api("/api/v1/platform/tenants/"+encodeURIComponent(tenant.id)+"/claim-owner",{method:"POST"})}
-      catch(error){if(!String(error.message).includes("Tenant already has an active owner"))throw error}
+      await api("/api/v1/platform/tenants/"+encodeURIComponent(tenant.id)+"/claim-owner",{method:"POST"});
     }
-  }catch(error){$("status").textContent="بازیابی مالکیت شرکت‌ها انجام نشد: "+error.message}
+  }catch(error){$("status").textContent="بازیابی دسترسی شرکت‌ها انجام نشد: "+error.message}
 }
 $("status").textContent="ورود مرکزی موفق؛ در حال بارگذاری شرکت‌ها...";
  await loadTenants();
