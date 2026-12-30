@@ -497,3 +497,24 @@ def test_parts_business_partner_import_is_authenticated_idempotent_and_tenant_sc
     assert visible.status_code == 200 and len(visible.json()) == 1
     assert visible.json()[0]["partner_type"] == "customer"
     assert hidden.status_code == 200 and hidden.json() == []
+
+
+def test_uuid_partner_references_are_tenant_and_type_scoped():
+    with TestingSession() as db:
+        partner = db.query(BusinessPartner).first()
+        assert partner is not None
+        assert main.validate_business_partner_reference(
+            db, partner.tenant_id, str(partner.id), "customer"
+        ).id == partner.id
+        try:
+            main.validate_business_partner_reference(db, uuid.uuid4(), str(partner.id), "customer")
+            assert False, "cross-tenant partner reference must be rejected"
+        except Exception as error:
+            from fastapi import HTTPException
+            assert isinstance(error, HTTPException) and error.status_code == 422
+        try:
+            main.validate_business_partner_reference(db, partner.tenant_id, str(partner.id), "supplier")
+            assert False, "partner type mismatch must be rejected"
+        except Exception as error:
+            from fastapi import HTTPException
+            assert isinstance(error, HTTPException) and error.status_code == 422
