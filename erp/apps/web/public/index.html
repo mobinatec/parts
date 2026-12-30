@@ -152,6 +152,36 @@ td{font-size:13px;line-height:1.9}
 <div class="foot">Statour ERP · Modular enterprise platform</div>
 </main>
 <script>
+/* Early, independent navigation handler: keep menu navigation available even if a later app initializer fails. */
+(function(){
+  const panelIds=["financePanel","inventoryPanel","hrPanel","guidePanel"];
+  function openPanel(id,button){
+    if(!panelIds.includes(id)) return;
+    panelIds.forEach(pid=>{
+      const panel=document.getElementById(pid);
+      if(panel) panel.classList.toggle("hidden",pid!==id);
+    });
+    document.querySelectorAll(".side-nav button[data-panel],.navtabs button[data-panel]").forEach(b=>{
+      b.classList.toggle("active",b.dataset.panel===id);
+    });
+    const home=document.querySelector(".side-nav button[data-home]");
+    if(home) home.classList.remove("active");
+    const panel=document.getElementById(id);
+    if(panel) panel.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  document.addEventListener("click",function(event){
+    const button=event.target.closest("button[data-panel]");
+    if(button){event.preventDefault();openPanel(button.dataset.panel,button);return;}
+    const home=event.target.closest(".side-nav button[data-home]");
+    if(home){
+      panelIds.forEach(id=>{const panel=document.getElementById(id);if(panel)panel.classList.add("hidden");});
+      document.querySelectorAll(".side-nav button").forEach(b=>b.classList.remove("active"));
+      home.classList.add("active");
+    }
+  },true);
+})();
+</script>
+<script>
 const issuer = "https://identity.partstator.ir/realms/statour";
 const apiBase = "https://api.erp.partstator.ir";
 const clientId = "erp-web";
