@@ -628,7 +628,7 @@ function activatePanel(panel,source){
  }
  const targetId=source?.dataset.target||"";
  const target=targetId&&selected.contains($(targetId))?$(targetId):selected;
- requestAnimationFrame(()=>{const top=selected.getBoundingClientRect().top+window.scrollY-(document.querySelector(".topbar")?.offsetHeight||0)-12;window.scrollTo({top:Math.max(0,top),behavior:"smooth"});});
+ requestAnimationFrame(()=>{selected.scrollIntoView({behavior:"auto",block:"start"});});
  if(["workflowPanel","financePanel","inventoryPanel","hrPanel"].includes(panel))refreshModule(panel);
  return true;
 }
@@ -669,7 +669,7 @@ document.querySelectorAll(".side-submenu button[data-panel]").forEach(button=>bu
  const target=$(targetId),panelNode=$(panel);
  if(target&&panelNode&&panelNode.contains(target)){
   target.hidden=false;target.removeAttribute("hidden");target.classList.remove("hidden");
-  requestAnimationFrame(()=>target.scrollIntoView({behavior:"smooth",block:"start"}));
+  /* The selected module panel is the sole scroll target; avoid scrolling a nested form below a blank viewport. */
  }
  const title=document.querySelector(".topbar-title b");
  if(title)title.textContent=button.textContent.trim();
