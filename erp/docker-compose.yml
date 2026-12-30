@@ -179,7 +179,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [core-data, core-api-net, inventory-api-net, event-bus, identity-api, authorization-api]
+    networks: [core-data, core-api-net, inventory-api-net, event-bus, identity-api, authorization-api, parts-egress]
   core-sla-scheduler:
     build: ./services/core
     restart: unless-stopped
@@ -199,7 +199,7 @@ services:
       WORKFLOW_SLA_INTERVAL_SECONDS: ${WORKFLOW_SLA_INTERVAL_SECONDS:-60}
     depends_on:
       core-api: {condition: service_healthy}
-    networks: [core-data]
+    networks: [core-data, parts-egress]
   finance-api:
     build: ./services/finance
     restart: unless-stopped
@@ -243,7 +243,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [inventory-data, inventory-api-net, event-bus, identity-api]
+    networks: [inventory-data, inventory-api-net, event-bus, identity-api, parts-egress]
   hr-api:
     build: ./services/hr
     restart: unless-stopped
@@ -323,6 +323,7 @@ networks:
   identity-api: {internal: true}
   authorization-api: {internal: true}
   event-bus: {internal: true}
+  parts-egress: {internal: false}
   web-edge: {internal: false}
   identity-edge: {internal: false}
   gateway-edge: {internal: false}
