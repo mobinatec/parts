@@ -220,7 +220,7 @@ for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
     echo "Existing edge certificate SAN covers $host; no renewal needed."
     continue
   fi
-  if [[ "$(date -u +%s)" -lt "$(date -u -d '2026-12-31 15:20:00' +%s)" ]]; then
+  if [ "$(date -u +%s)" -lt "$(date -u -d '2026-12-31 15:20:00' +%s)" ]; then
     echo "SAN mismatch for $host; refusing Certbot reissue before the exact-set rate limit resets." >&2
     exit 1
   fi
