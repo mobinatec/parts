@@ -209,14 +209,13 @@ cert_text_has_san() {
   printf '%s\n' "$cert_text" | grep -Fq "DNS:$host"
 }
 cert_text_for_host() {
-  local host="$1"
-  docker run --rm --entrypoint /bin/sh -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest \
-    -c "openssl x509 -in '/etc/letsencrypt/live/$host/fullchain.pem' -noout -text 2>/dev/null" 2>/dev/null
+  local host="$1" cert_pem
+  cert_pem="$(docker exec "$EDGE_CONTAINER" cat "/etc/letsencrypt/live/$host/fullchain.pem" 2>/dev/null)" || return 1
+  printf '%s\n' "$cert_pem" | openssl x509 -noout -text 2>/dev/null
 }
 cert_file_exists() {
   local host="$1"
-  docker run --rm --entrypoint /bin/sh -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest \
-    -c "test -s '/etc/letsencrypt/live/$host/fullchain.pem'" >/dev/null 2>&1
+  docker exec "$EDGE_CONTAINER" test -s "/etc/letsencrypt/live/$host/fullchain.pem" >/dev/null 2>&1
 }
 cert_has_san() {
   local host="$1" cert_text
