@@ -235,7 +235,7 @@ for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
   else
     echo "fullchain is not a symlink"
   fi
-  if docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -e '/etc/letsencrypt/live/$host/fullchain.pem'"; then
+  if cert_file_exists "$host"; then
     docker exec --user 0 "$EDGE_CONTAINER" ls -l "/etc/letsencrypt/live/$host/fullchain.pem"
   else
     echo "fullchain target is missing"
