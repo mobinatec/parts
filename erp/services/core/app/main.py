@@ -373,6 +373,7 @@ def create_workflow_task(
         status="open", source_system="manual", created_by=subject,
     )
     db.add(task)
+    db.flush()
     audit_event(db, subject, "workflow.task.created", "workflow_task", task.id, tenant_id,
                 {"title": task.title, "assignee_subject": task.assignee_subject})
     db.commit()
