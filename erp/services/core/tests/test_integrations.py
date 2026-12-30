@@ -299,4 +299,17 @@ def test_apply_staged_parts_customer_into_finance_and_create_mapping(monkeypatch
         assert second["created"] is False
         assert received[0]["partner_type"] == "customer"
         assert received[0]["company_name"] == "Acme"
+        ignored_id = uuid.uuid4()
+        db.add(IntegrationSnapshotRecord(
+            id=ignored_id, tenant_id=tenant_id, source_system="parts", entity_type="supplier",
+            external_id="parts-supplier-ignored", source_cursor=501,
+            payload={"name": "Ignored Supplier"}, status="ignored",
+        ))
+        db.commit()
+        from fastapi import HTTPException
+        try:
+            apply_parts_partner_record(ignored_id, claims, db)
+            assert False, "ignored partner snapshots must not be applied"
+        except HTTPException as error:
+            assert error.status_code == 409
         assert len(received) == 2
