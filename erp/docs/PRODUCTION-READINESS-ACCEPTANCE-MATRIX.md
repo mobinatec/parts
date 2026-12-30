@@ -14,10 +14,10 @@ Status date: 2026-12-29. This is the delivery control document. A green build, d
 |---|---|---|
 | Origin TLS | SNI certificate SAN matches all three ERP hostnames from origin; Nginx config and public smoke tests pass | Blocked until Let's Encrypt exact-set retry window at 2026-12-30 05:14 UTC; scheduled 07:00 UTC run will force-reissue only mismatched SANs and then verify file + SNI |
 | Identity integration | Existing Statour users sign in without duplicate manual accounts; membership/roles provisioned and revoked; refresh/logout tested | Missing / partial isolated IAM |
-| Parts data sync | Customer, seller, product/SKU, order and payment snapshots imported idempotently; mappings, retries and reconciliation proven | Partial; manual signed snapshot staging and mapping UI implemented; automatic schedule, domain application, refunds and live proof remain |
+| Parts data sync | Customer, seller, product/SKU, order and payment snapshots imported idempotently; mappings, retries and reconciliation proven | Partial; deploy bootstraps signed snapshot endpoint and tenant; manual staging/mapping remains, automatic schedule, domain application, refunds and live proof remain |
 | Operational workflow | Tenant-scoped work queue, role-based assignment/transitions, SLA escalation, audit events and idempotent Parts commerce handoff | Implemented in code / live delivery and user acceptance unverified |
 | Inventory authority | ERP reservation is atomic/idempotent; Parts checkout honors it; cancel/ship round-trip; return round-trip; no dual stock writer | Partial / feature-flagged; return and live production proof missing |
-| Finance posting | Payment, fulfillment, refund and settlement reconcile to balanced journals and source IDs | Partial / blocked for live delivery |
+| Finance posting | Payment, fulfillment, refund and settlement reconcile to balanced journals and source IDs | Partial; deployment bootstraps Parts finance outbox endpoint/tenant, but live event and ledger reconciliation remain unverified |
 | Calendar | One local component supports Jalali/Gregorian date and month; range/date-time, persisted preference and full edge matrix remain | Partial |
 | HR/payroll | Attendance, leave, overtime, statutory rules, approved payroll, payslip and accounting posting tested against approved policies | Partial |
 | Security/tenant isolation | Cross-tenant API/UI tests, resource-level authorization, secret rotation and session lifecycle tests pass | Partial / unverified |
