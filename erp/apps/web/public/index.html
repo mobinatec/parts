@@ -479,23 +479,42 @@ const $ = id => document.getElementById(id);
 
 function activatePanel(panel,source){
  const panelIds=["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"];
- if(!panelIds.includes(panel)||!$(panel)){
+ const selected=$(panel);
+ if(!panelIds.includes(panel)||!selected){
   const status=$("status");if(status)status.textContent="بخش درخواستی در صفحه پیدا نشد: "+panel;
   return false;
  }
- panelIds.forEach(id=>{const el=$(id);if(el)el.classList.toggle("hidden",id!==panel)});
+ // A panel must never remain hidden by either the HTML hidden attribute or CSS class.
+ const workspace=$("workspace");
+ if(workspace){workspace.hidden=false;workspace.classList.remove("hidden");workspace.style.removeProperty("display")}
+ panelIds.forEach(id=>{
+  const el=$(id);if(!el)return;
+  const active=id===panel;
+  el.hidden=!active;
+  el.classList.toggle("hidden",!active);
+  el.setAttribute("aria-hidden",active?"false":"true");
+  el.style.display=active?"block":"none";
+ });
  document.querySelectorAll(".navtabs button").forEach(x=>x.classList.toggle("active",x.dataset.panel===panel));
  document.querySelectorAll(".side-nav .nav-group").forEach(group=>group.classList.toggle("active",group.dataset.group===panel));
  document.querySelectorAll(".side-submenu button").forEach(x=>x.classList.toggle("active",x===source));
  document.querySelectorAll(".side-nav>button[data-home]").forEach(x=>x.classList.remove("active"));
+ document.querySelectorAll(".side-nav .nav-group").forEach(group=>{
+  const active=group.dataset.group===panel;
+  if(active){group.classList.add("open");group.querySelector(".side-group-trigger")?.setAttribute("aria-expanded","true")}
+ });
  if(panel==="platformPanel"){
   const view=source?.dataset.target||"platformOverviewSection";
-  ["platformOverviewSection","platformUsersSection","platformAuditSection","partsIntegrationPanel"].forEach(id=>{const el=$(id);if(el)el.classList.toggle("hidden",id!==view)});
+  ["platformOverviewSection","platformUsersSection","platformAuditSection","partsIntegrationPanel"].forEach(id=>{
+   const el=$(id);if(el){const active=id===view;el.hidden=!active;el.classList.toggle("hidden",!active)}
+  });
   if(view==="platformUsersSection"&&accessToken){
    Promise.all([loadPlatformTenants(),loadTenantRegistry()]).catch(error=>{const status=$("status");if(status)status.textContent=error.message});
   }
  }
- const panelEl=$(panel);if(panelEl)panelEl.scrollIntoView({behavior:"smooth",block:"start"});
+ const targetId=source?.dataset.target||"";
+ const target=targetId&&selected.contains($(targetId))?$(targetId):selected;
+ requestAnimationFrame(()=>target.scrollIntoView({behavior:"smooth",block:"start"}));
  if(["workflowPanel","financePanel","inventoryPanel","hrPanel"].includes(panel))refreshModule(panel);
  return true;
 }
