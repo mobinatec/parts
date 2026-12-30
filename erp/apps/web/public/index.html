@@ -478,19 +478,21 @@ const $ = id => document.getElementById(id);
 
 function activatePanel(panel,source){
  const panelIds=["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"];
- if(!panelIds.includes(panel)||!$(panel)){
+ const selected=$(panel);
+ if(!panelIds.includes(panel)||!selected){
   const status=$("status");if(status)status.textContent="بخش درخواستی در صفحه پیدا نشد: "+panel;
   return false;
  }
- // Module panels are siblings of the workspace shell. Reveal the workspace
- // first so navigation never leaves the user looking at an empty hidden shell.
- $("workspace")?.classList.remove("hidden");
+ // Reveal the workspace and exactly one module. Remove both class and native
+ // hidden state so browser defaults or stale inline styles cannot blank a panel.
+ const workspace=$("workspace");
+ if(workspace){workspace.hidden=false;workspace.classList.remove("hidden");workspace.style.display="block"}
  panelIds.forEach(id=>{
   const el=$(id);if(!el)return;
   const active=id===panel;
-  el.classList.toggle("hidden",!active);
   el.hidden=!active;
-  el.style.display=active?"block":"none";
+  el.classList.toggle("hidden",!active);
+  el.style.removeProperty("display");
   el.setAttribute("aria-hidden",active?"false":"true");
  });
  document.querySelectorAll(".navtabs button").forEach(x=>x.classList.toggle("active",x.dataset.panel===panel));
@@ -498,28 +500,35 @@ function activatePanel(panel,source){
  document.querySelectorAll(".side-submenu button").forEach(x=>x.classList.toggle("active",x===source));
  document.querySelectorAll(".side-nav>button[data-home]").forEach(x=>x.classList.remove("active"));
  document.querySelectorAll(".side-nav .nav-group").forEach(group=>{
-  const selected=group.dataset.group===panel;
-  if(selected){group.classList.add("open");group.querySelector(".side-group-trigger")?.setAttribute("aria-expanded","true")}
+  const selectedGroup=group.dataset.group===panel;
+  if(selectedGroup){group.classList.add("open");group.querySelector(".side-group-trigger")?.setAttribute("aria-expanded","true")}
  });
+ let targetId=source?.dataset.target||"";
  if(panel==="platformPanel"){
-  const view=source?.dataset.target||"platformOverviewSection";
+  const view=targetId||"platformOverviewSection";
   ["platformOverviewSection","platformUsersSection","platformAuditSection","partsIntegrationPanel"].forEach(id=>{
-   const el=$(id);if(el)el.classList.toggle("hidden",id!==view);
+   const el=$(id);if(el){const active=id===view;el.hidden=!active;el.classList.toggle("hidden",!active)}
   });
+  targetId=view;
   if(view==="platformUsersSection"&&accessToken){
    Promise.all([loadPlatformTenants(),loadTenantRegistry()]).catch(error=>{const status=$("status");if(status)status.textContent=error.message});
   }
  }
- const panelElement=$(panel);
- // Scroll to the complete module container, never a nested form or table.
- panelElement?.scrollIntoView({behavior:"smooth",block:"start"});
- if($("tenantInfo"))$("tenantInfo").textContent="بخش "+(source?.textContent?.trim()||"انتخاب‌شده")+" باز شد.";
+ const target=$(targetId)||selected;
+ requestAnimationFrame(()=>target.scrollIntoView({behavior:"smooth",block:"start"}));
+ const message="بخش "+(source?.textContent?.trim()||"انتخاب‌شده")+" باز شد.";
+ if($("tenantInfo"))$("tenantInfo").textContent=message;
  if(["workflowPanel","financePanel","inventoryPanel","hrPanel"].includes(panel))refreshModule(panel);
  return true;
 }
-function setMenuOpen(group,open){if(!group)return;group.classList.toggle("open",open);const trigger=group.querySelector(".side-group-trigger");if(trigger)trigger.setAttribute("aria-expanded",open?"true":"false")}
-// Unified navigation controller: expanders only open groups; submenu items
-// switch the active content panel. Keep each control bound exactly once.
+function setMenuOpen(group,open){
+ if(!group)return;
+ group.classList.toggle("open",open);
+ const trigger=group.querySelector(".side-group-trigger");
+ if(trigger)trigger.setAttribute("aria-expanded",open?"true":"false");
+}
+// Parent menu clicks open the module's default content view and submenu; submenu items target their own section.
+// Submenu clicks navigate to the actual requested section, not just the panel top.
 document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
  const group=trigger.closest(".nav-group");
  trigger.addEventListener("click",()=>{
@@ -528,6 +537,11 @@ document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
    if(other!==group)setMenuOpen(other,false);
   });
   setMenuOpen(group,shouldOpen);
+  if(shouldOpen){
+   const firstItem=group.querySelector(".side-submenu button[data-panel]");
+   const panel=group.dataset.group||firstItem?.dataset.panel;
+   if(panel)activatePanel(panel,firstItem||trigger);
+  }
  });
 });
 document.querySelectorAll(".side-submenu button[data-panel],.navtabs button[data-panel]").forEach(button=>{
