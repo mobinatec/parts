@@ -124,6 +124,10 @@ button{cursor:pointer}
 .main-area.module-view .wrap>#workspace{display:none!important}
 .main-area.module-view .wrap{padding-top:18px}
 .main-area.module-view .wrap>.panel:not(.hidden){margin-top:0}
+/* In module view, keep the selected content directly under the status strip. */
+.main-area.module-view{min-height:0;justify-content:flex-start!important}
+.main-area.module-view .main-content-area{flex:0 0 auto;align-self:stretch}
+.main-area.module-view .wrap{margin:0 auto;padding-top:18px}
 .hero{
   position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;
   flex-wrap:wrap;gap:22px;overflow:hidden;padding:31px 34px;border:0;border-radius:20px;
