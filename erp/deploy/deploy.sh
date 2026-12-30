@@ -277,13 +277,23 @@ python3 "$ROOT/erp/deploy/configure_nginx.py" --stage tls --config "$EDGE_CONFIG
 docker exec "$EDGE_CONTAINER" nginx -t
 docker exec "$EDGE_CONTAINER" nginx -s reload
 
-# Verify origin SNI certificates directly; public CDN HTTPS checks are not sufficient.
+# Nginx reload is asynchronous; retry origin SNI before declaring a mismatch.
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
-  presented_cert="$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -subject -text)"
+  presented_cert=""
+  origin_sni_ok=0
+  for attempt in $(seq 1 20); do
+    presented_cert="$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -subject -text 2>/dev/null || true)"
+    if cert_text_has_san "$presented_cert" "$host"; then
+      echo "Origin SNI SAN covers $host after Nginx reload (attempt $attempt/20)."
+      origin_sni_ok=1
+      break
+    fi
+    if [ "$attempt" -lt 20 ]; then sleep 1; fi
+  done
   printf 'Origin certificate for %s:\n%s\n' "$host" "$presented_cert"
-  if ! cert_text_has_san "$presented_cert" "$host"; then
-    echo "FATAL: origin Nginx is not presenting a certificate whose SAN covers $host." >&2
-    docker exec "$EDGE_CONTAINER" nginx -T 2>&1 | grep -B 8 -A 12 -E "server_name[[:space:]].*\b$host\b|ssl_certificate[[:space:]]" || true
+  if [ "$origin_sni_ok" != 1 ]; then
+    echo "FATAL: origin Nginx is not presenting a certificate whose SAN covers $host after 20 reload checks." >&2
+    docker exec "$EDGE_CONTAINER" nginx -T 2>&1 | grep -B 8 -A 12 -E "server_name[[:space:]].*\\b$host\\b|ssl_certificate[[:space:]]" || true
     exit 1
   fi
 done
