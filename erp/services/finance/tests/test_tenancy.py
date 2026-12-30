@@ -501,10 +501,13 @@ def test_parts_business_partner_import_is_authenticated_idempotent_and_tenant_sc
 
 def test_uuid_partner_references_are_tenant_and_type_scoped():
     with TestingSession() as db:
-        partner = db.query(BusinessPartner).first()
-        assert partner is not None
+        tenant_id = uuid.uuid4()
+        partner = BusinessPartner(tenant_id=tenant_id, source_system="parts",
+            external_id="parts-partner-validation-1", partner_type="customer", name="Scoped Customer")
+        db.add(partner)
+        db.commit()
         assert main.validate_business_partner_reference(
-            db, partner.tenant_id, str(partner.id), "customer"
+            db, tenant_id, str(partner.id), "customer"
         ).id == partner.id
         try:
             main.validate_business_partner_reference(db, uuid.uuid4(), str(partner.id), "customer")
@@ -513,7 +516,7 @@ def test_uuid_partner_references_are_tenant_and_type_scoped():
             from fastapi import HTTPException
             assert isinstance(error, HTTPException) and error.status_code == 422
         try:
-            main.validate_business_partner_reference(db, partner.tenant_id, str(partner.id), "supplier")
+            main.validate_business_partner_reference(db, tenant_id, str(partner.id), "supplier")
             assert False, "partner type mismatch must be rejected"
         except Exception as error:
             from fastapi import HTTPException
