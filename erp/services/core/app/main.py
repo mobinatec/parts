@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import SessionLocal, engine
-from .models import Base, Tenant, TenantMembership, AuditEvent
+from .models import Base, Tenant, TenantMembership, AuditEvent, WorkflowTask
 
 ISSUER = os.environ["OIDC_ISSUER"].rstrip("/")
 AUDIENCE = os.getenv("OIDC_AUDIENCE", "erp-api")
@@ -280,3 +280,126 @@ def list_audit_events(tenant_id: uuid.UUID | None = None, limit: int = 100,
              "actor_subject": x.actor_subject, "action": x.action,
              "resource_type": x.resource_type, "resource_id": x.resource_id,
              "details": x.details, "created_at": x.created_at.isoformat()} for x in rows]
+
+
+class WorkflowTaskCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=240)
+    description: str = Field(default="", max_length=4000)
+    assignee_subject: str | None = Field(default=None, min_length=8, max_length=160)
+    priority: str = Field(default="normal", pattern=r"^(low|normal|high|urgent)$")
+    due_at: str | None = None
+
+
+class WorkflowTaskUpdate(BaseModel):
+    status: str = Field(pattern=r"^(open|in_progress|blocked|completed|cancelled)$")
+
+
+def workflow_context(x_tenant_id: str | None, x_erp_subject: str | None,
+                     x_tenant_role: str | None, db: Session) -> tuple[uuid.UUID, str, str]:
+    try:
+        tenant_id = uuid.UUID(str(x_tenant_id))
+    except (ValueError, TypeError, AttributeError):
+        raise HTTPException(400, "A valid X-Tenant-ID is required")
+    if not x_erp_subject:
+        raise HTTPException(401, "ERP subject header is required")
+    tenant = db.get(Tenant, tenant_id)
+    if not tenant or tenant.status != "active":
+        raise HTTPException(404, "Active tenant not found")
+    membership = db.scalar(select(TenantMembership).where(
+        TenantMembership.tenant_id == tenant_id,
+        TenantMembership.subject == x_erp_subject,
+        TenantMembership.active.is_(True),
+    ))
+    if not membership:
+        raise HTTPException(403, "Active tenant membership is required")
+    return tenant_id, x_erp_subject, membership.role
+
+
+def workflow_task_dict(task: WorkflowTask) -> dict:
+    return {
+        "id": str(task.id), "title": task.title, "description": task.description,
+        "assignee_subject": task.assignee_subject, "priority": task.priority,
+        "due_at": task.due_at.isoformat() if task.due_at else None,
+        "status": task.status, "source_system": task.source_system,
+        "source_ref": task.source_ref,
+        "escalated_at": task.escalated_at.isoformat() if task.escalated_at else None,
+        "created_at": task.created_at.isoformat() if task.created_at else None,
+        "updated_at": task.updated_at.isoformat() if task.updated_at else None,
+    }
+
+
+@app.get("/api/v1/workflow/tasks")
+def list_workflow_tasks(
+    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+    x_erp_subject: str | None = Header(default=None, alias="X-ERP-Subject"),
+    db: Session = Depends(db_session),
+):
+    tenant_id, subject, role = workflow_context(x_tenant_id, x_erp_subject, None, db)
+    query = select(WorkflowTask).where(WorkflowTask.tenant_id == tenant_id)
+    if role not in {"owner", "admin"}:
+        query = query.where((WorkflowTask.assignee_subject == subject) | (WorkflowTask.created_by == subject))
+    rows = db.scalars(query.order_by(WorkflowTask.created_at.desc()).limit(500)).all()
+    return [workflow_task_dict(row) for row in rows]
+
+
+@app.post("/api/v1/workflow/tasks", status_code=201)
+def create_workflow_task(
+    payload: WorkflowTaskCreate,
+    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+    x_erp_subject: str | None = Header(default=None, alias="X-ERP-Subject"),
+    db: Session = Depends(db_session),
+):
+    tenant_id, subject, role = workflow_context(x_tenant_id, x_erp_subject, None, db)
+    if role not in {"owner", "admin", "hr", "finance", "inventory"}:
+        raise HTTPException(403, "Tenant role cannot create workflow tasks")
+    due_at = None
+    if payload.due_at:
+        from datetime import datetime
+        try:
+            due_at = datetime.fromisoformat(payload.due_at.replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(422, "due_at must be an ISO-8601 datetime")
+    if payload.assignee_subject:
+        assignee = db.scalar(select(TenantMembership).where(
+            TenantMembership.tenant_id == tenant_id,
+            TenantMembership.subject == payload.assignee_subject,
+            TenantMembership.active.is_(True),
+        ))
+        if not assignee:
+            raise HTTPException(422, "Assignee must be an active member of this tenant")
+    task = WorkflowTask(
+        tenant_id=tenant_id, title=payload.title.strip(), description=payload.description.strip(),
+        assignee_subject=payload.assignee_subject, priority=payload.priority, due_at=due_at,
+        status="open", source_system="manual", created_by=subject,
+    )
+    db.add(task)
+    audit_event(db, subject, "workflow.task.created", "workflow_task", task.id, tenant_id,
+                {"title": task.title, "assignee_subject": task.assignee_subject})
+    db.commit()
+    db.refresh(task)
+    return workflow_task_dict(task)
+
+
+@app.patch("/api/v1/workflow/tasks/{task_id}")
+def update_workflow_task(
+    task_id: uuid.UUID,
+    payload: WorkflowTaskUpdate,
+    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+    x_erp_subject: str | None = Header(default=None, alias="X-ERP-Subject"),
+    db: Session = Depends(db_session),
+):
+    tenant_id, subject, role = workflow_context(x_tenant_id, x_erp_subject, None, db)
+    task = db.scalar(select(WorkflowTask).where(
+        WorkflowTask.id == task_id, WorkflowTask.tenant_id == tenant_id
+    ))
+    if not task:
+        raise HTTPException(404, "Workflow task not found")
+    if role not in {"owner", "admin"} and task.assignee_subject != subject:
+        raise HTTPException(403, "Only tenant administrators or the assigned user can update this task")
+    previous = task.status
+    task.status = payload.status
+    audit_event(db, subject, "workflow.task.status_changed", "workflow_task", task.id, tenant_id,
+                {"from": previous, "to": task.status})
+    db.commit()
+    db.refresh(task)
+    return workflow_task_dict(task)
