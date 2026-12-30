@@ -204,9 +204,19 @@ python3 "$ROOT/erp/deploy/configure_nginx.py" --stage challenge --config "$EDGE_
 docker exec "$EDGE_CONTAINER" nginx -t
 docker exec "$EDGE_CONTAINER" nginx -s reload
 
+cert_text_has_san() {
+  local cert_text="$1" host="$2"
+  printf '%s\n' "$cert_text" | grep -A2 -F "X509v3 Subject Alternative Name" | grep -Fq "DNS:$host"
+}
+cert_has_san() {
+  local cert_file="$1" host="$2" cert_text
+  cert_text="$(openssl x509 -in "$cert_file" -noout -text 2>/dev/null)" || return 1
+  cert_text_has_san "$cert_text" "$host"
+}
+
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
   cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"
-  if openssl x509 -in "$cert_file" -noout -ext subjectAltName 2>/dev/null | grep -Fq "DNS:$host"; then
+  if cert_has_san "$cert_file" "$host"; then
     echo "Existing edge certificate SAN covers $host; no renewal needed."
     continue
   fi
@@ -221,9 +231,9 @@ done
 
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
   cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"
-  file_san="$(openssl x509 -in "$cert_file" -noout -ext subjectAltName 2>/dev/null || true)"
+  file_san="$(openssl x509 -in "$cert_file" -noout -text 2>/dev/null | grep -A2 -F "X509v3 Subject Alternative Name" || true)"
   printf 'Certificate file SAN for %s:\n%s\n' "$host" "$file_san"
-  if ! printf '%s\n' "$file_san" | grep -Fq "DNS:$host"; then
+  if ! cert_text_has_san "$file_san" "$host"; then
     echo "FATAL: certificate file does not cover $host; refusing to publish TLS vhost." >&2
     exit 1
   fi
@@ -235,9 +245,9 @@ docker exec "$EDGE_CONTAINER" nginx -s reload
 
 # Verify origin SNI certificates directly; public CDN HTTPS checks are not sufficient.
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
-  presented_cert="$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName)"
+  presented_cert="$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -subject -text)"
   printf 'Origin certificate for %s:\n%s\n' "$host" "$presented_cert"
-  if ! printf '%s\n' "$presented_cert" | grep -Fq "DNS:$host"; then
+  if ! cert_text_has_san "$presented_cert" "$host"; then
     echo "FATAL: origin Nginx is not presenting a certificate whose SAN covers $host." >&2
     docker exec "$EDGE_CONTAINER" nginx -T 2>&1 | grep -B 8 -A 12 -E "server_name[[:space:]].*\b$host\b|ssl_certificate[[:space:]]" || true
     exit 1
