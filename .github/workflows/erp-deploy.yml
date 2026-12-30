@@ -34,14 +34,11 @@ jobs:
         id: retry
         shell: bash
         run: |
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            echo "Manual deployment explicitly requested."
-            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
-          elif [[ "$(date -u +%s)" -ge "$(date -u -d '2026-12-30 05:15:00' +%s)" ]]; then
+          if [[ "$(date -u +%s)" -ge "$(date -u -d '2026-12-30 05:15:00' +%s)" ]]; then
             echo "Let's Encrypt retry window has elapsed; deployment may proceed."
             echo "should_deploy=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Skipping automatic deploy until the exact-set certificate rate limit resets at 2026-12-30 05:14 UTC."
+            echo "Skipping deployment, including manual dispatch, until the exact-set certificate rate limit resets at 2026-12-30 05:14 UTC."
             echo "should_deploy=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Deploy over SSH
@@ -327,7 +324,7 @@ jobs:
                   -v "$EDGE_ACME_SOURCE:/var/www/certbot" \
                   certbot/certbot:latest certonly --webroot -w /var/www/certbot \
                   --cert-name "$host" -d "$host" --non-interactive --agree-tos \
-                  --register-unsafely-without-email --renew-with-new-domains --no-directory-hooks
+                  --register-unsafely-without-email --force-renewal --no-directory-hooks
               fi
             done
 
