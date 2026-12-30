@@ -297,7 +297,7 @@ jobs:
           assert 'if cert_has_san "$host"; then' in manual
           assert 'docker exec --user 0 "$EDGE_CONTAINER" cat "/etc/letsencrypt/live/$host/fullchain.pem"' in workflow
           assert 'docker exec --user 0 "$EDGE_CONTAINER" cat "/etc/letsencrypt/live/$host/fullchain.pem"' in manual
-          assert 'docker exec --user 0 "$EDGE_CONTAINER" test -s' in workflow and 'docker exec --user 0 "$EDGE_CONTAINER" test -s' in manual
+          assert 'docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -s' in workflow and 'docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -s' in manual
           assert 'cert_file_exists "$host"' in workflow and 'cert_file_exists "$host"' in manual
           assert '-ext subjectAltName' not in workflow and '-ext subjectAltName' not in manual
           assert 'if ! cert_text_has_san "$file_san" "$host"; then' in workflow
