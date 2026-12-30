@@ -211,6 +211,8 @@ def apply_parts_partner_record(record_id: uuid.UUID, claims: dict = Depends(plat
     record = db.get(IntegrationSnapshotRecord, record_id)
     if not record or record.source_system != "parts" or record.entity_type not in {"customer", "supplier"}:
         raise HTTPException(404, "Staged Parts customer/supplier record not found")
+    if record.status not in {"staged", "mapped"}:
+        raise HTTPException(409, "Only staged or previously mapped partner records can be applied")
     tenant = db.get(Tenant, record.tenant_id)
     if not tenant or tenant.status != "active":
         raise HTTPException(404, "Active ERP tenant not found")
