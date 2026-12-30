@@ -289,6 +289,50 @@ tbody tr:hover{background:#f2f6fc}
  .app-shell>.main-area>.wrap{width:100%;max-width:100%;min-width:0}
 }
 
+
+/* Module view must be a single full-width document flow, never a two-column dashboard. */
+.main-area.module-view>.wrap{
+ display:block!important;
+ position:relative!important;
+ width:100%!important;
+ max-width:none!important;
+ min-width:0!important;
+ padding:18px clamp(16px,3vw,40px) 48px!important;
+}
+.main-area.module-view>.wrap>section.hero,
+.main-area.module-view>.wrap>section.grid,
+.main-area.module-view>.wrap>#workspace,
+.main-area.module-view>.wrap>#platformPanel.hidden,
+.main-area.module-view>.wrap>#workflowPanel.hidden,
+.main-area.module-view>.wrap>#financePanel.hidden,
+.main-area.module-view>.wrap>#inventoryPanel.hidden,
+.main-area.module-view>.wrap>#hrPanel.hidden,
+.main-area.module-view>.wrap>#guidePanel.hidden{
+ display:none!important;
+}
+.main-area.module-view>.wrap>section.panel:not(.hidden){
+ display:block!important;
+ position:relative!important;
+ inset:auto!important;
+ float:none!important;
+ clear:both!important;
+ width:100%!important;
+ max-width:none!important;
+ min-width:0!important;
+ margin:0!important;
+ box-sizing:border-box!important;
+}
+.main-area.module-view>.wrap>section.panel:not(.hidden) .form-grid{
+ display:grid!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ width:100%!important;
+}
+.main-area.module-view>.wrap>section.panel:not(.hidden) .tablewrap{width:100%;max-width:100%}
+@media(max-width:720px){
+ .main-area.module-view>.wrap{padding:14px 12px 36px!important}
+ .main-area.module-view>.wrap>section.panel:not(.hidden) .form-grid{grid-template-columns:1fr!important}
+}
+
 </style>
 
 
