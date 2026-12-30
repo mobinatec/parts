@@ -215,7 +215,7 @@ cert_text_for_host() {
 }
 cert_file_exists() {
   local host="$1"
-  docker exec --user 0 "$EDGE_CONTAINER" test -s "/etc/letsencrypt/live/$host/fullchain.pem" >/dev/null 2>&1
+  docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -s '/etc/letsencrypt/live/$host/fullchain.pem'" >/dev/null 2>&1
 }
 cert_has_san() {
   local host="$1" cert_text
