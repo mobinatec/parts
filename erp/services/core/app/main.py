@@ -173,6 +173,8 @@ def add_member(tenant_id: uuid.UUID, payload: MembershipInput, claims: dict = De
     else:
         row = TenantMembership(tenant_id=tenant_id, subject=payload.subject, role=payload.role, active=True)
         db.add(row)
+    # Materialize the membership UUID before recording its audit reference.
+    db.flush()
     audit_event(db, claims["sub"], "membership.granted_or_updated", "membership", row.id,
                 tenant_id, {"subject": row.subject, "role": row.role, "active": row.active})
     db.commit()
