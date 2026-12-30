@@ -501,7 +501,9 @@ function activatePanel(panel,source){
  const mainArea=document.querySelector(".main-area");
  if(mainArea)mainArea.classList.add("module-view");
  const workspace=$("workspace");
- if(workspace)reveal(workspace);
+ // The legacy workspace selector is a dashboard/setup block, not the module host.
+ // Keep it collapsed while a real module panel is active so it cannot create a blank spacer.
+ if(workspace){workspace.hidden=true;workspace.setAttribute("hidden","");workspace.classList.add("hidden");workspace.setAttribute("aria-hidden","true");workspace.style.setProperty("display","none","important");}
  panelIds.forEach(id=>{
   const el=$(id);if(!el)return;
   const active=id===panel;
