@@ -501,8 +501,15 @@ function activatePanel(panel,source){
    const el=$(id);if(el)el.classList.toggle("hidden",id!==view);
   });
  }
+ const panelElement=$(panel);
  const target=$(source?.dataset.target||"");
- const destination=target||$(panel);
+ // Empty async result containers (for example an empty commissions table)
+ // must never become the scroll destination: doing so can move the whole
+ // module above the viewport and leave only the global status/footer visible.
+ const targetHasContent=!!target&&panelElement.contains(target)&&(
+  target.children.length>0||!!target.textContent.trim()
+ );
+ const destination=targetHasContent?target:panelElement;
  destination?.scrollIntoView({behavior:"smooth",block:"start"});
  return true;
 }
