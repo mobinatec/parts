@@ -268,9 +268,9 @@ jobs:
           assert workflow.index('--force-renewal') > workflow.index('Certificate missing for')
           assert 'Manual deployment explicitly requested' not in workflow
           assert 'including manual dispatch' in workflow
-          assert '0 7 30 12 *' in workflow
-          assert '2026-12-30' in workflow
-          assert "date -u -d '2026-12-30 05:15:00' +%s" in workflow
+          assert '0 16 31 12 *' in workflow
+          assert '2026-12-31' in workflow
+          assert "date -u -d '2026-12-31 15:20:00' +%s" in workflow
           assert "steps.retry.outputs.should_deploy" in workflow
           assert 'Path("/srv/auto-parts/app/.env.production")' in workflow
           assert 'GitHub and Parts production integration secrets differ' in workflow
@@ -302,6 +302,10 @@ jobs:
           assert 'if ! cert_text_has_san "$presented_cert" "$host"; then' in workflow
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in workflow
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in manual
+          assert 'Certificate path diagnostics for $host:' in workflow
+          assert 'Certificate path diagnostics for $host:' in manual
+          assert 'fullchain target is missing' in workflow and 'fullchain target is missing' in manual
+          assert 'archive directory is missing' in workflow and 'archive directory is missing' in manual
           print('PASS: deployment YAML valid; existing SANs are verified and existing certificates are never reissued on parser mismatch')
           PY
       - name: Test append-only ERP Nginx configurator
