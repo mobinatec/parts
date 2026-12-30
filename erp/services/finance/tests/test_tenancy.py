@@ -4,6 +4,7 @@ import hmac
 import hashlib
 import json
 import time
+from datetime import datetime, timedelta, timezone
 os.environ.setdefault("DATABASE_URL","sqlite://")
 os.environ.setdefault("ERP_INTERNAL_SERVICE_TOKEN","finance-test-internal-token")
 os.environ.setdefault("STATOUR_FINANCE_INTEGRATION_SECRET","finance-parts-integration-test-secret-32-bytes")
@@ -521,3 +522,101 @@ def test_uuid_partner_references_are_tenant_and_type_scoped():
         except Exception as error:
             from fastapi import HTTPException
             assert isinstance(error, HTTPException) and error.status_code == 422
+
+
+
+def test_fiscal_period_close_reopen_audit_and_posting_lock():
+    today = datetime.now(timezone.utc).date()
+    payload = {
+        "period_key": f"test-{today.year}-{today.month:02d}",
+        "starts_on": (today - timedelta(days=1)).isoformat(),
+        "ends_on": (today + timedelta(days=1)).isoformat(),
+    }
+
+    viewer = {**HEADERS_A, "X-Tenant-Role": "viewer"}
+    denied = client.post("/api/v1/fiscal-periods", headers=viewer, json=payload)
+    assert denied.status_code == 403
+
+    created = client.post("/api/v1/fiscal-periods", headers=HEADERS_A, json=payload)
+    assert created.status_code == 201, created.text
+    period = created.json()
+    assert period["status"] == "OPEN"
+
+    overlap = client.post(
+        "/api/v1/fiscal-periods",
+        headers=HEADERS_A,
+        json={**payload, "period_key": payload["period_key"] + "-overlap"},
+    )
+    assert overlap.status_code == 409
+
+    account_a = client.post(
+        "/api/v1/accounts",
+        headers=HEADERS_A,
+        json={"code": "FP1000", "name": "Fiscal period debit", "account_type": "ASSET"},
+    )
+    account_b = client.post(
+        "/api/v1/accounts",
+        headers=HEADERS_A,
+        json={"code": "FP2000", "name": "Fiscal period credit", "account_type": "LIABILITY"},
+    )
+    assert account_a.status_code == 201 and account_b.status_code == 201
+
+    posted = client.post(
+        "/api/v1/journal-entries",
+        headers=HEADERS_A,
+        json={
+            "reference": "fiscal-period-open-post",
+            "source": "fiscal-period-test",
+            "source_id": "open-1",
+            "lines": [
+                {"account_id": account_a.json()["id"], "debit": 1250, "credit": 0},
+                {"account_id": account_b.json()["id"], "debit": 0, "credit": 1250},
+            ],
+        },
+    )
+    assert posted.status_code == 201, posted.text
+
+    closed = client.post(
+        f"/api/v1/fiscal-periods/{period['id']}/close",
+        headers=HEADERS_A,
+        json={"reason": "Month-end reconciliation completed"},
+    )
+    assert closed.status_code == 200, closed.text
+    assert closed.json()["status"] == "CLOSED"
+    assert closed.json()["closed_journal_count"] >= 1
+    assert closed.json()["closed_debit_total"] == closed.json()["closed_credit_total"]
+
+    blocked = client.post(
+        "/api/v1/journal-entries",
+        headers=HEADERS_A,
+        json={
+            "reference": "fiscal-period-closed-post",
+            "source": "fiscal-period-test",
+            "source_id": "closed-1",
+            "lines": [
+                {"account_id": account_a.json()["id"], "debit": 50, "credit": 0},
+                {"account_id": account_b.json()["id"], "debit": 0, "credit": 50},
+            ],
+        },
+    )
+    assert blocked.status_code == 409
+    assert "closed" in blocked.text.lower()
+
+    reopened = client.post(
+        f"/api/v1/fiscal-periods/{period['id']}/reopen",
+        headers=HEADERS_A,
+        json={"reason": "Approved adjustment after bank reconciliation"},
+    )
+    assert reopened.status_code == 200, reopened.text
+    assert reopened.json()["status"] == "OPEN"
+
+    events = client.get(
+        f"/api/v1/fiscal-periods/{period['id']}/events",
+        headers=HEADERS_A,
+    )
+    assert events.status_code == 200
+    assert [event["action"] for event in events.json()] == ["CLOSED", "REOPENED"]
+
+    tenant_b_periods = client.get("/api/v1/fiscal-periods", headers=HEADERS_B)
+    assert tenant_b_periods.status_code == 200
+    assert tenant_b_periods.json() == []

@@ -13,7 +13,7 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import engine, SessionLocal
-from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner, FiscalPeriod, FiscalPeriodEvent
 
 SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
@@ -43,6 +43,53 @@ def tenant_context(x_erp_service_token:str|None=Header(default=None),x_tenant_id
 def can_write(ctx=Depends(tenant_context)):
     if ctx["role"] not in {"owner","admin","finance"}: raise HTTPException(403,"Finance write permission required")
     return ctx
+
+def can_admin(ctx=Depends(tenant_context)):
+    if ctx["role"] not in {"owner", "admin"}:
+        raise HTTPException(403, "Finance administrator permission required")
+    return ctx
+
+
+def _assert_posting_period_open(db: Session, tenant_id: uuid.UUID):
+    # Backward compatibility: tenants without configured fiscal periods remain in legacy mode.
+    has_periods = db.scalar(select(FiscalPeriod.id).where(FiscalPeriod.tenant_id == tenant_id).limit(1))
+    if not has_periods:
+        return None
+    posting_date = datetime.now(timezone.utc).date()
+    period = db.scalar(
+        select(FiscalPeriod)
+        .where(
+            FiscalPeriod.tenant_id == tenant_id,
+            FiscalPeriod.starts_on <= posting_date,
+            FiscalPeriod.ends_on >= posting_date,
+        )
+        .with_for_update()
+    )
+    if period is None:
+        raise HTTPException(409, f"No fiscal period covers posting date {posting_date.isoformat()}.")
+    if period.status != "OPEN":
+        raise HTTPException(409, f"Fiscal period {period.period_key} is closed; journal posting is blocked.")
+    return period
+
+
+def _fiscal_period_dict(period: FiscalPeriod):
+    return {
+        "id": period.id,
+        "period_key": period.period_key,
+        "starts_on": period.starts_on.isoformat(),
+        "ends_on": period.ends_on.isoformat(),
+        "status": period.status,
+        "created_at": period.created_at.isoformat(),
+        "closed_at": period.closed_at.isoformat() if period.closed_at else None,
+        "closed_by": period.closed_by,
+        "close_reason": period.close_reason,
+        "closed_journal_count": period.closed_journal_count,
+        "closed_debit_total": period.closed_debit_total,
+        "closed_credit_total": period.closed_credit_total,
+        "reopened_at": period.reopened_at.isoformat() if period.reopened_at else None,
+        "reopened_by": period.reopened_by,
+        "reopen_reason": period.reopen_reason,
+    }
 
 class AccountIn(BaseModel):
     code:str=Field(min_length=1,max_length=32)
@@ -81,6 +128,16 @@ class StatementImportIn(BaseModel):
 
 class ReconciliationMatchIn(BaseModel):
     journal_line_id:int=Field(gt=0)
+
+class FiscalPeriodIn(BaseModel):
+    period_key: str = Field(min_length=1, max_length=24, pattern=r"^[A-Za-z0-9._-]+$")
+    starts_on: date
+    ends_on: date
+
+
+class FiscalPeriodActionIn(BaseModel):
+    reason: str = Field(min_length=10, max_length=1000)
+
 
 class PartsBusinessPartnerInput(BaseModel):
     tenant_id: uuid.UUID
@@ -174,6 +231,7 @@ def _minor(data:dict,key:str)->int:
 
 
 def _post_fulfilled_order(db:Session,tenant_id:uuid.UUID,event_id:str,payload:dict):
+    _assert_posting_period_open(db, tenant_id)
     data=payload.get("data") or {}
     if not isinstance(data,dict): raise ValueError("Fulfillment data must be an object")
     order_id=data.get("order_id")
@@ -231,6 +289,7 @@ def _post_fulfilled_order(db:Session,tenant_id:uuid.UUID,event_id:str,payload:di
 
 
 def _post_refund(db:Session,tenant_id:uuid.UUID,event_id:str,payload:dict):
+    _assert_posting_period_open(db, tenant_id)
     data=payload.get("data") or {}
     if not isinstance(data,dict): raise ValueError("Refund data must be an object")
     order_id=data.get("order_id")
@@ -282,6 +341,7 @@ def _post_refund(db:Session,tenant_id:uuid.UUID,event_id:str,payload:dict):
 
 
 def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, payload:dict):
+    _assert_posting_period_open(db, tenant_id)
     data=payload.get("data") or {}
     if not isinstance(data,dict):
         raise ValueError("Payment event data must be an object")
@@ -424,6 +484,168 @@ def health():
 def metadata(ctx=Depends(tenant_context)):
     return {"service":"erp-finance","module":"finance","tenant_id":str(ctx["tenant_id"])}
 
+@app.get("/api/v1/fiscal-periods")
+def list_fiscal_periods(ctx=Depends(tenant_context), db: Session = Depends(db_session)):
+    rows = db.scalars(
+        select(FiscalPeriod)
+        .where(FiscalPeriod.tenant_id == ctx["tenant_id"])
+        .order_by(FiscalPeriod.starts_on.desc(), FiscalPeriod.id.desc())
+    ).all()
+    return [_fiscal_period_dict(row) for row in rows]
+
+
+@app.post("/api/v1/fiscal-periods", status_code=201)
+def create_fiscal_period(payload: FiscalPeriodIn, ctx=Depends(can_admin), db: Session = Depends(db_session)):
+    if payload.starts_on > payload.ends_on:
+        raise HTTPException(422, "Fiscal period start date must not be after its end date.")
+    overlap = db.scalar(
+        select(FiscalPeriod).where(
+            FiscalPeriod.tenant_id == ctx["tenant_id"],
+            FiscalPeriod.starts_on <= payload.ends_on,
+            FiscalPeriod.ends_on >= payload.starts_on,
+        )
+    )
+    if overlap:
+        raise HTTPException(409, f"Fiscal period overlaps existing period {overlap.period_key}.")
+    row = FiscalPeriod(
+        tenant_id=ctx["tenant_id"],
+        period_key=payload.period_key.strip(),
+        starts_on=payload.starts_on,
+        ends_on=payload.ends_on,
+        status="OPEN",
+    )
+    db.add(row)
+    try:
+        db.commit()
+        db.refresh(row)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Fiscal period key already exists for this tenant.")
+    return _fiscal_period_dict(row)
+
+
+@app.post("/api/v1/fiscal-periods/{period_id}/close")
+def close_fiscal_period(period_id: int, payload: FiscalPeriodActionIn, ctx=Depends(can_admin), db: Session = Depends(db_session)):
+    row = db.scalar(
+        select(FiscalPeriod)
+        .where(FiscalPeriod.id == period_id, FiscalPeriod.tenant_id == ctx["tenant_id"])
+        .with_for_update()
+    )
+    if not row:
+        raise HTTPException(404, "Fiscal period not found.")
+    if row.status != "OPEN":
+        raise HTTPException(409, "Fiscal period is already closed.")
+    start_at = datetime.combine(row.starts_on, datetime_time.min, tzinfo=timezone.utc)
+    end_at = datetime.combine(row.ends_on + timedelta(days=1), datetime_time.min, tzinfo=timezone.utc)
+    journal_count = db.scalar(
+        select(func.count()).select_from(JournalEntry).where(
+            JournalEntry.tenant_id == ctx["tenant_id"],
+            JournalEntry.created_at >= start_at,
+            JournalEntry.created_at < end_at,
+        )
+    ) or 0
+    debit_total = db.scalar(
+        select(func.coalesce(func.sum(JournalLine.debit), 0))
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .where(
+            JournalLine.tenant_id == ctx["tenant_id"],
+            JournalEntry.tenant_id == ctx["tenant_id"],
+            JournalEntry.created_at >= start_at,
+            JournalEntry.created_at < end_at,
+        )
+    ) or 0
+    credit_total = db.scalar(
+        select(func.coalesce(func.sum(JournalLine.credit), 0))
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .where(
+            JournalLine.tenant_id == ctx["tenant_id"],
+            JournalEntry.tenant_id == ctx["tenant_id"],
+            JournalEntry.created_at >= start_at,
+            JournalEntry.created_at < end_at,
+        )
+    ) or 0
+    if int(debit_total) != int(credit_total):
+        raise HTTPException(409, "Fiscal period cannot close because its journal totals are not balanced.")
+    row.status = "CLOSED"
+    row.closed_at = datetime.now(timezone.utc)
+    row.closed_by = ctx["subject"]
+    row.close_reason = payload.reason.strip()
+    row.closed_journal_count = int(journal_count)
+    row.closed_debit_total = int(debit_total)
+    row.closed_credit_total = int(credit_total)
+    db.add(FiscalPeriodEvent(
+        tenant_id=ctx["tenant_id"],
+        fiscal_period_id=row.id,
+        action="CLOSED",
+        actor_subject=ctx["subject"],
+        reason=payload.reason.strip(),
+        journal_count=int(journal_count),
+        debit_total=int(debit_total),
+        credit_total=int(credit_total),
+    ))
+    db.commit()
+    db.refresh(row)
+    return _fiscal_period_dict(row)
+
+
+@app.post("/api/v1/fiscal-periods/{period_id}/reopen")
+def reopen_fiscal_period(period_id: int, payload: FiscalPeriodActionIn, ctx=Depends(can_admin), db: Session = Depends(db_session)):
+    row = db.scalar(
+        select(FiscalPeriod)
+        .where(FiscalPeriod.id == period_id, FiscalPeriod.tenant_id == ctx["tenant_id"])
+        .with_for_update()
+    )
+    if not row:
+        raise HTTPException(404, "Fiscal period not found.")
+    if row.status != "CLOSED":
+        raise HTTPException(409, "Only a closed fiscal period can be reopened.")
+    row.status = "OPEN"
+    row.reopened_at = datetime.now(timezone.utc)
+    row.reopened_by = ctx["subject"]
+    row.reopen_reason = payload.reason.strip()
+    db.add(FiscalPeriodEvent(
+        tenant_id=ctx["tenant_id"],
+        fiscal_period_id=row.id,
+        action="REOPENED",
+        actor_subject=ctx["subject"],
+        reason=payload.reason.strip(),
+        journal_count=row.closed_journal_count,
+        debit_total=row.closed_debit_total,
+        credit_total=row.closed_credit_total,
+    ))
+    db.commit()
+    db.refresh(row)
+    return _fiscal_period_dict(row)
+
+
+@app.get("/api/v1/fiscal-periods/{period_id}/events")
+def list_fiscal_period_events(period_id: int, ctx=Depends(tenant_context), db: Session = Depends(db_session)):
+    period = db.scalar(select(FiscalPeriod.id).where(
+        FiscalPeriod.id == period_id,
+        FiscalPeriod.tenant_id == ctx["tenant_id"],
+    ))
+    if not period:
+        raise HTTPException(404, "Fiscal period not found.")
+    rows = db.scalars(
+        select(FiscalPeriodEvent)
+        .where(
+            FiscalPeriodEvent.tenant_id == ctx["tenant_id"],
+            FiscalPeriodEvent.fiscal_period_id == period_id,
+        )
+        .order_by(FiscalPeriodEvent.occurred_at.asc(), FiscalPeriodEvent.id.asc())
+    ).all()
+    return [{
+        "id": row.id,
+        "action": row.action,
+        "actor_subject": row.actor_subject,
+        "reason": row.reason,
+        "journal_count": row.journal_count,
+        "debit_total": row.debit_total,
+        "credit_total": row.credit_total,
+        "occurred_at": row.occurred_at.isoformat(),
+    } for row in rows]
+
+
 @app.get("/api/v1/accounts")
 def list_accounts(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
     rows=db.scalars(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"]).order_by(LedgerAccount.code)).all()
@@ -447,6 +669,7 @@ def list_journals(ctx=Depends(tenant_context),db:Session=Depends(db_session),lim
 
 @app.post("/api/v1/journal-entries",status_code=201)
 def post_journal(payload:JournalIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    _assert_posting_period_open(db, ctx["tenant_id"])
     debit=sum(x.debit for x in payload.lines); credit=sum(x.credit for x in payload.lines)
     if debit<=0 or debit!=credit: raise HTTPException(422,"Journal must balance: total debit must equal total credit")
     for line in payload.lines:
@@ -468,6 +691,7 @@ def reverse_journal(entry_id:int,ctx=Depends(can_write),db:Session=Depends(db_se
     original=db.scalar(select(JournalEntry).where(JournalEntry.id==entry_id,JournalEntry.tenant_id==ctx["tenant_id"]).with_for_update())
     if not original: raise HTTPException(404,"Journal entry not found")
     if original.status!=JournalStatus.POSTED: raise HTTPException(409,"Only posted journals can be reversed")
+    _assert_posting_period_open(db, ctx["tenant_id"])
     reversal=JournalEntry(
         tenant_id=ctx["tenant_id"],
         reference=f"REV-{original.reference}",
@@ -580,6 +804,7 @@ def mark_settlement_paid(settlement_id:int,bank_account_code:str,ctx=Depends(can
     if not row: raise HTTPException(404,"Settlement not found")
     if row.status==SettlementStatus.PAID: return {"id":row.id,"status":row.status.value,"duplicate":True}
     if row.status!=SettlementStatus.APPROVED: raise HTTPException(409,"Settlement must be approved before it can be marked paid")
+    _assert_posting_period_open(db, ctx["tenant_id"])
     partner_code=f"21S{row.partner_id}" if str(row.partner_id).isdigit() else ""
     payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==partner_code,LedgerAccount.active.is_(True))) if partner_code else None
     bank=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==bank_account_code.strip(),LedgerAccount.active.is_(True)))
@@ -845,6 +1070,7 @@ def post_vendor_bill(bill_id:int,ctx=Depends(can_write),db:Session=Depends(db_se
     if row.status in {"POSTED","PARTIALLY_PAID","PAID"}:
         return {"id":row.id,"status":row.status,"duplicate":True,"journal_entry_id":row.journal_entry_id}
     if row.status!="DRAFT": raise HTTPException(409,"Only draft supplier bills can be posted")
+    _assert_posting_period_open(db, ctx["tenant_id"])
     expense=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
         LedgerAccount.code==row.expense_account_code,LedgerAccount.active.is_(True)))
     payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
@@ -890,6 +1116,7 @@ def pay_vendor_bill(bill_id:int,payload:VendorBillPaymentIn,ctx=Depends(can_writ
         raise HTTPException(409,"Accounts payable account is unavailable")
     if not bank or bank.account_type!=AccountType.ASSET or bank.currency!=row.currency:
         raise HTTPException(422,"Payment requires an active bank/cash asset account in the bill currency")
+    _assert_posting_period_open(db, tenant_id)
     entry=JournalEntry(tenant_id=tenant_id,reference=f"VBP-{hashlib.sha256(payload.idempotency_key.encode()).hexdigest()[:24]}",
         source="VENDOR_BILL_PAYMENT",source_id=payload.idempotency_key,
         description=f"Payment to supplier {row.supplier_id} for invoice {row.invoice_number}; {payload.payment_reference}",
@@ -975,6 +1202,7 @@ def post_customer_invoice(invoice_id:int,ctx=Depends(can_write),db:Session=Depen
     if row.status in {"POSTED","PARTIALLY_RECEIVED","PAID"}:
         return {"id":row.id,"status":row.status,"duplicate":True,"journal_entry_id":row.journal_entry_id}
     if row.status!="DRAFT": raise HTTPException(409,"Only draft customer invoices can be posted")
+    _assert_posting_period_open(db, ctx["tenant_id"])
     receivable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
         LedgerAccount.code==row.receivable_account_code,LedgerAccount.active.is_(True)))
     revenue=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
@@ -1021,6 +1249,7 @@ def receive_customer_invoice(invoice_id:int,payload:CustomerReceiptIn,ctx=Depend
         raise HTTPException(409,"Accounts receivable account is unavailable")
     if not bank or bank.account_type!=AccountType.ASSET or bank.currency!=row.currency:
         raise HTTPException(422,"Receipt requires an active bank/cash asset account in the invoice currency")
+    _assert_posting_period_open(db, tenant_id)
     entry=JournalEntry(tenant_id=tenant_id,
         reference=f"CIR-{hashlib.sha256(payload.idempotency_key.encode()).hexdigest()[:24]}",
         source="CUSTOMER_INVOICE_RECEIPT",source_id=payload.idempotency_key,

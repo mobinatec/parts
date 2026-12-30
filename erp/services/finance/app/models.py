@@ -1,7 +1,7 @@
 import enum
 import uuid
-from datetime import datetime, timezone
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, Enum, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, Uuid
+from datetime import date, datetime, timezone
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 class Base(DeclarativeBase):
@@ -213,3 +213,45 @@ class BusinessPartner(TenantScoped, Base):
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class FiscalPeriod(TenantScoped, Base):
+    __tablename__ = "erp_fiscal_periods"
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    period_key: Mapped[str] = mapped_column(String(24), nullable=False)
+    starts_on: Mapped[date] = mapped_column(Date, nullable=False)
+    ends_on: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="OPEN")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_by: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    close_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    closed_journal_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    closed_debit_total: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    closed_credit_total: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    reopened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reopened_by: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    reopen_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "period_key", name="uq_erp_fiscal_period_tenant_key"),
+        CheckConstraint("starts_on <= ends_on", name="ck_erp_fiscal_period_dates"),
+        CheckConstraint("status IN ('OPEN', 'CLOSED')", name="ck_erp_fiscal_period_status"),
+        Index("ix_erp_fiscal_period_range", "tenant_id", "starts_on", "ends_on"),
+    )
+
+
+class FiscalPeriodEvent(TenantScoped, Base):
+    __tablename__ = "erp_fiscal_period_events"
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    fiscal_period_id: Mapped[int] = mapped_column(ForeignKey("erp_fiscal_periods.id", ondelete="RESTRICT"), nullable=False)
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+    actor_subject: Mapped[str] = mapped_column(String(160), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    journal_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    debit_total: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    credit_total: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    __table_args__ = (
+        Index("ix_erp_fiscal_period_events_tenant_period", "tenant_id", "fiscal_period_id", "occurred_at"),
+        CheckConstraint("action IN ('CLOSED', 'REOPENED')", name="ck_erp_fiscal_period_event_action"),
+    )
