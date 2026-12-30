@@ -527,7 +527,7 @@ function setMenuOpen(group,open){
  const trigger=group.querySelector(".side-group-trigger");
  if(trigger)trigger.setAttribute("aria-expanded",open?"true":"false");
 }
-// Parent menu clicks now open the module's default view as well as its submenu.
+// Parent menu clicks open the module's default content view and submenu; submenu items target their own section.
 // Submenu clicks navigate to the actual requested section, not just the panel top.
 document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
  const group=trigger.closest(".nav-group");
