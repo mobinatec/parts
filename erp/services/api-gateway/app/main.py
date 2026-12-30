@@ -309,7 +309,10 @@ async def proxy_module(request: Request, module: str, path: str = "", authorizat
     if request.method not in {"GET", "HEAD"} and membership_role not in write_roles.get(module, {"owner", "admin"}):
         raise HTTPException(403, f"Tenant role '{membership_role}' cannot modify the {module} module")
 
-    upstream_path = f"/api/v1/{path}" if path else "/api/v1"
+    if module == "workflow":
+        upstream_path = f"/api/v1/workflow/{path}" if path else "/api/v1/workflow"
+    else:
+        upstream_path = f"/api/v1/{path}" if path else "/api/v1"
     if module == "core" and path == "meta":
         upstream_path = "/api/v1/meta"
     target = UPSTREAMS[module].rstrip("/") + upstream_path
