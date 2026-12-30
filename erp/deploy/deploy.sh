@@ -290,7 +290,7 @@ for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
     fi
     if [ "$attempt" -lt 20 ]; then sleep 1; fi
   done
-  printf 'Origin certificate for %s:\\n%s\\n' "$host" "$presented_cert"
+  printf 'Origin certificate for %s:\n%s\n' "$host" "$presented_cert"
   if [ "$origin_sni_ok" != 1 ]; then
     echo "FATAL: origin Nginx is not presenting a certificate whose SAN covers $host after 20 reload checks." >&2
     docker exec "$EDGE_CONTAINER" nginx -T 2>&1 | grep -B 8 -A 12 -E "server_name[[:space:]].*\\b$host\\b|ssl_certificate[[:space:]]" || true
