@@ -175,6 +175,12 @@ jobs:
                     lines.append(f"{key}={value}")
             if not values.get("PARTS_STOCK_PROJECTION_ENABLED"):
                 lines.append("PARTS_STOCK_PROJECTION_ENABLED=false")
+            if not values.get("PARTS_SNAPSHOT_SYNC_ENABLED"):
+                lines.append("PARTS_SNAPSHOT_SYNC_ENABLED=true")
+            if not values.get("PARTS_SNAPSHOT_SYNC_INTERVAL_SECONDS"):
+                lines.append("PARTS_SNAPSHOT_SYNC_INTERVAL_SECONDS=900")
+            if not values.get("PARTS_SNAPSHOT_SYNC_MAX_PAGES"):
+                lines.append("PARTS_SNAPSHOT_SYNC_MAX_PAGES=3")
             path.write_text("\n".join(lines) + "\n")
             path.chmod(0o600)
             print("ERP Parts tenant and documented HTTPS endpoints configured; stock projection remains disabled by default.")
