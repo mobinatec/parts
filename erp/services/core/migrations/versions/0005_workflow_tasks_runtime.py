@@ -10,6 +10,9 @@ depends_on = None
 
 
 def upgrade():
+    bind = op.get_bind()
+    if "workflow_tasks" in sa.inspect(bind).get_table_names():
+        return
     op.create_table(
         "workflow_tasks",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
