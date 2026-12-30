@@ -49,6 +49,7 @@ jobs:
           python -m py_compile backend/app/api/admin.py
           python -m py_compile backend/app/main.py
           python -m py_compile erp/deploy/configure_nginx.py
+          python -m py_compile erp/deploy/bootstrap_admin.py
           bash -n erp/deploy/deploy.sh
           python -m json.tool erp/identity/keycloak/statour-realm.json >/dev/null
       - name: Verify Parts inventory outbox routing
@@ -338,6 +339,8 @@ jobs:
           assert 'archive directory is missing' in workflow and 'archive directory is missing' in manual
           print('PASS: deployment YAML valid; existing SANs are verified and origin SNI waits for Nginx reload')
           PY
+      - name: Test ERP Keycloak bootstrap administrator
+        run: PYTHONPATH=. python -m unittest discover -s erp/deploy/tests -v
       - name: Test append-only ERP Nginx configurator
         run: |
           python - <<'PY'
