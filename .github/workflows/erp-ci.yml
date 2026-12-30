@@ -344,6 +344,10 @@ jobs:
           assert "SELECT count(*) FROM tenants WHERE slug='statour'" in workflow
           assert "INSERT INTO tenants (id, slug, name, status, created_at)" in workflow
           assert "INSERT INTO warehouses (id, tenant_id, code, name, is_active, created_at)" in workflow
+          assert "uuid.UUID(sys.argv[1])" in workflow
+          assert "id='$ERP_PARTS_TENANT_ID'::uuid" in workflow
+          assert "tenant_id='$ERP_PARTS_TENANT_ID'::uuid" in workflow
+          assert ":'tenant_id'::uuid" not in workflow
           assert 'identifier withheld' in workflow
           assert 'PARTS_SNAPSHOT_SYNC_ENABLED=true' in workflow
           assert '$COMPOSE up -d --no-deps --force-recreate core-api core-sla-scheduler inventory-api' in workflow
