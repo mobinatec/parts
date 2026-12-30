@@ -568,6 +568,36 @@ function placeStatusAboveContent(){
 }
 placeStatusAboveContent();
 
+function showOnlySelectedModuleSection(panelId,targetId){
+ const panel=$(panelId);if(!panel||panelId==="platformPanel")return;
+ const title=panel.querySelector(":scope>h2");
+ const target=targetId&&targetId!==panelId?$(targetId):null;
+ const keep=new Set();if(title)keep.add(title);
+ if(!target){
+  panel.querySelectorAll(":scope>p.hint,:scope>.metricgrid,:scope>.status").forEach(el=>keep.add(el));
+ }else{
+  const subpanel=target.closest(".subpanel");
+  if(subpanel&&panel.contains(subpanel))keep.add(subpanel);
+  else{
+   const form=target.closest("form");
+   if(form&&panel.contains(form)){
+    const group=form.parentElement;
+    if(group?.classList.contains("form-grid")){
+     keep.add(group);
+     group.querySelectorAll(":scope>form").forEach(item=>item.style.setProperty("display",item===form?"":"none","important"));
+    }else keep.add(form);
+   }else keep.add(target);
+   const block=[...keep].find(el=>el!==title);
+   const prev=block?.previousElementSibling;
+   if(prev&&/^H[3-4]$/.test(prev.tagName))keep.add(prev);
+  }
+ }
+ [...panel.children].forEach(child=>{
+  if(keep.has(child))child.style.removeProperty("display");
+  else child.style.setProperty("display","none","important");
+ });
+ if(!target)panel.querySelectorAll(":scope>.subpanel,:scope>form,:scope>h3,:scope>.form-grid,:scope>.tablewrap").forEach(el=>el.style.setProperty("display","none","important"));
+}
 function activatePanel(panel,source){
  const panelIds=["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"];
  const selected=$(panel);
@@ -627,6 +657,7 @@ function activatePanel(panel,source){
   }
  }
  const targetId=source?.dataset.target||"";
+ showOnlySelectedModuleSection(panel,targetId);
  const target=targetId&&selected.contains($(targetId))?$(targetId):selected;
  requestAnimationFrame(()=>{selected.scrollIntoView({behavior:"auto",block:"start"});});
  if(["workflowPanel","financePanel","inventoryPanel","hrPanel"].includes(panel))refreshModule(panel);
