@@ -514,7 +514,7 @@ document.querySelectorAll(".side-nav button[data-home]").forEach(button=>{
   document.querySelectorAll(".side-nav button").forEach(x=>x.classList.remove("active"));
   button.classList.add("active");
   document.querySelectorAll(".nav-group").forEach(group=>{group.classList.remove("active");setMenuOpen(group,false)});
-  panelIds=["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"].forEach(id=>{const el=$(id);if(el)el.classList.add("hidden")});
+  ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"].forEach(id=>{const el=$(id);if(el)el.classList.add("hidden")});
   $("workspace")?.classList.remove("hidden");
   if($("tenantInfo"))$("tenantInfo").textContent=tenantList.length?"داشبورد سازمانی · شرکت فعال: "+(tenantList.find(t=>t.id===activeTenantId)?.name||"انتخاب نشده"):"داشبورد سازمانی · هنوز شرکتی به این حساب متصل نیست.";
  });
