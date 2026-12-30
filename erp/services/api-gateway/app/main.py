@@ -19,6 +19,7 @@ CORE_URL = os.getenv("CORE_API_URL", "http://core-api:8000").rstrip("/")
 INTERNAL_TOKEN = os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 UPSTREAMS = {
     "core": CORE_URL,
+    "workflow": CORE_URL,
     "inventory": os.getenv("INVENTORY_API_URL", "http://inventory-api:8000"),
     "hr": os.getenv("HR_API_URL", "http://hr-api:8000"),
     "finance": os.getenv("FINANCE_API_URL", "http://finance-api:8000"),
@@ -181,6 +182,7 @@ async def proxy_module(request: Request, module: str, path: str = "", authorizat
     membership_role = membership_data.get("role", "viewer")
     write_roles = {
         "core": {"owner", "admin"},
+        "workflow": {"owner", "admin", "hr", "finance", "inventory", "member"},
         "inventory": {"owner", "admin", "inventory"},
         "hr": {"owner", "admin", "hr"},
         "finance": {"owner", "admin", "finance"},
@@ -188,7 +190,7 @@ async def proxy_module(request: Request, module: str, path: str = "", authorizat
     if request.method not in {"GET", "HEAD"} and membership_role not in write_roles.get(module, {"owner", "admin"}):
         raise HTTPException(403, f"Tenant role '{membership_role}' cannot modify the {module} module")
 
-    upstream_path = f"/api/v1/{path}" if path else "/api/v1"
+    upstream_path = (f"/api/v1/workflow/{path}" if path else "/api/v1/workflow") if module == "workflow" else (f"/api/v1/{path}" if path else "/api/v1")
     if module == "core" and path == "meta":
         upstream_path = "/api/v1/meta"
     target = UPSTREAMS[module].rstrip("/") + upstream_path
