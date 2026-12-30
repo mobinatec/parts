@@ -759,18 +759,8 @@ $("finSettlementForm").addEventListener("submit",async e=>{e.preventDefault();tr
 $("vendorBillForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/vendor-bills",{method:"POST",body:JSON.stringify({supplier_id:$("vbSupplier").value.trim(),invoice_number:$("vbInvoice").value.trim(),source_reference:$("vbPO").value.trim(),invoice_date:$("vbDate").value,due_date:$("vbDue").value||null,amount_minor:Number($("vbAmount").value),currency:$("vbCurrency").value,expense_account_code:$("vbExpense").value.trim(),payable_account_code:$("vbPayable").value.trim(),idempotency_key:crypto.randomUUID()})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
 $("customerInvoiceForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/customer-invoices",{method:"POST",body:JSON.stringify({customer_id:$("ciCustomer").value.trim(),invoice_number:$("ciInvoice").value.trim(),source_reference:$("ciSource").value.trim(),invoice_date:$("ciDate").value,due_date:$("ciDue").value||null,amount_minor:Number($("ciAmount").value),currency:$("ciCurrency").value,receivable_account_code:$("ciReceivable").value.trim(),revenue_account_code:$("ciRevenue").value.trim(),idempotency_key:crypto.randomUUID()})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
 $("finBankImportForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/bank-reconciliation/import",{method:"POST",body:JSON.stringify({bank_account_code:$("finBankCode").value.trim(),lines:[{external_line_id:$("finBankLineId").value.trim(),value_date:$("finBankDate").value,amount_minor:Number($("finBankAmount").value),currency:$("finBankCurrency").value,external_reference:$("finBankRef").value,description:$("finBankDesc").value}]})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
-function activatePanel(panel,source){
- ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"].forEach(id=>{const el=$(id);if(el)el.classList.toggle("hidden",id!==panel)});
- document.querySelectorAll(".navtabs button").forEach(x=>x.classList.toggle("active",x.dataset.panel===panel));
- document.querySelectorAll(".side-nav .nav-group").forEach(group=>group.classList.toggle("active",group.dataset.group===panel));
- document.querySelectorAll(".side-submenu button").forEach(x=>x.classList.toggle("active",x===source));
- document.querySelectorAll(".side-nav>button[data-home]").forEach(x=>x.classList.remove("active"));
- if(panel==="platformPanel"){
-  const view=source?.dataset.target||"platformOverviewSection";
-  ["platformOverviewSection","platformUsersSection","platformAuditSection","partsIntegrationPanel"].forEach(id=>{const el=$(id);if(el)el.classList.toggle("hidden",id!==view)});
- }
- const panelEl=$(panel);if(panelEl)panelEl.scrollIntoView({behavior:"smooth",block:"start"});
-}
+// Single panel controller: keep the validated definition above.
+
 function setMenuOpen(group,open){if(!group)return;group.classList.toggle("open",open);const trigger=group.querySelector(".side-group-trigger");if(trigger)trigger.setAttribute("aria-expanded",open?"true":"false")}
 document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
  const group=trigger.closest(".nav-group");
