@@ -476,18 +476,28 @@ jobs:
               local cert_text="$1" host="$2"
               printf '%s\n' "$cert_text" | grep -Fq "DNS:$host"
             }
+            cert_text_for_host() {
+              local host="$1"
+              docker run --rm --entrypoint /bin/sh -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest \
+                -c "openssl x509 -in '/etc/letsencrypt/live/$host/fullchain.pem' -noout -text 2>/dev/null" 2>/dev/null
+            }
+            cert_file_exists() {
+              local host="$1"
+              docker run --rm --entrypoint /bin/sh -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest \
+                -c "test -s '/etc/letsencrypt/live/$host/fullchain.pem'" >/dev/null 2>&1
+            }
             cert_has_san() {
-              local cert_file="$1" host="$2" cert_text
-              cert_text="$(openssl x509 -in "$cert_file" -noout -text 2>/dev/null)" || return 1
+              local host="$1" cert_text
+              cert_text="$(cert_text_for_host "$host")" || return 1
               cert_text_has_san "$cert_text" "$host"
             }
 
             for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
-              if cert_has_san "$EDGE_CERT_SOURCE/live/$host/fullchain.pem" "$host"; then
+              if cert_has_san "$host"; then
                 echo "Existing certificate SAN covers $host; no renewal needed."
               else
                 cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"
-                if [ -s "$cert_file" ]; then
+                if cert_file_exists "$host"; then
                   echo "FATAL: existing certificate is present but SAN could not be verified for $host; refusing to reissue and exhaust Let's Encrypt limits."
                   exit 1
                 fi
@@ -505,7 +515,7 @@ jobs:
             # has the exact hostname in its SAN. This is separate from SNI testing.
             for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
               cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"
-              file_san="$(openssl x509 -in "$cert_file" -noout -text 2>/dev/null | grep -F "DNS:$host" || true)"
+              file_san="$(cert_text_for_host "$host" | grep -F "DNS:$host" || true)"
               printf 'Certificate file SAN for %s:\n%s\n' "$host" "$file_san"
               if ! cert_text_has_san "$file_san" "$host"; then
                 echo "FATAL: certificate file does not cover $host; refusing to publish TLS vhost."
