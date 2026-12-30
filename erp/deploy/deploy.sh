@@ -206,7 +206,7 @@ docker exec "$EDGE_CONTAINER" nginx -s reload
 
 cert_text_has_san() {
   local cert_text="$1" host="$2"
-  printf '%s\n' "$cert_text" | grep -A2 -F "X509v3 Subject Alternative Name" | grep -Fq "DNS:$host"
+  printf '%s\n' "$cert_text" | grep -Fq "DNS:$host"
 }
 cert_has_san() {
   local cert_file="$1" host="$2" cert_text
@@ -231,7 +231,7 @@ done
 
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
   cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"
-  file_san="$(openssl x509 -in "$cert_file" -noout -text 2>/dev/null | grep -A2 -F "X509v3 Subject Alternative Name" || true)"
+  file_san="$(openssl x509 -in "$cert_file" -noout -text 2>/dev/null || true)"
   printf 'Certificate file SAN for %s:\n%s\n' "$host" "$file_san"
   if ! cert_text_has_san "$file_san" "$host"; then
     echo "FATAL: certificate file does not cover $host; refusing to publish TLS vhost." >&2
