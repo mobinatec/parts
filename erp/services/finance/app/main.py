@@ -86,6 +86,7 @@ def _fiscal_period_dict(period: FiscalPeriod):
         "closed_journal_count": period.closed_journal_count,
         "closed_debit_total": period.closed_debit_total,
         "closed_credit_total": period.closed_credit_total,
+        "closed_totals_by_currency": period.closed_totals_by_currency or {},
         "reopened_at": period.reopened_at.isoformat() if period.reopened_at else None,
         "reopened_by": period.reopened_by,
         "reopen_reason": period.reopen_reason,
@@ -544,8 +545,12 @@ def close_fiscal_period(period_id: int, payload: FiscalPeriodActionIn, ctx=Depen
             JournalEntry.created_at < end_at,
         )
     ) or 0
-    debit_total = db.scalar(
-        select(func.coalesce(func.sum(JournalLine.debit), 0))
+    totals_rows = db.execute(
+        select(
+            JournalEntry.currency,
+            func.coalesce(func.sum(JournalLine.debit), 0),
+            func.coalesce(func.sum(JournalLine.credit), 0),
+        )
         .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
         .where(
             JournalLine.tenant_id == ctx["tenant_id"],
@@ -553,19 +558,17 @@ def close_fiscal_period(period_id: int, payload: FiscalPeriodActionIn, ctx=Depen
             JournalEntry.created_at >= start_at,
             JournalEntry.created_at < end_at,
         )
-    ) or 0
-    credit_total = db.scalar(
-        select(func.coalesce(func.sum(JournalLine.credit), 0))
-        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
-        .where(
-            JournalLine.tenant_id == ctx["tenant_id"],
-            JournalEntry.tenant_id == ctx["tenant_id"],
-            JournalEntry.created_at >= start_at,
-            JournalEntry.created_at < end_at,
-        )
-    ) or 0
-    if int(debit_total) != int(credit_total):
-        raise HTTPException(409, "Fiscal period cannot close because its journal totals are not balanced.")
+        .group_by(JournalEntry.currency)
+    ).all()
+    totals_by_currency = {
+        str(currency): {"debit_total": int(debit), "credit_total": int(credit)}
+        for currency, debit, credit in totals_rows
+    }
+    if any(values["debit_total"] != values["credit_total"] for values in totals_by_currency.values()):
+        raise HTTPException(409, "Fiscal period cannot close because its journal totals are not balanced per currency.")
+    # Keep aggregate minor-unit columns for older clients; new consumers must use the per-currency snapshot.
+    debit_total = sum(values["debit_total"] for values in totals_by_currency.values())
+    credit_total = sum(values["credit_total"] for values in totals_by_currency.values())
     row.status = "CLOSED"
     row.closed_at = datetime.now(timezone.utc)
     row.closed_by = ctx["subject"]
@@ -573,6 +576,7 @@ def close_fiscal_period(period_id: int, payload: FiscalPeriodActionIn, ctx=Depen
     row.closed_journal_count = int(journal_count)
     row.closed_debit_total = int(debit_total)
     row.closed_credit_total = int(credit_total)
+    row.closed_totals_by_currency = totals_by_currency
     db.add(FiscalPeriodEvent(
         tenant_id=ctx["tenant_id"],
         fiscal_period_id=row.id,
@@ -582,6 +586,7 @@ def close_fiscal_period(period_id: int, payload: FiscalPeriodActionIn, ctx=Depen
         journal_count=int(journal_count),
         debit_total=int(debit_total),
         credit_total=int(credit_total),
+        totals_by_currency=totals_by_currency,
     ))
     db.commit()
     db.refresh(row)
@@ -612,6 +617,7 @@ def reopen_fiscal_period(period_id: int, payload: FiscalPeriodActionIn, ctx=Depe
         journal_count=row.closed_journal_count,
         debit_total=row.closed_debit_total,
         credit_total=row.closed_credit_total,
+        totals_by_currency=row.closed_totals_by_currency or {},
     ))
     db.commit()
     db.refresh(row)
@@ -642,6 +648,7 @@ def list_fiscal_period_events(period_id: int, ctx=Depends(tenant_context), db: S
         "journal_count": row.journal_count,
         "debit_total": row.debit_total,
         "credit_total": row.credit_total,
+        "totals_by_currency": row.totals_by_currency or {},
         "occurred_at": row.occurred_at.isoformat(),
     } for row in rows]
 
