@@ -219,31 +219,25 @@ tbody tr:hover{background:#f2f6fc}
 
 
 /* Deterministic RTL admin shell: sidebar is anchored to the full content-driven app shell. */
-/* In-flow two-column shell: sidebar participates in row sizing so expanded nav can never spill outside its background. */
 .app-shell{
- position:relative!important;display:grid!important;
- direction:ltr!important;
- grid-template-columns:minmax(0,1fr) 276px!important;
- grid-template-rows:minmax(100vh,auto)!important;
- align-items:stretch!important;
+ position:relative!important;display:block!important;
+ direction:rtl!important;
  width:100%!important;min-height:100vh!important;height:auto!important;
- padding:0!important;margin:0!important;
+ padding:0 276px 0 0!important;
  box-sizing:border-box!important;overflow:visible!important;
 }
 .app-shell>.sidebar{
- position:relative!important;top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;
- grid-column:2!important;grid-row:1!important;
- display:flex!important;flex-direction:column!important;align-self:stretch!important;
+ position:absolute!important;top:0!important;right:0!important;bottom:0!important;left:auto!important;
+ display:flex!important;flex-direction:column!important;
  width:276px!important;min-width:276px!important;
- height:auto!important;min-height:100vh!important;
+ height:auto!important;min-height:100%!important;
+ align-self:stretch!important;
  direction:rtl!important;text-align:right!important;
  overflow:visible!important;box-sizing:border-box!important;
 }
-.app-shell>.sidebar>.side-nav{flex:0 0 auto!important;min-height:max-content!important}
 .app-shell>.sidebar>.side-bottom{display:block!important;margin-top:auto!important;flex:0 0 auto!important}
 .app-shell>.main-area{
- position:relative!important;grid-column:1!important;grid-row:1!important;
- display:flex!important;flex-direction:column!important;
+ position:relative!important;display:flex!important;flex-direction:column!important;
  direction:rtl!important;text-align:right!important;
  width:100%!important;min-width:0!important;
  min-height:100vh!important;height:auto!important;
