@@ -267,7 +267,11 @@ jobs:
           assert '--force-renewal' in workflow
           assert workflow.index('--force-renewal') > workflow.index('Certificate missing or SAN mismatch')
           assert 'Manual deployment explicitly requested' not in workflow
-          assert 'including manual dispatch' in workflow
+          assert 'defer any reissue until 2026-12-31 15:20 UTC' in workflow
+          assert 'FATAL: SAN mismatch for $host; refusing Certbot reissue before the exact-set rate limit resets.' in workflow
+          assert 'SAN mismatch for $host; refusing Certbot reissue before the exact-set rate limit resets.' in manual
+          assert "date -u -d '2026-12-31 15:20:00' +%s" in workflow
+          assert "date -u -d '2026-12-31 15:20:00' +%s" in manual
           assert '0 16 31 12 *' in workflow
           assert '2026-12-31' in workflow
           assert "date -u -d '2026-12-31 15:20:00' +%s" in workflow
