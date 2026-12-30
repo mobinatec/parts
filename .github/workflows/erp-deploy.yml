@@ -302,7 +302,11 @@ jobs:
 
             if [ -n "$ERP_PARTS_TENANT_ID" ]; then
               export ERP_PARTS_TENANT_ID
-              TENANT_ACTIVE="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -v tenant_id="$ERP_PARTS_TENANT_ID" -c "SELECT EXISTS(SELECT 1 FROM tenants WHERE id=:'tenant_id'::uuid AND status='active');")"
+              if ! python3 -c 'import uuid,sys; uuid.UUID(sys.argv[1])' "$ERP_PARTS_TENANT_ID"; then
+                echo "FATAL: configured Parts integration tenant ID is not a UUID."
+                exit 1
+              fi
+              TENANT_ACTIVE="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT EXISTS(SELECT 1 FROM tenants WHERE id='$ERP_PARTS_TENANT_ID'::uuid AND status='active');")"
               if [ "$TENANT_ACTIVE" != "t" ]; then
                 echo "FATAL: configured Parts integration tenant is not an active tenant in the Core registry."
                 exit 1
@@ -325,8 +329,8 @@ jobs:
             path.write_text("\n".join(lines) + "\n")
             path.chmod(0o600)
             PY
-              $COMPOSE exec -T inventory-db psql -U erp_inventory -d erp_inventory -v ON_ERROR_STOP=1 -v tenant_id="$ERP_PARTS_TENANT_ID" -c "INSERT INTO warehouses (id, tenant_id, code, name, is_active, created_at) VALUES (gen_random_uuid(), :'tenant_id'::uuid, 'MAIN', 'انبار اصلی', TRUE, NOW()) ON CONFLICT (tenant_id, code) DO NOTHING;"
-              MAIN_WAREHOUSE_ACTIVE="$($COMPOSE exec -T inventory-db psql -U erp_inventory -d erp_inventory -At -v tenant_id="$ERP_PARTS_TENANT_ID" -c "SELECT EXISTS(SELECT 1 FROM warehouses WHERE tenant_id=:'tenant_id'::uuid AND code='MAIN' AND is_active);")"
+              $COMPOSE exec -T inventory-db psql -U erp_inventory -d erp_inventory -v ON_ERROR_STOP=1 -c "INSERT INTO warehouses (id, tenant_id, code, name, is_active, created_at) VALUES (gen_random_uuid(), '$ERP_PARTS_TENANT_ID'::uuid, 'MAIN', 'انبار اصلی', TRUE, NOW()) ON CONFLICT (tenant_id, code) DO NOTHING;"
+              MAIN_WAREHOUSE_ACTIVE="$($COMPOSE exec -T inventory-db psql -U erp_inventory -d erp_inventory -At -c "SELECT EXISTS(SELECT 1 FROM warehouses WHERE tenant_id='$ERP_PARTS_TENANT_ID'::uuid AND code='MAIN' AND is_active);")"
               if [ "$MAIN_WAREHOUSE_ACTIVE" = "t" ]; then
                 echo "Statour MAIN warehouse is ready; no stock was created and reservations remain disabled."
               else
