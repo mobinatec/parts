@@ -265,7 +265,7 @@ jobs:
           assert '--force-renewal --no-directory-hooks' in workflow
           assert '--renew-with-new-domains' not in workflow
           assert '--force-renewal' in workflow
-          assert workflow.index('--force-renewal') > workflow.index('Certificate missing or SAN mismatch')
+          assert workflow.index('--force-renewal') > workflow.index('Certificate missing for')
           assert 'Manual deployment explicitly requested' not in workflow
           assert 'including manual dispatch' in workflow
           assert '0 7 30 12 *' in workflow
@@ -290,7 +290,7 @@ jobs:
           assert '--force-renewal --no-directory-hooks' in manual
           assert '--renew-with-new-domains' not in manual
           assert '--force-renewal' in manual
-          assert manual.index('--force-renewal') > manual.index('Issuing certificate into the edge proxy')
+          assert manual.index('--force-renewal') > manual.index('Certificate missing for')
           assert 'docker run --rm -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest certificates' in workflow
           assert 'docker run --rm -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest certificates' in manual
           assert 'if cert_has_san "$EDGE_CERT_SOURCE/live/$host/fullchain.pem" "$host"; then' in workflow
@@ -302,7 +302,7 @@ jobs:
           assert 'if ! cert_text_has_san "$presented_cert" "$host"; then' in workflow
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in workflow
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in manual
-          print('PASS: deployment YAML valid; only mismatched edge-mounted SANs are force-reissued after the retry guard')
+          print('PASS: deployment YAML valid; existing SANs are verified and existing certificates are never reissued on parser mismatch')
           PY
       - name: Test append-only ERP Nginx configurator
         run: |
