@@ -482,8 +482,14 @@ document.addEventListener("click",event=>{
  const panel=submenuButton?.dataset.panel||groupTrigger.dataset.menu;
  const group=submenuButton?.closest(".nav-group")||groupTrigger.closest(".nav-group");
  if(!panel)return;
+ // Reveal the workspace shell and the selected module explicitly.
+ const workspace=$("workspace");
+ if(workspace){workspace.classList.remove("hidden");workspace.style.setProperty("display","block","important");}
  ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"].forEach(id=>{
-  const el=$(id);if(el)el.classList.toggle("hidden",id!==panel);
+  const el=$(id);if(!el)return;
+  const active=id===panel;
+  el.classList.toggle("hidden",!active);
+  el.style.setProperty("display",active?"block":"none","important");
  });
  document.querySelectorAll(".navtabs button").forEach(button=>button.classList.toggle("active",button.dataset.panel===panel));
  document.querySelectorAll(".side-nav .nav-group").forEach(item=>item.classList.toggle("active",item===group));
