@@ -118,7 +118,7 @@ td{font-size:13px;line-height:1.9}
         <button type="button" data-panel="hrPanel" data-target="payrollForm">حقوق و دستمزد</button>
       </div>
     </div>
-    <div class="nav-group" data-group="platformPanel">
+    <div class="nav-group hidden" data-group="platformPanel">
       <button type="button" class="side-group-trigger" data-menu="platformPanel" aria-expanded="false"><span class="nav-ico">⚙</span><span class="nav-text">مدیریت سامانه</span><span class="nav-chevron">⌄</span></button>
       <div class="side-submenu">
         <button type="button" data-panel="platformPanel" data-target="platformOverviewSection">نمای کلی مدیریت</button>
@@ -161,7 +161,7 @@ td{font-size:13px;line-height:1.9}
  </div>
  <div class="status">دسترسی این قسمت مخصوص مدیر پلتفرم است. عملیات این بخش بر سطح دسترسی و اتصال شرکت‌ها اثر می‌گذارد.</div>
 </div>
-<div class="admin-section" id="platformUsersSection">
+<div class="admin-section hidden" id="platformUsersSection">
  <div class="section-heading"><span class="section-kicker">IDENTITY & ACCESS</span><h3>شرکت‌ها و کاربران</h3><p>ساخت شرکت و مدیریت عضویت کاربران در شرکت فعال.</p></div>
 <form id="tenantForm" class="form-grid">
 <input id="tenantSlug" class="field" placeholder="شناسه کوتاه شرکت (مثلاً mobina)" required>
@@ -178,12 +178,12 @@ td{font-size:13px;line-height:1.9}
  <div class="tablewrap"><table><thead><tr><th>شناسه OIDC</th><th>نقش</th><th>وضعیت</th><th>زمان ایجاد</th><th>عملیات</th></tr></thead><tbody id="memberRows"></tbody></table></div>
 </div>
 </div>
-<div class="admin-section" id="platformAuditSection">
+<div class="admin-section hidden" id="platformAuditSection">
  <div class="section-heading"><span class="section-kicker">SECURITY & ACCOUNTABILITY</span><h3>دفتر حسابرسی فعالیت‌های مدیریتی</h3><p>این گزارش برای پاسخ‌گویی و بررسی امنیتی است؛ نشان می‌دهد چه کسی، چه عملیاتی، روی چه منبعی و در چه زمانی انجام داده است.</p></div>
  <div class="audit-explainer"><b>چه چیزهایی در این دفتر ثبت می‌شود؟</b><p>رویدادهای مدیریتی و تغییرات حساس مانند ایجاد شرکت، افزودن یا لغو عضویت و سایر عملیات ثبت‌شده توسط سرویس. این صفحه گزارش مالی یا آمار فروش نیست و برای پیگیری سابقه اقدامات و بررسی رخدادهای مشکوک استفاده می‌شود.</p><span>نکته: فقط رویدادهایی نمایش داده می‌شوند که سرویس مربوطه واقعاً در دفتر حسابرسی ثبت کرده باشد.</span></div>
  <div class="subpanel"><div class="workspace-head"><div><h4>سوابق ثبت‌شده</h4><p class="hint">برای دریافت آخرین رویدادها، گزارش را به‌روزرسانی کنید.</p></div><button id="auditRefresh" class="btn secondary" type="button">به‌روزرسانی دفتر حسابرسی</button></div><div class="tablewrap"><table><thead><tr><th>زمان</th><th>اقدام</th><th>نوع منبع</th><th>شناسه منبع</th><th>کاربر</th><th>جزئیات</th></tr></thead><tbody id="auditRows"></tbody></table></div></div>
 </div>
-<div class="admin-section" id="partsIntegrationPanel">
+<div class="admin-section hidden" id="partsIntegrationPanel">
  <div class="section-heading"><span class="section-kicker">SYSTEM INTEGRATIONS</span><h3>اتصال به قطعه‌یار</h3><p>وضعیت دریافت داده‌ها، نگاشت شناسه‌ها و عملیات همگام‌سازی را در این بخش مدیریت کنید.</p></div>
  <h3>مرکز اتصال به استاتور</h3>
  <p class="hint">وضعیت اتصال و نگاشت شناسه‌ها. این بخش هیچ کلید یا مقدار محرمانه‌ای را نمایش نمی‌دهد؛ وضعیت همگام‌سازی فقط زمانی موفق تلقی می‌شود که اجرای واقعی ثبت شده باشد.</p>
@@ -401,7 +401,7 @@ async function callback(){
  sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
  $("login").classList.add("hidden");$("logout").classList.remove("hidden");$("userbox").textContent=idClaims.preferred_username||"ورود موفق";
  const roles=jwtPayload(accessToken).realm_access?.roles||[];
- if(roles.includes("platform-admin")){$("platformPanel").classList.remove("hidden");loadAuditEvents().catch(e=>$("status").textContent=e.message);loadPlatformTenants().then(loadPartsIntegration).catch(e=>$("status").textContent=e.message)}
+ if(roles.includes("platform-admin")){$("platformPanel").classList.remove("hidden");document.querySelector('.side-nav [data-group="platformPanel"]')?.classList.remove("hidden");loadAuditEvents().catch(e=>$("status").textContent=e.message);loadPlatformTenants().then(loadPartsIntegration).catch(e=>$("status").textContent=e.message)}
  $("status").textContent="ورود مرکزی موفق؛ در حال بارگذاری شرکت‌ها...";
  await loadTenants();
  if(roles.includes("platform-admin"))await loadTenantMembers();
