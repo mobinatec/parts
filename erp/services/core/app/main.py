@@ -146,6 +146,19 @@ def create_tenant(payload: TenantInput, claims: dict = Depends(platform_admin), 
     return {"id": str(row.id), "slug": row.slug, "name": row.name, "status": row.status}
 
 
+@app.get("/api/v1/platform/tenants/{tenant_id}/members")
+def list_tenant_members(tenant_id: uuid.UUID, _: dict = Depends(platform_admin), db: Session = Depends(db_session)):
+    tenant = db.get(Tenant, tenant_id)
+    if not tenant:
+        raise HTTPException(404, "Tenant not found")
+    rows = db.scalars(select(TenantMembership).where(
+        TenantMembership.tenant_id == tenant_id
+    ).order_by(TenantMembership.role, TenantMembership.subject)).all()
+    return [{"id": str(row.id), "subject": row.subject, "role": row.role,
+             "active": row.active, "created_at": row.created_at.isoformat() if row.created_at else None}
+            for row in rows]
+
+
 @app.post("/api/v1/platform/tenants/{tenant_id}/members", status_code=201)
 def add_member(tenant_id: uuid.UUID, payload: MembershipInput, claims: dict = Depends(platform_admin), db: Session = Depends(db_session)):
     tenant = db.get(Tenant, tenant_id)
