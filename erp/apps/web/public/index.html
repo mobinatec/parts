@@ -6,6 +6,22 @@
 <style>
 :root{color-scheme:light;--ink:#17243a;--muted:#75839a;--line:#e6ebf2;--paper:#f4f6fa;--white:#fff;--navy:#101c32;--navy2:#172844;--blue:#4169e1;--cyan:#5bc0be;--gold:#e5b65c;font-family:Vazirmatn,"Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink);background:var(--paper)}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);font-family:inherit}.app-shell{min-height:100vh;display:grid;grid-template-columns:264px minmax(0,1fr)}.sidebar{background:linear-gradient(165deg,var(--navy),#0b1425 78%);color:#eaf0fb;padding:26px 18px;display:flex;flex-direction:column;gap:28px;min-height:100vh}.brand-lockup{display:flex;align-items:center;gap:12px;padding:4px 8px 22px;border-bottom:1px solid #ffffff18}.brand-mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#6bd0c7,#426fe5);display:grid;place-items:center;color:#0d1b31;font-weight:900;font-size:21px;box-shadow:0 8px 22px #0004}.brand{font-size:19px;font-weight:800;letter-spacing:-.4px}.tag{color:#9eacc2;font-size:11px;margin-top:5px}.side-label{font-size:10px;letter-spacing:1.2px;color:#7486a3;padding:0 12px 8px}.side-nav{display:grid;gap:7px}.side-nav button{width:100%;border:1px solid transparent;background:transparent;color:#b8c5d9;text-align:right;padding:12px 13px;border-radius:12px;font:inherit;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:12px;transition:.18s}.side-nav button:hover,.side-nav button.active{background:#ffffff12;border-color:#ffffff12;color:white}.side-nav button.active{box-shadow:inset -3px 0 #62c9c1}.nav-ico{width:27px;height:27px;border-radius:9px;background:#ffffff12;display:grid;place-items:center;color:#8bd5d0;font-size:14px}.side-bottom{margin-top:auto;border:1px solid #ffffff18;border-radius:14px;padding:14px;background:#ffffff08;color:#aab8cd;font-size:11px;line-height:1.9}.side-bottom b{display:block;color:#eaf0fb;font-size:12px;margin-bottom:4px}.main-area{min-width:0}.topbar{height:78px;background:#ffffffd9;backdrop-filter:blur(14px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,54px);position:sticky;top:0;z-index:10}.topbar-title{font-size:13px;color:var(--muted)}.topbar-title b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}.top-actions{display:flex;align-items:center;gap:10px}.user-pill{background:#f1f4f9;border:1px solid var(--line);border-radius:999px;padding:9px 13px;font-size:11px;color:#52627a}.wrap{max-width:1600px;margin:0 auto;padding:30px clamp(18px,4vw,54px) 60px}.hero{position:relative;overflow:hidden;background:linear-gradient(115deg,#162b4c,#244b72 65%,#327b82);color:white;border:0;border-radius:22px;padding:30px 34px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;box-shadow:0 16px 36px #19345220}.hero:after{content:"";position:absolute;width:280px;height:280px;border:1px solid #ffffff18;border-radius:50%;left:10%;top:-190px;box-shadow:0 0 0 35px #ffffff08,0 0 0 75px #ffffff05}.hero h1{margin:0 0 10px;font-size:25px;letter-spacing:-.5px}.hero p{margin:0;color:#d1dfed;line-height:2;font-size:13px}.hero-kicker{font-size:10px;letter-spacing:1.3px;color:#8be0d5;margin-bottom:10px}.hero-actions{display:flex;gap:9px;flex-wrap:wrap;z-index:1}.btn{border:0;border-radius:10px;padding:11px 17px;background:var(--blue);color:#fff;font-size:12px;font-weight:700;cursor:pointer;transition:.18s;box-shadow:0 5px 14px #4169e126}.btn:hover{transform:translateY(-1px);filter:brightness(1.05)}.hero .btn{background:#f4fbff;color:#183451}.btn.secondary{background:#edf2fa;color:#304765;box-shadow:none}.hero .btn.secondary{background:#ffffff18;color:white;border:1px solid #ffffff30}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}.card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:19px;min-height:132px;box-shadow:0 4px 14px #1a2c4607}.card h3{margin:0 0 9px;font-size:14px}.card p{color:var(--muted);font-size:11px;line-height:1.9;margin:0}.card:before{content:"";display:block;width:30px;height:3px;border-radius:4px;background:linear-gradient(90deg,var(--blue),var(--cyan));margin-bottom:15px}.status{margin-top:16px;padding:13px 16px;border-radius:12px;background:#eef5ff;color:#345a8e;border:1px solid #dce9fa;font-size:12px;line-height:1.9}.foot{color:#94a3b8;text-align:center;font-size:11px;margin:38px 0}.hidden{display:none!important}.panel{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:23px;margin-top:18px;box-shadow:0 5px 18px #1a2c4608}.panel h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}.field{width:100%;padding:11px 12px;border:1px solid #dfe6ef;border-radius:10px;font:inherit;font-size:12px;background:#fff;color:var(--ink);outline:none}.field:focus{border-color:#7292e9;box-shadow:0 0 0 3px #4169e118}.rowline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.tablewrap{overflow:auto;border:1px solid #edf0f5;border-radius:12px}table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}td,th{padding:12px 13px;border-bottom:1px solid #edf0f5;text-align:right}th{color:#718096;background:#f8fafd;font-weight:700}tbody tr:hover{background:#fafcff}.navtabs{display:flex;gap:7px;flex-wrap:wrap;margin:17px 0}.navtabs button{border:1px solid var(--line);background:#f8fafd;color:#52627a;border-radius:10px;padding:10px 14px;cursor:pointer;font:inherit;font-size:12px}.navtabs button.active{background:#1d3557;color:#fff;border-color:#1d3557}.metricgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px;margin:14px 0}.metric{background:linear-gradient(145deg,#fbfcfe,#f4f7fb);border:1px solid var(--line);border-radius:13px;padding:14px;color:#6b7b91;font-size:11px}.metric b{display:block;font-size:21px;color:#203654;margin-top:8px}.subpanel{border-top:1px solid #edf0f5;padding-top:18px;margin-top:20px}.subpanel h3{font-size:14px;margin:0 0 12px;color:#263c59}.hint{font-size:11px;color:#718096;line-height:2}.danger{background:#991b1b}.actions{display:flex;gap:6px;flex-wrap:wrap}#workspace{margin-top:20px}#tenantSelect{max-width:360px}.side-nav button[data-panel="financePanel"] .nav-ico{color:#8ed8ca}.side-nav button[data-panel="inventoryPanel"] .nav-ico{color:#f0c879}.side-nav button[data-panel="hrPanel"] .nav-ico{color:#a9b8ff}.side-nav button[data-panel="guidePanel"] .nav-ico{color:#d1a9f5}
+/* Clear ERP information architecture and platform administration */
+.section-banner{background:linear-gradient(115deg,#182f50,#2d6177);border-radius:16px;padding:22px 24px;color:#fff;margin:16px 0}
+.section-banner h3{margin:7px 0;font-size:19px}.section-banner p{margin:0;color:#d4e4ef;font-size:12px;line-height:2}
+.section-kicker{display:block;color:#36a99f;font-size:10px;font-weight:800;letter-spacing:1.2px;margin-bottom:6px}
+.section-banner .section-kicker{color:#8ce0d4}
+.section-heading{padding:10px 2px 14px;border-bottom:1px solid var(--line);margin:8px 0 18px}
+.section-heading h3{margin:4px 0 6px;font-size:19px;color:var(--ink)}
+.section-heading p{margin:0;color:var(--muted);font-size:12px;line-height:2}
+.admin-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:14px 0}
+.admin-overview-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px;min-height:132px}
+.admin-overview-card>span{display:inline-grid;place-items:center;width:27px;height:27px;border-radius:9px;background:#e9f4f4;color:#277c7a;font-weight:800;margin-bottom:12px}
+.admin-overview-card b{display:block;font-size:13px;margin-bottom:6px}.admin-overview-card p{margin:0;color:var(--muted);font-size:11px;line-height:1.9}
+.audit-explainer{background:#f3f6fb;border:1px solid #dfe7f1;border-right:3px solid #52799f;border-radius:12px;padding:15px 17px;margin:14px 0}
+.audit-explainer b{font-size:13px}.audit-explainer p{font-size:12px;line-height:2;color:#506078;margin:7px 0}.audit-explainer span{font-size:11px;color:#65758a}
+.admin-section.hidden{display:none!important}
+@media(max-width:760px){.admin-overview-grid{grid-template-columns:1fr}.section-banner{padding:18px}}
 /* Hierarchical sidebar navigation */
 .side-nav{display:flex;flex-direction:column;align-items:stretch;gap:6px}
 .side-nav>button,.side-group-trigger{min-height:46px}
@@ -102,6 +118,15 @@ td{font-size:13px;line-height:1.9}
         <button type="button" data-panel="hrPanel" data-target="payrollForm">حقوق و دستمزد</button>
       </div>
     </div>
+    <div class="nav-group" data-group="platformPanel">
+      <button type="button" class="side-group-trigger" data-menu="platformPanel" aria-expanded="false"><span class="nav-ico">⚙</span><span class="nav-text">مدیریت سامانه</span><span class="nav-chevron">⌄</span></button>
+      <div class="side-submenu">
+        <button type="button" data-panel="platformPanel" data-target="platformOverviewSection">نمای کلی مدیریت</button>
+        <button type="button" data-panel="platformPanel" data-target="platformUsersSection">شرکت‌ها و کاربران</button>
+        <button type="button" data-panel="platformPanel" data-target="platformAuditSection">امنیت و دفتر حسابرسی</button>
+        <button type="button" data-panel="platformPanel" data-target="partsIntegrationPanel">اتصال به قطعه‌یار</button>
+      </div>
+    </div>
     <div class="nav-group" data-group="guidePanel">
       <button type="button" class="side-group-trigger" data-menu="guidePanel" aria-expanded="false"><span class="nav-ico">?</span><span class="nav-text">راهنما و آموزش</span><span class="nav-chevron">⌄</span></button>
       <div class="side-submenu"><button type="button" data-panel="guidePanel" data-target="guidePanel">مرکز راهنما</button></div>
@@ -126,7 +151,18 @@ td{font-size:13px;line-height:1.9}
 </section>
 <section id="platformPanel" class="panel hidden">
 <h2>مدیریت شرکت‌ها و کاربران</h2>
-<p>این بخش فقط برای مدیر پلتفرم نمایش داده می‌شود. شناسه کاربر، مقدار <code>sub</code> در پروفایل OIDC اوست.</p>
+<p class="hint">مرکز کنترل زیرساخت ERP؛ مدیریت شرکت‌ها، اعضا، دسترسی‌ها، امنیت و اتصال سامانه‌های بیرونی از این قسمت انجام می‌شود.</p>
+<div class="admin-section" id="platformOverviewSection">
+ <div class="section-banner"><div><span class="section-kicker">PLATFORM CONTROL</span><h3>نمای کلی مدیریت سامانه</h3><p>تنظیمات سطح پلتفرم و عملیات مدیریتی را از بخش‌های مشخص زیر دنبال کنید.</p></div></div>
+ <div class="admin-overview-grid">
+  <div class="admin-overview-card"><span>۱</span><b>شرکت‌ها و کاربران</b><p>ایجاد شرکت، عضویت کاربران و تعیین نقش دسترسی.</p></div>
+  <div class="admin-overview-card"><span>۲</span><b>امنیت و دفتر حسابرسی</b><p>ردیابی اقدامات مدیریتی و بررسی سابقه تغییرات حساس.</p></div>
+  <div class="admin-overview-card"><span>۳</span><b>اتصال به قطعه‌یار</b><p>وضعیت همگام‌سازی و نگاشت رکوردهای سامانه مبدأ.</p></div>
+ </div>
+ <div class="status">دسترسی این قسمت مخصوص مدیر پلتفرم است. عملیات این بخش بر سطح دسترسی و اتصال شرکت‌ها اثر می‌گذارد.</div>
+</div>
+<div class="admin-section" id="platformUsersSection">
+ <div class="section-heading"><span class="section-kicker">IDENTITY & ACCESS</span><h3>شرکت‌ها و کاربران</h3><p>ساخت شرکت و مدیریت عضویت کاربران در شرکت فعال.</p></div>
 <form id="tenantForm" class="form-grid">
 <input id="tenantSlug" class="field" placeholder="شناسه کوتاه شرکت (مثلاً mobina)" required>
 <input id="tenantName" class="field" placeholder="نام شرکت" required>
@@ -141,8 +177,14 @@ td{font-size:13px;line-height:1.9}
  <div class="workspace-head"><div><h3>اعضای شرکت فعال</h3><p class="hint">مشاهده نقش و وضعیت عضویت؛ دسترسی غیرفعال با ابطال عضویت قطع می‌شود.</p></div><button id="memberRefresh" class="btn secondary" type="button">به‌روزرسانی اعضا</button></div>
  <div class="tablewrap"><table><thead><tr><th>شناسه OIDC</th><th>نقش</th><th>وضعیت</th><th>زمان ایجاد</th><th>عملیات</th></tr></thead><tbody id="memberRows"></tbody></table></div>
 </div>
-<div class="subpanel"><h3>گزارش رویدادهای مدیریتی</h3><button id="auditRefresh" class="btn secondary" type="button">بارگذاری گزارش حسابرسی</button><div class="tablewrap"><table><thead><tr><th>زمان</th><th>اقدام</th><th>نوع منبع</th><th>شناسه منبع</th><th>کاربر</th><th>جزئیات</th></tr></thead><tbody id="auditRows"></tbody></table></div></div>
-<div class="subpanel" id="partsIntegrationPanel">
+</div>
+<div class="admin-section" id="platformAuditSection">
+ <div class="section-heading"><span class="section-kicker">SECURITY & ACCOUNTABILITY</span><h3>دفتر حسابرسی فعالیت‌های مدیریتی</h3><p>این گزارش برای پاسخ‌گویی و بررسی امنیتی است؛ نشان می‌دهد چه کسی، چه عملیاتی، روی چه منبعی و در چه زمانی انجام داده است.</p></div>
+ <div class="audit-explainer"><b>چه چیزهایی در این دفتر ثبت می‌شود؟</b><p>رویدادهای مدیریتی و تغییرات حساس مانند ایجاد شرکت، افزودن یا لغو عضویت و سایر عملیات ثبت‌شده توسط سرویس. این صفحه گزارش مالی یا آمار فروش نیست و برای پیگیری سابقه اقدامات و بررسی رخدادهای مشکوک استفاده می‌شود.</p><span>نکته: فقط رویدادهایی نمایش داده می‌شوند که سرویس مربوطه واقعاً در دفتر حسابرسی ثبت کرده باشد.</span></div>
+ <div class="subpanel"><div class="workspace-head"><div><h4>سوابق ثبت‌شده</h4><p class="hint">برای دریافت آخرین رویدادها، گزارش را به‌روزرسانی کنید.</p></div><button id="auditRefresh" class="btn secondary" type="button">به‌روزرسانی دفتر حسابرسی</button></div><div class="tablewrap"><table><thead><tr><th>زمان</th><th>اقدام</th><th>نوع منبع</th><th>شناسه منبع</th><th>کاربر</th><th>جزئیات</th></tr></thead><tbody id="auditRows"></tbody></table></div></div>
+</div>
+<div class="admin-section" id="partsIntegrationPanel">
+ <div class="section-heading"><span class="section-kicker">SYSTEM INTEGRATIONS</span><h3>اتصال به قطعه‌یار</h3><p>وضعیت دریافت داده‌ها، نگاشت شناسه‌ها و عملیات همگام‌سازی را در این بخش مدیریت کنید.</p></div>
  <h3>مرکز اتصال به استاتور</h3>
  <p class="hint">وضعیت اتصال و نگاشت شناسه‌ها. این بخش هیچ کلید یا مقدار محرمانه‌ای را نمایش نمی‌دهد؛ وضعیت همگام‌سازی فقط زمانی موفق تلقی می‌شود که اجرای واقعی ثبت شده باشد.</p>
  <button id="partsIntegrationRefresh" class="btn secondary" type="button">به‌روزرسانی وضعیت اتصال</button>
@@ -179,6 +221,7 @@ td{font-size:13px;line-height:1.9}
   <button class="btn" type="submit">ذخیره نگاشت</button>
  </form>
  <div class="tablewrap"><table><thead><tr><th>نوع</th><th>شناسه استاتور</th><th>شناسه ERP</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="partsMappingRows"></tbody></table></div>
+</div>
 </div>
 </section>
 
@@ -527,11 +570,15 @@ $("vendorBillForm").addEventListener("submit",async e=>{e.preventDefault();try{a
 $("customerInvoiceForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/customer-invoices",{method:"POST",body:JSON.stringify({customer_id:$("ciCustomer").value.trim(),invoice_number:$("ciInvoice").value.trim(),source_reference:$("ciSource").value.trim(),invoice_date:$("ciDate").value,due_date:$("ciDue").value||null,amount_minor:Number($("ciAmount").value),currency:$("ciCurrency").value,receivable_account_code:$("ciReceivable").value.trim(),revenue_account_code:$("ciRevenue").value.trim(),idempotency_key:crypto.randomUUID()})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
 $("finBankImportForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/bank-reconciliation/import",{method:"POST",body:JSON.stringify({bank_account_code:$("finBankCode").value.trim(),lines:[{external_line_id:$("finBankLineId").value.trim(),value_date:$("finBankDate").value,amount_minor:Number($("finBankAmount").value),currency:$("finBankCurrency").value,external_reference:$("finBankRef").value,description:$("finBankDesc").value}]})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
 function activatePanel(panel,source){
- ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel"].forEach(id=>$(id).classList.toggle("hidden",id!==panel));
+ ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"].forEach(id=>{const el=$(id);if(el)el.classList.toggle("hidden",id!==panel)});
  document.querySelectorAll(".navtabs button").forEach(x=>x.classList.toggle("active",x.dataset.panel===panel));
  document.querySelectorAll(".side-nav .nav-group").forEach(group=>group.classList.toggle("active",group.dataset.group===panel));
  document.querySelectorAll(".side-submenu button").forEach(x=>x.classList.toggle("active",x===source));
  document.querySelectorAll(".side-nav>button[data-home]").forEach(x=>x.classList.remove("active"));
+ if(panel==="platformPanel"){
+  const view=source?.dataset.target||"platformOverviewSection";
+  ["platformOverviewSection","platformUsersSection","platformAuditSection","partsIntegrationPanel"].forEach(id=>{const el=$(id);if(el)el.classList.toggle("hidden",id!==view)});
+ }
  const panelEl=$(panel);if(panelEl)panelEl.scrollIntoView({behavior:"smooth",block:"start"});
 }
 function setMenuOpen(group,open){if(!group)return;group.classList.toggle("open",open);const trigger=group.querySelector(".side-group-trigger");if(trigger)trigger.setAttribute("aria-expanded",open?"true":"false")}
@@ -562,7 +609,7 @@ document.querySelector('.side-nav button[data-home]').addEventListener("click",(
  document.querySelectorAll(".side-nav button").forEach(x=>x.classList.remove("active"));
  document.querySelector('.side-nav button[data-home]').classList.add("active");
  document.querySelectorAll(".nav-group").forEach(group=>{group.classList.remove("active");setMenuOpen(group,false)});
- ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel"].forEach(id=>$(id).classList.add("hidden"));
+ ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"].forEach(id=>{const el=$(id);if(el)el.classList.add("hidden")});
  document.querySelector(".hero").scrollIntoView({behavior:"smooth"});
 });
 
