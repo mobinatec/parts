@@ -7,9 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
   # One-time retry after the observed Let's Encrypt exact-set rate limit resets.
-  # Remove this schedule after the 2026-12-30 retry has completed.
+  # Remove this schedule after the 2026-12-31 retry has completed.
   schedule:
-    - cron: "0 7 30 12 *"
+    - cron: "0 16 31 12 *"
 
 permissions:
   contents: read
@@ -487,11 +487,28 @@ jobs:
                 echo "Existing certificate SAN covers $host; no renewal needed."
               else
                 cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"
-                if [ -s "$cert_file" ]; then
-                  echo "FATAL: existing certificate is present but SAN could not be verified for $host; refusing to reissue and exhaust Let's Encrypt limits."
+                echo "Certificate path diagnostics for $host:"
+                if [ -L "$cert_file" ]; then
+                  echo "fullchain symlink: $(readlink "$cert_file")"
+                else
+                  echo "fullchain is not a symlink"
+                fi
+                if [ -e "$cert_file" ]; then
+                  ls -l "$cert_file"
+                else
+                  echo "fullchain target is missing"
+                fi
+                archive_dir="$EDGE_CERT_SOURCE/archive/$host"
+                if [ -d "$archive_dir" ]; then
+                  ls -l "$archive_dir" | tail -n 5
+                else
+                  echo "certificate archive directory is missing"
+                fi
+                if [ "$(date -u +%s)" -lt "$(date -u -d '2026-12-31 15:20:00' +%s)" ]; then
+                  echo "FATAL: certificate for $host is missing or SAN could not be verified; refusing to reissue and exhaust Let's Encrypt limits before 2026-12-31 15:20 UTC."
                   exit 1
                 fi
-                echo "Certificate missing for $host; requesting initial certificate."
+                echo "Certificate missing for $host; requesting a repaired certificate lineage."
                 docker run --rm \
                   -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" \
                   -v "$EDGE_ACME_SOURCE:/var/www/certbot" \
