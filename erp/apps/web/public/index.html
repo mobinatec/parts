@@ -614,8 +614,20 @@ async function callback(){
  sessionStorage.removeItem("pkce_verifier");sessionStorage.removeItem("oidc_state");sessionStorage.removeItem("oidc_nonce");
  $("login").classList.add("hidden");$("logout").classList.remove("hidden");$("userbox").textContent=idClaims.preferred_username||"ورود موفق";
  const roles=jwtPayload(accessToken).realm_access?.roles||[];
- if(roles.includes("platform-admin")){$("platformPanel").classList.remove("hidden");document.querySelector('.side-nav [data-group="platformPanel"]')?.classList.remove("hidden");loadAuditEvents().catch(e=>$("status").textContent=e.message);loadPlatformTenants().then(loadPartsIntegration).catch(e=>$("status").textContent=e.message)}
- $("status").textContent="ورود مرکزی موفق؛ در حال بارگذاری شرکت‌ها...";
+ if(roles.includes("platform-admin")){
+  $("platformPanel").classList.remove("hidden");document.querySelector('.side-nav [data-group="platformPanel"]')?.classList.remove("hidden");
+  loadAuditEvents().catch(e=>$("status").textContent=e.message);
+  loadPlatformTenants().then(loadPartsIntegration).catch(e=>$("status").textContent=e.message);
+  // Claim ownership only for orphaned tenants; an existing active owner is never replaced.
+  try{
+    const tenants=await api("/api/v1/platform/tenants");
+    for(const tenant of tenants){
+      try{await api("/api/v1/platform/tenants/"+encodeURIComponent(tenant.id)+"/claim-owner",{method:"POST"})}
+      catch(error){if(!String(error.message).includes("Tenant already has an active owner"))throw error}
+    }
+  }catch(error){$("status").textContent="بازیابی مالکیت شرکت‌ها انجام نشد: "+error.message}
+}
+$("status").textContent="ورود مرکزی موفق؛ در حال بارگذاری شرکت‌ها...";
  await loadTenants();
  if(roles.includes("platform-admin"))await loadTenantMembers();
  $("status").textContent="ورود موفق؛ اطلاعات شرکت و ماژول انبار از طریق API امن بارگذاری شد.";
