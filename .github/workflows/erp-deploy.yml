@@ -221,6 +221,19 @@ jobs:
             $COMPOSE ps
 
             # Join the shared reverse proxy only to three dedicated ERP edge networks.
+            # Verify the live signed Parts snapshot contract without importing or mutating any source records.
+            # Only counts are emitted; customer/order payloads and all credentials stay out of deployment logs.
+            $COMPOSE exec -T core-api python - <<'PY'
+            from app.main import _parts_snapshot
+            resources = ("customers", "sellers", "suppliers", "products", "orders", "payments")
+            for resource in resources:
+                result = _parts_snapshot(resource, 0, 1)
+                rows = result.get("supplier_entities", []) if resource == "suppliers" else result.get("items", [])
+                if not isinstance(rows, list):
+                    raise SystemExit(f"FATAL: Parts {resource} snapshot did not return an items array.")
+                print(f"PASS: signed Parts snapshot handshake {resource}; page_records={len(rows)}")
+            PY
+
             EDGE_CONTAINER=codesazan-edge-1
             for net in statour-erp_web-edge statour-erp_identity-edge statour-erp_gateway-edge; do
               docker network inspect "$net" >/dev/null
