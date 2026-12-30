@@ -287,7 +287,7 @@ jobs:
                 ACTIVE_TENANT_COUNT="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT count(*) FROM tenants WHERE status='active';" | tr -d '\\r')"
                 STATOUR_TENANT_COUNT="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT count(*) FROM tenants WHERE slug='statour';" | tr -d '\\r')"
                 if [ "$ACTIVE_TENANT_COUNT" = "0" ] && [ "$STATOUR_TENANT_COUNT" = "0" ]; then
-                  $COMPOSE exec -T core-db psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -c "INSERT INTO tenants (id, slug, name, status) VALUES (gen_random_uuid(), 'statour', 'استاتور', 'active') ON CONFLICT (slug) DO NOTHING;"
+                  $COMPOSE exec -T core-db psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -c "INSERT INTO tenants (id, slug, name, status, created_at) VALUES (gen_random_uuid(), 'statour', 'استاتور', 'active', NOW()) ON CONFLICT (slug) DO NOTHING;"
                   ERP_PARTS_TENANT_ID="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT id FROM tenants WHERE slug='statour' AND status='active' LIMIT 1;" | tr -d '\\r')"
                   if [ -n "$ERP_PARTS_TENANT_ID" ]; then
                     echo "Bootstrapped the first active Statour tenant because the Core registry was empty; identifier withheld."
@@ -325,7 +325,7 @@ jobs:
             path.write_text("\n".join(lines) + "\n")
             path.chmod(0o600)
             PY
-              $COMPOSE exec -T inventory-db psql -U erp_inventory -d erp_inventory -v ON_ERROR_STOP=1 -v tenant_id="$ERP_PARTS_TENANT_ID" -c "INSERT INTO warehouses (id, tenant_id, code, name, is_active) VALUES (gen_random_uuid(), :'tenant_id'::uuid, 'MAIN', 'انبار اصلی', TRUE) ON CONFLICT (tenant_id, code) DO NOTHING;"
+              $COMPOSE exec -T inventory-db psql -U erp_inventory -d erp_inventory -v ON_ERROR_STOP=1 -v tenant_id="$ERP_PARTS_TENANT_ID" -c "INSERT INTO warehouses (id, tenant_id, code, name, is_active, created_at) VALUES (gen_random_uuid(), :'tenant_id'::uuid, 'MAIN', 'انبار اصلی', TRUE, NOW()) ON CONFLICT (tenant_id, code) DO NOTHING;"
               MAIN_WAREHOUSE_ACTIVE="$($COMPOSE exec -T inventory-db psql -U erp_inventory -d erp_inventory -At -v tenant_id="$ERP_PARTS_TENANT_ID" -c "SELECT EXISTS(SELECT 1 FROM warehouses WHERE tenant_id=:'tenant_id'::uuid AND code='MAIN' AND is_active);")"
               if [ "$MAIN_WAREHOUSE_ACTIVE" = "t" ]; then
                 echo "Statour MAIN warehouse is ready; no stock was created and reservations remain disabled."
