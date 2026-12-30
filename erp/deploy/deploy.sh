@@ -245,7 +245,7 @@ for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
     fi
     exit 1
   fi
-  echo "Certificate missing or SAN-invalid for $host; requesting a repaired certificate lineage."
+  echo "Certificate missing for $host or SAN-invalid; requesting a repaired certificate lineage."
   docker run --rm \
     -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" \
     -v "$EDGE_ACME_SOURCE:/var/www/certbot" \
