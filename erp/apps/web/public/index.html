@@ -222,9 +222,9 @@ tbody tr:hover{background:#f2f6fc}
 .app-shell{
  display:grid!important;direction:ltr!important;
  grid-template-columns:minmax(0,1fr) 276px!important;
- grid-template-rows:minmax(100vh,max-content)!important;
- grid-auto-rows:max-content!important;
- align-items:stretch!important;align-content:start!important;
+ grid-template-rows:auto!important;
+ grid-auto-rows:auto!important;
+ align-items:stretch!important;align-content:stretch!important;
  min-height:100vh!important;height:auto!important;gap:0!important;
 }
 .app-shell>.sidebar{
@@ -233,7 +233,7 @@ tbody tr:hover{background:#f2f6fc}
  display:flex!important;flex-direction:column!important;
  align-self:stretch!important;
  width:100%!important;min-width:0!important;
- height:100%!important;min-height:100vh!important;
+ height:auto!important;min-height:100vh!important;
  overflow:visible!important;box-sizing:border-box!important;
 }
 .app-shell>.sidebar>.side-bottom{display:block!important;margin-top:auto!important;flex:0 0 auto!important}
@@ -244,7 +244,7 @@ tbody tr:hover{background:#f2f6fc}
  align-self:stretch!important;align-items:stretch!important;
  gap:16px!important;padding:10px 0 12px 10px!important;
  width:100%!important;min-width:0!important;
- height:max-content!important;min-height:100vh!important;
+ height:auto!important;min-height:100vh!important;
  box-sizing:border-box!important;overflow:visible!important;
 }
 .app-shell>.main-area>.main-fixed-area,
