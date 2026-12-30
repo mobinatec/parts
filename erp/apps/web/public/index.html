@@ -514,6 +514,8 @@ function activatePanel(panel,source){
  return true;
 }
 function setMenuOpen(group,open){if(!group)return;group.classList.toggle("open",open);const trigger=group.querySelector(".side-group-trigger");if(trigger)trigger.setAttribute("aria-expanded",open?"true":"false")}
+// Unified navigation controller: expanders only open groups; submenu items
+// switch the active content panel. Keep each control bound exactly once.
 document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
  const group=trigger.closest(".nav-group");
  trigger.addEventListener("click",()=>{
@@ -524,12 +526,19 @@ document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
   setMenuOpen(group,shouldOpen);
  });
 });
-document.querySelectorAll(".side-submenu button[data-panel]").forEach(button=>button.addEventListener("click",()=>{
- // activatePanel owns panel visibility and scroll positioning. Do not scroll a
- // second time to an empty async table/form target: that can hide the panel.
- activatePanel(button.dataset.panel,button);
-}));
-document.querySelectorAll(".navtabs button").forEach(b=>b.addEventListener("click",()=>activatePanel(b.dataset.panel,b)));
+document.querySelectorAll(".side-submenu button[data-panel],.navtabs button[data-panel]").forEach(button=>{
+ button.addEventListener("click",event=>{
+  event.preventDefault();
+  if(!activatePanel(button.dataset.panel,button))return;
+  const group=button.closest(".nav-group");
+  if(group){
+   document.querySelectorAll(".side-nav .nav-group.open").forEach(other=>{
+    if(other!==group)setMenuOpen(other,false);
+   });
+   setMenuOpen(group,true);
+  }
+ });
+});
 function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 async function digest(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))}
 function randomString(n=64){const a=new Uint8Array(n);crypto.getRandomValues(a);return b64url(a)}
@@ -790,7 +799,7 @@ document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
  });
 });
 
-document.querySelectorAll(".navtabs button").forEach(b=>b.addEventListener("click",()=>activatePanel(b.dataset.panel,b)));
+// Nav-tab events are handled by the unified navigation controller above.
 $("workflowTaskForm").addEventListener("submit",async e=>{
  e.preventDefault();
  try{
