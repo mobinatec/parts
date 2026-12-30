@@ -233,8 +233,12 @@ jobs:
           subprocess.run(["bash", "-n", "erp/deploy/deploy.sh"], check=True)
           parsed = yaml.safe_load(workflow)
           assert isinstance(parsed, dict) and isinstance(parsed.get('jobs'), dict)
-          assert '--renew-with-new-domains --no-directory-hooks' in workflow
-          assert '--force-renewal' not in workflow
+          assert '--force-renewal --no-directory-hooks' in workflow
+          assert '--renew-with-new-domains' not in workflow
+          assert '--force-renewal' in workflow
+          assert workflow.index('--force-renewal') > workflow.index('Certificate missing or SAN mismatch')
+          assert 'Manual deployment explicitly requested' not in workflow
+          assert 'including manual dispatch' in workflow
           assert '0 7 30 12 *' in workflow
           assert '2026-12-30' in workflow
           assert "date -u -d '2026-12-30 05:15:00' +%s" in workflow
@@ -254,15 +258,17 @@ jobs:
           assert 'Core HMAC key length valid:' in workflow
           assert 'Core Parts tenant UUID valid:' in workflow
           assert 'Parts finance tenant UUID' in workflow and 'print(f\"{label} valid:\", valid)' in workflow
-          assert '--renew-with-new-domains --no-directory-hooks' in manual
-          assert '--force-renewal' not in manual
+          assert '--force-renewal --no-directory-hooks' in manual
+          assert '--renew-with-new-domains' not in manual
+          assert '--force-renewal' in manual
+          assert manual.index('--force-renewal') > manual.index('Issuing certificate into the edge proxy')
           assert 'docker run --rm -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest certificates' in workflow
           assert 'docker run --rm -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest certificates' in manual
           assert 'if openssl x509 -in "$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in workflow
           assert 'if openssl x509 -in "$cert_file"' in manual
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in workflow
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in manual
-          print('PASS: deployment YAML valid; SAN mismatch is reissued into the edge-mounted certificate volume')
+          print('PASS: deployment YAML valid; only mismatched edge-mounted SANs are force-reissued after the retry guard')
           PY
       - name: Test append-only ERP Nginx configurator
         run: |
@@ -294,8 +300,10 @@ jobs:
               assert '-v "$EDGE_CERT_SOURCE:/etc/letsencrypt"' in source
               assert 'cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in source
               assert 'grep -Fq "DNS:$host"' in source
-              assert '--renew-with-new-domains --no-directory-hooks' in source
-              assert '--force-renewal' not in source
+              assert '--force-renewal --no-directory-hooks' in source
+              assert '--renew-with-new-domains' not in source
+              assert '--force-renewal' in source
+              assert source.index('--force-renewal') > source.index('Certificate missing or SAN mismatch') if 'Certificate missing or SAN mismatch' in source else source.index('--force-renewal') > source.index('Issuing certificate into the edge proxy')
           assert "erp/modular-foundation" not in manual
           print("PASS: automated and manual deployments write certificates to the edge proxy's actual mounted volume and verify SANs")
           print("PASS: Nginx configurator preserves unrelated vhosts and updates only its marker block")
