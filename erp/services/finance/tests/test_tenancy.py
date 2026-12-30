@@ -492,3 +492,8 @@ def test_parts_business_partner_import_is_authenticated_idempotent_and_tenant_sc
         assert len(rows) == 1
         assert rows[0].tenant_id == uuid.UUID(tenant_id)
         assert rows[0].name == "Customer 500 Updated"
+    visible = client.get("/api/v1/business-partners", headers=HEADERS_A)
+    hidden = client.get("/api/v1/business-partners", headers=HEADERS_B)
+    assert visible.status_code == 200 and len(visible.json()) == 1
+    assert visible.json()[0]["partner_type"] == "customer"
+    assert hidden.status_code == 200 and hidden.json() == []
