@@ -170,8 +170,7 @@ jobs:
               )"
             fi
             if [ -z "$ERP_PARTS_TENANT_ID" ]; then
-              echo "FATAL: set secret or variable ERP_FINANCE_TENANT_ID, or provide one matching tenant ID in the existing production environment files."
-              exit 1
+              echo "WARNING: secret or variable ERP_FINANCE_TENANT_ID is not configured; ERP will deploy with Parts sync and finance event delivery disabled until a tenant is assigned."
             fi
             export ERP_PARTS_TENANT_ID
             python3 - <<'PY'
@@ -184,13 +183,15 @@ jobs:
                 if "=" in line and not line.lstrip().startswith("#"):
                     key, value = line.split("=", 1)
                     values[key.strip()] = value.strip().strip('"').strip("'")
-            tenant = os.environ["ERP_PARTS_TENANT_ID"].strip()
-            uuid.UUID(tenant)
+            tenant = os.environ.get("ERP_PARTS_TENANT_ID", "").strip()
+            if tenant:
+                uuid.UUID(tenant)
             expected = {
-                "PARTS_INTEGRATION_TENANT_ID": tenant,
                 "PARTS_SNAPSHOT_URL": "https://partstator.ir/api/v1/integrations/erp/snapshot",
                 "PARTS_STOCK_PROJECTION_URL": "https://partstator.ir/api/v1/integrations/erp/stock-projection",
             }
+            if tenant:
+                expected["PARTS_INTEGRATION_TENANT_ID"] = tenant
             for key, value in expected.items():
                 current = values.get(key, "")
                 if current and current != value:
@@ -199,7 +200,10 @@ jobs:
                     lines.append(f"{key}={value}")
             if not values.get("PARTS_STOCK_PROJECTION_ENABLED"):
                 lines.append("PARTS_STOCK_PROJECTION_ENABLED=false")
-            if not values.get("PARTS_SNAPSHOT_SYNC_ENABLED"):
+            if not tenant:
+                lines = [line for line in lines if not line.startswith("PARTS_SNAPSHOT_SYNC_ENABLED=")]
+                lines.append("PARTS_SNAPSHOT_SYNC_ENABLED=false")
+            elif not values.get("PARTS_SNAPSHOT_SYNC_ENABLED"):
                 lines.append("PARTS_SNAPSHOT_SYNC_ENABLED=true")
             if not values.get("PARTS_SNAPSHOT_SYNC_INTERVAL_SECONDS"):
                 lines.append("PARTS_SNAPSHOT_SYNC_INTERVAL_SECONDS=900")
@@ -207,7 +211,7 @@ jobs:
                 lines.append("PARTS_SNAPSHOT_SYNC_MAX_PAGES=3")
             path.write_text("\n".join(lines) + "\n")
             path.chmod(0o600)
-            print("ERP Parts tenant and documented HTTPS endpoints configured; stock projection remains disabled by default.")
+            print("ERP Parts tenant configured; read-only snapshot staging enabled." if tenant else "ERP core environment prepared; Parts tenant absent, so snapshot staging remains disabled.")
             PY
             chmod 600 .env
 
@@ -256,8 +260,9 @@ jobs:
               fi
             done
 
-            # Configure the Parts outbox against this ERP tenant. Inventory reservations
-            # remain disabled unless an operator explicitly enabled them after stock reconciliation.
+            # Configure the Parts outbox only when a tenant ID is available.
+            # Missing tenant configuration must not block delivery of the ERP workspace.
+            if [ -n "$ERP_PARTS_TENANT_ID" ]; then
             export ERP_PARTS_TENANT_ID
             PARTS_ENV_CHANGED="$(python3 - <<'PY'
             import os, uuid
@@ -338,6 +343,9 @@ jobs:
               echo "Parts ERP integration environment already matches the approved tenant and endpoints."
             fi
             unset ERP_PARTS_TENANT_ID
+            else
+              echo "WARNING: Parts finance outbox remains disconnected until ERP_FINANCE_TENANT_ID is configured."
+            fi
 
             $COMPOSE exec -T core-api python - <<'PY'
             import os, uuid

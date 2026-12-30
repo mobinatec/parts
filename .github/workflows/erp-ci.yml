@@ -243,6 +243,8 @@ jobs:
           assert 'ERP_INVENTORY_RESERVATIONS_ENABLED=false' in workflow
           assert 'existing ERP and Parts tenant IDs disagree' in workflow
           assert 'secret or variable ERP_FINANCE_TENANT_ID' in workflow
+          assert 'Parts finance outbox remains disconnected until ERP_FINANCE_TENANT_ID is configured' in workflow
+          assert 'PARTS_SNAPSHOT_SYNC_ENABLED=false' in workflow
           assert 'docker compose -p "$PARTS_PROJECT"' in workflow
           assert 'Parts backend did not become healthy' in workflow
           assert '--force-renewal --no-directory-hooks' in workflow
