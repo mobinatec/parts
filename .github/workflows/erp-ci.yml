@@ -306,7 +306,7 @@ jobs:
           assert 'Resolved the active Statour tenant from the isolated Core registry; identifier withheld.' in workflow
           assert 'PARTS_SNAPSHOT_SYNC_ENABLED=true' in workflow
           assert '$COMPOSE up -d --no-deps --force-recreate core-api core-sla-scheduler inventory-api' in workflow
-          assert 'No active tenant with the exact slug' in workflow
+          assert 'No active Statour tenant exists and the ERP tenant registry is non-empty' in workflow
           assert '--force-renewal --no-directory-hooks' in manual
           assert '--renew-with-new-domains' not in manual
           assert '--force-renewal' in manual
