@@ -370,74 +370,74 @@ jobs:
             # resolved and core-sla-scheduler has been recreated with the active tenant configuration.
             if [ -n "$ERP_PARTS_TENANT_ID" ]; then
               $COMPOSE exec -T core-api python - <<'PY'
-              import os
-              import time
-              import uuid
-              from sqlalchemy import func, select
-              from app.database import SessionLocal
-              from app.models import IntegrationSnapshotRecord, IntegrationSyncRun
-              tenant_id = uuid.UUID(os.environ["PARTS_INTEGRATION_TENANT_ID"])
-              resources = {
-                  "customers": "customer", "sellers": "seller", "suppliers": "supplier",
-                  "products": "product", "orders": "order", "payments": "payment",
-              }
-              deadline = time.monotonic() + 240
-              latest = {}
-              while time.monotonic() < deadline:
-                  with SessionLocal() as db:
-                      latest = {
-                          resource: db.scalar(
-                              select(IntegrationSyncRun)
-                              .where(
-                                  IntegrationSyncRun.tenant_id == tenant_id,
-                                  IntegrationSyncRun.source_system == "parts",
-                                  IntegrationSyncRun.resource == resource,
-                              )
-                              .order_by(IntegrationSyncRun.created_at.desc())
-                              .limit(1)
-                          )
-                          for resource in resources
-                      }
-                  if all(run is not None and run.status == "succeeded" for run in latest.values()):
-                      break
-                  failed = {resource: run.error_summary for resource, run in latest.items()
-                            if run is not None and run.status == "failed"}
-                  if failed:
-                      raise SystemExit(f"FATAL: initial Parts staging failed: {failed}")
-                  time.sleep(5)
-              else:
-                  summary = {
-                      resource: (run.status if run else "missing")
-                      for resource, run in latest.items()
-                  }
-                  raise SystemExit(f"FATAL: initial Parts staging did not succeed for all resources: {summary}")
-              with SessionLocal() as db:
-                  for resource, entity_type in resources.items():
-                      run = latest[resource]
-                      staged = db.scalar(
-                          select(func.count()).select_from(IntegrationSnapshotRecord).where(
-                              IntegrationSnapshotRecord.tenant_id == tenant_id,
-                              IntegrationSnapshotRecord.source_system == "parts",
-                              IntegrationSnapshotRecord.entity_type == entity_type,
-                              IntegrationSnapshotRecord.status == "staged",
-                          )
-                      ) or 0
-                      mapped = db.scalar(
-                          select(func.count()).select_from(IntegrationSnapshotRecord).where(
-                              IntegrationSnapshotRecord.tenant_id == tenant_id,
-                              IntegrationSnapshotRecord.source_system == "parts",
-                              IntegrationSnapshotRecord.entity_type == entity_type,
-                              IntegrationSnapshotRecord.status == "mapped",
-                          )
-                      ) or 0
-                      if run.failed_count:
-                          raise SystemExit(f"FATAL: Parts {resource} staging has {run.failed_count} failed records.")
-                      print(
-                          f"PASS: Parts {resource} staged; fetched={run.fetched_count} "
-                          f"applied={run.applied_count} staged_total={staged} mapped_total={mapped} "
-                          f"cursor={run.cursor_after}"
-                      )
-              PY
+            import os
+            import time
+            import uuid
+            from sqlalchemy import func, select
+            from app.database import SessionLocal
+            from app.models import IntegrationSnapshotRecord, IntegrationSyncRun
+            tenant_id = uuid.UUID(os.environ["PARTS_INTEGRATION_TENANT_ID"])
+            resources = {
+                "customers": "customer", "sellers": "seller", "suppliers": "supplier",
+                "products": "product", "orders": "order", "payments": "payment",
+            }
+            deadline = time.monotonic() + 240
+            latest = {}
+            while time.monotonic() < deadline:
+                with SessionLocal() as db:
+                    latest = {
+                        resource: db.scalar(
+                            select(IntegrationSyncRun)
+                            .where(
+                                IntegrationSyncRun.tenant_id == tenant_id,
+                                IntegrationSyncRun.source_system == "parts",
+                                IntegrationSyncRun.resource == resource,
+                            )
+                            .order_by(IntegrationSyncRun.created_at.desc())
+                            .limit(1)
+                        )
+                        for resource in resources
+                    }
+                if all(run is not None and run.status == "succeeded" for run in latest.values()):
+                    break
+                failed = {resource: run.error_summary for resource, run in latest.items()
+                          if run is not None and run.status == "failed"}
+                if failed:
+                    raise SystemExit(f"FATAL: initial Parts staging failed: {failed}")
+                time.sleep(5)
+            else:
+                summary = {
+                    resource: (run.status if run else "missing")
+                    for resource, run in latest.items()
+                }
+                raise SystemExit(f"FATAL: initial Parts staging did not succeed for all resources: {summary}")
+            with SessionLocal() as db:
+                for resource, entity_type in resources.items():
+                    run = latest[resource]
+                    staged = db.scalar(
+                        select(func.count()).select_from(IntegrationSnapshotRecord).where(
+                            IntegrationSnapshotRecord.tenant_id == tenant_id,
+                            IntegrationSnapshotRecord.source_system == "parts",
+                            IntegrationSnapshotRecord.entity_type == entity_type,
+                            IntegrationSnapshotRecord.status == "staged",
+                        )
+                    ) or 0
+                    mapped = db.scalar(
+                        select(func.count()).select_from(IntegrationSnapshotRecord).where(
+                            IntegrationSnapshotRecord.tenant_id == tenant_id,
+                            IntegrationSnapshotRecord.source_system == "parts",
+                            IntegrationSnapshotRecord.entity_type == entity_type,
+                            IntegrationSnapshotRecord.status == "mapped",
+                        )
+                    ) or 0
+                    if run.failed_count:
+                        raise SystemExit(f"FATAL: Parts {resource} staging has {run.failed_count} failed records.")
+                    print(
+                        f"PASS: Parts {resource} staged; fetched={run.fetched_count} "
+                        f"applied={run.applied_count} staged_total={staged} mapped_total={mapped} "
+                        f"cursor={run.cursor_after}"
+                    )
+            PY
             else
               echo "SKIP: no active Statour tenant; read-only Parts staging remains disabled."
             fi
