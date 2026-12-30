@@ -808,9 +808,14 @@ $("wfFilter").addEventListener("change",()=>loadWorkflow().catch(e=>$("status").
 
 async function loadFinance(){
  if(!activeTenantId)return;
- const [accounts,journals,contracts,settlements,vendorBills,bank,events,businessPartners]=await Promise.all([
- api("/api/v1/finance/accounts"),api("/api/v1/finance/journal-entries?limit=100"),api("/api/v1/finance/contracts"),api("/api/v1/finance/settlements"),api("/api/v1/finance/vendor-bills"),api("/api/v1/finance/bank-reconciliation/lines"),api("/api/v1/finance/events?status=NEEDS_REVIEW"),api("/api/v1/finance/business-partners")
+ const [accounts,journals,contracts,settlements,vendorBills,bank,events,customerInvoices,aging]=await Promise.all([
+ api("/api/v1/finance/accounts"),api("/api/v1/finance/journal-entries?limit=100"),api("/api/v1/finance/contracts"),api("/api/v1/finance/settlements"),api("/api/v1/finance/vendor-bills"),api("/api/v1/finance/bank-reconciliation/lines"),api("/api/v1/finance/events?status=NEEDS_REVIEW"),api("/api/v1/finance/customer-invoices"),api("/api/v1/finance/customer-invoices/aging")
  ]);
+ // The partner directory endpoint is not available yet; keep it optional so it cannot block finance.
+ let businessPartners=[];
+ try{businessPartners=await api("/api/v1/finance/business-partners")}catch(error){
+  const row=document.createElement("tr");cell(row,"دفتر مشتریان و تأمین‌کنندگان هنوز به سرویس مالی متصل نشده است.");$("finBusinessPartnerRows").replaceChildren(row);
+ }
  const partnerList=$("financePartnerOptions");partnerList.replaceChildren();businessPartners.filter(p=>p.active).forEach(partner=>{const option=document.createElement("option");option.value=partner.id;option.label=partner.name+" · "+partner.partner_type+" · "+partner.external_id;partnerList.appendChild(option)});
  $("finBusinessPartnerRows").replaceChildren();businessPartners.forEach(partner=>{const tr=document.createElement("tr");[
   partner.name,partner.partner_type==="customer"?"مشتری":"تأمین‌کننده",partner.id,partner.external_id,partner.phone||"—",partner.active?"فعال":"غیرفعال"
