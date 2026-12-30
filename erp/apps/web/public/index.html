@@ -218,76 +218,24 @@ tbody tr:hover{background:#f2f6fc}
 
 
 
-/* Deterministic RTL admin shell: sidebar is anchored to the full content-driven app shell. */
-.app-shell{
- position:relative!important;display:block!important;
- direction:rtl!important;
- width:100%!important;min-height:100vh!important;height:auto!important;
- padding:0 276px 0 0!important;
- box-sizing:border-box!important;overflow:visible!important;
-}
-.app-shell>.sidebar{
- position:absolute!important;top:0!important;right:0!important;bottom:0!important;left:auto!important;
- display:flex!important;flex-direction:column!important;
- width:276px!important;min-width:276px!important;
- height:auto!important;min-height:100%!important;
- align-self:stretch!important;
- direction:rtl!important;text-align:right!important;
- overflow:visible!important;box-sizing:border-box!important;
-}
-.app-shell>.sidebar>.side-bottom{display:block!important;margin-top:auto!important;flex:0 0 auto!important}
-.app-shell>.main-area{
- position:relative!important;display:flex!important;flex-direction:column!important;
- direction:rtl!important;text-align:right!important;
- width:100%!important;min-width:0!important;
- min-height:100vh!important;height:auto!important;
- padding:10px 0 12px 10px!important;
- gap:16px!important;box-sizing:border-box!important;overflow:visible!important;
-}
-.app-shell>.main-area>.main-fixed-area,
-.app-shell>.main-area>.main-content-area{
- direction:rtl!important;text-align:right!important;
- display:block!important;flex:0 0 auto!important;
- min-width:0!important;width:100%!important;height:auto!important;
- box-sizing:border-box!important;background:var(--white,#fff)!important;
- border:1px solid var(--line,#dce3ec)!important;border-radius:16px!important;
- box-shadow:0 5px 18px #1a2c4608!important;overflow:visible!important;
-}
-.app-shell>.main-area>.main-fixed-area{padding:0 0 14px!important}
-.app-shell>.main-area>.main-content-area{min-height:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
-.app-shell>.main-area>.main-fixed-area>.topbar{
- position:relative!important;top:auto!important;height:78px!important;
- border-radius:16px 16px 0 0!important;direction:rtl!important;
-}
-.app-shell>.main-area>.main-fixed-area>#status{
- display:block!important;position:static!important;width:auto!important;max-width:none!important;
- margin:14px clamp(18px,4vw,54px) 0!important;
- box-sizing:border-box!important;direction:rtl!important;text-align:right!important;
-}
-.app-shell>.main-area>.main-content-area>main.wrap{
- display:block!important;direction:rtl!important;text-align:right!important;
- width:100%!important;max-width:none!important;min-width:0!important;
- height:auto!important;margin:0!important;
- padding:24px clamp(18px,4vw,54px) 30px!important;box-sizing:border-box!important;
-}
+/* Stable two-column ERP shell. Sidebar stays in grid flow and stretches to the tallest column. */
+.app-shell{display:grid!important;direction:ltr!important;grid-template-columns:minmax(0,1fr) 276px!important;grid-template-rows:minmax(100vh,auto)!important;align-items:stretch!important;min-height:100vh!important;height:auto!important;padding:0!important;overflow:visible!important}
+.app-shell>.sidebar{position:relative!important;inset:auto!important;grid-column:2!important;grid-row:1!important;display:flex!important;flex-direction:column!important;align-self:stretch!important;width:276px!important;min-width:276px!important;min-height:100vh!important;height:auto!important;overflow:visible!important}
+.app-shell>.main-area{position:relative!important;grid-column:1!important;grid-row:1!important;display:flex!important;flex-direction:column!important;direction:rtl!important;min-width:0!important;min-height:100vh!important;height:auto!important;padding:10px 0 12px 10px!important;gap:16px!important;overflow:visible!important}
+.app-shell>.main-area>.main-fixed-area,.app-shell>.main-area>.main-content-area{display:block!important;position:relative!important;direction:rtl!important;width:100%!important;min-width:0!important;height:auto!important;flex:0 0 auto!important;box-sizing:border-box!important}
+.app-shell>.main-area>.main-fixed-area>#status{display:block!important;position:static!important;width:auto!important;max-width:none!important;margin:14px clamp(18px,4vw,54px) 0!important}
+.app-shell>.main-area>.main-content-area>main.wrap{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;height:auto!important;margin:0!important;box-sizing:border-box!important}
 .app-shell .form-grid{direction:rtl!important;align-items:start!important}
-.app-shell .form-grid>form{
- display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))!important;
- align-items:center!important;gap:10px!important;width:100%!important;min-width:0!important;margin:0!important;
-}
+.app-shell .form-grid>form{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))!important;align-items:center!important;gap:10px!important;width:100%!important;min-width:0!important;margin:0!important}
 .app-shell .form-grid>form>.btn{justify-self:start!important}
 .app-shell input,.app-shell select,.app-shell textarea{direction:rtl;text-align:right}
-@media(min-width:721px) and (max-width:1100px){
- .app-shell{padding-right:244px!important}
- .app-shell>.sidebar{width:244px!important;min-width:244px!important}
-}
+@media(min-width:721px) and (max-width:1100px){.app-shell{grid-template-columns:minmax(0,1fr) 232px!important}.app-shell>.sidebar{width:232px!important;min-width:232px!important}}
 @media(max-width:720px){
- .app-shell{display:block!important;min-height:100vh!important;height:auto!important;padding:0!important}
- .app-shell>.sidebar{position:relative!important;top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;width:100%!important;min-width:0!important;height:auto!important;min-height:0!important}
+ .app-shell{display:block!important;min-height:100vh!important;height:auto!important}
+ .app-shell>.sidebar{position:relative!important;inset:auto!important;display:flex!important;width:100%!important;min-width:0!important;height:auto!important;min-height:0!important}
  .app-shell>.main-area{width:100%!important;min-height:0!important;height:auto!important;padding:10px!important;gap:10px!important}
  .app-shell>.main-area>.main-fixed-area>.topbar{height:auto!important;min-height:62px!important}
  .app-shell>.main-area>.main-fixed-area>#status{margin:12px 14px 0!important}
- .app-shell>.main-area>.main-content-area{min-height:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
  .app-shell>.main-area>.main-content-area>main.wrap{padding:18px 14px 24px!important}
  .app-shell .form-grid>form{grid-template-columns:minmax(0,1fr)!important}
 }
@@ -659,7 +607,8 @@ function activatePanel(panel,source){
  const targetId=source?.dataset.target||"";
  showOnlySelectedModuleSection(panel,targetId);
  const target=targetId&&selected.contains($(targetId))?$(targetId):selected;
- // Keep the fixed header/status and the selected module together in normal document flow.\n // Scrolling the module element itself moved the header out of view and created an apparent blank workspace.\n requestAnimationFrame(()=>window.scrollTo({top:0,behavior:"auto"}));
+ // Keep the fixed header/status and selected module in normal document flow.
+ requestAnimationFrame(()=>window.scrollTo({top:0,behavior:"auto"}));
  if(["workflowPanel","financePanel","inventoryPanel","hrPanel"].includes(panel))refreshModule(panel);
  return true;
 }
