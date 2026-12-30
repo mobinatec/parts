@@ -338,6 +338,8 @@ jobs:
           assert 'fullchain target is missing' in workflow and 'fullchain target is missing' in manual
           assert 'archive directory is missing' in workflow and 'archive directory is missing' in manual
           assert 'bootstrap_admin.py' in workflow
+          assert 'realms/statour/.well-known/openid-configuration' in workflow
+          assert 'realm_ready=0' in workflow
           assert "SELECT count(*) FROM tenants WHERE status='active'" in workflow
           assert "SELECT count(*) FROM tenants WHERE slug='statour'" in workflow
           assert "INSERT INTO tenants (id, slug, name, status)" in workflow
