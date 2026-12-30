@@ -1,4 +1,5 @@
 name: Statour ERP Web Deploy
+# Deploy after navigation visibility and scroll behavior updates.
 
 on:
   push:
