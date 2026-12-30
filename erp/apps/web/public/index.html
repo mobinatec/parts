@@ -324,7 +324,7 @@ tbody tr:hover{background:#f2f6fc}
 }
 
 
-/* Sidebar must span the COMPLETE document content height, not just the viewport. */
+/* Sidebar stretches to the full content height of the two-column application grid. */
 html,body{min-height:100%;height:auto!important}
 body{min-height:100vh!important}
 .app-shell{
@@ -602,7 +602,6 @@ body{min-height:100vh!important}
 <div class="tablewrap"><table><thead><tr><th>دوره</th><th>وضعیت</th><th>شناسه</th><th>عملیات</th></tr></thead><tbody id="payrollRows"><tr><td colspan="4">هنوز دوره‌ای ثبت نشده است.</td></tr></tbody></table></div>
 </section>
 <div id="status" class="status">برای ورود، از حساب سازمانی مرکزی استفاده کنید. دسترسی هر ماژول پس از احراز هویت و بررسی عضویت شرکت کنترل می‌شود.</div>
-<div class="foot">Statour ERP · Modular enterprise platform</div>
 </main>
 
 <script src="/vendor/statour-date-picker.js"></script>
@@ -613,26 +612,21 @@ const clientId = "erp-web";
 let accessToken = null, activeTenantId = "", tenantList = [], inventoryItems = [], warehouses = [], financeAccounts = [], inventorySuppliers = [];
 let sessionWarnings = [], moduleLoadFailures = [];
 const $ = id => document.getElementById(id);
-/* The sidebar occupies the full right column; the status and product footer span below BOTH columns. */
-function placeGlobalStatusBelowShell(){
- const shell=document.querySelector(".app-shell");
- const status=$("status"),brandFooter=document.querySelector(".main-area>.wrap>.foot");
- if(!shell||!status)return;
- let footer=document.getElementById("erp-global-footer");
- if(!footer){
-  footer=document.createElement("footer");
-  footer.id="erp-global-footer";
-  footer.className="erp-global-footer";
-  shell.insertAdjacentElement("afterend",footer);
- }
- if(status.parentElement!==footer)footer.appendChild(status);
- if(brandFooter&&brandFooter.parentElement!==footer)footer.appendChild(brandFooter);
+/* Status belongs above the selected menu content; keep the sidebar as the full-height right grid column. */
+function placeStatusAboveContent(){
+ const main=document.querySelector(".app-shell>.main-area");
+ const topbar=main?.querySelector(":scope>header.topbar");
+ const status=$("status");
+ if(!main||!topbar||!status)return;
+ if(status.parentElement!==main||status.previousElementSibling!==topbar)topbar.insertAdjacentElement("afterend",status);
  status.style.setProperty("position","static","important");
- status.style.setProperty("width","100%","important");
+ status.style.setProperty("display","block","important");
+ status.style.setProperty("width","auto","important");
  status.style.setProperty("max-width","none","important");
  status.style.setProperty("box-sizing","border-box","important");
+ status.style.setProperty("margin","16px clamp(18px,4vw,54px) 0","important");
 }
-placeGlobalStatusBelowShell();
+placeStatusAboveContent();
 
 function activatePanel(panel,source){
  const panelIds=["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"];
