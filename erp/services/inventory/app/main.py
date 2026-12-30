@@ -126,6 +126,10 @@ async def _deliver_stock_projection(client, item, url, secret):
             "X-Statour-Timestamp": timestamp,
             "X-Statour-Signature": signature,
         })
+        if response.status_code == 409 and "Stale stock projection version" in response.text:
+            # A newer projection already reached Parts; this event is safely superseded.
+            await asyncio.to_thread(_finish_stock_projection, event_pk, True)
+            return
         response.raise_for_status()
         await asyncio.to_thread(_finish_stock_projection, event_pk, True)
     except Exception as exc:
