@@ -289,6 +289,16 @@ button:focus-visible,.field:focus-visible{outline:3px solid #70a4ff80;outline-of
   html{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
+
+/* Fix: remove the module wrapper's empty layout box; keep the selected panel
+   in normal flow immediately after the status strip. Scoped to module view. */
+.main-area.module-view .main-content-area{display:flow-root!important;flex:0 0 auto!important;min-height:0!important;height:auto!important}
+.main-area.module-view .main-content-area>.wrap{display:contents!important}
+.main-area.module-view .main-content-area>.wrap>.panel:not(.hidden){
+  display:block!important;position:relative!important;inset:auto!important;
+  width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;
+  margin:18px clamp(18px,3.2vw,48px) 28px!important;
+}
 </style>
 
 
