@@ -198,6 +198,20 @@ tbody tr:hover{background:#f2f6fc}
  .card,.admin-overview-card,.side-group-trigger,.side-submenu button{transition:none}
 }
 
+
+/* Desktop navigation: reveal grouped submenus on pointer hover; retain click/touch fallback. */
+@media (hover:hover) and (pointer:fine) and (min-width:721px){
+ .nav-group:hover>.side-submenu,
+ .nav-group:focus-within>.side-submenu{
+  opacity:1;visibility:visible;max-height:640px;padding-top:5px;padding-bottom:5px;
+ }
+ .nav-group:hover>.side-group-trigger,
+ .nav-group:focus-within>.side-group-trigger{
+  background:#ffffff12;border-color:#ffffff12;color:#fff;
+ }
+ .nav-group:hover .nav-chevron{transform:rotate(180deg)}
+}
+
 </style>
 
 
@@ -715,7 +729,20 @@ function activatePanel(panel,source){
 function setMenuOpen(group,open){if(!group)return;group.classList.toggle("open",open);const trigger=group.querySelector(".side-group-trigger");if(trigger)trigger.setAttribute("aria-expanded",open?"true":"false")}
 document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
  const group=trigger.closest(".nav-group");
- trigger.addEventListener("click",()=>{const panel=trigger.dataset.menu;activatePanel(panel,group.querySelector('.side-submenu button[data-target="'+panel+'"]'));setMenuOpen(group,!group.classList.contains("open"));});
+ const desktopHover=window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+ trigger.addEventListener("click",()=>{
+  const panel=trigger.dataset.menu;
+  activatePanel(panel,group.querySelector('.side-submenu button[data-target="'+panel+'"]'));
+  setMenuOpen(group,desktopHover?true:!group.classList.contains("open"));
+ });
+ if(desktopHover){
+  group.addEventListener("mouseenter",()=>setMenuOpen(group,true));
+  group.addEventListener("mouseleave",()=>setMenuOpen(group,false));
+ }
+ group.addEventListener("focusin",()=>setMenuOpen(group,true));
+ group.addEventListener("focusout",event=>{
+  if(!group.contains(event.relatedTarget))setMenuOpen(group,false);
+ });
 });
 document.querySelectorAll(".side-submenu button[data-panel]").forEach(button=>button.addEventListener("click",()=>{
  activatePanel(button.dataset.panel,button);
