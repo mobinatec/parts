@@ -190,3 +190,26 @@ class CustomerReceipt(TenantScoped, Base):
         UniqueConstraint("tenant_id", "idempotency_key", name="uq_customer_receipt_idempotency"),
         CheckConstraint("amount_minor > 0", name="ck_customer_receipt_positive"),
     )
+
+
+class BusinessPartner(TenantScoped, Base):
+    __tablename__ = "erp_business_partners"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "source_system", "external_id",
+                         name="uq_erp_business_partner_source"),
+        Index("ix_erp_business_partner_type_active", "tenant_id", "partner_type", "active"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    source_system: Mapped[str] = mapped_column(String(40), nullable=False, default="parts")
+    external_id: Mapped[str] = mapped_column(String(160), nullable=False)
+    partner_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    company_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    postal_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
