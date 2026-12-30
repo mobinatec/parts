@@ -486,6 +486,24 @@ def reverse_journal(entry_id:int,ctx=Depends(can_write),db:Session=Depends(db_se
     return {"id":reversal.id,"reference":reversal.reference,"reversal_of_id":original.id,"status":reversal.status.value}
 
 
+def validate_business_partner_reference(db: Session, tenant_id: uuid.UUID, partner_id: str,
+                                       expected_type: str | None = None):
+    """Validate UUID-backed partner references while preserving legacy external IDs."""
+    try:
+        partner_uuid = uuid.UUID(str(partner_id))
+    except (ValueError, TypeError, AttributeError):
+        return None
+    partner = db.scalar(select(BusinessPartner).where(
+        BusinessPartner.id == partner_uuid,
+        BusinessPartner.tenant_id == tenant_id,
+    ))
+    if not partner or not partner.active:
+        raise HTTPException(422, "Business partner is not active in this tenant")
+    if expected_type and partner.partner_type != expected_type:
+        raise HTTPException(422, f"Business partner must be a {expected_type}")
+    return partner
+
+
 @app.get("/api/v1/business-partners")
 def list_business_partners(ctx=Depends(tenant_context)):
     with SessionLocal() as db:
@@ -503,6 +521,7 @@ def list_business_partners(ctx=Depends(tenant_context)):
 
 @app.post("/api/v1/contracts",status_code=201)
 def create_contract(payload:ContractIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    validate_business_partner_reference(db, ctx["tenant_id"], payload.partner_id)
     row=PartnerContract(tenant_id=ctx["tenant_id"],partner_id=payload.partner_id,name=payload.name,model=payload.model,commission_bps=payload.commission_bps,fixed_fee_minor=payload.fixed_fee_minor)
     db.add(row); db.commit(); db.refresh(row)
     return {"id":row.id,"partner_id":row.partner_id,"model":row.model,"commission_bps":row.commission_bps}
@@ -516,6 +535,7 @@ def list_contracts(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
 def create_settlement(payload:SettlementIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
     old=db.scalar(select(Settlement).where(Settlement.tenant_id==ctx["tenant_id"],Settlement.idempotency_key==payload.idempotency_key))
     if old: return {"id":old.id,"status":old.status.value,"duplicate":True}
+    validate_business_partner_reference(db, ctx["tenant_id"], payload.partner_id)
     row=Settlement(tenant_id=ctx["tenant_id"],partner_id=payload.partner_id,amount_minor=payload.amount_minor,currency=payload.currency.upper(),destination_ref=payload.destination_ref,idempotency_key=payload.idempotency_key)
     db.add(row)
     try: db.commit(); db.refresh(row)
@@ -775,6 +795,7 @@ def create_vendor_bill(payload: VendorBillIn, ctx=Depends(can_write), db: Sessio
         VendorBill.tenant_id==tenant_id, VendorBill.idempotency_key==payload.idempotency_key))
     if existing:
         return {"id":existing.id,"status":existing.status,"duplicate":True}
+    validate_business_partner_reference(db, tenant_id, payload.supplier_id, "supplier")
     currency=payload.currency.upper()
     expense=db.scalar(select(LedgerAccount).where(
         LedgerAccount.tenant_id==tenant_id, LedgerAccount.code==payload.expense_account_code.strip(),
@@ -897,6 +918,7 @@ def create_customer_invoice(payload: CustomerInvoiceIn, ctx=Depends(can_write), 
         CustomerInvoice.tenant_id==tenant_id, CustomerInvoice.idempotency_key==payload.idempotency_key))
     if existing:
         return {"id":existing.id,"status":existing.status,"duplicate":True}
+    validate_business_partner_reference(db, tenant_id, payload.customer_id, "customer")
     currency=payload.currency.upper()
     receivable=db.scalar(select(LedgerAccount).where(
         LedgerAccount.tenant_id==tenant_id, LedgerAccount.code==payload.receivable_account_code.strip(),
