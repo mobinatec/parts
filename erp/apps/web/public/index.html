@@ -542,9 +542,12 @@ document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
  const group=trigger.closest(".nav-group");
  trigger.addEventListener("click",()=>{
   const panel=trigger.dataset.menu;
-  const defaultItem=group.querySelector('.side-submenu button[data-target="'+panel+'"]');
-  activatePanel(panel,defaultItem||trigger);
-  setMenuOpen(group,!group.classList.contains("open"));
+  const willOpen=!group.classList.contains("open");
+  if(willOpen){
+   const defaultItem=group.querySelector('.side-submenu button[data-target="'+panel+'"]');
+   activatePanel(panel,defaultItem||trigger);
+  }
+  setMenuOpen(group,willOpen);
  });
 });
 document.querySelectorAll(".side-nav button[data-home]").forEach(button=>{
@@ -552,15 +555,28 @@ document.querySelectorAll(".side-nav button[data-home]").forEach(button=>{
   document.querySelectorAll(".side-nav button").forEach(x=>x.classList.remove("active"));
   button.classList.add("active");
   document.querySelectorAll(".nav-group").forEach(group=>{group.classList.remove("active");setMenuOpen(group,false)});
-  ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"].forEach(id=>{const el=$(id);if(el)el.classList.add("hidden")});
-  $("workspace")?.classList.remove("hidden");
+  ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"].forEach(id=>{
+   const el=$(id);if(el){el.hidden=true;el.setAttribute("hidden","");el.classList.add("hidden");el.style.removeProperty("display")}
+  });
+  const workspace=$("workspace");
+  if(workspace){workspace.hidden=false;workspace.removeAttribute("hidden");workspace.classList.remove("hidden");workspace.style.removeProperty("display")}
+  const title=document.querySelector(".topbar-title b");
+  if(title)title.textContent="داشبورد سازمانی";
   if($("tenantInfo"))$("tenantInfo").textContent=tenantList.length?"داشبورد سازمانی · شرکت فعال: "+(tenantList.find(t=>t.id===activeTenantId)?.name||"انتخاب نشده"):"داشبورد سازمانی · هنوز شرکتی به این حساب متصل نیست.";
  });
 });
 document.querySelectorAll(".side-submenu button[data-panel]").forEach(button=>button.addEventListener("click",()=>{
- if(!activatePanel(button.dataset.panel,button))return;
- const target=$(button.dataset.target);
- if(target&&$(button.dataset.panel).contains(target))target.scrollIntoView({behavior:"smooth",block:"start"});
+ const panel=button.dataset.panel,targetId=button.dataset.target;
+ if(!activatePanel(panel,button))return;
+ const group=button.closest(".nav-group");
+ document.querySelectorAll(".nav-group").forEach(item=>{item.classList.toggle("active",item===group);setMenuOpen(item,item===group)});
+ const target=$(targetId),panelNode=$(panel);
+ if(target&&panelNode&&panelNode.contains(target)){
+  target.hidden=false;target.removeAttribute("hidden");target.classList.remove("hidden");
+  requestAnimationFrame(()=>target.scrollIntoView({behavior:"smooth",block:"start"}));
+ }
+ const title=document.querySelector(".topbar-title b");
+ if(title)title.textContent=button.textContent.trim();
 }));
 document.querySelectorAll(".navtabs button").forEach(button=>button.addEventListener("click",()=>activatePanel(button.dataset.panel,button)));
 function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
