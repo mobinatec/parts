@@ -13,7 +13,10 @@ if [[ -f /srv/auto-parts/app/.env.production ]]; then
 from pathlib import Path
 for line in Path("/srv/auto-parts/app/.env.production").read_text().splitlines():
     if line.startswith("STATOUR_FINANCE_INTEGRATION_SECRET="):
-        print(line.split("=", 1)[1])
+        value = line.split("=", 1)[1].strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+            value = value[1:-1]
+        print(value)
         break
 PY
   )"
@@ -213,7 +216,7 @@ for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
     -v "$EDGE_ACME_SOURCE:/var/www/certbot" \
     certbot/certbot:latest certonly --webroot -w /var/www/certbot \
     --cert-name "$host" -d "$host" --non-interactive --agree-tos \
-    --register-unsafely-without-email --renew-with-new-domains --no-directory-hooks
+    --register-unsafely-without-email --force-renewal --no-directory-hooks
 done
 
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
