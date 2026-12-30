@@ -145,7 +145,7 @@ Acceptance: round-trip conversion fixtures pass for both calendars; month picker
 | Date | Change / test | Evidence | Result |
 |---|---|---|---|
 | 2026-12-29 | Baseline reviewed; integration contract and deployment workflow inspected | Integration implementation spec, Nginx deploy script, ERP deployment workflow and web shell | Baseline gaps recorded; no claim of production acceptance |
-| 2026-12-30 | ERP release attempt for `b8aa9daa201ca10194ee90679e84fd4ddc149af5` | ERP Modular Foundation CI and Finance Portal Smoke Test passed; remote deployment logs show Core/Finance migrations applied and ERP web/Core/Finance/Inventory/HR/API Gateway containers healthy; origin TLS SAN gate failed on existing certificates; Parts tenant and finance/inventory endpoint configuration absent | Partial deployment only; Nginx TLS configuration rolled back; no public endpoint or live business-flow acceptance claimed | |
+| 2026-12-30 | ERP release attempt for `b8aa9daa201ca10194ee90679e84fd4ddc149af5` | ERP Modular Foundation CI and Finance Portal Smoke Test passed; remote deployment logs show Core/Finance migrations applied and ERP web/Core/Finance/Inventory/HR/API Gateway containers healthy; origin TLS SAN gate failed on existing certificates; Parts tenant and finance/inventory endpoint configuration absent | Partial deployment only; Nginx TLS configuration rolled back; no public endpoint or live business-flow acceptance claimed |
 
 ## Non-negotiable reporting rule
 Each delivered item records code/commit, automated test, production-like test, deployment run and observed result. If one is absent, mark it partial or unverified. Never report a feature complete solely because its page or endpoint exists.
