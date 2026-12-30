@@ -231,6 +231,7 @@ def _minor(data:dict,key:str)->int:
 
 
 def _post_fulfilled_order(db:Session,tenant_id:uuid.UUID,event_id:str,payload:dict):
+    _assert_posting_period_open(db, tenant_id)
     data=payload.get("data") or {}
     if not isinstance(data,dict): raise ValueError("Fulfillment data must be an object")
     order_id=data.get("order_id")
@@ -288,6 +289,7 @@ def _post_fulfilled_order(db:Session,tenant_id:uuid.UUID,event_id:str,payload:di
 
 
 def _post_refund(db:Session,tenant_id:uuid.UUID,event_id:str,payload:dict):
+    _assert_posting_period_open(db, tenant_id)
     data=payload.get("data") or {}
     if not isinstance(data,dict): raise ValueError("Refund data must be an object")
     order_id=data.get("order_id")
@@ -339,6 +341,7 @@ def _post_refund(db:Session,tenant_id:uuid.UUID,event_id:str,payload:dict):
 
 
 def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, payload:dict):
+    _assert_posting_period_open(db, tenant_id)
     data=payload.get("data") or {}
     if not isinstance(data,dict):
         raise ValueError("Payment event data must be an object")
@@ -666,6 +669,7 @@ def list_journals(ctx=Depends(tenant_context),db:Session=Depends(db_session),lim
 
 @app.post("/api/v1/journal-entries",status_code=201)
 def post_journal(payload:JournalIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    _assert_posting_period_open(db, ctx["tenant_id"])
     debit=sum(x.debit for x in payload.lines); credit=sum(x.credit for x in payload.lines)
     if debit<=0 or debit!=credit: raise HTTPException(422,"Journal must balance: total debit must equal total credit")
     for line in payload.lines:
@@ -687,6 +691,7 @@ def reverse_journal(entry_id:int,ctx=Depends(can_write),db:Session=Depends(db_se
     original=db.scalar(select(JournalEntry).where(JournalEntry.id==entry_id,JournalEntry.tenant_id==ctx["tenant_id"]).with_for_update())
     if not original: raise HTTPException(404,"Journal entry not found")
     if original.status!=JournalStatus.POSTED: raise HTTPException(409,"Only posted journals can be reversed")
+    _assert_posting_period_open(db, ctx["tenant_id"])
     reversal=JournalEntry(
         tenant_id=ctx["tenant_id"],
         reference=f"REV-{original.reference}",
@@ -799,6 +804,7 @@ def mark_settlement_paid(settlement_id:int,bank_account_code:str,ctx=Depends(can
     if not row: raise HTTPException(404,"Settlement not found")
     if row.status==SettlementStatus.PAID: return {"id":row.id,"status":row.status.value,"duplicate":True}
     if row.status!=SettlementStatus.APPROVED: raise HTTPException(409,"Settlement must be approved before it can be marked paid")
+    _assert_posting_period_open(db, ctx["tenant_id"])
     partner_code=f"21S{row.partner_id}" if str(row.partner_id).isdigit() else ""
     payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==partner_code,LedgerAccount.active.is_(True))) if partner_code else None
     bank=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==bank_account_code.strip(),LedgerAccount.active.is_(True)))
@@ -1064,6 +1070,7 @@ def post_vendor_bill(bill_id:int,ctx=Depends(can_write),db:Session=Depends(db_se
     if row.status in {"POSTED","PARTIALLY_PAID","PAID"}:
         return {"id":row.id,"status":row.status,"duplicate":True,"journal_entry_id":row.journal_entry_id}
     if row.status!="DRAFT": raise HTTPException(409,"Only draft supplier bills can be posted")
+    _assert_posting_period_open(db, ctx["tenant_id"])
     expense=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
         LedgerAccount.code==row.expense_account_code,LedgerAccount.active.is_(True)))
     payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
@@ -1109,6 +1116,7 @@ def pay_vendor_bill(bill_id:int,payload:VendorBillPaymentIn,ctx=Depends(can_writ
         raise HTTPException(409,"Accounts payable account is unavailable")
     if not bank or bank.account_type!=AccountType.ASSET or bank.currency!=row.currency:
         raise HTTPException(422,"Payment requires an active bank/cash asset account in the bill currency")
+    _assert_posting_period_open(db, tenant_id)
     entry=JournalEntry(tenant_id=tenant_id,reference=f"VBP-{hashlib.sha256(payload.idempotency_key.encode()).hexdigest()[:24]}",
         source="VENDOR_BILL_PAYMENT",source_id=payload.idempotency_key,
         description=f"Payment to supplier {row.supplier_id} for invoice {row.invoice_number}; {payload.payment_reference}",
@@ -1194,6 +1202,7 @@ def post_customer_invoice(invoice_id:int,ctx=Depends(can_write),db:Session=Depen
     if row.status in {"POSTED","PARTIALLY_RECEIVED","PAID"}:
         return {"id":row.id,"status":row.status,"duplicate":True,"journal_entry_id":row.journal_entry_id}
     if row.status!="DRAFT": raise HTTPException(409,"Only draft customer invoices can be posted")
+    _assert_posting_period_open(db, ctx["tenant_id"])
     receivable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
         LedgerAccount.code==row.receivable_account_code,LedgerAccount.active.is_(True)))
     revenue=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],
@@ -1240,6 +1249,7 @@ def receive_customer_invoice(invoice_id:int,payload:CustomerReceiptIn,ctx=Depend
         raise HTTPException(409,"Accounts receivable account is unavailable")
     if not bank or bank.account_type!=AccountType.ASSET or bank.currency!=row.currency:
         raise HTTPException(422,"Receipt requires an active bank/cash asset account in the invoice currency")
+    _assert_posting_period_open(db, tenant_id)
     entry=JournalEntry(tenant_id=tenant_id,
         reference=f"CIR-{hashlib.sha256(payload.idempotency_key.encode()).hexdigest()[:24]}",
         source="CUSTOMER_INVOICE_RECEIPT",source_id=payload.idempotency_key,
