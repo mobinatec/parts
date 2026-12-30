@@ -87,7 +87,7 @@ def main() -> None:
         "ERP Core scheduler started; SLA interval=%ss, Parts snapshot interval=%ss",
         INTERVAL_SECONDS, PARTS_SYNC_INTERVAL_SECONDS,
     )
-    last_parts_sync = 0.0
+    last_parts_sync = time.monotonic() - PARTS_SYNC_INTERVAL_SECONDS
     while True:
         run_once()
         now = time.monotonic()
