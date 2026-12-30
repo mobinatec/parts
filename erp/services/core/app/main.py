@@ -112,6 +112,46 @@ def list_tenants(_: dict = Depends(platform_admin), db: Session = Depends(db_ses
     rows = db.scalars(select(Tenant).order_by(Tenant.name)).all()
     return [{"id": str(x.id), "slug": x.slug, "name": x.name, "status": x.status} for x in rows]
 
+class TenantUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=180)
+    slug: str | None = Field(default=None, min_length=2, max_length=80, pattern=r"^[a-z0-9][a-z0-9-]+$")
+    status: str | None = Field(default=None, pattern=r"^(active|inactive)$")
+
+
+@app.patch("/api/v1/platform/tenants/{tenant_id}")
+def update_tenant(tenant_id: uuid.UUID, payload: TenantUpdate,
+                  claims: dict = Depends(platform_admin), db: Session = Depends(db_session)):
+    row = db.get(Tenant, tenant_id)
+    if not row:
+        raise HTTPException(404, "Tenant not found")
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(400, "No tenant changes supplied")
+    for key, value in changes.items():
+        setattr(row, key, value.strip() if isinstance(value, str) and key in {"name", "slug"} else value)
+    audit_event(db, claims["sub"], "tenant.updated", "tenant", row.id, row.id, changes)
+    try:
+        db.commit()
+        db.refresh(row)
+    except Exception:
+        db.rollback()
+        raise HTTPException(409, "Tenant update conflicts with existing data")
+    return {"id": str(row.id), "slug": row.slug, "name": row.name, "status": row.status}
+
+
+@app.delete("/api/v1/platform/tenants/{tenant_id}")
+def deactivate_tenant(tenant_id: uuid.UUID, claims: dict = Depends(platform_admin),
+                      db: Session = Depends(db_session)):
+    row = db.get(Tenant, tenant_id)
+    if not row:
+        raise HTTPException(404, "Tenant not found")
+    if row.status != "inactive":
+        row.status = "inactive"
+        audit_event(db, claims["sub"], "tenant.deactivated", "tenant", row.id, row.id,
+                    {"status": "inactive", "mode": "soft-delete"})
+        db.commit()
+    return {"id": str(row.id), "status": row.status, "deactivated": True}
+
 
 @app.post("/api/v1/platform/tenants", status_code=201)
 def create_tenant(payload: TenantInput, claims: dict = Depends(platform_admin), db: Session = Depends(db_session)):
