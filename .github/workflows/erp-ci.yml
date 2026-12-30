@@ -61,6 +61,15 @@ jobs:
           import httpx
           from app import inventory_outbox as outbox
 
+          class FakeSession:
+              async def __aenter__(self):
+                  return self
+              async def __aexit__(self, *args):
+                  return False
+              async def get(self, model, key):
+                  return None
+          outbox.SessionLocal = lambda: FakeSession()
+
           async def main():
               received = []
               completed = []
