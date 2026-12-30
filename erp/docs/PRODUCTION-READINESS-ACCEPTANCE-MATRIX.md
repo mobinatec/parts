@@ -1,6 +1,6 @@
 # ERP Production Readiness & Acceptance Matrix
 
-Status date: 2026-12-29. This is the delivery control document. A green build, deployed container, or HTTP 200 is not evidence that a business workflow is complete. Statuses describe code evidence reviewed in the repository; production behavior remains UNVERIFIED unless an explicit controlled test is recorded.
+Status date: 2026-12-30. This is the delivery control document. A green build, deployed container, or HTTP 200 is not evidence that a business workflow is complete. Statuses describe code evidence reviewed in the repository; production behavior remains UNVERIFIED unless an explicit controlled test is recorded.
 
 ## Status vocabulary
 - Implemented (code): implementation exists; this does not imply production acceptance.
@@ -12,12 +12,12 @@ Status date: 2026-12-29. This is the delivery control document. A green build, d
 ## Release gates
 | Gate | Acceptance evidence | Current status |
 |---|---|---|
-| Origin TLS | SNI certificate SAN matches all three ERP hostnames from origin; Nginx config and public smoke tests pass | Blocked until Let's Encrypt exact-set retry window at 2026-12-30 05:14 UTC; scheduled 07:00 UTC run will force-reissue only mismatched SANs and then verify file + SNI |
+| Origin TLS | SNI certificate SAN matches all three ERP hostnames from origin; Nginx config and public smoke tests pass | Blocked: 2026-12-30 deployment rebuilt ERP services and applied Core/Finance migrations, but the origin SAN check rejected the existing certificates; Let's Encrypt exact-set limit resets 2026-12-31 15:16 UTC and a guarded retry is scheduled for 16:00 UTC |
 | Identity integration | Existing Statour users sign in without duplicate manual accounts; membership/roles provisioned and revoked; refresh/logout tested | Missing / partial isolated IAM |
-| Parts data sync | Customer, seller, product/SKU, order and payment snapshots imported idempotently; mappings, retries and reconciliation proven | Partial; scheduled read-only staging (15 min, paginated) is implemented; domain application, refunds, reconciliation and live proof remain |
+| Parts data sync | Customer, seller, product/SKU, order and payment snapshots imported idempotently; mappings, retries and reconciliation proven | Partial / blocked: signed snapshot staging and audited mappings exist; production deploy reports tenant UUID and Parts finance/inventory endpoints missing, so domain sync remains disabled pending tenant/warehouse reconciliation |
 | Operational workflow | Tenant-scoped work queue, role-based assignment/transitions, SLA escalation, audit events and idempotent Parts commerce handoff | Implemented in code / live delivery and user acceptance unverified |
-| Inventory authority | ERP reservation is atomic/idempotent; Parts checkout honors it; cancel/ship round-trip; return round-trip; no dual stock writer | Partial / feature-flagged; return and live production proof missing |
-| Finance posting | Payment, fulfillment, refund and settlement reconcile to balanced journals and source IDs | Partial; Parts customer/supplier records can be explicitly applied to Finance partners; live event and ledger reconciliation remain unverified |
+| Inventory authority | ERP reservation is atomic/idempotent; Parts checkout honors it; cancel/ship round-trip; return round-trip; no dual stock writer | Partial / feature-flagged: reservation primitives and Parts outbox exist in code, but production tenant UUID and warehouse mapping are not configured; no live reservation authority is claimed |
+| Finance posting | Payment, fulfillment, refund and settlement reconcile to balanced journals and source IDs | Partial / blocked: customer/supplier Finance partner registry is merged; deployment confirms shared HMAC key match, but Parts finance event URL and tenant UUID are missing; live event and ledger reconciliation remain unverified |
 | Calendar | One local component supports Jalali/Gregorian date and month; range/date-time, persisted preference and full edge matrix remain | Partial |
 | HR/payroll | Attendance, leave, overtime, statutory rules, approved payroll, payslip and accounting posting tested against approved policies | Partial |
 | Security/tenant isolation | Cross-tenant API/UI tests, resource-level authorization, secret rotation and session lifecycle tests pass | Partial / unverified |
@@ -144,6 +144,7 @@ Acceptance: round-trip conversion fixtures pass for both calendars; month picker
 | Date | Change / test | Evidence | Result |
 |---|---|---|---|
 | 2026-12-29 | Baseline reviewed; integration contract and deployment workflow inspected | Integration implementation spec, Nginx deploy script, ERP deployment workflow and web shell | Baseline gaps recorded; no claim of production acceptance |
+| 2026-12-30 | ERP release attempt for `b8aa9daa201ca10194ee90679e84fd4ddc149af5` | ERP Modular Foundation CI and Finance Portal Smoke Test passed; remote deployment logs show Core/Finance migrations applied and ERP web/Core/Finance/Inventory/HR/API Gateway containers healthy; origin TLS SAN gate failed on existing certificates; Parts tenant and finance/inventory endpoint configuration absent | Partial deployment only; Nginx TLS configuration rolled back; no public endpoint or live business-flow acceptance claimed | |
 
 ## Non-negotiable reporting rule
 Each delivered item records code/commit, automated test, production-like test, deployment run and observed result. If one is absent, mark it partial or unverified. Never report a feature complete solely because its page or endpoint exists.
