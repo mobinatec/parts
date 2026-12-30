@@ -46,7 +46,7 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         env:
           STATOUR_FINANCE_INTEGRATION_SECRET: ${{ secrets.STATOUR_FINANCE_INTEGRATION_SECRET }}
-          PARTS_INTEGRATION_TENANT_ID: ${{ secrets.ERP_FINANCE_TENANT_ID }}
+          PARTS_INTEGRATION_TENANT_ID: ${{ secrets.ERP_FINANCE_TENANT_ID || vars.ERP_FINANCE_TENANT_ID }}
         with:
           envs: STATOUR_FINANCE_INTEGRATION_SECRET,PARTS_INTEGRATION_TENANT_ID
           host: ${{ secrets.DEPLOY_HOST }}
@@ -146,7 +146,31 @@ jobs:
             ERP_PARTS_TENANT_ID="${PARTS_INTEGRATION_TENANT_ID:-}"
             unset PARTS_INTEGRATION_TENANT_ID
             if [ -z "$ERP_PARTS_TENANT_ID" ]; then
-              echo "FATAL: production secret ERP_FINANCE_TENANT_ID is required to bind Parts to the ERP tenant."
+              ERP_PARTS_TENANT_ID="$(python3 - <<'PY'
+            import uuid
+            from pathlib import Path
+            candidates = []
+            for path in (Path(".env"), Path("/srv/auto-parts/app/.env.production")):
+                if not path.is_file():
+                    continue
+                for line in path.read_text().splitlines():
+                    if "=" not in line or line.lstrip().startswith("#"):
+                        continue
+                    key, value = line.split("=", 1)
+                    if key.strip() in {"PARTS_INTEGRATION_TENANT_ID", "ERP_FINANCE_TENANT_ID", "ERP_INVENTORY_TENANT_ID"} and value.strip().strip('"').strip("'"):
+                        candidates.append(value.strip().strip('"').strip("'"))
+            unique = set(candidates)
+            if len(unique) > 1:
+                raise SystemExit("FATAL: existing ERP and Parts tenant IDs disagree.")
+            if unique:
+                value = next(iter(unique))
+                uuid.UUID(value)
+                print(value)
+            PY
+              )"
+            fi
+            if [ -z "$ERP_PARTS_TENANT_ID" ]; then
+              echo "FATAL: set secret or variable ERP_FINANCE_TENANT_ID, or provide one matching tenant ID in the existing production environment files."
               exit 1
             fi
             export ERP_PARTS_TENANT_ID

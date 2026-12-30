@@ -235,12 +235,14 @@ jobs:
           assert isinstance(parsed, dict) and isinstance(parsed.get('jobs'), dict)
           ssh_step = next(step for step in parsed['jobs']['deploy']['steps'] if step.get('name') == 'Deploy over SSH')
           subprocess.run(["bash", "-n"], input=ssh_step['with']['script'], text=True, check=True)
-          assert 'PARTS_INTEGRATION_TENANT_ID: ${{ secrets.ERP_FINANCE_TENANT_ID }}' in workflow
+          assert 'PARTS_INTEGRATION_TENANT_ID: ${{ secrets.ERP_FINANCE_TENANT_ID || vars.ERP_FINANCE_TENANT_ID }}' in workflow
           assert 'https://partstator.ir/api/v1/integrations/erp/snapshot' in workflow
           assert 'PARTS_STOCK_PROJECTION_ENABLED=false' in workflow
           assert 'ERP_FINANCE_INTEGRATION_URL' in workflow
           assert 'ERP_INVENTORY_INTEGRATION_URL' in workflow
           assert 'ERP_INVENTORY_RESERVATIONS_ENABLED=false' in workflow
+          assert 'existing ERP and Parts tenant IDs disagree' in workflow
+          assert 'secret or variable ERP_FINANCE_TENANT_ID' in workflow
           assert 'docker compose -p "$PARTS_PROJECT"' in workflow
           assert 'Parts backend did not become healthy' in workflow
           assert '--force-renewal --no-directory-hooks' in workflow
