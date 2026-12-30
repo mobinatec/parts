@@ -395,6 +395,52 @@ jobs:
           print("PASS: Nginx configurator preserves unrelated vhosts and updates only its marker block")
           PY
           bash -n erp/deploy/deploy.sh
+      - name: Test first-tenant and warehouse bootstrap SQL on PostgreSQL 16
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name erp-tenant-bootstrap-ci \
+            -e POSTGRES_PASSWORD=ci \
+            -e POSTGRES_USER=erp_core \
+            -e POSTGRES_DB=erp_core postgres:16-alpine
+          trap 'docker rm -f erp-tenant-bootstrap-ci >/dev/null 2>&1 || true' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            if docker exec erp-tenant-bootstrap-ci pg_isready -U erp_core -d erp_core >/dev/null 2>&1; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1
+          docker exec erp-tenant-bootstrap-ci psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -c "
+            CREATE TABLE tenants (
+              id uuid PRIMARY KEY,
+              slug text UNIQUE NOT NULL,
+              name text NOT NULL,
+              status text NOT NULL,
+              created_at timestamptz NOT NULL
+            );
+            CREATE TABLE warehouses (
+              id uuid PRIMARY KEY,
+              tenant_id uuid NOT NULL,
+              code text NOT NULL,
+              name text NOT NULL,
+              is_active boolean NOT NULL,
+              created_at timestamptz NOT NULL,
+              UNIQUE (tenant_id, code)
+            );
+          "
+          tenant_seed="INSERT INTO tenants (id, slug, name, status, created_at) VALUES (gen_random_uuid(), 'statour', 'استاتور', 'active', NOW()) ON CONFLICT (slug) DO NOTHING;"
+          docker exec erp-tenant-bootstrap-ci psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -c "$tenant_seed"
+          docker exec erp-tenant-bootstrap-ci psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -c "$tenant_seed"
+          tenant_id="$(docker exec erp-tenant-bootstrap-ci psql -U erp_core -d erp_core -At -c "SELECT id FROM tenants WHERE slug='statour' AND status='active' LIMIT 1;")"
+          python -c 'import uuid,sys; uuid.UUID(sys.argv[1])' "$tenant_id"
+          active="$(docker exec erp-tenant-bootstrap-ci psql -U erp_core -d erp_core -At -c "SELECT EXISTS(SELECT 1 FROM tenants WHERE id='$tenant_id'::uuid AND status='active');")"
+          test "$active" = t
+          warehouse_seed="INSERT INTO warehouses (id, tenant_id, code, name, is_active, created_at) VALUES (gen_random_uuid(), '$tenant_id'::uuid, 'MAIN', 'انبار اصلی', TRUE, NOW()) ON CONFLICT (tenant_id, code) DO NOTHING;"
+          docker exec erp-tenant-bootstrap-ci psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -c "$warehouse_seed"
+          docker exec erp-tenant-bootstrap-ci psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -c "$warehouse_seed"
+          warehouse="$(docker exec erp-tenant-bootstrap-ci psql -U erp_core -d erp_core -At -c "SELECT EXISTS(SELECT 1 FROM warehouses WHERE tenant_id='$tenant_id'::uuid AND code='MAIN' AND is_active);")"
+          test "$warehouse" = t
+          echo "PASS: tenant and MAIN warehouse seeds are timestamped, UUID-safe and idempotent."
       - name: Validate isolated Compose configuration
         working-directory: erp
         env:
