@@ -406,7 +406,7 @@ jobs:
           trap 'docker rm -f erp-tenant-bootstrap-ci >/dev/null 2>&1 || true' EXIT
           ready=0
           for attempt in $(seq 1 30); do
-            if docker exec erp-tenant-bootstrap-ci pg_isready -U erp_core -d erp_core >/dev/null 2>&1; then ready=1; break; fi
+            if docker exec erp-tenant-bootstrap-ci pg_isready -h 127.0.0.1 -U erp_core -d erp_core >/dev/null 2>&1; then ready=1; break; fi
             sleep 1
           done
           test "$ready" = 1
