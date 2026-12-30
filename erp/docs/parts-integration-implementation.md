@@ -78,6 +78,8 @@ Use guided workflows with progressive disclosure: show the next required action,
 
 ## Current operational configuration
 
+The production deployment bootstraps the signed finance bridge from the protected `ERP_FINANCE_TENANT_ID` secret. It writes the tenant ID and documented snapshot URL into the ERP-only `.env`, and writes the Finance/Inventory gateway URLs plus matching tenant IDs into the Parts production `.env.production`. The Parts backend is recreated only when those settings change and must return healthy before the ERP vhosts are published. The inventory reservation flag remains disabled by default; this bootstrap does not enable physical stock reservation or stock projection.
+
 The Core Integration Center uses these server-only environment values:
 
 - `PARTS_SNAPSHOT_URL`: absolute HTTPS URL of the Parts `/api/v1/integrations/erp/snapshot` endpoint.
