@@ -504,7 +504,11 @@ jobs:
                   if [ -d \"\$archive\" ]; then ls -l \"\$archive\" | tail -n 5; else echo 'certificate archive directory is missing'; fi
                 " || true
                 if [ "$(date -u +%s)" -lt "$(date -u -d '2026-12-31 15:20:00' +%s)" ]; then
-                  echo "FATAL: certificate for $host is missing or SAN could not be verified; refusing to reissue and exhaust Let's Encrypt limits before 2026-12-31 15:20 UTC."
+                  if cert_file_exists "$host"; then
+                    echo "FATAL: existing certificate is present but SAN could not be verified for $host; refusing to reissue and exhaust Let's Encrypt limits before 2026-12-31 15:20 UTC."
+                  else
+                    echo "FATAL: certificate file is missing or unreadable for $host; refusing to reissue and exhaust Let's Encrypt limits before 2026-12-31 15:20 UTC."
+                  fi
                   exit 1
                 fi
                 echo "Certificate missing for $host or SAN-invalid; requesting a repaired certificate lineage."
