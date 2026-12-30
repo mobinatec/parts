@@ -218,16 +218,19 @@ tbody tr:hover{background:#f2f6fc}
 
 
 
-/* Two-tier ERP layout: upper fixed area, lower menu content, full-height right sidebar. */
-.app-shell{display:grid!important;direction:ltr!important;grid-template-columns:minmax(0,1fr) 276px!important;grid-template-rows:minmax(100vh,auto)!important;align-items:stretch!important;min-height:100vh!important;height:auto!important}
+/* Reference layout: two distinct stacked content cards beside one full-height sidebar. */
+.app-shell{display:grid!important;direction:ltr!important;grid-template-columns:minmax(0,1fr) 276px!important;grid-template-rows:minmax(100vh,auto)!important;align-items:stretch!important;min-height:100vh!important;height:auto!important;gap:0!important}
 .app-shell>.sidebar{grid-column:2!important;grid-row:1!important;display:flex!important;flex-direction:column!important;align-self:stretch!important;width:100%!important;min-width:0!important;height:auto!important;min-height:100vh!important;overflow:visible!important}
 .app-shell>.sidebar>.side-bottom{display:block!important;margin-top:auto!important;flex:0 0 auto!important}
-.app-shell>.main-area{grid-column:1!important;grid-row:1!important;display:flex!important;flex-direction:column!important;align-self:stretch!important;width:100%!important;min-width:0!important;min-height:100vh!important;height:auto!important}
-.app-shell>.main-area>header.topbar{flex:0 0 auto!important;position:relative!important;top:auto!important}
-.app-shell>.main-area>#status{display:block!important;flex:0 0 auto!important;position:static!important;order:0!important;width:auto!important;max-width:none!important;box-sizing:border-box!important;margin:16px clamp(18px,4vw,54px) 0!important}
-.app-shell>.main-area>main.wrap{display:block!important;flex:1 0 auto!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;margin:0 auto!important}
+.app-shell>.main-area{grid-column:1!important;grid-row:1!important;display:flex!important;flex-direction:column!important;align-self:stretch!important;gap:16px!important;padding:10px 0 12px 10px!important;width:100%!important;min-width:0!important;min-height:100vh!important;height:auto!important;box-sizing:border-box!important}
+.app-shell>.main-area>.main-fixed-area,.app-shell>.main-area>.main-content-area{display:block!important;flex:0 0 auto!important;min-width:0!important;width:100%!important;box-sizing:border-box!important;background:var(--white,#fff)!important;border:1px solid var(--line,#dce3ec)!important;border-radius:16px!important;box-shadow:0 5px 18px #1a2c4608!important;overflow:visible!important}
+.app-shell>.main-area>.main-fixed-area{padding:0 0 14px!important}
+.app-shell>.main-area>.main-content-area{flex:1 0 auto!important;min-height:320px!important;padding:0 0 14px!important}
+.app-shell>.main-area>.main-fixed-area>.topbar{position:relative!important;top:auto!important;height:78px!important;border-radius:16px 16px 0 0!important}
+.app-shell>.main-area>.main-fixed-area>#status{display:block!important;position:static!important;width:auto!important;max-width:none!important;margin:14px clamp(18px,4vw,54px) 0!important;box-sizing:border-box!important}
+.app-shell>.main-area>.main-content-area>main.wrap{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:24px clamp(18px,4vw,54px) 30px!important;box-sizing:border-box!important}
 @media(min-width:721px) and (max-width:1100px){.app-shell{grid-template-columns:minmax(0,1fr) 244px!important}}
-@media(max-width:720px){.app-shell{display:flex!important;flex-direction:column!important;min-height:100vh!important}.app-shell>.sidebar{order:1!important;width:100%!important;height:auto!important;min-height:0!important}.app-shell>.main-area{order:2!important;width:100%!important;min-height:0!important}.app-shell>.sidebar>.side-bottom{margin-top:12px!important}.app-shell>.main-area>#status{margin:12px 14px 0!important}.app-shell>.main-area>main.wrap{flex:1 0 auto!important}}
+@media(max-width:720px){.app-shell{display:flex!important;flex-direction:column!important;min-height:100vh!important}.app-shell>.sidebar{order:1!important;width:100%!important;height:auto!important;min-height:0!important}.app-shell>.main-area{order:2!important;width:100%!important;min-height:0!important;padding:10px!important;gap:10px!important}.app-shell>.main-area>.main-fixed-area>.topbar{height:auto!important;min-height:62px!important}.app-shell>.main-area>.main-fixed-area>#status{margin:12px 14px 0!important}.app-shell>.main-area>.main-content-area{min-height:240px!important}.app-shell>.main-area>.main-content-area>main.wrap{padding:18px 14px 24px!important}}
 </style>
 
 
@@ -296,8 +299,8 @@ tbody tr:hover{background:#f2f6fc}
   <div class="side-bottom"><b>محیط امن سازمانی</b>دسترسی ماژول‌ها بر اساس نقش و عضویت شرکت کنترل می‌شود.</div>
 </aside>
 <div class="main-area">
-<header class="topbar"><div class="topbar-title"><b>داشبورد سازمانی</b>مدیریت یکپارچه عملیات و منابع</div><div class="top-actions"><label for="calendarMode" class="hint">تقویم</label><select id="calendarMode" class="field" aria-label="نوع تقویم" style="width:auto;min-width:118px"><option value="jalali">شمسی</option><option value="gregorian">میلادی</option></select><div id="userbox" class="user-pill">ورود انجام نشده</div><button id="login" class="btn">ورود امن</button><button id="logout" class="btn secondary hidden">خروج</button></div></header>
-<main class="wrap">
+<section class="main-fixed-area" aria-label="بخش‌های ثابت"><header class="topbar"><div class="topbar-title"><b>داشبورد سازمانی</b>مدیریت یکپارچه عملیات و منابع</div><div class="top-actions"><label for="calendarMode" class="hint">تقویم</label><select id="calendarMode" class="field" aria-label="نوع تقویم" style="width:auto;min-width:118px"><option value="jalali">شمسی</option><option value="gregorian">میلادی</option></select><div id="userbox" class="user-pill">ورود انجام نشده</div><button id="login" class="btn">ورود امن</button><button id="logout" class="btn secondary hidden">خروج</button></div></header><div id="status" class="status">برای ورود، از حساب سازمانی مرکزی استفاده کنید. دسترسی هر ماژول پس از احراز هویت و بررسی عضویت شرکت کنترل می‌شود.</div></section>
+<section class="main-content-area" aria-label="محتوای منو"><main class="wrap">
 <section class="hero"><div><div class="hero-kicker">STATOUR · BUSINESS PLATFORM</div><h1>همه‌چیز سازمان، در یک نگاه</h1><p>محیط یکپارچه برای کنترل مالی، موجودی، سرمایه انسانی و فرآیندهای کسب‌وکار.</p></div><div class="hero-actions"><button type="button" class="btn" onclick="document.getElementById('workspace').scrollIntoView({behavior:'smooth'})">ورود به فضای کاری</button></div></section>
 <section class="grid">
 <article class="card"><h3>مالی و حسابداری</h3><p>دفتر کل، اسناد، دریافت و پرداخت، قراردادها و تسویه‌ها.</p></article>
@@ -480,8 +483,7 @@ tbody tr:hover{background:#f2f6fc}
 <form id="payrollForm" class="rowline"><label class="hint" for="payrollPeriodPickerInput">انتخاب ماه حقوق (شمسی یا میلادی)</label><input id="payrollPeriod" type="hidden"><input id="payrollCalendarSystem" type="hidden" value="jalali"><statour-date-picker id="payrollPeriodPicker" type="month" calendar="jalali" placeholder="انتخاب ماه حقوق" required></statour-date-picker><span class="hint">دوره دقیق بر اساس تقویم انتخابی محاسبه می‌شود؛ نیازی به انتخاب روز نیست.</span><button class="btn" type="submit">ساخت پیش‌نویس حقوق</button></form>
 <div class="tablewrap"><table><thead><tr><th>دوره</th><th>وضعیت</th><th>شناسه</th><th>عملیات</th></tr></thead><tbody id="payrollRows"><tr><td colspan="4">هنوز دوره‌ای ثبت نشده است.</td></tr></tbody></table></div>
 </section>
-<div id="status" class="status">برای ورود، از حساب سازمانی مرکزی استفاده کنید. دسترسی هر ماژول پس از احراز هویت و بررسی عضویت شرکت کنترل می‌شود.</div>
-</main>
+</main></section>
 
 <script src="/vendor/statour-date-picker.js"></script>
 <script>
@@ -493,17 +495,16 @@ let sessionWarnings = [], moduleLoadFailures = [];
 const $ = id => document.getElementById(id);
 /* Status belongs above the selected menu content; keep the sidebar as the full-height right grid column. */
 function placeStatusAboveContent(){
- const main=document.querySelector(".app-shell>.main-area");
- const topbar=main?.querySelector(":scope>header.topbar");
+ const fixed=document.querySelector(".app-shell>.main-area>.main-fixed-area");
+ const topbar=fixed?.querySelector(":scope>header.topbar");
  const status=$("status");
- if(!main||!topbar||!status)return;
- if(status.parentElement!==main||status.previousElementSibling!==topbar)topbar.insertAdjacentElement("afterend",status);
+ if(!fixed||!topbar||!status)return;
+ if(status.parentElement!==fixed||status.previousElementSibling!==topbar)topbar.insertAdjacentElement("afterend",status);
  status.style.setProperty("position","static","important");
  status.style.setProperty("display","block","important");
  status.style.setProperty("width","auto","important");
  status.style.setProperty("max-width","none","important");
  status.style.setProperty("box-sizing","border-box","important");
- status.style.setProperty("margin","16px clamp(18px,4vw,54px) 0","important");
 }
 placeStatusAboveContent();
 
