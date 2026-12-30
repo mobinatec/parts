@@ -174,7 +174,7 @@ def claim_tenant_owner(tenant_id: uuid.UUID, claims: dict = Depends(platform_adm
     else:
         membership = TenantMembership(tenant_id=tenant_id, subject=claims["sub"], role="owner", active=True)
         db.add(membership)
-    audit_event(db, claims["sub"], "membership.owner_recovered", "membership", membership.id,
+    db.flush()\n    audit_event(db, claims["sub"], "membership.owner_recovered", "membership", membership.id,
                 tenant_id, {"subject": claims["sub"], "role": "owner"})
     db.commit()
     return {"tenant_id": str(tenant_id), "subject": claims["sub"], "role": "owner", "recovered": True}
