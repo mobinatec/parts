@@ -485,7 +485,9 @@ function activatePanel(panel,source){
   const el=$(id);if(!el)return;
   const active=id===panel;
   el.classList.toggle("hidden",!active);
-  if(active)el.style.removeProperty("display");
+  el.hidden=!active;
+  el.style.display=active?"block":"none";
+  el.setAttribute("aria-hidden",active?"false":"true");
  });
  document.querySelectorAll(".navtabs button").forEach(x=>x.classList.toggle("active",x.dataset.panel===panel));
  document.querySelectorAll(".side-nav .nav-group").forEach(group=>group.classList.toggle("active",group.dataset.group===panel));
@@ -502,15 +504,9 @@ function activatePanel(panel,source){
   });
  }
  const panelElement=$(panel);
- const target=$(source?.dataset.target||"");
- // Empty async result containers (for example an empty commissions table)
- // must never become the scroll destination: doing so can move the whole
- // module above the viewport and leave only the global status/footer visible.
- const targetHasContent=!!target&&panelElement.contains(target)&&(
-  target.children.length>0||!!target.textContent.trim()
- );
- const destination=targetHasContent?target:panelElement;
- destination?.scrollIntoView({behavior:"smooth",block:"start"});
+ // Scroll to the complete module container, never a nested form or table.
+ panelElement?.scrollIntoView({behavior:"smooth",block:"start"});
+ if($("tenantInfo"))$("tenantInfo").textContent="بخش "+(source?.textContent?.trim()||"انتخاب‌شده")+" باز شد.";
  return true;
 }
 function setMenuOpen(group,open){if(!group)return;group.classList.toggle("open",open);const trigger=group.querySelector(".side-group-trigger");if(trigger)trigger.setAttribute("aria-expanded",open?"true":"false")}
