@@ -274,6 +274,55 @@ tbody tr:hover{background:#f2f6fc}
  .app-shell>.main-area>main.wrap{flex:1 0 auto!important}
 }
 
+
+/* Full-height right sidebar; global status/footer sits below the entire two-column shell. */
+.app-shell{
+ direction:ltr!important;
+ grid-template-columns:minmax(0,1fr) 276px!important;
+ grid-template-rows:minmax(100vh,auto)!important;
+ align-items:stretch!important;
+ min-height:100vh!important;
+ height:auto!important;
+}
+.app-shell>.sidebar{
+ grid-column:2!important;grid-row:1!important;
+ height:auto!important;min-height:100vh!important;
+ align-self:stretch!important;
+}
+.app-shell>.main-area{
+ grid-column:1!important;grid-row:1!important;
+ min-height:100vh!important;height:auto!important;
+ align-self:stretch!important;
+}
+#erp-global-footer{
+ display:block!important;
+ clear:both!important;
+ position:relative!important;
+ width:100%!important;
+ max-width:none!important;
+ box-sizing:border-box!important;
+ padding:0 18px 18px!important;
+ direction:rtl!important;
+}
+#erp-global-footer>#status{
+ display:block!important;
+ width:100%!important;
+ margin:0!important;
+ box-sizing:border-box!important;
+}
+#erp-global-footer>.foot{
+ display:block!important;
+ width:100%!important;
+ margin:10px 0 0!important;
+ box-sizing:border-box!important;
+}
+@media(max-width:720px){
+ .app-shell{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important}
+ .app-shell>.sidebar{grid-column:1!important;grid-row:1!important;min-height:0!important;height:auto!important}
+ .app-shell>.main-area{grid-column:1!important;grid-row:2!important;min-height:0!important;height:auto!important}
+ #erp-global-footer{padding:0 12px 14px!important}
+}
+
 </style>
 
 
@@ -538,19 +587,26 @@ const clientId = "erp-web";
 let accessToken = null, activeTenantId = "", tenantList = [], inventoryItems = [], warehouses = [], financeAccounts = [], inventorySuppliers = [];
 let sessionWarnings = [], moduleLoadFailures = [];
 const $ = id => document.getElementById(id);
-/* Keep the global session/tenant status inside the content column, never in the sidebar grid. */
-function placeGlobalStatusInContent(){
- const status=$("status"),contentArea=document.querySelector(".main-area>.wrap");
- if(status&&contentArea&&status.parentElement!==contentArea)contentArea.appendChild(status);
- if(status){
-  status.style.setProperty("position","static","important");
-  status.style.setProperty("grid-column","auto","important");
-  status.style.setProperty("width","100%","important");
-  status.style.setProperty("max-width","none","important");
-  status.style.setProperty("box-sizing","border-box","important");
+/* The sidebar occupies the full right column; the status and product footer span below BOTH columns. */
+function placeGlobalStatusBelowShell(){
+ const shell=document.querySelector(".app-shell");
+ const status=$("status"),brandFooter=document.querySelector(".main-area>.wrap>.foot");
+ if(!shell||!status)return;
+ let footer=document.getElementById("erp-global-footer");
+ if(!footer){
+  footer=document.createElement("footer");
+  footer.id="erp-global-footer";
+  footer.className="erp-global-footer";
+  shell.insertAdjacentElement("afterend",footer);
  }
+ if(status.parentElement!==footer)footer.appendChild(status);
+ if(brandFooter&&brandFooter.parentElement!==footer)footer.appendChild(brandFooter);
+ status.style.setProperty("position","static","important");
+ status.style.setProperty("width","100%","important");
+ status.style.setProperty("max-width","none","important");
+ status.style.setProperty("box-sizing","border-box","important");
 }
-placeGlobalStatusInContent();
+placeGlobalStatusBelowShell();
 
 function activatePanel(panel,source){
  const panelIds=["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"];
