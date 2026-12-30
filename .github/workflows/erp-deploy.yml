@@ -366,6 +366,7 @@ jobs:
               echo "Read-only Parts snapshot staging enabled for the active Statour tenant; inventory reservation remains disabled."
             fi
 
+            # Read-only staging verification runs after tenant bootstrap and scheduler recreation; it never applies master data.
             # Verify the scheduler's first read-only staging pass only after the tenant has been
             # resolved and core-sla-scheduler has been recreated with the active tenant configuration.
             if [ -n "$ERP_PARTS_TENANT_ID" ]; then
