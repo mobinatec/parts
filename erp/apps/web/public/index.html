@@ -472,34 +472,46 @@ const clientId = "erp-web";
 let accessToken = null, activeTenantId = "", tenantList = [], inventoryItems = [], warehouses = [], financeAccounts = [], inventorySuppliers = [];
 const $ = id => document.getElementById(id);
 
-// Resilient navigation fallback: run after the original button handlers.
+// Single, capture-phase navigation controller. It remains reliable even if a
+// later module initializer fails, and avoids duplicate click handlers.
 document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target:null;
- const submenuButton=target?.closest(".side-submenu button[data-panel]");
- const groupTrigger=target?.closest(".side-group-trigger");
- if(!submenuButton&&!groupTrigger)return;
- const panel=submenuButton?.dataset.panel||groupTrigger?.dataset.menu;
- const group=submenuButton?.closest(".nav-group")||groupTrigger?.closest(".nav-group");
- if(!panel)return;
- // Reuse the canonical panel switcher, then enforce visibility as a fallback.
- activatePanel(panel,submenuButton||group?.querySelector(".side-submenu button"));
+ if(!target)return;
+ const trigger=target.closest(".side-group-trigger");
+ const item=target.closest(".side-submenu button[data-panel]");
+ if(!trigger&&!item)return;
+ event.preventDefault();
+ const group=(trigger||item).closest(".nav-group");
+ if(trigger){
+  const willOpen=!group.classList.contains("open");
+  document.querySelectorAll(".side-nav .nav-group.open").forEach(node=>{
+   if(node!==group){node.classList.remove("open");node.querySelector(".side-group-trigger")?.setAttribute("aria-expanded","false")}
+  });
+  group.classList.toggle("open",willOpen);
+  trigger.setAttribute("aria-expanded",String(willOpen));
+  return;
+ }
+ const panel=item.dataset.panel;
  const selected=$(panel);
- if(selected){
-  selected.classList.remove("hidden");
-  selected.style.removeProperty("display");
-  selected.style.setProperty("display","block","important");
+ if(!selected){
+  const status=$("status");
+  if(status)status.textContent="پنل مقصد پیدا نشد: "+panel;
+  return;
  }
- if(group){
-  group.classList.add("open","active");
-  group.querySelector(".side-group-trigger")?.setAttribute("aria-expanded","true");
- }
- if(submenuButton){
-  document.querySelectorAll(".side-submenu button").forEach(button=>button.classList.toggle("active",button===submenuButton));
-  const destination=$(submenuButton.dataset.target);
-  if(destination&&destination!==selected)destination.scrollIntoView({behavior:"smooth",block:"start"});
-  else selected?.scrollIntoView({behavior:"smooth",block:"start"});
- }
-},false);
+ const workspace=$("workspace");
+ if(workspace)workspace.classList.remove("hidden");
+ activatePanel(panel,item);
+ ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"].forEach(id=>{
+  const node=$(id);
+  if(!node)return;
+  node.style.removeProperty("display");
+  node.classList.toggle("hidden",id!==panel);
+ });
+ group.classList.add("open","active");
+ group.querySelector(".side-group-trigger")?.setAttribute("aria-expanded","true");
+ const destination=$(item.dataset.target);
+ if(destination)destination.scrollIntoView({behavior:"smooth",block:"start"});
+},true);
 function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 async function digest(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))}
 function randomString(n=64){const a=new Uint8Array(n);crypto.getRandomValues(a);return b64url(a)}
@@ -759,11 +771,7 @@ function setMenuOpen(group,open){if(!group)return;group.classList.toggle("open",
 document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
  const group=trigger.closest(".nav-group");
  const desktopHover=window.matchMedia("(hover: hover) and (pointer: fine)").matches;
- trigger.addEventListener("click",()=>{
-  const panel=trigger.dataset.menu;
-  activatePanel(panel,group.querySelector('.side-submenu button[data-target="'+panel+'"]'));
-  setMenuOpen(group,desktopHover?true:!group.classList.contains("open"));
- });
+
  if(desktopHover){
   group.addEventListener("mouseenter",()=>setMenuOpen(group,true));
   group.addEventListener("mouseleave",()=>setMenuOpen(group,false));
@@ -773,10 +781,7 @@ document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
   if(!group.contains(event.relatedTarget))setMenuOpen(group,false);
  });
 });
-document.querySelectorAll(".side-submenu button[data-panel]").forEach(button=>button.addEventListener("click",()=>{
- activatePanel(button.dataset.panel,button);
- const target=$(button.dataset.target);if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
-}));
+
 document.querySelectorAll(".navtabs button").forEach(b=>b.addEventListener("click",()=>activatePanel(b.dataset.panel,b)));
 $("workflowTaskForm").addEventListener("submit",async e=>{
  e.preventDefault();
