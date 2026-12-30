@@ -576,6 +576,33 @@ def test_fiscal_period_close_reopen_audit_and_posting_lock():
     )
     assert posted.status_code == 201, posted.text
 
+    usd_account_a = client.post(
+        "/api/v1/accounts",
+        headers=HEADERS_A,
+        json={"code": "FPUSD1", "name": "Fiscal period USD debit", "account_type": "ASSET", "currency": "USD"},
+    )
+    usd_account_b = client.post(
+        "/api/v1/accounts",
+        headers=HEADERS_A,
+        json={"code": "FPUSD2", "name": "Fiscal period USD credit", "account_type": "LIABILITY", "currency": "USD"},
+    )
+    assert usd_account_a.status_code == 201 and usd_account_b.status_code == 201
+    usd_posted = client.post(
+        "/api/v1/journal-entries",
+        headers=HEADERS_A,
+        json={
+            "reference": "fiscal-period-usd-post",
+            "source": "fiscal-period-test",
+            "source_id": "usd-1",
+            "currency": "USD",
+            "lines": [
+                {"account_id": usd_account_a.json()["id"], "debit": 300, "credit": 0},
+                {"account_id": usd_account_b.json()["id"], "debit": 0, "credit": 300},
+            ],
+        },
+    )
+    assert usd_posted.status_code == 201, usd_posted.text
+
     closed = client.post(
         f"/api/v1/fiscal-periods/{period['id']}/close",
         headers=HEADERS_A,
@@ -585,6 +612,8 @@ def test_fiscal_period_close_reopen_audit_and_posting_lock():
     assert closed.json()["status"] == "CLOSED"
     assert closed.json()["closed_journal_count"] >= 1
     assert closed.json()["closed_debit_total"] == closed.json()["closed_credit_total"]
+    assert closed.json()["closed_totals_by_currency"]["USD"] == {"debit_total": 300, "credit_total": 300}
+    assert closed.json()["closed_totals_by_currency"]["IRR"]["debit_total"] == closed.json()["closed_totals_by_currency"]["IRR"]["credit_total"]
 
     blocked = client.post(
         "/api/v1/journal-entries",
@@ -616,6 +645,7 @@ def test_fiscal_period_close_reopen_audit_and_posting_lock():
     )
     assert events.status_code == 200
     assert [event["action"] for event in events.json()] == ["CLOSED", "REOPENED"]
+    assert events.json()[0]["totals_by_currency"]["USD"] == {"debit_total": 300, "credit_total": 300}
 
     tenant_b_periods = client.get("/api/v1/fiscal-periods", headers=HEADERS_B)
     assert tenant_b_periods.status_code == 200
