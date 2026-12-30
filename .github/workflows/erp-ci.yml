@@ -248,7 +248,21 @@ jobs:
                   "-subj", "/CN=erp.partstator.ir",
                   "-addext", "subjectAltName=DNS:erp.partstator.ir",
               ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-              test_script = san_helpers.group(0) + '\ncert_text_has_san "$(openssl x509 -in "$1" -noout -text)" "$2"\n'
+              test_script = san_helpers.group(0) + r'''
+EDGE_CONTAINER=stub-edge
+TEST_CERT_PATH="$1"
+docker() {
+  if [ "$1" = exec ] && [ "$5" = cat ]; then
+    cat "$TEST_CERT_PATH"
+  elif [ "$1" = exec ] && [ "$5" = sh ]; then
+    return 0
+  else
+    return 1
+  fi
+}
+cert_file_exists "$2"
+cert_has_san "$2"
+'''
               subprocess.run(["bash", "-c", test_script, "san-test", cert_path, "erp.partstator.ir"], check=True)
           assert 'PARTS_INTEGRATION_TENANT_ID: ${{ secrets.ERP_FINANCE_TENANT_ID || vars.ERP_FINANCE_TENANT_ID }}' in workflow
           assert 'https://partstator.ir/api/v1/integrations/erp/snapshot' in workflow
