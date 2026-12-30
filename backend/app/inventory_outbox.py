@@ -156,9 +156,10 @@ async def _deliver(client: httpx.AsyncClient, item, url: str, secret: str):
             return
         async with SessionLocal() as db:
             order = await db.get(Order, order_id)
-            if order and order.status == "CANCELLED":
-                await _finish(event_pk, success=True)
-                return
+            order_cancelled = bool(order and order.status == "CANCELLED")
+        if order_cancelled:
+            await _finish(event_pk, success=True)
+            return
         target_url = url
     elif event_type in {
         "inventory.reservation.release_requested",
