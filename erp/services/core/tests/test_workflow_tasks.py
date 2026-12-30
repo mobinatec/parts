@@ -139,3 +139,36 @@ def test_platform_member_directory_exposes_tenant_roles_and_active_state():
         assert {row["subject"] for row in rows} == {
             "finance-subject-001", "inventory-subject-001", "viewer-subject-001"
         }
+
+
+def test_parts_snapshot_scheduler_stages_all_resources_when_enabled(monkeypatch):
+    from types import SimpleNamespace
+    from app import scheduler
+
+    tenant_id = str(uuid.uuid4())
+    monkeypatch.setenv("PARTS_SNAPSHOT_SYNC_ENABLED", "true")
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", tenant_id)
+    monkeypatch.setenv("PARTS_SNAPSHOT_URL", "https://parts.test/api/v1/integrations/erp/snapshot")
+    monkeypatch.setenv("STATOUR_FINANCE_INTEGRATION_SECRET", "x" * 48)
+    calls = []
+
+    class FakeSession:
+        def get(self, model, key):
+            return SimpleNamespace(status="active")
+
+        def close(self):
+            pass
+
+        def rollback(self):
+            pass
+
+    monkeypatch.setattr(scheduler, "SessionLocal", FakeSession)
+    monkeypatch.setattr(
+        scheduler,
+        "sync_parts_snapshot",
+        lambda resource, payload, claims, db: calls.append(resource) or {
+            "applied_count": 1, "has_more": False
+        },
+    )
+    assert scheduler.run_parts_sync_once() == len(scheduler.PARTS_RESOURCES)
+    assert calls == list(scheduler.PARTS_RESOURCES)
