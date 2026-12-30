@@ -337,7 +337,7 @@ jobs:
               assert '--force-renewal --no-directory-hooks' in source
               assert '--renew-with-new-domains' not in source
               assert '--force-renewal' in source
-              assert source.index('--force-renewal') > source.index('Certificate missing or SAN mismatch') if 'Certificate missing or SAN mismatch' in source else source.index('--force-renewal') > source.index('Issuing certificate into the edge proxy')
+              assert source.index('--force-renewal') > source.index('Certificate missing for')
           assert "erp/modular-foundation" not in manual
           print("PASS: automated and manual deployments write certificates to the edge proxy's actual mounted volume and verify SANs")
           print("PASS: Nginx configurator preserves unrelated vhosts and updates only its marker block")
