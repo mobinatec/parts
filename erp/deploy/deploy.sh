@@ -230,13 +230,22 @@ for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
     continue
   fi
   echo "Certificate path diagnostics for $host:"
-  docker exec --user 0 "$EDGE_CONTAINER" sh -c "
-    cert='/etc/letsencrypt/live/$host/fullchain.pem'
-    archive='/etc/letsencrypt/archive/$host'
-    if [ -L \"\$cert\" ]; then echo \"fullchain symlink: \$(readlink \"\$cert\")\"; else echo 'fullchain is not a symlink'; fi
-    if [ -e \"\$cert\" ]; then ls -l \"\$cert\"; else echo 'fullchain target is missing'; fi
-    if [ -d \"\$archive\" ]; then ls -l \"\$archive\" | tail -n 5; else echo 'certificate archive directory is missing'; fi
-  " || true
+  if docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -L '/etc/letsencrypt/live/$host/fullchain.pem'"; then
+    docker exec --user 0 "$EDGE_CONTAINER" ls -l "/etc/letsencrypt/live/$host/fullchain.pem"
+  else
+    echo "fullchain is not a symlink"
+  fi
+  if docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -e '/etc/letsencrypt/live/$host/fullchain.pem'"; then
+    docker exec --user 0 "$EDGE_CONTAINER" ls -l "/etc/letsencrypt/live/$host/fullchain.pem"
+  else
+    echo "fullchain target is missing"
+  fi
+  archive_dir="/etc/letsencrypt/archive/$host"
+  if docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -d '$archive_dir'"; then
+    docker exec --user 0 "$EDGE_CONTAINER" ls -l "$archive_dir" | tail -n 5
+  else
+    echo "certificate archive directory is missing"
+  fi
   if [ "$(date -u +%s)" -lt "$(date -u -d '2026-12-31 15:20:00' +%s)" ]; then
     if cert_file_exists "$host"; then
       echo "FATAL: existing certificate is present but SAN could not be verified for $host; refusing to reissue and exhaust Let's Encrypt limits before 2026-12-31 15:20 UTC." >&2
