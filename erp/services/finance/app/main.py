@@ -82,6 +82,20 @@ class StatementImportIn(BaseModel):
 class ReconciliationMatchIn(BaseModel):
     journal_line_id:int=Field(gt=0)
 
+class PartsBusinessPartnerInput(BaseModel):
+    tenant_id: uuid.UUID
+    external_id: str = Field(min_length=1, max_length=160)
+    partner_type: Literal["customer", "supplier"]
+    name: str = Field(min_length=1, max_length=200)
+    company_name: str | None = Field(default=None, max_length=200)
+    phone: str | None = Field(default=None, max_length=40)
+    email: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=100)
+    address: str | None = None
+    postal_code: str | None = Field(default=None, max_length=20)
+    active: bool = True
+
+
 class VendorBillIn(BaseModel):
     supplier_id: str = Field(min_length=1, max_length=120)
     invoice_number: str = Field(min_length=1, max_length=120)
@@ -298,6 +312,51 @@ def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, paylo
     return entry
 
 
+@app.post("/internal/v1/integrations/parts/partners", status_code=201)
+def import_parts_business_partner(payload: PartsBusinessPartnerInput,
+                                  x_tenant_id: str = Header(...),
+                                  x_erp_service_token: str = Header(default="")):
+    if not SERVICE_TOKEN or not hmac.compare_digest(x_erp_service_token, SERVICE_TOKEN):
+        raise HTTPException(401, "ERP service authentication required")
+    try:
+        header_tenant = uuid.UUID(x_tenant_id)
+    except ValueError:
+        raise HTTPException(400, "Invalid tenant header")
+    if header_tenant != payload.tenant_id:
+        raise HTTPException(403, "Payload tenant does not match authenticated tenant")
+    with SessionLocal.begin() as db:
+        row = db.scalar(select(BusinessPartner).where(
+            BusinessPartner.tenant_id == payload.tenant_id,
+            BusinessPartner.source_system == "parts",
+            BusinessPartner.external_id == payload.external_id,
+        ).with_for_update())
+        created = row is None
+        if row and row.partner_type != payload.partner_type:
+            raise HTTPException(409, "Parts external ID is already registered as a different partner type")
+        if row is None:
+            row = BusinessPartner(
+                tenant_id=payload.tenant_id, source_system="parts",
+                external_id=payload.external_id, partner_type=payload.partner_type,
+                name=payload.name.strip(), company_name=payload.company_name,
+                phone=payload.phone, email=payload.email, city=payload.city,
+                address=payload.address, postal_code=payload.postal_code, active=payload.active,
+            )
+            db.add(row)
+        else:
+            row.name = payload.name.strip()
+            row.company_name = payload.company_name
+            row.phone = payload.phone
+            row.email = payload.email
+            row.city = payload.city
+            row.address = payload.address
+            row.postal_code = payload.postal_code
+            row.active = payload.active
+        db.flush()
+        return {"partner_id": str(row.id), "external_id": row.external_id,
+                "partner_type": row.partner_type, "active": row.active, "created": created}
+
+
+
 @app.post("/internal/v1/integrations/parts/events",status_code=202)
 async def ingest_parts_event(
     request:Request,
@@ -425,6 +484,21 @@ def reverse_journal(entry_id:int,ctx=Depends(can_write),db:Session=Depends(db_se
     try: db.commit(); db.refresh(reversal)
     except IntegrityError: db.rollback(); raise HTTPException(409,"Journal already reversed or reversal reference conflicts")
     return {"id":reversal.id,"reference":reversal.reference,"reversal_of_id":original.id,"status":reversal.status.value}
+
+
+@app.get("/api/v1/business-partners")
+def list_business_partners(ctx=Depends(tenant_context)):
+    with SessionLocal() as db:
+        rows = db.scalars(select(BusinessPartner).where(
+            BusinessPartner.tenant_id == ctx["tenant_id"]
+        ).order_by(BusinessPartner.partner_type, BusinessPartner.name)).all()
+        return [{
+            "id": str(row.id), "external_id": row.external_id,
+            "source_system": row.source_system, "partner_type": row.partner_type,
+            "name": row.name, "company_name": row.company_name, "phone": row.phone,
+            "email": row.email, "city": row.city, "address": row.address,
+            "postal_code": row.postal_code, "active": row.active,
+        } for row in rows]
 
 
 @app.post("/api/v1/contracts",status_code=201)
