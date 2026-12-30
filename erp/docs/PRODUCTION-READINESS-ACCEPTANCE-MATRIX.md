@@ -47,7 +47,8 @@ Acceptance: one existing Statour account signs into ERP; tenant membership appea
 - [x] Add Integration Center controls for per-resource snapshot import, cursor/status visibility, staged-record review and mapping lifecycle.
 - [x] Add an operator-triggered product apply action that creates or matches a piece-based ERP inventory item by tenant + SKU, then stores an audited external-ID mapping; updates require the exact mapped item ID.
 - [x] Add idempotent snapshot upsert, per-resource cursor, explicit full-rescan option for source updates, tenant guard, run history and mapping-state synchronization tests.
-- [ ] Add automated scheduled sync, source deletion/deactivation detection, and domain-specific application of staged records after mapping.
+- [x] Enable the 15-minute read-only snapshot staging scheduler when an active Statour tenant is configured; production staging counts still require verification.
+- [ ] Add source deletion/deactivation detection and domain-specific application of staged records after mapping.
 
 Acceptance: sandbox snapshot imported twice without duplicates; changed/deactivated source records reconcile; unmapped records are visible and actionable.
 
