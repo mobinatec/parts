@@ -299,6 +299,41 @@ button:focus-visible,.field:focus-visible{outline:3px solid #70a4ff80;outline-of
   width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;
   margin:18px clamp(18px,3.2vw,48px) 28px!important;
 }
+
+/* Definitive module layout: status and active submenu panel are consecutive
+   grid rows. The wrapper is transparent, so it cannot reserve viewport height. */
+.main-area.module-view>.main-content-area{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-auto-rows:max-content!important;
+  align-content:start!important;
+  align-items:start!important;
+  flex:0 0 auto!important;
+  height:auto!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0 0 28px!important;
+  row-gap:0!important;
+}
+.main-area.module-view>.main-content-area>.status{
+  grid-row:1!important;
+  align-self:start!important;
+  margin-top:12px!important;
+}
+.main-area.module-view>.main-content-area>.wrap{
+  display:contents!important;
+}
+.main-area.module-view>.main-content-area>.wrap>.panel:not(.hidden){
+  grid-row:2!important;
+  align-self:start!important;
+  position:static!important;
+  inset:auto!important;
+  width:auto!important;
+  max-width:none!important;
+  height:auto!important;
+  min-height:0!important;
+  margin:12px clamp(18px,3.2vw,48px) 28px!important;
+}
 </style>
 
 
