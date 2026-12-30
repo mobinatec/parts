@@ -208,40 +208,44 @@ cert_text_has_san() {
   local cert_text="$1" host="$2"
   printf '%s\n' "$cert_text" | grep -Fq "DNS:$host"
 }
+cert_text_for_host() {
+  local host="$1" cert_pem
+  cert_pem="$(docker exec --user 0 "$EDGE_CONTAINER" cat "/etc/letsencrypt/live/$host/fullchain.pem" 2>/dev/null)" || return 1
+  printf '%s\n' "$cert_pem" | openssl x509 -noout -text 2>/dev/null
+}
+cert_file_exists() {
+  local host="$1"
+  docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -s '/etc/letsencrypt/live/$host/fullchain.pem'" >/dev/null 2>&1
+}
 cert_has_san() {
-  local cert_file="$1" host="$2" cert_text
-  cert_text="$(openssl x509 -in "$cert_file" -noout -text 2>/dev/null)" || return 1
+  local host="$1" cert_text
+  cert_text="$(cert_text_for_host "$host")" || return 1
   cert_text_has_san "$cert_text" "$host"
 }
 
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
   cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"
-  if cert_has_san "$cert_file" "$host"; then
+  if cert_has_san "$host"; then
     echo "Existing edge certificate SAN covers $host; no renewal needed."
     continue
   fi
   echo "Certificate path diagnostics for $host:"
-  if [ -L "$cert_file" ]; then
-    echo "fullchain symlink: $(readlink "$cert_file")"
-  else
-    echo "fullchain is not a symlink"
-  fi
-  if [ -e "$cert_file" ]; then
-    ls -l "$cert_file"
-  else
-    echo "fullchain target is missing"
-  fi
-  archive_dir="$EDGE_CERT_SOURCE/archive/$host"
-  if [ -d "$archive_dir" ]; then
-    ls -l "$archive_dir" | tail -n 5
-  else
-    echo "certificate archive directory is missing"
-  fi
+  docker exec --user 0 "$EDGE_CONTAINER" sh -c "
+    cert='/etc/letsencrypt/live/$host/fullchain.pem'
+    archive='/etc/letsencrypt/archive/$host'
+    if [ -L \"\$cert\" ]; then echo \"fullchain symlink: \$(readlink \"\$cert\")\"; else echo 'fullchain is not a symlink'; fi
+    if [ -e \"\$cert\" ]; then ls -l \"\$cert\"; else echo 'fullchain target is missing'; fi
+    if [ -d \"\$archive\" ]; then ls -l \"\$archive\" | tail -n 5; else echo 'certificate archive directory is missing'; fi
+  " || true
   if [ "$(date -u +%s)" -lt "$(date -u -d '2026-12-31 15:20:00' +%s)" ]; then
-    echo "FATAL: certificate for $host is missing or SAN could not be verified; refusing to reissue and exhaust Let's Encrypt limits before 2026-12-31 15:20 UTC." >&2
+    if cert_file_exists "$host"; then
+      echo "FATAL: existing certificate is present but SAN could not be verified for $host; refusing to reissue and exhaust Let's Encrypt limits before 2026-12-31 15:20 UTC." >&2
+    else
+      echo "FATAL: certificate file is missing or unreadable for $host; refusing to reissue and exhaust Let's Encrypt limits before 2026-12-31 15:20 UTC." >&2
+    fi
     exit 1
   fi
-  echo "Certificate missing for $host; requesting a repaired certificate lineage."
+  echo "Certificate missing for $host or SAN-invalid; requesting a repaired certificate lineage."
   docker run --rm \
     -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" \
     -v "$EDGE_ACME_SOURCE:/var/www/certbot" \
@@ -252,7 +256,7 @@ done
 
 for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
   cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"
-  file_san="$(openssl x509 -in "$cert_file" -noout -text 2>/dev/null | grep -F "DNS:$host" || true)"
+  file_san="$(cert_text_for_host "$host" | grep -F "DNS:$host" || true)"
   printf 'Certificate file SAN for %s:\n%s\n' "$host" "$file_san"
   if ! cert_text_has_san "$file_san" "$host"; then
     echo "FATAL: certificate file does not cover $host; refusing to publish TLS vhost." >&2
