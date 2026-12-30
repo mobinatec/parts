@@ -323,6 +323,32 @@ tbody tr:hover{background:#f2f6fc}
  #erp-global-footer{padding:0 12px 14px!important}
 }
 
+
+/* Sidebar must span the COMPLETE document content height, not just the viewport. */
+html,body{min-height:100%;height:auto!important}
+body{min-height:100vh!important}
+.app-shell{
+ display:grid!important;
+ grid-template-rows:minmax(100vh,max-content)!important;
+ align-items:stretch!important;
+ height:auto!important;
+ min-height:100vh!important;
+}
+.app-shell>.sidebar{
+ grid-column:2!important;
+ grid-row:1!important;
+ align-self:stretch!important;
+ height:auto!important;
+ min-height:100vh!important;
+}
+.app-shell>.main-area{
+ grid-column:1!important;
+ grid-row:1!important;
+ align-self:stretch!important;
+ height:auto!important;
+ min-height:100vh!important;
+}
+
 </style>
 
 
