@@ -254,7 +254,7 @@ tbody tr:hover{background:#f2f6fc}
  box-shadow:0 5px 18px #1a2c4608!important;overflow:visible!important;
 }
 .app-shell>.main-area>.main-fixed-area{padding:0 0 14px!important}
-.app-shell>.main-area>.main-content-area{min-height:320px!important;padding:0 0 14px!important}
+.app-shell>.main-area>.main-content-area{min-height:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
 .app-shell>.main-area>.main-fixed-area>.topbar{
  position:relative!important;top:auto!important;height:78px!important;
  border-radius:16px 16px 0 0!important;direction:rtl!important;
@@ -287,7 +287,7 @@ tbody tr:hover{background:#f2f6fc}
  .app-shell>.main-area{width:100%!important;min-height:0!important;height:auto!important;padding:10px!important;gap:10px!important}
  .app-shell>.main-area>.main-fixed-area>.topbar{height:auto!important;min-height:62px!important}
  .app-shell>.main-area>.main-fixed-area>#status{margin:12px 14px 0!important}
- .app-shell>.main-area>.main-content-area{min-height:240px!important}
+ .app-shell>.main-area>.main-content-area{min-height:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
  .app-shell>.main-area>.main-content-area>main.wrap{padding:18px 14px 24px!important}
  .app-shell .form-grid>form{grid-template-columns:minmax(0,1fr)!important}
 }
@@ -599,7 +599,7 @@ function activatePanel(panel,source){
    el.style.setProperty("display","block","important");
    el.style.setProperty("visibility","visible","important");
    el.style.setProperty("opacity","1","important");
-   el.style.setProperty("min-height","320px","important");
+   el.style.removeProperty("min-height");
   }else{
    el.hidden=true;
    el.setAttribute("hidden","");
