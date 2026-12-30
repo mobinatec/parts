@@ -44,6 +44,7 @@ td{font-size:13px;line-height:1.9}
   <div class="brand-lockup"><div class="brand-mark">س</div><div><div class="brand">ستاور ERP</div><div class="tag">Enterprise Workspace</div></div></div>
   <div><div class="side-label">فضای کاری</div><nav class="side-nav">
     <button type="button" class="active" data-home="1"><span class="nav-ico">⌂</span> نمای کلی</button>
+    <button type="button" data-panel="workflowPanel"><span class="nav-ico">✓</span> گردش‌کار و وظایف</button>
     <button type="button" data-panel="financePanel"><span class="nav-ico">▤</span> مالی و حسابداری</button>
     <button type="button" data-panel="inventoryPanel"><span class="nav-ico">▦</span> انبار و کالا</button>
     <button type="button" data-panel="hrPanel"><span class="nav-ico">♙</span> منابع انسانی</button>
@@ -63,7 +64,7 @@ td{font-size:13px;line-height:1.9}
 </section>
 <section id="workspace" class="panel hidden">
 <h2>فضای کاری شرکت</h2>
-<div class="rowline"><label for="tenantSelect">شرکت فعال:</label><select id="tenantSelect" class="field" style="max-width:360px"></select><button id="refreshInventory" class="btn secondary">به‌روزرسانی انبار</button></div><nav class="navtabs" aria-label="ماژول‌ها"><button type="button" data-panel="financePanel">مالی و حسابداری</button><button type="button" data-panel="inventoryPanel">انبار و کالا</button><button type="button" data-panel="hrPanel">منابع انسانی و حقوق</button><button type="button" data-panel="guidePanel">راهنما</button></nav>
+<div class="rowline"><label for="tenantSelect">شرکت فعال:</label><select id="tenantSelect" class="field" style="max-width:360px"></select><button id="refreshInventory" class="btn secondary">به‌روزرسانی انبار</button></div><nav class="navtabs" aria-label="ماژول‌ها"><button type="button" data-panel="workflowPanel">گردش‌کار</button><button type="button" data-panel="financePanel">مالی و حسابداری</button><button type="button" data-panel="inventoryPanel">انبار و کالا</button><button type="button" data-panel="hrPanel">منابع انسانی و حقوق</button><button type="button" data-panel="guidePanel">راهنما</button></nav>
 <div id="tenantInfo" class="status">برای مشاهده اطلاعات، یک شرکت را انتخاب کنید.</div>
 </section>
 <section id="platformPanel" class="panel hidden">
@@ -119,6 +120,34 @@ td{font-size:13px;line-height:1.9}
 </div>
 </section>
 
+<section id="workflowPanel" class="panel hidden">
+<h2>مرکز عملیات و گردش‌کار</h2>
+<p class="hint">کارهای بین‌بخشی شرکت را یکجا پیگیری کنید. هر کار به مسئول، اولویت و مهلت مشخص متصل است و تغییر وضعیت‌ها در گزارش حسابرسی ثبت می‌شود.</p>
+<div class="metricgrid">
+ <div class="metric">باز<b id="wfOpen">—</b></div>
+ <div class="metric">در حال انجام<b id="wfProgress">—</b></div>
+ <div class="metric">متوقف<b id="wfBlocked">—</b></div>
+ <div class="metric">عقب‌افتاده<b id="wfOverdue">—</b></div>
+ <div class="metric">رخدادهای قطعه‌یار<b id="wfPartsEvents">—</b></div>
+ <div class="metric">نیازمند اقدام از قطعه‌یار<b id="wfPartsOpen">—</b></div>
+</div>
+<div class="status" id="wfIntegrationStatus">وضعیت اتصال قطعه‌یار پس از بارگذاری صف عملیات نمایش داده می‌شود.</div>
+<div class="subpanel"><h3>ایجاد و ارجاع کار</h3>
+<form id="workflowTaskForm">
+ <div class="form-grid">
+  <input id="wfTitle" class="field" placeholder="عنوان کار؛ مثلاً بررسی مغایرت سفارش" required minlength="2" maxlength="240">
+  <input id="wfAssignee" class="field" placeholder="شناسه کاربر مسئول (OIDC sub، اختیاری)">
+  <select id="wfPriority" class="field"><option value="normal">اولویت عادی</option><option value="low">کم</option><option value="high">زیاد</option><option value="urgent">فوری</option></select>
+  <input id="wfDue" class="field" type="date" aria-label="مهلت انجام">
+ </div>
+ <textarea id="wfDescription" class="field" rows="2" placeholder="شرح، زمینه و نتیجه مورد انتظار"></textarea>
+ <button class="btn" type="submit">ایجاد کار</button>
+</form>
+</div>
+<div class="subpanel"><div class="rowline"><h3 style="margin:0">صف کارهای شرکت</h3><select id="wfFilter" class="field" style="max-width:220px"><option value="">همه وضعیت‌ها</option><option value="open">باز</option><option value="in_progress">در حال انجام</option><option value="blocked">متوقف</option><option value="completed">تکمیل‌شده</option><option value="cancelled">لغوشده</option></select><button id="wfRefresh" type="button" class="btn secondary">به‌روزرسانی</button></div>
+<div class="tablewrap"><table><thead><tr><th>کار</th><th>مسئول</th><th>اولویت</th><th>مهلت</th><th>وضعیت</th><th>منبع</th><th>اقدام</th></tr></thead><tbody id="workflowTaskRows"><tr><td colspan="7">در حال بارگذاری…</td></tr></tbody></table></div>
+</div>
+</section>
 <section id="financePanel" class="panel hidden">
 <h2>مالی و حسابداری</h2><p class="hint">تمام مبالغ در API به کوچک‌ترین واحد پول ثبت می‌شوند (برای IRR ریال). ثبت سند فقط با توازن کامل بدهکار و بستانکار ممکن است.</p>
 <div class="metricgrid"><div class="metric">تعداد حساب‌ها<b id="finAccountCount">—</b></div><div class="metric">اسناد اخیر<b id="finJournalCount">—</b></div><div class="metric">تسویه‌های باز<b id="finSettlementCount">—</b></div><div class="metric">رویدادهای نیازمند بررسی<b id="finReviewCount">—</b></div></div>
@@ -219,7 +248,7 @@ async function loadTenants(){
  if(tenantList.length){
    activeTenantId=tenantList[0].id;select.value=activeTenantId;
    $("tenantInfo").textContent="شرکت فعال انتخاب شد. سطح دسترسی: "+tenantList[0].role;
-   $("inventoryPanel").classList.remove("hidden");await loadInventory();await loadHR();await loadFinance();
+   $("inventoryPanel").classList.remove("hidden");await loadInventory();await loadHR();await loadFinance();await loadWorkflow();
  }else{
    activeTenantId="";$("inventoryPanel").classList.add("hidden");
    $("tenantInfo").textContent="برای حساب شما هنوز عضویت شرکتی ثبت نشده است. مدیر پلتفرم باید شما را به یک شرکت اضافه کند.";
@@ -273,7 +302,7 @@ async function callback(){
 }
 $("login").addEventListener("click",()=>login().catch(e=>$("status").textContent=e.message));
 $("logout").addEventListener("click",()=>{accessToken=null;location.assign(issuer+"/protocol/openid-connect/logout?client_id="+encodeURIComponent(clientId)+"&post_logout_redirect_uri="+encodeURIComponent(location.origin+"/"))});
-$("tenantSelect").addEventListener("change",async e=>{activeTenantId=e.target.value;const t=tenantList.find(x=>x.id===activeTenantId);$("tenantInfo").textContent=t?"شرکت فعال: "+t.name+" · سطح دسترسی: "+t.role:"شرکتی انتخاب نشده";try{await loadInventory();await loadHR();await loadFinance()}catch(err){$("tenantInfo").textContent=err.message}});
+$("tenantSelect").addEventListener("change",async e=>{activeTenantId=e.target.value;const t=tenantList.find(x=>x.id===activeTenantId);$("tenantInfo").textContent=t?"شرکت فعال: "+t.name+" · سطح دسترسی: "+t.role:"شرکتی انتخاب نشده";try{await loadInventory();await loadHR();await loadFinance();await loadWorkflow()}catch(err){$("tenantInfo").textContent=err.message}});
 $("refreshInventory").addEventListener("click",()=>loadInventory().catch(e=>$("tenantInfo").textContent=e.message));
 $("tenantForm").addEventListener("submit",async e=>{e.preventDefault();try{const t=await api("/api/v1/platform/tenants",{method:"POST",body:JSON.stringify({slug:$("tenantSlug").value.trim(),name:$("tenantName").value.trim()})});$("tenantSlug").value="";$("tenantName").value="";await loadTenants();await loadPlatformTenants();$("status").textContent="شرکت ساخته شد: "+t.name+" ("+t.id+")"}catch(err){$("status").textContent=err.message}});
 $("memberForm").addEventListener("submit",async e=>{e.preventDefault();try{if(!activeTenantId)throw Error("ابتدا شرکت فعال را انتخاب کنید");const x=await api("/api/v1/platform/tenants/"+activeTenantId+"/members",{method:"POST",body:JSON.stringify({subject:$("memberSubject").value.trim(),role:$("memberRole").value})});$("status").textContent="عضویت کاربر ثبت شد: "+x.subject;$("memberSubject").value=""}catch(err){$("status").textContent=err.message}});
@@ -329,6 +358,61 @@ $("payrollForm").addEventListener("submit",async e=>{e.preventDefault();try{cons
 
 function moneyMinor(v,c="IRR"){return Number(v||0).toLocaleString("fa-IR")+" "+c}
 function cell(tr,v){const td=document.createElement("td");td.textContent=v??"—";tr.appendChild(td);return td}
+async function loadWorkflow(){
+ if(!activeTenantId)return;
+ const filter=$("wfFilter")?.value||"";
+ const allTasks=await api("/api/v1/workflow/tasks");
+ const tasks=filter?allTasks.filter(t=>t.status===filter):allTasks;
+ const counts={open:0,in_progress:0,blocked:0,overdue:0};
+ const now=Date.now();
+ const partsTasks=allTasks.filter(t=>t.source_system==="parts");
+ const partsOpen=partsTasks.filter(t=>!["completed","cancelled"].includes(t.status));
+ allTasks.forEach(t=>{if(counts[t.status]!==undefined)counts[t.status]++;if(t.due_at&&new Date(t.due_at).getTime()<now&&!["completed","cancelled"].includes(t.status))counts.overdue++});
+ $("wfOpen").textContent=counts.open;$("wfProgress").textContent=counts.in_progress;$("wfBlocked").textContent=counts.blocked;$("wfOverdue").textContent=counts.overdue;
+ $("wfPartsEvents").textContent=partsTasks.length;$("wfPartsOpen").textContent=partsOpen.length;
+ $("wfIntegrationStatus").textContent=partsTasks.length
+  ? "از قطعه‌یار "+partsTasks.length+" رخداد عملیاتی دریافت و ثبت شده؛ "+partsOpen.length+" مورد هنوز باز است."
+  : "هنوز رویدادی از قطعه‌یار در این شرکت دریافت نشده است؛ تنظیم شناسه شرکت ERP و آدرس وب‌هوک در محیط تولید ضروری است.";
+  const body=$("workflowTaskRows");body.replaceChildren();
+ if(!tasks.length){const tr=document.createElement("tr");const td=cell(tr,"در این صف کاری ثبت نشده است.");td.colSpan=7;body.appendChild(tr);return}
+ const role=tenantList.find(t=>t.id===activeTenantId)?.role||"";
+ const canManage=["owner","admin"].includes(role);
+ const mySub=jwtPayload(accessToken||"").sub;
+ const labels={open:"باز",in_progress:"در حال انجام",blocked:"متوقف",completed:"تکمیل‌شده",cancelled:"لغوشده"};
+ const priority={low:"کم",normal:"عادی",high:"زیاد",urgent:"فوری"};
+ tasks.forEach(t=>{
+  const tr=document.createElement("tr");
+  const title=cell(tr,t.title);if(t.description){const small=document.createElement("div");small.className="hint";small.textContent=t.description;title.appendChild(small)}
+  cell(tr,t.assignee_subject||"تخصیص‌نیافته");
+  cell(tr,priority[t.priority]||t.priority);
+  cell(tr,t.due_at?new Date(t.due_at).toLocaleDateString("fa-IR"):"بدون مهلت");
+  cell(tr,labels[t.status]||t.status);
+  const source=cell(tr,t.source_system==="parts"?"قطعه‌یار":(t.source_system||"دستی"));
+  if(t.source_ref){const ref=document.createElement("div");ref.className="hint";ref.textContent=t.source_ref;source.appendChild(ref)}
+  if(t.escalated_at){const escalated=document.createElement("div");escalated.className="hint";escalated.textContent="تشدید SLA: "+new Date(t.escalated_at).toLocaleString("fa-IR");source.appendChild(escalated)}
+  const td=cell(tr,"");
+  if((canManage||t.assignee_subject===mySub)&&!["completed","cancelled"].includes(t.status)){
+   const choices=t.status==="open"?[["شروع","in_progress"],["توقف","blocked"],["تکمیل","completed"]]:t.status==="in_progress"?[["باز","open"],["توقف","blocked"],["تکمیل","completed"]]:[["ادامه","in_progress"],["باز","open"]];
+   choices.forEach(([label,status])=>{const b=document.createElement("button");b.type="button";b.className="btn secondary";b.style.margin="2px";b.textContent=label;b.onclick=async()=>{try{await api("/api/v1/workflow/tasks/"+t.id,{method:"PATCH",body:JSON.stringify({status})});await loadWorkflow()}catch(e){$("status").textContent=e.message}};td.appendChild(b)});
+  }
+  body.appendChild(tr);
+ });
+}
+$("workflowTaskForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ try{
+  const due=$("wfDue").value;
+  await api("/api/v1/workflow/tasks",{method:"POST",body:JSON.stringify({
+   title:$("wfTitle").value.trim(),description:$("wfDescription").value.trim(),
+   assignee_subject:$("wfAssignee").value.trim()||null,priority:$("wfPriority").value,
+   due_at:due?new Date(due+"T23:59:00").toISOString():null
+  })});
+  e.target.reset();await loadWorkflow();
+ }catch(err){$("status").textContent=err.message}
+});
+$("wfRefresh").addEventListener("click",()=>loadWorkflow().catch(e=>$("status").textContent=e.message));
+$("wfFilter").addEventListener("change",()=>loadWorkflow().catch(e=>$("status").textContent=e.message));
+
 async function loadFinance(){
  if(!activeTenantId)return;
  const [accounts,journals,contracts,settlements,vendorBills,bank,events]=await Promise.all([
@@ -352,10 +436,24 @@ $("finSettlementForm").addEventListener("submit",async e=>{e.preventDefault();tr
 $("vendorBillForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/vendor-bills",{method:"POST",body:JSON.stringify({supplier_id:$("vbSupplier").value.trim(),invoice_number:$("vbInvoice").value.trim(),source_reference:$("vbPO").value.trim(),invoice_date:$("vbDate").value,due_date:$("vbDue").value||null,amount_minor:Number($("vbAmount").value),currency:$("vbCurrency").value,expense_account_code:$("vbExpense").value.trim(),payable_account_code:$("vbPayable").value.trim(),idempotency_key:crypto.randomUUID()})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
 $("customerInvoiceForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/customer-invoices",{method:"POST",body:JSON.stringify({customer_id:$("ciCustomer").value.trim(),invoice_number:$("ciInvoice").value.trim(),source_reference:$("ciSource").value.trim(),invoice_date:$("ciDate").value,due_date:$("ciDue").value||null,amount_minor:Number($("ciAmount").value),currency:$("ciCurrency").value,receivable_account_code:$("ciReceivable").value.trim(),revenue_account_code:$("ciRevenue").value.trim(),idempotency_key:crypto.randomUUID()})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
 $("finBankImportForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/v1/finance/bank-reconciliation/import",{method:"POST",body:JSON.stringify({bank_account_code:$("finBankCode").value.trim(),lines:[{external_line_id:$("finBankLineId").value.trim(),value_date:$("finBankDate").value,amount_minor:Number($("finBankAmount").value),currency:$("finBankCurrency").value,external_reference:$("finBankRef").value,description:$("finBankDesc").value}]})});e.target.reset();await loadFinance()}catch(x){$("status").textContent=x.message}});
-function activatePanel(panel,source){["financePanel","inventoryPanel","hrPanel","guidePanel"].forEach(id=>$(id).classList.toggle("hidden",id!==panel));document.querySelectorAll(".navtabs button").forEach(x=>x.classList.toggle("active",x.dataset.panel===panel));document.querySelectorAll(".side-nav button[data-panel]").forEach(x=>x.classList.toggle("active",x.dataset.panel===panel));}
+function activatePanel(panel,source){["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel"].forEach(id=>$(id).classList.toggle("hidden",id!==panel));document.querySelectorAll(".navtabs button").forEach(x=>x.classList.toggle("active",x.dataset.panel===panel));document.querySelectorAll(".side-nav button[data-panel]").forEach(x=>x.classList.toggle("active",x.dataset.panel===panel));}
 document.querySelectorAll(".navtabs button").forEach(b=>b.addEventListener("click",()=>activatePanel(b.dataset.panel,b)));
+$("workflowTaskForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ try{
+  const due=$("wfDue").value;
+  await api("/api/v1/workflow/tasks",{method:"POST",body:JSON.stringify({
+   title:$("wfTitle").value.trim(),description:$("wfDescription").value.trim(),
+   assignee_subject:$("wfAssignee").value.trim()||null,priority:$("wfPriority").value,
+   due_at:due?new Date(due+"T23:59:00").toISOString():null
+  })});
+  e.target.reset();await loadWorkflow();
+ }catch(err){$("status").textContent=err.message}
+});
+$("wfRefresh").addEventListener("click",()=>loadWorkflow().catch(e=>$("status").textContent=e.message));
+$("wfFilter").addEventListener("change",()=>loadWorkflow().catch(e=>$("status").textContent=e.message));
 document.querySelectorAll(".side-nav button[data-panel]").forEach(b=>b.addEventListener("click",()=>{activatePanel(b.dataset.panel,b);document.getElementById(b.dataset.panel).scrollIntoView({behavior:"smooth",block:"start"});}));
-document.querySelector('.side-nav button[data-home]').addEventListener("click",()=>{document.querySelectorAll(".side-nav button").forEach(x=>x.classList.remove("active"));document.querySelector('.side-nav button[data-home]').classList.add("active");["financePanel","inventoryPanel","hrPanel","guidePanel"].forEach(id=>$(id).classList.add("hidden"));document.querySelector(".hero").scrollIntoView({behavior:"smooth"});});
+document.querySelector('.side-nav button[data-home]').addEventListener("click",()=>{document.querySelectorAll(".side-nav button").forEach(x=>x.classList.remove("active"));document.querySelector('.side-nav button[data-home]').classList.add("active");["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel"].forEach(id=>$(id).classList.add("hidden"));document.querySelector(".hero").scrollIntoView({behavior:"smooth"});});
 
 
 async function loadPayslips(runId){try{const slips=await api("/api/v1/hr/payroll/runs/"+runId+"/payslips");$("payslipRows").replaceChildren();slips.forEach(x=>{const tr=document.createElement("tr");[x.employee_id,x.base_salary,x.commission_total,x.additions,x.deductions,x.net_pay+" "+x.currency].forEach(v=>cell(tr,v));const td=cell(tr,"");const a=document.createElement("input");a.className="field";a.type="number";a.min="0";a.step="0.01";a.placeholder="اضافات";a.style.maxWidth="95px";const d=document.createElement("input");d.className="field";d.type="number";d.min="0";d.step="0.01";d.placeholder="کسورات";d.style.maxWidth="95px";const b=document.createElement("button");b.className="btn secondary";b.textContent="ذخیره اصلاحات";b.onclick=async()=>{try{await api("/api/v1/hr/payroll/payslips/"+x.id+"/adjustments",{method:"PATCH",body:JSON.stringify({additions:a.value===""?x.additions:Number(a.value),deductions:d.value===""?x.deductions:Number(d.value)})});await loadPayslips(runId)}catch(e){$("status").textContent=e.message}};td.append(a,d,b);$("payslipRows").appendChild(tr)})}catch(e){$("status").textContent=e.message}}
