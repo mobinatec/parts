@@ -337,6 +337,15 @@ jobs:
           assert 'Certificate path diagnostics for $host:' in manual
           assert 'fullchain target is missing' in workflow and 'fullchain target is missing' in manual
           assert 'archive directory is missing' in workflow and 'archive directory is missing' in manual
+          assert 'bootstrap_admin.py' in workflow
+          assert "SELECT count(*) FROM tenants WHERE status='active'" in workflow
+          assert "SELECT count(*) FROM tenants WHERE slug='statour'" in workflow
+          assert "INSERT INTO tenants (id, slug, name, status)" in workflow
+          assert "INSERT INTO warehouses (id, tenant_id, code, name, is_active)" in workflow
+          assert 'identifier withheld' in workflow
+          assert 'PARTS_SNAPSHOT_SYNC_ENABLED=true' in workflow
+          assert '$COMPOSE up -d --no-deps --force-recreate core-api core-sla-scheduler inventory-api' in workflow
+          assert 'path.write_text("\\n".join(lines) + "\\n")' in workflow
           print('PASS: deployment YAML valid; existing SANs are verified and origin SNI waits for Nginx reload')
           PY
       - name: Test ERP Keycloak bootstrap administrator
