@@ -474,6 +474,7 @@ const issuer = "https://identity.partstator.ir/realms/statour";
 const apiBase = "https://api.erp.partstator.ir";
 const clientId = "erp-web";
 let accessToken = null, activeTenantId = "", tenantList = [], inventoryItems = [], warehouses = [], financeAccounts = [], inventorySuppliers = [];
+let sessionWarnings = [], moduleLoadFailures = [];
 const $ = id => document.getElementById(id);
 
 function activatePanel(panel,source){
@@ -544,6 +545,17 @@ document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
   }
  });
 });
+document.querySelectorAll(".side-nav button[data-home]").forEach(button=>{
+ button.addEventListener("click",()=>{
+  ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"].forEach(id=>{
+   const panel=$(id);if(panel){panel.classList.add("hidden");panel.hidden=true;panel.setAttribute("aria-hidden","true")}
+  });
+  document.querySelectorAll(".side-nav .nav-group").forEach(group=>{group.classList.remove("active");setMenuOpen(group,false)});
+  document.querySelectorAll(".side-nav button[data-home]").forEach(item=>item.classList.toggle("active",item===button));
+  $("workspace")?.classList.remove("hidden");
+  $("tenantInfo").textContent=tenantList.length?"داشبورد سازمانی · شرکت فعال: "+(tenantList.find(t=>t.id===activeTenantId)?.name||"انتخاب نشده"):"داشبورد سازمانی · هنوز شرکتی به این حساب متصل نیست.";
+ });
+});
 document.querySelectorAll(".side-submenu button[data-panel],.navtabs button[data-panel]").forEach(button=>{
  button.addEventListener("click",event=>{
   event.preventDefault();
@@ -578,21 +590,28 @@ async function api(path, options={}){
  return data;
 }
 async function loadTenants(){
- tenantList=await api("/api/v1/me/tenants");
- const select=$("tenantSelect");select.innerHTML="";
+ const result=await api("/api/v1/me/tenants");
+ if(!Array.isArray(result))throw Error("پاسخ فهرست شرکت‌های حساب معتبر نیست؛ انتظار آرایه شرکت‌ها بود.");
+ tenantList=result;
+ const select=$("tenantSelect");select.replaceChildren();
+ if(!tenantList.length){
+  const option=document.createElement("option");option.value="";option.textContent="هیچ شرکت فعالی به این حساب متصل نیست";select.appendChild(option);
+ }
  tenantList.forEach(t=>{const o=document.createElement("option");o.value=t.id;o.textContent=t.name+" · "+t.role;select.appendChild(o)});
  $("workspace").classList.remove("hidden");
+ moduleLoadFailures=[];
  if(tenantList.length){
-   activeTenantId=sessionStorage.getItem("erp_active_tenant")&&tenantList.some(t=>t.id===sessionStorage.getItem("erp_active_tenant"))?sessionStorage.getItem("erp_active_tenant"):tenantList[0].id;select.value=activeTenantId;sessionStorage.setItem("erp_active_tenant",activeTenantId);
-   $("tenantInfo").textContent="شرکت فعال انتخاب شد. سطح دسترسی: "+tenantList[0].role;
-   // A failure in one service must never prevent the other ERP modules from loading.
-   const moduleResults=await Promise.allSettled([loadInventory(),loadHR(),loadFinance(),loadWorkflow()]);
-   const moduleNames=["انبار","منابع انسانی","مالی","گردش‌کار"];
-   const failures=moduleResults.map((result,index)=>result.status==="rejected"?moduleNames[index]+": "+(result.reason?.message||"خطای نامشخص"):null).filter(Boolean);
-   if(failures.length)$("tenantInfo").textContent="شرکت فعال است؛ برخی سرویس‌ها پاسخ ندادند: "+failures.join(" | ");
+  activeTenantId=sessionStorage.getItem("erp_active_tenant")&&tenantList.some(t=>t.id===sessionStorage.getItem("erp_active_tenant"))?sessionStorage.getItem("erp_active_tenant"):tenantList[0].id;
+  select.value=activeTenantId;sessionStorage.setItem("erp_active_tenant",activeTenantId);
+  const activeTenant=tenantList.find(t=>t.id===activeTenantId);
+  $("tenantInfo").textContent="شرکت فعال: "+(activeTenant?.name||activeTenantId)+" · نقش: "+(activeTenant?.role||"نامشخص");
+  const results=await Promise.allSettled([loadInventory(),loadHR(),loadFinance(),loadWorkflow()]);
+  const names=["انبار","منابع انسانی","مالی","گردش‌کار"];
+  moduleLoadFailures=results.map((r,i)=>r.status==="rejected"?names[i]+": "+(r.reason?.message||"خطای نامشخص"):null).filter(Boolean);
+  if(moduleLoadFailures.length)$("tenantInfo").textContent="شرکت متصل است، اما بارگذاری بعضی ماژول‌ها خطا داشت: "+moduleLoadFailures.join(" | ");
  }else{
-   activeTenantId="";sessionStorage.removeItem("erp_active_tenant");$("inventoryPanel").classList.add("hidden");
-   $("tenantInfo").textContent="برای حساب شما هنوز عضویت شرکتی ثبت نشده است. مدیر پلتفرم باید شما را به یک شرکت اضافه کند.";
+  activeTenantId="";sessionStorage.removeItem("erp_active_tenant");
+  $("tenantInfo").textContent="ورود موفق است، اما API فهرست شرکت‌های متصل به این حساب را خالی برگرداند (۰ شرکت). شرکت تازه‌ساخته‌شده هنوز به شناسه کاربری این نشست عضویت فعال ندارد.";
  }
 }
 async function loadInventory(){
@@ -616,7 +635,7 @@ async function refreshModule(panel){
 }
 async function initializeAuthenticatedSession(data,username){
  if(!data?.access_token)throw Error("توکن دسترسی از سرویس هویت دریافت نشد.");
- accessToken=data.access_token;
+ accessToken=data.access_token;sessionWarnings=[];moduleLoadFailures=[];
  if(data.refresh_token)sessionStorage.setItem("erp_refresh_token",data.refresh_token);
  if(username)sessionStorage.setItem("erp_username",username);
  history.replaceState({},document.title,location.pathname);
@@ -625,17 +644,23 @@ async function initializeAuthenticatedSession(data,username){
  const roles=jwtPayload(accessToken).realm_access?.roles||[];
  if(roles.includes("platform-admin")){
   $("platformPanel").classList.remove("hidden");document.querySelector('.side-nav [data-group="platformPanel"]')?.classList.remove("hidden");
-  loadAuditEvents().catch(e=>$("status").textContent=e.message);
-  loadPlatformTenants().then(loadPartsIntegration).catch(e=>$("status").textContent=e.message);
+  loadAuditEvents().catch(e=>sessionWarnings.push("گزارش رویدادها: "+e.message));
+  loadPlatformTenants().then(loadPartsIntegration).catch(e=>sessionWarnings.push("فهرست مدیریتی شرکت‌ها: "+e.message));
   try{
    const tenants=await api("/api/v1/platform/tenants");
    for(const tenant of tenants)await api("/api/v1/platform/tenants/"+encodeURIComponent(tenant.id)+"/claim-owner",{method:"POST"});
-  }catch(error){$("status").textContent="بازیابی دسترسی شرکت‌ها انجام نشد: "+error.message}
+  }catch(error){sessionWarnings.push("اتصال دسترسی مدیر به شرکت‌ها: "+error.message)}
+ }else{
+  sessionWarnings.push("نقش platform-admin در توکن ورود وجود ندارد؛ فهرست مدیریتی شرکت‌ها برای این حساب فعال نیست.");
  }
- $("status").textContent="ورود مرکزی موفق؛ در حال بارگذاری شرکت‌ها...";
+ $("status").textContent="ورود مرکزی موفق؛ در حال بررسی عضویت شرکت‌ها…";
  await loadTenants();
- if(roles.includes("platform-admin"))await loadTenantMembers();
- $("status").textContent="ورود موفق؛ نشست شما برای همین زبانه بازیابی شد.";
+ if(roles.includes("platform-admin")){
+  try{await loadTenantMembers()}catch(error){sessionWarnings.push("اعضای شرکت: "+error.message)}
+ }
+ const active=tenantList.find(t=>t.id===activeTenantId);
+ const summary="ورود موفق؛ "+tenantList.length+" شرکت قابل دسترس"+(active?"؛ شرکت فعال: "+active.name:"؛ شرکت فعالی به این حساب متصل نیست")+(moduleLoadFailures.length?"؛ خطای ماژول: "+moduleLoadFailures.join(" | "):"")+(sessionWarnings.length?"؛ هشدار: "+sessionWarnings.join(" | "):"");
+ $("status").textContent=summary;
 }
 async function callback(){
  const q=new URLSearchParams(location.search),code=q.get("code");
