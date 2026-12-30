@@ -514,6 +514,7 @@ function activatePanel(panel,source){
  // Scroll to the complete module container, never a nested form or table.
  panelElement?.scrollIntoView({behavior:"smooth",block:"start"});
  if($("tenantInfo"))$("tenantInfo").textContent="بخش "+(source?.textContent?.trim()||"انتخاب‌شده")+" باز شد.";
+ if(["workflowPanel","financePanel","inventoryPanel","hrPanel"].includes(panel))refreshModule(panel);
  return true;
 }
 function setMenuOpen(group,open){if(!group)return;group.classList.toggle("open",open);const trigger=group.querySelector(".side-group-trigger");if(trigger)trigger.setAttribute("aria-expanded",open?"true":"false")}
@@ -570,7 +571,11 @@ async function loadTenants(){
  if(tenantList.length){
    activeTenantId=tenantList[0].id;select.value=activeTenantId;
    $("tenantInfo").textContent="شرکت فعال انتخاب شد. سطح دسترسی: "+tenantList[0].role;
-   $("inventoryPanel").classList.remove("hidden");await loadInventory();await loadHR();await loadFinance();await loadWorkflow();
+   // A failure in one service must never prevent the other ERP modules from loading.
+   const moduleResults=await Promise.allSettled([loadInventory(),loadHR(),loadFinance(),loadWorkflow()]);
+   const moduleNames=["انبار","منابع انسانی","مالی","گردش‌کار"];
+   const failures=moduleResults.map((result,index)=>result.status==="rejected"?moduleNames[index]+": "+(result.reason?.message||"خطای نامشخص"):null).filter(Boolean);
+   if(failures.length)$("tenantInfo").textContent="شرکت فعال است؛ برخی سرویس‌ها پاسخ ندادند: "+failures.join(" | ");
  }else{
    activeTenantId="";$("inventoryPanel").classList.add("hidden");
    $("tenantInfo").textContent="برای حساب شما هنوز عضویت شرکتی ثبت نشده است. مدیر پلتفرم باید شما را به یک شرکت اضافه کند.";
@@ -586,6 +591,14 @@ async function loadInventory(){
  if(!s.length){$("stockRows").innerHTML='<tr><td colspan="5">موجودی ثبت‌شده‌ای وجود ندارد.</td></tr>';await loadInventoryExtras();await loadProcurement();return}
  s.forEach(x=>{const tr=document.createElement("tr");[x.sku,x.item_name,x.warehouse,x.quantity+"",x.unit].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});$("stockRows").appendChild(tr)});
  await loadInventoryExtras();await loadProcurement();
+}
+async function refreshModule(panel){
+ const loaders={workflowPanel:loadWorkflow,financePanel:loadFinance,inventoryPanel:loadInventory,hrPanel:loadHR};
+ const loader=loaders[panel];if(!loader||!activeTenantId)return;
+ const status=$("tenantInfo");
+ if(status)status.textContent="در حال بارگذاری اطلاعات "+({workflowPanel:"گردش‌کار",financePanel:"مالی",inventoryPanel:"انبار",hrPanel:"منابع انسانی"}[panel])+" شرکت فعال…";
+ try{await loader();if(status)status.textContent="اطلاعات ماژول با موفقیت بارگذاری شد."}
+ catch(error){if(status)status.textContent="صفحه ماژول باز است، اما دریافت اطلاعات از سرویس مربوطه ناموفق بود: "+(error?.message||"خطای نامشخص")}
 }
 async function callback(){
  const q=new URLSearchParams(location.search),code=q.get("code");if(!code)return;
