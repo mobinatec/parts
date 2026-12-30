@@ -34,13 +34,8 @@ jobs:
         id: retry
         shell: bash
         run: |
-          if [[ "$(date -u +%s)" -ge "$(date -u -d '2026-12-31 15:20:00' +%s)" ]]; then
-            echo "Let's Encrypt retry window has elapsed; deployment may proceed."
-            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Skipping deployment, including manual dispatch, until the exact-set certificate rate limit resets at 2026-12-31 15:16 UTC."
-            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
-          fi
+          echo "Proceeding with deployment; the remote SAN check will use existing certificates and defer any reissue until 2026-12-31 15:20 UTC."
+          echo "should_deploy=true" >> "$GITHUB_OUTPUT"
       - name: Deploy over SSH
         if: steps.retry.outputs.should_deploy == 'true'
         uses: appleboy/ssh-action@v1.2.0
@@ -486,6 +481,10 @@ jobs:
               if cert_has_san "$EDGE_CERT_SOURCE/live/$host/fullchain.pem" "$host"; then
                 echo "Existing certificate SAN covers $host; no renewal needed."
               else
+                if [[ "$(date -u +%s)" -lt "$(date -u -d '2026-12-31 15:20:00' +%s)" ]]; then
+                  echo "FATAL: SAN mismatch for $host; refusing Certbot reissue before the exact-set rate limit resets."
+                  exit 1
+                fi
                 echo "Certificate missing or SAN mismatch for $host; issuing a corrected certificate."
                 docker run --rm \
                   -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" \
