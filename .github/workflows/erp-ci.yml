@@ -306,6 +306,9 @@ jobs:
           assert 'docker exec --user 0 "$EDGE_CONTAINER" cat "/etc/letsencrypt/live/$host/fullchain.pem"' in manual
           assert 'docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -s' in workflow and 'docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -s' in manual
           assert 'cert_text_for_host "$host"' in workflow and 'cert_text_for_host "$host"' in manual
+          assert 'docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -L' in workflow and 'docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -L' in manual
+          assert 'docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -e' in workflow and 'docker exec --user 0 "$EDGE_CONTAINER" sh -c "test -e' in manual
+          assert 'archive_dir="/etc/letsencrypt/archive/$host"' in workflow and 'archive_dir="/etc/letsencrypt/archive/$host"' in manual
           assert 'Certificate path diagnostics for $host:' in workflow
           assert 'Certificate path diagnostics for $host:' in manual
           assert 'fullchain target is missing' in workflow and 'fullchain target is missing' in manual
