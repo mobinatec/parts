@@ -591,14 +591,24 @@ jobs:
             docker exec "$EDGE_CONTAINER" nginx -t
             docker exec "$EDGE_CONTAINER" nginx -s reload
 
-            # Assert the certificate actually served by Nginx matches each SNI hostname.
-            # A successful public/CDN HTTPS request is not proof of correct origin TLS.
+            # Nginx reload is asynchronous. Retry origin SNI before declaring a mismatch;
+            # otherwise the first handshake can still hit workers using the previous default cert.
             for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
-              echo "Verifying origin certificate for $host:"
-              presented_cert="$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -subject -text)"
+              echo "Verifying origin certificate for $host after Nginx reload:"
+              presented_cert=""
+              origin_sni_ok=0
+              for attempt in $(seq 1 20); do
+                presented_cert="$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -subject -text 2>/dev/null || true)"
+                if cert_text_has_san "$presented_cert" "$host"; then
+                  echo "Origin SNI SAN covers $host after Nginx reload (attempt $attempt/20)."
+                  origin_sni_ok=1
+                  break
+                fi
+                if [ "$attempt" -lt 20 ]; then sleep 1; fi
+              done
               printf '%s\n' "$presented_cert"
-              if ! cert_text_has_san "$presented_cert" "$host"; then
-                echo "FATAL: Nginx is not presenting a certificate whose SAN covers $host."
+              if [ "$origin_sni_ok" != 1 ]; then
+                echo "FATAL: Nginx is not presenting a certificate whose SAN covers $host after 20 reload checks."
                 echo "Effective Nginx TLS configuration for this hostname:"
                 docker exec "$EDGE_CONTAINER" nginx -T 2>&1 | grep -B 8 -A 12 -E "server_name[[:space:]].*\\b$host\\b|ssl_certificate[[:space:]]" || true
                 exit 1
