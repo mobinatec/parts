@@ -18,6 +18,7 @@ from app.main import (
     PartsSnapshotSyncInput,
     list_parts_snapshot_records,
     apply_parts_product_record,
+    apply_parts_partner_record,
 )
 from app.models import Base, Tenant, AuditEvent, IntegrationMapping, IntegrationSnapshotRecord, IntegrationSyncRun
 
@@ -249,4 +250,66 @@ def test_apply_staged_parts_product_creates_inventory_item_and_mapping(monkeypat
         except Exception as error:
             from fastapi import HTTPException
             assert isinstance(error, HTTPException) and error.status_code == 409
+        assert len(received) == 2
+
+
+def test_apply_staged_parts_customer_into_finance_and_create_mapping(monkeypatch):
+    import httpx
+    from app import main as core_main
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id = uuid.uuid4()
+    record_id = uuid.uuid4()
+    partner_id = uuid.uuid4()
+    claims = {"sub": "platform-admin-subject"}
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", str(tenant_id))
+    monkeypatch.setenv("FINANCE_API_URL", "http://finance-api:8000")
+    monkeypatch.setenv("ERP_INTERNAL_SERVICE_TOKEN", "internal-finance-test-token")
+    received = []
+    def handler(request):
+        assert request.headers["X-Tenant-ID"] == str(tenant_id)
+        assert request.headers["X-ERP-Service-Token"] == "internal-finance-test-token"
+        body = __import__("json").loads(request.content)
+        received.append(body)
+        return httpx.Response(201, json={"partner_id": str(partner_id), "created": len(received) == 1})
+    original_client = httpx.Client
+    monkeypatch.setattr(core_main.httpx, "Client", lambda **kwargs: original_client(
+        transport=httpx.MockTransport(handler), **kwargs))
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="parts-customer-apply", name="Parts Customer Apply"))
+        record = IntegrationSnapshotRecord(
+            id=record_id, tenant_id=tenant_id, source_system="parts", entity_type="customer",
+            external_id="parts-customer-500", source_cursor=500,
+            payload={"external_id": "parts-customer-500", "name": "Customer 500",
+                     "company_name": "Acme", "phone": "09120000000",
+                     "email": "buyer@example.test", "city": "Tehran", "is_active": True},
+            status="staged",
+        )
+        db.add(record)
+        db.commit()
+        first = apply_parts_partner_record(record_id, claims, db)
+        assert first["internal_id"] == str(partner_id) and first["created"] is True
+        mapping = db.scalar(select(IntegrationMapping).where(
+            IntegrationMapping.tenant_id == tenant_id,
+            IntegrationMapping.external_id == "parts-customer-500",
+        ))
+        assert mapping and mapping.internal_id == str(partner_id) and mapping.status == "active"
+        assert record.status == "mapped"
+        second = apply_parts_partner_record(record_id, claims, db)
+        assert second["created"] is False
+        assert received[0]["partner_type"] == "customer"
+        assert received[0]["company_name"] == "Acme"
+        ignored_id = uuid.uuid4()
+        db.add(IntegrationSnapshotRecord(
+            id=ignored_id, tenant_id=tenant_id, source_system="parts", entity_type="supplier",
+            external_id="parts-supplier-ignored", source_cursor=501,
+            payload={"name": "Ignored Supplier"}, status="ignored",
+        ))
+        db.commit()
+        from fastapi import HTTPException
+        try:
+            apply_parts_partner_record(ignored_id, claims, db)
+            assert False, "ignored partner snapshots must not be applied"
+        except HTTPException as error:
+            assert error.status_code == 409
         assert len(received) == 2

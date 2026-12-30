@@ -13,7 +13,7 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import engine, SessionLocal
-from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner
 
 SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
@@ -81,6 +81,20 @@ class StatementImportIn(BaseModel):
 
 class ReconciliationMatchIn(BaseModel):
     journal_line_id:int=Field(gt=0)
+
+class PartsBusinessPartnerInput(BaseModel):
+    tenant_id: uuid.UUID
+    external_id: str = Field(min_length=1, max_length=160)
+    partner_type: Literal["customer", "supplier"]
+    name: str = Field(min_length=1, max_length=200)
+    company_name: str | None = Field(default=None, max_length=200)
+    phone: str | None = Field(default=None, max_length=40)
+    email: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=100)
+    address: str | None = None
+    postal_code: str | None = Field(default=None, max_length=20)
+    active: bool = True
+
 
 class VendorBillIn(BaseModel):
     supplier_id: str = Field(min_length=1, max_length=120)
@@ -298,6 +312,51 @@ def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, paylo
     return entry
 
 
+@app.post("/internal/v1/integrations/parts/partners", status_code=201)
+def import_parts_business_partner(payload: PartsBusinessPartnerInput,
+                                  x_tenant_id: str = Header(...),
+                                  x_erp_service_token: str = Header(default="")):
+    if not SERVICE_TOKEN or not hmac.compare_digest(x_erp_service_token, SERVICE_TOKEN):
+        raise HTTPException(401, "ERP service authentication required")
+    try:
+        header_tenant = uuid.UUID(x_tenant_id)
+    except ValueError:
+        raise HTTPException(400, "Invalid tenant header")
+    if header_tenant != payload.tenant_id:
+        raise HTTPException(403, "Payload tenant does not match authenticated tenant")
+    with SessionLocal.begin() as db:
+        row = db.scalar(select(BusinessPartner).where(
+            BusinessPartner.tenant_id == payload.tenant_id,
+            BusinessPartner.source_system == "parts",
+            BusinessPartner.external_id == payload.external_id,
+        ).with_for_update())
+        created = row is None
+        if row and row.partner_type != payload.partner_type:
+            raise HTTPException(409, "Parts external ID is already registered as a different partner type")
+        if row is None:
+            row = BusinessPartner(
+                tenant_id=payload.tenant_id, source_system="parts",
+                external_id=payload.external_id, partner_type=payload.partner_type,
+                name=payload.name.strip(), company_name=payload.company_name,
+                phone=payload.phone, email=payload.email, city=payload.city,
+                address=payload.address, postal_code=payload.postal_code, active=payload.active,
+            )
+            db.add(row)
+        else:
+            row.name = payload.name.strip()
+            row.company_name = payload.company_name
+            row.phone = payload.phone
+            row.email = payload.email
+            row.city = payload.city
+            row.address = payload.address
+            row.postal_code = payload.postal_code
+            row.active = payload.active
+        db.flush()
+        return {"partner_id": str(row.id), "external_id": row.external_id,
+                "partner_type": row.partner_type, "active": row.active, "created": created}
+
+
+
 @app.post("/internal/v1/integrations/parts/events",status_code=202)
 async def ingest_parts_event(
     request:Request,
@@ -427,8 +486,42 @@ def reverse_journal(entry_id:int,ctx=Depends(can_write),db:Session=Depends(db_se
     return {"id":reversal.id,"reference":reversal.reference,"reversal_of_id":original.id,"status":reversal.status.value}
 
 
+def validate_business_partner_reference(db: Session, tenant_id: uuid.UUID, partner_id: str,
+                                       expected_type: str | None = None):
+    """Validate UUID-backed partner references while preserving legacy external IDs."""
+    try:
+        partner_uuid = uuid.UUID(str(partner_id))
+    except (ValueError, TypeError, AttributeError):
+        return None
+    partner = db.scalar(select(BusinessPartner).where(
+        BusinessPartner.id == partner_uuid,
+        BusinessPartner.tenant_id == tenant_id,
+    ))
+    if not partner or not partner.active:
+        raise HTTPException(422, "Business partner is not active in this tenant")
+    if expected_type and partner.partner_type != expected_type:
+        raise HTTPException(422, f"Business partner must be a {expected_type}")
+    return partner
+
+
+@app.get("/api/v1/business-partners")
+def list_business_partners(ctx=Depends(tenant_context)):
+    with SessionLocal() as db:
+        rows = db.scalars(select(BusinessPartner).where(
+            BusinessPartner.tenant_id == ctx["tenant_id"]
+        ).order_by(BusinessPartner.partner_type, BusinessPartner.name)).all()
+        return [{
+            "id": str(row.id), "external_id": row.external_id,
+            "source_system": row.source_system, "partner_type": row.partner_type,
+            "name": row.name, "company_name": row.company_name, "phone": row.phone,
+            "email": row.email, "city": row.city, "address": row.address,
+            "postal_code": row.postal_code, "active": row.active,
+        } for row in rows]
+
+
 @app.post("/api/v1/contracts",status_code=201)
 def create_contract(payload:ContractIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
+    validate_business_partner_reference(db, ctx["tenant_id"], payload.partner_id)
     row=PartnerContract(tenant_id=ctx["tenant_id"],partner_id=payload.partner_id,name=payload.name,model=payload.model,commission_bps=payload.commission_bps,fixed_fee_minor=payload.fixed_fee_minor)
     db.add(row); db.commit(); db.refresh(row)
     return {"id":row.id,"partner_id":row.partner_id,"model":row.model,"commission_bps":row.commission_bps}
@@ -442,6 +535,7 @@ def list_contracts(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
 def create_settlement(payload:SettlementIn,ctx=Depends(can_write),db:Session=Depends(db_session)):
     old=db.scalar(select(Settlement).where(Settlement.tenant_id==ctx["tenant_id"],Settlement.idempotency_key==payload.idempotency_key))
     if old: return {"id":old.id,"status":old.status.value,"duplicate":True}
+    validate_business_partner_reference(db, ctx["tenant_id"], payload.partner_id)
     row=Settlement(tenant_id=ctx["tenant_id"],partner_id=payload.partner_id,amount_minor=payload.amount_minor,currency=payload.currency.upper(),destination_ref=payload.destination_ref,idempotency_key=payload.idempotency_key)
     db.add(row)
     try: db.commit(); db.refresh(row)
@@ -701,6 +795,7 @@ def create_vendor_bill(payload: VendorBillIn, ctx=Depends(can_write), db: Sessio
         VendorBill.tenant_id==tenant_id, VendorBill.idempotency_key==payload.idempotency_key))
     if existing:
         return {"id":existing.id,"status":existing.status,"duplicate":True}
+    validate_business_partner_reference(db, tenant_id, payload.supplier_id, "supplier")
     currency=payload.currency.upper()
     expense=db.scalar(select(LedgerAccount).where(
         LedgerAccount.tenant_id==tenant_id, LedgerAccount.code==payload.expense_account_code.strip(),
@@ -823,6 +918,7 @@ def create_customer_invoice(payload: CustomerInvoiceIn, ctx=Depends(can_write), 
         CustomerInvoice.tenant_id==tenant_id, CustomerInvoice.idempotency_key==payload.idempotency_key))
     if existing:
         return {"id":existing.id,"status":existing.status,"duplicate":True}
+    validate_business_partner_reference(db, tenant_id, payload.customer_id, "customer")
     currency=payload.currency.upper()
     receivable=db.scalar(select(LedgerAccount).where(
         LedgerAccount.tenant_id==tenant_id, LedgerAccount.code==payload.receivable_account_code.strip(),
