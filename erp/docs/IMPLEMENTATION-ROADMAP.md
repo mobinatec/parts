@@ -65,6 +65,8 @@ No module is marked production-ready until automated tests, security review, mig
 - [x] Active `statour` tenant safely resolved from Core registry; empty `MAIN` warehouse created idempotently without synthetic stock.
 - [x] Read-only Parts snapshot staging configured for the active tenant; Parts backend restarted and health-checked after finance/inventory endpoint and tenant configuration.
 - [x] Shared Parts/ERP HMAC secret and finance/inventory tenant identifiers verified to match without exposing values.
+- [x] Parts order cancellation/release and paid-order fulfillment saga merged and deployed; retry/review states and reservation dependency ordering are covered by CI.
+- [x] Stale stock projection versions are treated as superseded success, while unrelated 409 integrity conflicts remain failures.
 - [ ] Verify first live snapshot import counts, cursor progression, unmapped-record review and subsequent scheduled sync.
 - [ ] Verify signed finance event delivery, idempotent inbox processing, balanced journal creation and reconciliation against source records.
 - [ ] Complete Parts user SSO/federation, refresh/logout and role/offboarding acceptance.
