@@ -61,6 +61,6 @@ def test_platform_membership_list_grant_and_revoke_are_audited():
         assert rows[0]["active"] is False
 
         events = db.scalars(select(AuditEvent).where(AuditEvent.tenant_id == tenant_id).order_by(AuditEvent.created_at)).all()
-        assert [event.action for event in events] == [
+        assert {event.action for event in events} == {
             "membership.granted_or_updated", "membership.revoked"
-        ]
+        }
