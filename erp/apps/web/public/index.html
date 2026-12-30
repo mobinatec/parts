@@ -484,16 +484,35 @@ function activatePanel(panel,source){
   const status=$("status");if(status)status.textContent="بخش درخواستی در صفحه پیدا نشد: "+panel;
   return false;
  }
- // A panel must never remain hidden by either the HTML hidden attribute or CSS class.
+ // Reveal the workspace and every ancestor that could suppress the selected panel.
+ const reveal=(node)=>{
+  for(let el=node;el&&el!==document.body;el=el.parentElement){
+   el.hidden=false;
+   el.removeAttribute("hidden");
+   el.classList.remove("hidden");
+   if(getComputedStyle(el).display==="none")el.style.setProperty("display","block","important");
+   if(el.classList.contains("main-area"))break;
+  }
+ };
  const workspace=$("workspace");
- if(workspace){workspace.hidden=false;workspace.classList.remove("hidden");workspace.style.removeProperty("display")}
+ if(workspace)reveal(workspace);
  panelIds.forEach(id=>{
   const el=$(id);if(!el)return;
   const active=id===panel;
-  el.hidden=!active;
-  el.classList.toggle("hidden",!active);
-  el.setAttribute("aria-hidden",active?"false":"true");
-  el.style.display=active?"block":"none";
+  if(active){
+   reveal(el);
+   el.style.setProperty("display","block","important");
+   el.style.setProperty("visibility","visible","important");
+   el.style.setProperty("opacity","1","important");
+   el.style.setProperty("min-height","320px","important");
+  }else{
+   el.hidden=true;
+   el.setAttribute("hidden","");
+   el.classList.add("hidden");
+   el.setAttribute("aria-hidden","true");
+   el.style.setProperty("display","none","important");
+  }
+  if(active)el.setAttribute("aria-hidden","false");
  });
  document.querySelectorAll(".navtabs button").forEach(x=>x.classList.toggle("active",x.dataset.panel===panel));
  document.querySelectorAll(".side-nav .nav-group").forEach(group=>group.classList.toggle("active",group.dataset.group===panel));
