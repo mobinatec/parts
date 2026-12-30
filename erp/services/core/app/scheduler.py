@@ -48,14 +48,18 @@ def run_parts_sync_once() -> int:
         logger.error("Parts snapshot sync tenant is not a valid UUID")
         return 0
 
-    db = SessionLocal()
     try:
-        tenant = db.get(Tenant, tenant_id)
-        if not tenant or tenant.status != "active":
-            logger.error("Parts snapshot sync tenant is not active; staging was skipped")
-            return 0
-    finally:
-        db.close()
+        db = SessionLocal()
+        try:
+            tenant = db.get(Tenant, tenant_id)
+            if not tenant or tenant.status != "active":
+                logger.error("Parts snapshot sync tenant is not active; staging was skipped")
+                return 0
+        finally:
+            db.close()
+    except Exception:
+        logger.exception("Could not verify the Parts integration tenant; staging will retry next cycle")
+        return 0
 
     total = 0
     for resource in PARTS_RESOURCES:
@@ -92,7 +96,10 @@ def main() -> None:
         run_once()
         now = time.monotonic()
         if now - last_parts_sync >= PARTS_SYNC_INTERVAL_SECONDS:
-            run_parts_sync_once()
+            try:
+                run_parts_sync_once()
+            except Exception:
+                logger.exception("Parts snapshot staging sweep failed; it will retry on the next interval")
             last_parts_sync = now
         time.sleep(INTERVAL_SECONDS)
 
