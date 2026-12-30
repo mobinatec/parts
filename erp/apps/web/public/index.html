@@ -218,24 +218,62 @@ tbody tr:hover{background:#f2f6fc}
 
 
 
-/* Stable two-column ERP shell. Sidebar stays in grid flow and stretches to the tallest column. */
-.app-shell{display:grid!important;direction:ltr!important;grid-template-columns:minmax(0,1fr) 276px!important;grid-template-rows:minmax(100vh,auto)!important;align-items:stretch!important;min-height:100vh!important;height:auto!important;padding:0!important;overflow:visible!important}
-.app-shell>.sidebar{position:relative!important;inset:auto!important;grid-column:2!important;grid-row:1!important;display:flex!important;flex-direction:column!important;align-self:stretch!important;width:276px!important;min-width:276px!important;min-height:100vh!important;height:auto!important;overflow:visible!important}
-.app-shell>.main-area{position:relative!important;grid-column:1!important;grid-row:1!important;display:flex!important;flex-direction:column!important;direction:rtl!important;min-width:0!important;min-height:100vh!important;height:auto!important;padding:10px 0 12px 10px!important;gap:16px!important;overflow:visible!important}
-.app-shell>.main-area>.main-fixed-area,.app-shell>.main-area>.main-content-area{display:block!important;position:relative!important;direction:rtl!important;width:100%!important;min-width:0!important;height:auto!important;flex:0 0 auto!important;box-sizing:border-box!important}
-.app-shell>.main-area>.main-fixed-area>#status{display:block!important;position:static!important;width:auto!important;max-width:none!important;margin:14px clamp(18px,4vw,54px) 0!important}
-.app-shell>.main-area>.main-content-area>main.wrap{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;height:auto!important;margin:0!important;box-sizing:border-box!important}
+/* Authoritative ERP shell: one RTL content column beside a full-height right sidebar. */
+.app-shell{
+ display:grid!important;direction:ltr!important;
+ grid-template-columns:minmax(0,1fr) 276px!important;
+ grid-template-rows:minmax(100vh,auto)!important;
+ align-items:stretch!important;min-height:100vh!important;height:auto!important;
+ padding:0!important;overflow:visible!important;
+}
+.app-shell>.sidebar{
+ position:relative!important;inset:auto!important;grid-column:2!important;grid-row:1!important;
+ display:flex!important;flex-direction:column!important;align-self:stretch!important;
+ width:276px!important;min-width:276px!important;min-height:100vh!important;height:auto!important;
+ overflow:visible!important;
+}
+.app-shell>.main-area{
+ position:relative!important;grid-column:1!important;grid-row:1!important;
+ display:flex!important;flex-direction:column!important;direction:rtl!important;
+ min-width:0!important;min-height:100vh!important;height:auto!important;
+ padding:10px 0 12px 10px!important;gap:12px!important;overflow:visible!important;
+}
+.app-shell>.main-area>.main-fixed-area,
+.app-shell>.main-area>.main-content-area{
+ display:block!important;position:relative!important;direction:rtl!important;
+ width:100%!important;min-width:0!important;height:auto!important;
+ flex:0 0 auto!important;box-sizing:border-box!important;
+}
+.app-shell>.main-area>.main-content-area>#status{
+ display:block!important;position:static!important;width:auto!important;max-width:none!important;
+ margin:4px clamp(18px,4vw,54px) 0!important;box-sizing:border-box!important;
+}
+.app-shell>.main-area>.main-content-area>main.wrap{
+ display:block!important;width:100%!important;max-width:none!important;min-width:0!important;
+ height:auto!important;margin:0!important;box-sizing:border-box!important;
+}
 .app-shell .form-grid{direction:rtl!important;align-items:start!important}
-.app-shell .form-grid>form{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))!important;align-items:center!important;gap:10px!important;width:100%!important;min-width:0!important;margin:0!important}
+.app-shell .form-grid>form{
+ display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))!important;
+ align-items:center!important;gap:10px!important;width:100%!important;min-width:0!important;margin:0!important;
+}
 .app-shell .form-grid>form>.btn{justify-self:start!important}
 .app-shell input,.app-shell select,.app-shell textarea{direction:rtl;text-align:right}
-@media(min-width:721px) and (max-width:1100px){.app-shell{grid-template-columns:minmax(0,1fr) 232px!important}.app-shell>.sidebar{width:232px!important;min-width:232px!important}}
+@media(min-width:721px) and (max-width:1100px){
+ .app-shell{grid-template-columns:minmax(0,1fr) 232px!important}
+ .app-shell>.sidebar{width:232px!important;min-width:232px!important}
+}
 @media(max-width:720px){
  .app-shell{display:block!important;min-height:100vh!important;height:auto!important}
- .app-shell>.sidebar{position:relative!important;inset:auto!important;display:flex!important;width:100%!important;min-width:0!important;height:auto!important;min-height:0!important}
- .app-shell>.main-area{width:100%!important;min-height:0!important;height:auto!important;padding:10px!important;gap:10px!important}
+ .app-shell>.sidebar{
+  position:relative!important;inset:auto!important;display:flex!important;width:100%!important;
+  min-width:0!important;height:auto!important;min-height:0!important;
+ }
+ .app-shell>.main-area{
+  width:100%!important;min-height:0!important;height:auto!important;padding:10px!important;gap:10px!important;
+ }
  .app-shell>.main-area>.main-fixed-area>.topbar{height:auto!important;min-height:62px!important}
- .app-shell>.main-area>.main-fixed-area>#status{margin:12px 14px 0!important}
+ .app-shell>.main-area>.main-content-area>#status{margin:4px 14px 0!important}
  .app-shell>.main-area>.main-content-area>main.wrap{padding:18px 14px 24px!important}
  .app-shell .form-grid>form{grid-template-columns:minmax(0,1fr)!important}
 }
@@ -246,7 +284,7 @@ tbody tr:hover{background:#f2f6fc}
 <body>
 <div class="app-shell">
 <aside class="sidebar">
-  <div class="brand-lockup"><div class="brand-mark">س</div><div><div class="brand">استاتور ERP</div><div class="tag">Enterprise Workspace</div></div></div>
+  <div class="brand-lockup"><div class="brand-mark">س</div><div><div class="brand">استاتور ERP</div></div></div>
   <div><div class="side-label">فضای کاری</div><nav class="side-nav" aria-label="منوی اصلی">
     <button type="button" class="active" data-home="1"><span class="nav-ico">⌂</span><span class="nav-text">داشبورد سازمانی</span></button>
     <div class="nav-group" data-group="workflowPanel">
@@ -307,8 +345,8 @@ tbody tr:hover{background:#f2f6fc}
   <div class="side-bottom"><b>محیط امن سازمانی</b>دسترسی ماژول‌ها بر اساس نقش و عضویت شرکت کنترل می‌شود.</div>
 </aside>
 <div class="main-area">
-<section class="main-fixed-area" aria-label="بخش‌های ثابت"><header class="topbar"><div class="topbar-title"><b>داشبورد سازمانی</b>مدیریت یکپارچه عملیات و منابع</div><div class="top-actions"><label for="calendarMode" class="hint">تقویم</label><select id="calendarMode" class="field" aria-label="نوع تقویم" style="width:auto;min-width:118px"><option value="jalali">شمسی</option><option value="gregorian">میلادی</option></select><div id="userbox" class="user-pill">ورود انجام نشده</div><button id="login" class="btn">ورود امن</button><button id="logout" class="btn secondary hidden">خروج</button></div></header><div id="status" class="status">برای ورود، از حساب سازمانی مرکزی استفاده کنید. دسترسی هر ماژول پس از احراز هویت و بررسی عضویت شرکت کنترل می‌شود.</div></section>
-<section class="main-content-area" aria-label="محتوای منو"><main class="wrap">
+<section class="main-fixed-area" aria-label="بخش‌های ثابت"><header class="topbar"><div class="topbar-title"><b>داشبورد سازمانی</b>مدیریت یکپارچه عملیات و منابع</div><div class="top-actions"><label for="calendarMode" class="hint">تقویم</label><select id="calendarMode" class="field" aria-label="نوع تقویم" style="width:auto;min-width:118px"><option value="jalali">شمسی</option><option value="gregorian">میلادی</option></select><div id="userbox" class="user-pill">ورود انجام نشده</div><button id="login" class="btn">ورود امن</button><button id="logout" class="btn secondary hidden">خروج</button></div></header></section>
+ <section class="main-content-area" aria-label="محتوای منو"><div id="status" class="status">برای ورود، از حساب سازمانی مرکزی استفاده کنید. دسترسی هر ماژول پس از احراز هویت و بررسی عضویت شرکت کنترل می‌شود.</div><main class="wrap">
 <section class="hero"><div><div class="hero-kicker">STATOUR · BUSINESS PLATFORM</div><h1>همه‌چیز سازمان، در یک نگاه</h1><p>محیط یکپارچه برای کنترل مالی، موجودی، سرمایه انسانی و فرآیندهای کسب‌وکار.</p></div><div class="hero-actions"><button type="button" class="btn" onclick="document.getElementById('workspace').scrollIntoView({behavior:'smooth'})">ورود به فضای کاری</button></div></section>
 <section class="grid">
 <article class="card"><h3>مالی و حسابداری</h3><p>دفتر کل، اسناد، دریافت و پرداخت، قراردادها و تسویه‌ها.</p></article>
@@ -501,21 +539,6 @@ const clientId = "erp-web";
 let accessToken = null, activeTenantId = "", tenantList = [], inventoryItems = [], warehouses = [], financeAccounts = [], inventorySuppliers = [];
 let sessionWarnings = [], moduleLoadFailures = [];
 const $ = id => document.getElementById(id);
-/* Status belongs above the selected menu content; keep the sidebar as the full-height right grid column. */
-function placeStatusAboveContent(){
- const fixed=document.querySelector(".app-shell>.main-area>.main-fixed-area");
- const topbar=fixed?.querySelector(":scope>header.topbar");
- const status=$("status");
- if(!fixed||!topbar||!status)return;
- if(status.parentElement!==fixed||status.previousElementSibling!==topbar)topbar.insertAdjacentElement("afterend",status);
- status.style.setProperty("position","static","important");
- status.style.setProperty("display","block","important");
- status.style.setProperty("width","auto","important");
- status.style.setProperty("max-width","none","important");
- status.style.setProperty("box-sizing","border-box","important");
-}
-placeStatusAboveContent();
-
 function showOnlySelectedModuleSection(panelId,targetId){
  const panel=$(panelId);if(!panel||panelId==="platformPanel")return;
  const title=panel.querySelector(":scope>h2");
