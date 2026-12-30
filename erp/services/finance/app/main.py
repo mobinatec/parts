@@ -481,6 +481,168 @@ def health():
 def metadata(ctx=Depends(tenant_context)):
     return {"service":"erp-finance","module":"finance","tenant_id":str(ctx["tenant_id"])}
 
+@app.get("/api/v1/fiscal-periods")
+def list_fiscal_periods(ctx=Depends(tenant_context), db: Session = Depends(db_session)):
+    rows = db.scalars(
+        select(FiscalPeriod)
+        .where(FiscalPeriod.tenant_id == ctx["tenant_id"])
+        .order_by(FiscalPeriod.starts_on.desc(), FiscalPeriod.id.desc())
+    ).all()
+    return [_fiscal_period_dict(row) for row in rows]
+
+
+@app.post("/api/v1/fiscal-periods", status_code=201)
+def create_fiscal_period(payload: FiscalPeriodIn, ctx=Depends(can_admin), db: Session = Depends(db_session)):
+    if payload.starts_on > payload.ends_on:
+        raise HTTPException(422, "Fiscal period start date must not be after its end date.")
+    overlap = db.scalar(
+        select(FiscalPeriod).where(
+            FiscalPeriod.tenant_id == ctx["tenant_id"],
+            FiscalPeriod.starts_on <= payload.ends_on,
+            FiscalPeriod.ends_on >= payload.starts_on,
+        )
+    )
+    if overlap:
+        raise HTTPException(409, f"Fiscal period overlaps existing period {overlap.period_key}.")
+    row = FiscalPeriod(
+        tenant_id=ctx["tenant_id"],
+        period_key=payload.period_key.strip(),
+        starts_on=payload.starts_on,
+        ends_on=payload.ends_on,
+        status="OPEN",
+    )
+    db.add(row)
+    try:
+        db.commit()
+        db.refresh(row)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Fiscal period key already exists for this tenant.")
+    return _fiscal_period_dict(row)
+
+
+@app.post("/api/v1/fiscal-periods/{period_id}/close")
+def close_fiscal_period(period_id: int, payload: FiscalPeriodActionIn, ctx=Depends(can_admin), db: Session = Depends(db_session)):
+    row = db.scalar(
+        select(FiscalPeriod)
+        .where(FiscalPeriod.id == period_id, FiscalPeriod.tenant_id == ctx["tenant_id"])
+        .with_for_update()
+    )
+    if not row:
+        raise HTTPException(404, "Fiscal period not found.")
+    if row.status != "OPEN":
+        raise HTTPException(409, "Fiscal period is already closed.")
+    start_at = datetime.combine(row.starts_on, datetime_time.min, tzinfo=timezone.utc)
+    end_at = datetime.combine(row.ends_on + timedelta(days=1), datetime_time.min, tzinfo=timezone.utc)
+    journal_count = db.scalar(
+        select(func.count()).select_from(JournalEntry).where(
+            JournalEntry.tenant_id == ctx["tenant_id"],
+            JournalEntry.created_at >= start_at,
+            JournalEntry.created_at < end_at,
+        )
+    ) or 0
+    debit_total = db.scalar(
+        select(func.coalesce(func.sum(JournalLine.debit), 0))
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .where(
+            JournalLine.tenant_id == ctx["tenant_id"],
+            JournalEntry.tenant_id == ctx["tenant_id"],
+            JournalEntry.created_at >= start_at,
+            JournalEntry.created_at < end_at,
+        )
+    ) or 0
+    credit_total = db.scalar(
+        select(func.coalesce(func.sum(JournalLine.credit), 0))
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .where(
+            JournalLine.tenant_id == ctx["tenant_id"],
+            JournalEntry.tenant_id == ctx["tenant_id"],
+            JournalEntry.created_at >= start_at,
+            JournalEntry.created_at < end_at,
+        )
+    ) or 0
+    if int(debit_total) != int(credit_total):
+        raise HTTPException(409, "Fiscal period cannot close because its journal totals are not balanced.")
+    row.status = "CLOSED"
+    row.closed_at = datetime.now(timezone.utc)
+    row.closed_by = ctx["subject"]
+    row.close_reason = payload.reason.strip()
+    row.closed_journal_count = int(journal_count)
+    row.closed_debit_total = int(debit_total)
+    row.closed_credit_total = int(credit_total)
+    db.add(FiscalPeriodEvent(
+        tenant_id=ctx["tenant_id"],
+        fiscal_period_id=row.id,
+        action="CLOSED",
+        actor_subject=ctx["subject"],
+        reason=payload.reason.strip(),
+        journal_count=int(journal_count),
+        debit_total=int(debit_total),
+        credit_total=int(credit_total),
+    ))
+    db.commit()
+    db.refresh(row)
+    return _fiscal_period_dict(row)
+
+
+@app.post("/api/v1/fiscal-periods/{period_id}/reopen")
+def reopen_fiscal_period(period_id: int, payload: FiscalPeriodActionIn, ctx=Depends(can_admin), db: Session = Depends(db_session)):
+    row = db.scalar(
+        select(FiscalPeriod)
+        .where(FiscalPeriod.id == period_id, FiscalPeriod.tenant_id == ctx["tenant_id"])
+        .with_for_update()
+    )
+    if not row:
+        raise HTTPException(404, "Fiscal period not found.")
+    if row.status != "CLOSED":
+        raise HTTPException(409, "Only a closed fiscal period can be reopened.")
+    row.status = "OPEN"
+    row.reopened_at = datetime.now(timezone.utc)
+    row.reopened_by = ctx["subject"]
+    row.reopen_reason = payload.reason.strip()
+    db.add(FiscalPeriodEvent(
+        tenant_id=ctx["tenant_id"],
+        fiscal_period_id=row.id,
+        action="REOPENED",
+        actor_subject=ctx["subject"],
+        reason=payload.reason.strip(),
+        journal_count=row.closed_journal_count,
+        debit_total=row.closed_debit_total,
+        credit_total=row.closed_credit_total,
+    ))
+    db.commit()
+    db.refresh(row)
+    return _fiscal_period_dict(row)
+
+
+@app.get("/api/v1/fiscal-periods/{period_id}/events")
+def list_fiscal_period_events(period_id: int, ctx=Depends(tenant_context), db: Session = Depends(db_session)):
+    period = db.scalar(select(FiscalPeriod.id).where(
+        FiscalPeriod.id == period_id,
+        FiscalPeriod.tenant_id == ctx["tenant_id"],
+    ))
+    if not period:
+        raise HTTPException(404, "Fiscal period not found.")
+    rows = db.scalars(
+        select(FiscalPeriodEvent)
+        .where(
+            FiscalPeriodEvent.tenant_id == ctx["tenant_id"],
+            FiscalPeriodEvent.fiscal_period_id == period_id,
+        )
+        .order_by(FiscalPeriodEvent.occurred_at.asc(), FiscalPeriodEvent.id.asc())
+    ).all()
+    return [{
+        "id": row.id,
+        "action": row.action,
+        "actor_subject": row.actor_subject,
+        "reason": row.reason,
+        "journal_count": row.journal_count,
+        "debit_total": row.debit_total,
+        "credit_total": row.credit_total,
+        "occurred_at": row.occurred_at.isoformat(),
+    } for row in rows]
+
+
 @app.get("/api/v1/accounts")
 def list_accounts(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
     rows=db.scalars(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"]).order_by(LedgerAccount.code)).all()
