@@ -229,6 +229,7 @@ class FiscalPeriod(TenantScoped, Base):
     closed_journal_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     closed_debit_total: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     closed_credit_total: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    closed_totals_by_currency: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     reopened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reopened_by: Mapped[str | None] = mapped_column(String(160), nullable=True)
     reopen_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
@@ -250,6 +251,7 @@ class FiscalPeriodEvent(TenantScoped, Base):
     journal_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     debit_total: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     credit_total: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    totals_by_currency: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     __table_args__ = (
         Index("ix_erp_fiscal_period_events_tenant_period", "tenant_id", "fiscal_period_id", "occurred_at"),
