@@ -301,7 +301,7 @@ async def proxy_module(request: Request, module: str, path: str = "", authorizat
     membership_role = membership_data.get("role", "viewer")
     write_roles = {
         "core": {"owner", "admin"},
-        "workflow": {"owner", "admin", "inventory", "finance"},
+        "workflow": {"owner", "admin", "inventory", "finance", "hr"},
         "inventory": {"owner", "admin", "inventory"},
         "hr": {"owner", "admin", "hr"},
         "finance": {"owner", "admin", "finance"},
