@@ -260,6 +260,10 @@ jobs:
               fi
             done
 
+            # Provision a dedicated application-realm platform administrator. Its generated
+            # credentials are stored in the mode-0600 .env file and are never printed.
+            python3 "$ROOT/erp/deploy/bootstrap_admin.py" --env-file .env --keycloak-url http://127.0.0.1:18140
+
             # Resolve only the explicitly named active Statour tenant. Never choose an arbitrary tenant.
             if [ -z "$ERP_PARTS_TENANT_ID" ]; then
               ERP_PARTS_TENANT_ID="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT id FROM tenants WHERE slug='statour' AND status='active' ORDER BY created_at DESC LIMIT 1;" | tr -d '\\r')"
