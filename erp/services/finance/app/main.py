@@ -13,7 +13,7 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import engine, SessionLocal
-from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner, FiscalPeriod, FiscalPeriodEvent
 
 SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
@@ -43,6 +43,53 @@ def tenant_context(x_erp_service_token:str|None=Header(default=None),x_tenant_id
 def can_write(ctx=Depends(tenant_context)):
     if ctx["role"] not in {"owner","admin","finance"}: raise HTTPException(403,"Finance write permission required")
     return ctx
+
+def can_admin(ctx=Depends(tenant_context)):
+    if ctx["role"] not in {"owner", "admin"}:
+        raise HTTPException(403, "Finance administrator permission required")
+    return ctx
+
+
+def _assert_posting_period_open(db: Session, tenant_id: uuid.UUID):
+    # Backward compatibility: tenants without configured fiscal periods remain in legacy mode.
+    has_periods = db.scalar(select(FiscalPeriod.id).where(FiscalPeriod.tenant_id == tenant_id).limit(1))
+    if not has_periods:
+        return None
+    posting_date = datetime.now(timezone.utc).date()
+    period = db.scalar(
+        select(FiscalPeriod)
+        .where(
+            FiscalPeriod.tenant_id == tenant_id,
+            FiscalPeriod.starts_on <= posting_date,
+            FiscalPeriod.ends_on >= posting_date,
+        )
+        .with_for_update()
+    )
+    if period is None:
+        raise HTTPException(409, f"No fiscal period covers posting date {posting_date.isoformat()}.")
+    if period.status != "OPEN":
+        raise HTTPException(409, f"Fiscal period {period.period_key} is closed; journal posting is blocked.")
+    return period
+
+
+def _fiscal_period_dict(period: FiscalPeriod):
+    return {
+        "id": period.id,
+        "period_key": period.period_key,
+        "starts_on": period.starts_on.isoformat(),
+        "ends_on": period.ends_on.isoformat(),
+        "status": period.status,
+        "created_at": period.created_at.isoformat(),
+        "closed_at": period.closed_at.isoformat() if period.closed_at else None,
+        "closed_by": period.closed_by,
+        "close_reason": period.close_reason,
+        "closed_journal_count": period.closed_journal_count,
+        "closed_debit_total": period.closed_debit_total,
+        "closed_credit_total": period.closed_credit_total,
+        "reopened_at": period.reopened_at.isoformat() if period.reopened_at else None,
+        "reopened_by": period.reopened_by,
+        "reopen_reason": period.reopen_reason,
+    }
 
 class AccountIn(BaseModel):
     code:str=Field(min_length=1,max_length=32)
@@ -81,6 +128,16 @@ class StatementImportIn(BaseModel):
 
 class ReconciliationMatchIn(BaseModel):
     journal_line_id:int=Field(gt=0)
+
+class FiscalPeriodIn(BaseModel):
+    period_key: str = Field(min_length=1, max_length=24, pattern=r"^[A-Za-z0-9._-]+$")
+    starts_on: date
+    ends_on: date
+
+
+class FiscalPeriodActionIn(BaseModel):
+    reason: str = Field(min_length=10, max_length=1000)
+
 
 class PartsBusinessPartnerInput(BaseModel):
     tenant_id: uuid.UUID
