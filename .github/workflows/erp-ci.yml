@@ -32,6 +32,7 @@ jobs:
           python -m py_compile erp/services/core/app/main.py
           python -m py_compile erp/services/core/app/models.py
           python -m py_compile erp/services/core/app/database.py
+          python -m py_compile erp/services/core/app/scheduler.py
           python -m py_compile erp/services/inventory/app/main.py
           python -m py_compile erp/services/inventory/app/models.py
           python -m py_compile erp/services/hr/app/main.py
@@ -154,7 +155,7 @@ jobs:
           )
           (
             cd erp/services/core
-            PYTHONPATH=. pytest -q tests/test_audit.py tests/test_integrations.py
+            PYTHONPATH=. pytest -q tests/test_audit.py tests/test_integrations.py tests/test_workflow_tasks.py
           )
           (
             cd erp/services/api-gateway
@@ -206,7 +207,7 @@ jobs:
           )
           (
             cd erp/services/api-gateway
-            OIDC_ISSUER=https://identity.ci.invalid/realms/statour ERP_INTERNAL_SERVICE_TOKEN=ci_internal_service_token PYTHONPATH=. pytest -q tests/test_parts_inventory_bridge.py
+            OIDC_ISSUER=https://identity.ci.invalid/realms/statour ERP_INTERNAL_SERVICE_TOKEN=ci_internal_service_token PYTHONPATH=. pytest -q tests/test_parts_inventory_bridge.py tests/test_parts_core_workflow_bridge.py
           )
           (
             cd erp/services/hr
@@ -232,8 +233,22 @@ jobs:
           subprocess.run(["bash", "-n", "erp/deploy/deploy.sh"], check=True)
           parsed = yaml.safe_load(workflow)
           assert isinstance(parsed, dict) and isinstance(parsed.get('jobs'), dict)
-          assert '--renew-with-new-domains --no-directory-hooks' in workflow
-          assert '--force-renewal' not in workflow
+          ssh_step = next(step for step in parsed['jobs']['deploy']['steps'] if step.get('name') == 'Deploy over SSH')
+          subprocess.run(["bash", "-n"], input=ssh_step['with']['script'], text=True, check=True)
+          assert 'PARTS_INTEGRATION_TENANT_ID: ${{ secrets.ERP_FINANCE_TENANT_ID }}' in workflow
+          assert 'https://partstator.ir/api/v1/integrations/erp/snapshot' in workflow
+          assert 'PARTS_STOCK_PROJECTION_ENABLED=false' in workflow
+          assert 'ERP_FINANCE_INTEGRATION_URL' in workflow
+          assert 'ERP_INVENTORY_INTEGRATION_URL' in workflow
+          assert 'ERP_INVENTORY_RESERVATIONS_ENABLED=false' in workflow
+          assert 'docker compose -p "$PARTS_PROJECT"' in workflow
+          assert 'Parts backend did not become healthy' in workflow
+          assert '--force-renewal --no-directory-hooks' in workflow
+          assert '--renew-with-new-domains' not in workflow
+          assert '--force-renewal' in workflow
+          assert workflow.index('--force-renewal') > workflow.index('Certificate missing or SAN mismatch')
+          assert 'Manual deployment explicitly requested' not in workflow
+          assert 'including manual dispatch' in workflow
           assert '0 7 30 12 *' in workflow
           assert '2026-12-30' in workflow
           assert "date -u -d '2026-12-30 05:15:00' +%s" in workflow
@@ -253,15 +268,17 @@ jobs:
           assert 'Core HMAC key length valid:' in workflow
           assert 'Core Parts tenant UUID valid:' in workflow
           assert 'Parts finance tenant UUID' in workflow and 'print(f\"{label} valid:\", valid)' in workflow
-          assert '--renew-with-new-domains --no-directory-hooks' in manual
-          assert '--force-renewal' not in manual
+          assert '--force-renewal --no-directory-hooks' in manual
+          assert '--renew-with-new-domains' not in manual
+          assert '--force-renewal' in manual
+          assert manual.index('--force-renewal') > manual.index('Issuing certificate into the edge proxy')
           assert 'docker run --rm -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest certificates' in workflow
           assert 'docker run --rm -v "$EDGE_CERT_SOURCE:/etc/letsencrypt" certbot/certbot:latest certificates' in manual
           assert 'if openssl x509 -in "$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in workflow
           assert 'if openssl x509 -in "$cert_file"' in manual
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in workflow
           assert 'EDGE_CERT_SOURCE="$(docker inspect' in manual
-          print('PASS: deployment YAML valid; SAN mismatch is reissued into the edge-mounted certificate volume')
+          print('PASS: deployment YAML valid; only mismatched edge-mounted SANs are force-reissued after the retry guard')
           PY
       - name: Test append-only ERP Nginx configurator
         run: |
@@ -293,8 +310,10 @@ jobs:
               assert '-v "$EDGE_CERT_SOURCE:/etc/letsencrypt"' in source
               assert 'cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"' in source
               assert 'grep -Fq "DNS:$host"' in source
-              assert '--renew-with-new-domains --no-directory-hooks' in source
-              assert '--force-renewal' not in source
+              assert '--force-renewal --no-directory-hooks' in source
+              assert '--renew-with-new-domains' not in source
+              assert '--force-renewal' in source
+              assert source.index('--force-renewal') > source.index('Certificate missing or SAN mismatch') if 'Certificate missing or SAN mismatch' in source else source.index('--force-renewal') > source.index('Issuing certificate into the edge proxy')
           assert "erp/modular-foundation" not in manual
           print("PASS: automated and manual deployments write certificates to the edge proxy's actual mounted volume and verify SANs")
           print("PASS: Nginx configurator preserves unrelated vhosts and updates only its marker block")

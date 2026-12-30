@@ -24,6 +24,7 @@ INTERNAL_TOKEN = os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET = os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip()
 UPSTREAMS = {
     "core": CORE_URL,
+    "workflow": CORE_URL,
     "inventory": os.getenv("INVENTORY_API_URL", "http://inventory-api:8000"),
     "hr": os.getenv("HR_API_URL", "http://hr-api:8000"),
     "finance": os.getenv("FINANCE_API_URL", "http://finance-api:8000"),
@@ -140,8 +141,8 @@ async def platform_proxy(request: Request, path: str = "", authorization: str | 
 
 @app.post("/internal/v1/finance/parts/events")
 async def parts_finance_event_ingress(request: Request):
-    # The finance service verifies the HMAC over the exact raw body. This route
-    # only forwards the signed request across the private service network.
+    # Finance validates the HMAC and commits its durable inbox before Core
+    # receives an idempotent operational task for the same commerce event.
     body = await request.body()
     if len(body) > 1_000_000:
         raise HTTPException(413, "Event payload too large")
@@ -160,9 +161,41 @@ async def parts_finance_event_ingress(request: Request):
         raise HTTPException(504, "Finance integration timed out")
     except httpx.HTTPError:
         raise HTTPException(502, "Finance integration is unavailable")
-    return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
-
-
+    if response.is_error:
+        return Response(content=response.content, status_code=response.status_code,
+                        media_type=response.headers.get("content-type"))
+    try:
+        event = json.loads(body)
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Accepted finance event is not valid JSON")
+    data = event.get("data") if isinstance(event, dict) else None
+    data = data if isinstance(data, dict) else {}
+    event_type = str(event.get("event_type", "")) if isinstance(event, dict) else ""
+    if event_type in {"commerce.payment.confirmed", "commerce.order.fulfilled", "commerce.payment.refunded"}:
+        workflow_event = {
+            "event_id": event.get("event_id"),
+            "event_type": event_type,
+            "tenant_id": event.get("tenant_id"),
+            "order_id": data.get("order_id", event.get("order_id")),
+            "amount_minor": data.get("amount_minor", event.get("amount_minor")),
+            "currency": data.get("currency", event.get("currency", "IRR")),
+        }
+        if not all(workflow_event.get(key) is not None for key in ("event_id", "tenant_id", "order_id")):
+            raise HTTPException(422, "Commerce event is missing event_id, tenant_id or data.order_id")
+        try:
+            core_response = await request.app.state.http.post(
+                CORE_URL + "/internal/v1/integrations/parts/events",
+                json=workflow_event,
+                headers={"X-ERP-Service-Token": INTERNAL_TOKEN},
+            )
+        except httpx.TimeoutException:
+            raise HTTPException(504, "Core workflow integration timed out; Parts should retry the event")
+        except httpx.HTTPError:
+            raise HTTPException(502, "Core workflow integration is unavailable; Parts should retry the event")
+        if core_response.is_error:
+            raise HTTPException(502, "Core did not accept the commerce workflow event")
+    return Response(content=response.content, status_code=response.status_code,
+                    media_type=response.headers.get("content-type"))
 
 
 @app.post("/internal/v1/inventory/parts/reservations")
@@ -268,6 +301,7 @@ async def proxy_module(request: Request, module: str, path: str = "", authorizat
     membership_role = membership_data.get("role", "viewer")
     write_roles = {
         "core": {"owner", "admin"},
+        "workflow": {"owner", "admin", "inventory", "finance", "hr"},
         "inventory": {"owner", "admin", "inventory"},
         "hr": {"owner", "admin", "hr"},
         "finance": {"owner", "admin", "finance"},
@@ -275,7 +309,10 @@ async def proxy_module(request: Request, module: str, path: str = "", authorizat
     if request.method not in {"GET", "HEAD"} and membership_role not in write_roles.get(module, {"owner", "admin"}):
         raise HTTPException(403, f"Tenant role '{membership_role}' cannot modify the {module} module")
 
-    upstream_path = f"/api/v1/{path}" if path else "/api/v1"
+    if module == "workflow":
+        upstream_path = f"/api/v1/workflow/{path}" if path else "/api/v1/workflow"
+    else:
+        upstream_path = f"/api/v1/{path}" if path else "/api/v1"
     if module == "core" and path == "meta":
         upstream_path = "/api/v1/meta"
     target = UPSTREAMS[module].rstrip("/") + upstream_path
