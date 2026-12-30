@@ -52,6 +52,7 @@ def test_platform_membership_list_grant_and_revoke_are_audited():
         assert len(rows) == 1
         assert rows[0]["subject"] == "finance-user-subject"
         assert rows[0]["active"] is True
+        membership_id = rows[0]["id"]
 
         revoked = revoke_member(
             tenant_id, "finance-user-subject", claims=admin, db=db,
@@ -64,3 +65,4 @@ def test_platform_membership_list_grant_and_revoke_are_audited():
         assert {event.action for event in events} == {
             "membership.granted_or_updated", "membership.revoked"
         }
+        assert {event.resource_id for event in events} == {membership_id}
