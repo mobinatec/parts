@@ -516,11 +516,18 @@ function activatePanel(panel,source){
 function setMenuOpen(group,open){if(!group)return;group.classList.toggle("open",open);const trigger=group.querySelector(".side-group-trigger");if(trigger)trigger.setAttribute("aria-expanded",open?"true":"false")}
 document.querySelectorAll(".side-group-trigger").forEach(trigger=>{
  const group=trigger.closest(".nav-group");
- trigger.addEventListener("click",()=>{const panel=trigger.dataset.menu;activatePanel(panel,group.querySelector('.side-submenu button[data-target="'+panel+'"]'));setMenuOpen(group,!group.classList.contains("open"));});
+ trigger.addEventListener("click",()=>{
+  const shouldOpen=!group.classList.contains("open");
+  document.querySelectorAll(".side-nav .nav-group.open").forEach(other=>{
+   if(other!==group)setMenuOpen(other,false);
+  });
+  setMenuOpen(group,shouldOpen);
+ });
 });
 document.querySelectorAll(".side-submenu button[data-panel]").forEach(button=>button.addEventListener("click",()=>{
+ // activatePanel owns panel visibility and scroll positioning. Do not scroll a
+ // second time to an empty async table/form target: that can hide the panel.
  activatePanel(button.dataset.panel,button);
- const target=$(button.dataset.target);if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
 }));
 document.querySelectorAll(".navtabs button").forEach(b=>b.addEventListener("click",()=>activatePanel(b.dataset.panel,b)));
 function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
