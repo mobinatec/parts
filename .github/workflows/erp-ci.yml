@@ -242,7 +242,7 @@ jobs:
           assert 'ERP_INVENTORY_INTEGRATION_URL' in workflow
           assert 'ERP_INVENTORY_RESERVATIONS_ENABLED=false' in workflow
           assert 'docker compose -p "$PARTS_PROJECT"' in workflow
-          assert 'PARTS backend did not become healthy' in workflow
+          assert 'Parts backend did not become healthy' in workflow
           assert '--force-renewal --no-directory-hooks' in workflow
           assert '--renew-with-new-domains' not in workflow
           assert '--force-renewal' in workflow
