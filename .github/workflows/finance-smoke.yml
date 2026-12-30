@@ -15,11 +15,11 @@ jobs:
       - name: Check public finance health endpoint
         run: |
           set -eu
-          curl --fail --silent --show-error --retry 8 --retry-delay 3 https://finance.partstator.ir/health -o /tmp/finance-health.json
+          curl --fail --silent --show-error --retry 8 --retry-delay 3 --retry-all-errors https://finance.partstator.ir/health -o /tmp/finance-health.json
           grep -q '"service":"finance"' /tmp/finance-health.json
       - name: Check public finance login portal
         run: |
           set -eu
-          curl --fail --silent --show-error --retry 8 --retry-delay 3 https://finance.partstator.ir/ -o /tmp/finance-portal.html
+          curl --fail --silent --show-error --retry 8 --retry-delay 3 --retry-all-errors https://finance.partstator.ir/ -o /tmp/finance-portal.html
           grep -q 'dir="rtl"' /tmp/finance-portal.html
           grep -q 'type="password"' /tmp/finance-portal.html
