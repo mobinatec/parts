@@ -260,6 +260,51 @@ jobs:
               fi
             done
 
+            # If no secret/previous mapping exists, resolve only the explicitly named
+            # active Statour tenant. Never choose an arbitrary tenant in this multi-tenant ERP.
+            if [ -z "$ERP_PARTS_TENANT_ID" ]; then
+              ERP_PARTS_TENANT_ID="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT id FROM tenants WHERE slug='statour' AND status='active' ORDER BY created_at DESC LIMIT 1;" | tr -d '\\r')"
+              if [ -n "$ERP_PARTS_TENANT_ID" ]; then
+                echo "Resolved the active Statour tenant from the isolated Core registry; identifier withheld."
+                export ERP_PARTS_TENANT_ID
+                python3 - <<'PY'
+            import os
+            from pathlib import Path
+            path = Path(".env")
+            lines = [line for line in path.read_text().splitlines() if not line.startswith((
+                "PARTS_INTEGRATION_TENANT_ID=", "PARTS_SNAPSHOT_SYNC_ENABLED=",
+                "PARTS_SNAPSHOT_SYNC_INTERVAL_SECONDS=", "PARTS_SNAPSHOT_SYNC_MAX_PAGES=",
+            ))]
+            tenant = os.environ["ERP_PARTS_TENANT_ID"].strip()
+            lines.extend([
+                f"PARTS_INTEGRATION_TENANT_ID={tenant}",
+                "PARTS_SNAPSHOT_SYNC_ENABLED=true",
+                "PARTS_SNAPSHOT_SYNC_INTERVAL_SECONDS=900",
+                "PARTS_SNAPSHOT_SYNC_MAX_PAGES=3",
+            ])
+            path.write_text("\n".join(lines) + "\n")
+            path.chmod(0o600)
+            PY
+                $COMPOSE config --quiet
+                $COMPOSE up -d --no-deps --force-recreate core-api core-sla-scheduler inventory-api
+                for service in core-api inventory-api; do
+                  ready=0
+                  for attempt in $(seq 1 60); do
+                    if $COMPOSE exec -T "$service" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)" >/dev/null 2>&1; then ready=1; break; fi
+                    sleep 5
+                  done
+                  if [ "$ready" != 1 ]; then
+                    echo "ERP internal service $service failed readiness after applying the Statour tenant mapping."
+                    $COMPOSE logs --tail=100 "$service"
+                    exit 1
+                  fi
+                done
+                echo "Read-only Parts snapshot staging enabled for the active Statour tenant; inventory reservation remains disabled."
+              else
+                echo "No active tenant with the exact slug 'statour' exists; Parts integration remains disabled until an approved tenant ID is configured."
+              fi
+            fi
+
             # Configure the Parts outbox only when a tenant ID is available.
             # Missing tenant configuration must not block delivery of the ERP workspace.
             if [ -n "$ERP_PARTS_TENANT_ID" ]; then
