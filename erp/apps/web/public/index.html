@@ -648,7 +648,11 @@ async function initializeAuthenticatedSession(data,username){
   loadPlatformTenants().then(loadPartsIntegration).catch(e=>sessionWarnings.push("فهرست مدیریتی شرکت‌ها: "+e.message));
   try{
    const tenants=await api("/api/v1/platform/tenants");
-   for(const tenant of tenants)await api("/api/v1/platform/tenants/"+encodeURIComponent(tenant.id)+"/claim-owner",{method:"POST"});
+   const activeTenants=tenants.filter(tenant=>tenant.status==="active");
+   for(const tenant of activeTenants){
+    try{await api("/api/v1/platform/tenants/"+encodeURIComponent(tenant.id)+"/claim-owner",{method:"POST"})}
+    catch(error){sessionWarnings.push("بازیابی دسترسی شرکت "+tenant.name+": "+error.message)}
+   }
   }catch(error){sessionWarnings.push("اتصال دسترسی مدیر به شرکت‌ها: "+error.message)}
  }else{
   sessionWarnings.push("نقش platform-admin در توکن ورود وجود ندارد؛ فهرست مدیریتی شرکت‌ها برای این حساب فعال نیست.");
@@ -793,7 +797,15 @@ function cell(tr,v){const td=document.createElement("td");td.textContent=v??"—
 async function loadWorkflow(){
  if(!activeTenantId)return;
  const filter=$("wfFilter")?.value||"";
- const allTasks=await api("/api/v1/workflow/tasks");
+ let allTasks;
+ try{allTasks=await api("/api/v1/workflow/tasks")}
+ catch(error){
+  if(!String(error?.message||"").includes("HTTP 404"))throw error;
+  ["wfOpen","wfProgress","wfBlocked","wfOverdue","wfPartsEvents","wfPartsOpen"].forEach(id=>{const el=$(id);if(el)el.textContent="—"});
+  $("wfIntegrationStatus").textContent="سرویس گردش‌کار در Backend این نسخه وجود ندارد؛ صفحه و منو فعال است اما ثبت و پیگیری وظایف تا استقرار سرویس ممکن نیست.";
+  const body=$("workflowTaskRows");body.replaceChildren();const tr=document.createElement("tr");const td=cell(tr,"سرویس گردش‌کار هنوز در Backend نصب نشده است؛ این بخش خالی یا خطای نامفهوم نیست.");td.colSpan=7;body.appendChild(tr);
+  throw Error("سرویس گردش‌کار پیاده‌سازی نشده است (API: /api/v1/workflow/tasks).");
+ }
  const tasks=filter?allTasks.filter(t=>t.status===filter):allTasks;
  const counts={open:0,in_progress:0,blocked:0,overdue:0};
  const now=Date.now();
@@ -930,12 +942,14 @@ $("auditRefresh").addEventListener("click",()=>loadAuditEvents().catch(e=>$("sta
 function yesNo(value){return value?"فعال / تنظیم‌شده":"غیرفعال / تنظیم‌نشده"}
 async function loadPlatformTenants(){
  const tenants=await api("/api/v1/platform/tenants");
+ const activeTenants=tenants.filter(tenant=>tenant.status==="active");
  const select=$("partsMappingTenant"),previous=select.value;
  select.replaceChildren();
- const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="انتخاب شرکت ERP";select.appendChild(placeholder);
- tenants.forEach(tenant=>{const option=document.createElement("option");option.value=tenant.id;option.textContent=tenant.name+" · "+tenant.slug;select.appendChild(option)});
- if(tenants.some(x=>x.id===previous))select.value=previous;
- else if(tenants.length)select.value=tenants[0].id;
+ const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="انتخاب شرکت فعال ERP";select.appendChild(placeholder);
+ activeTenants.forEach(tenant=>{const option=document.createElement("option");option.value=tenant.id;option.textContent=tenant.name+" · "+tenant.slug;select.appendChild(option)});
+ if(activeTenants.some(x=>x.id===previous))select.value=previous;
+ else if(activeTenants.length)select.value=activeTenants[0].id;
+ if(!activeTenants.length)throw Error("هیچ شرکت فعالی در فهرست مدیریتی وجود ندارد.");
 }
 async function loadPartsMappings(){
  const tenant=$("partsMappingTenant").value.trim();
@@ -961,31 +975,41 @@ async function loadPartsMappings(){
 }
 async function loadPartsIntegration(){
  const selectedTenant=$("partsMappingTenant").value.trim();
- const status=await api("/api/v1/platform/integrations/parts/status"+(selectedTenant?"?tenant_id="+encodeURIComponent(selectedTenant):""));
- $("partsSecretStatus").textContent=yesNo(status.secret_configured);
- $("partsTenantStatus").textContent=yesNo(status.selected_tenant_matches);
- $("partsStockStatus").textContent=status.stock_projection_enabled?"فعال":"غیرفعال";
- $("partsTargetStatus").textContent=yesNo(status.stock_projection_target_configured);
- $("partsSnapshotStatus").textContent=yesNo(status.snapshot_source_configured);
- $("partsProductApplyStatus").textContent=yesNo(status.inventory_product_import_configured&&status.selected_tenant_matches);
- $("partsPartnerApplyStatus").textContent=yesNo(status.finance_partner_apply_ready&&status.selected_tenant_matches);
- $("partsPartnerApplyStatus").dataset.ready=status.finance_partner_apply_ready&&status.selected_tenant_matches?"1":"0";
- $("partsStagedCount").textContent=String(status.staged_records??0);
- const snapshotReady=Boolean(status.secret_configured&&status.selected_tenant_matches&&status.snapshot_source_configured);
- document.querySelectorAll("[data-parts-sync]").forEach(button=>{
-  button.disabled=!snapshotReady;
-  button.title=snapshotReady?"دریافت صفحه بعدی اطلاعات از استاتور":"برای همگام‌سازی، نشانی منبع، کلید مشترک و شناسه شرکت باید در سرور تنظیم شوند.";
- });
- const body=$("partsSyncRows");body.replaceChildren();
- (status.sync_states||[]).forEach(item=>{
-  const tr=document.createElement("tr");
-  [item.resource,item.status,String(item.cursor),item.last_error||"—"].forEach(value=>{
-   const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);
+ try{
+  const status=await api("/api/v1/platform/integrations/parts/status"+(selectedTenant?"?tenant_id="+encodeURIComponent(selectedTenant):""));
+  $("partsSecretStatus").textContent=yesNo(status.secret_configured);
+  $("partsTenantStatus").textContent=yesNo(status.selected_tenant_matches);
+  $("partsStockStatus").textContent=status.stock_projection_enabled?"فعال":"غیرفعال";
+  $("partsTargetStatus").textContent=yesNo(status.stock_projection_target_configured);
+  $("partsSnapshotStatus").textContent=yesNo(status.snapshot_source_configured);
+  $("partsProductApplyStatus").textContent=yesNo(status.inventory_product_import_configured&&status.selected_tenant_matches);
+  $("partsPartnerApplyStatus").textContent=yesNo(status.finance_partner_apply_ready&&status.selected_tenant_matches);
+  $("partsPartnerApplyStatus").dataset.ready=status.finance_partner_apply_ready&&status.selected_tenant_matches?"1":"0";
+  $("partsStagedCount").textContent=String(status.staged_records??0);
+  const snapshotReady=Boolean(status.secret_configured&&status.selected_tenant_matches&&status.snapshot_source_configured);
+  document.querySelectorAll("[data-parts-sync]").forEach(button=>{
+   button.disabled=!snapshotReady;
+   button.title=snapshotReady?"دریافت صفحه بعدی اطلاعات از استاتور":"برای همگام‌سازی، نشانی منبع، کلید مشترک و شناسه شرکت باید در سرور تنظیم شوند.";
   });
-  body.appendChild(tr);
- });
- await loadPartsMappings();
- await loadPartsSnapshotRecords();
+  const body=$("partsSyncRows");body.replaceChildren();
+  (status.sync_states||[]).forEach(item=>{
+   const tr=document.createElement("tr");
+   [item.resource,item.status,String(item.cursor),item.last_error||"—"].forEach(value=>{
+    const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);
+   });
+   body.appendChild(tr);
+  });
+  await loadPartsMappings();
+  await loadPartsSnapshotRecords();
+ }catch(error){
+  if(!String(error?.message||"").includes("HTTP 404"))throw error;
+  const unavailable="API اتصال استاتور در Backend این نسخه پیاده‌سازی نشده است";
+  ["partsSecretStatus","partsTenantStatus","partsStockStatus","partsTargetStatus","partsSnapshotStatus","partsProductApplyStatus","partsPartnerApplyStatus","partsStagedCount"].forEach(id=>{const el=$(id);if(el)el.textContent="در دسترس نیست"});
+  $("partsPartnerApplyStatus").dataset.ready="0";
+  ["partsSyncRows","partsMappingRows","partsRecordRows"].forEach(id=>{const body=$(id);if(body){body.replaceChildren();const tr=document.createElement("tr");const td=cell(tr,unavailable);td.colSpan=8;body.appendChild(tr)}});
+  document.querySelectorAll("[data-parts-sync]").forEach(button=>{button.disabled=true;button.title=unavailable});
+  const status=$("status");if(status)status.textContent=unavailable+"؛ منو نمایش داده می‌شود اما عملیات همگام‌سازی تا پیاده‌سازی API فعال نیست.";
+ }
 }
 async function loadPartsSnapshotRecords(){
  const tenant=$("partsMappingTenant").value.trim();
