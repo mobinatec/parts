@@ -17,6 +17,7 @@ def test_accepted_parts_payment_event_creates_core_workflow_task(monkeypatch):
             forwarded.append(request)
             if request.url.host == "finance.test":
                 assert request.url.path == "/internal/v1/integrations/parts/events"
+                assert request.headers["X-Statour-Timestamp"] == "1767000000"
                 return httpx.Response(200, json={"accepted": True, "event_id": "parts-payment-ci-1"})
             assert request.url.host == "core.test"
             assert request.url.path == "/internal/v1/integrations/parts/events"
