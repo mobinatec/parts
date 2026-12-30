@@ -217,6 +217,63 @@ tbody tr:hover{background:#f2f6fc}
 }
 
 
+
+/* ERP shell: full-height right sidebar + content-owned status footer. */
+.app-shell{
+ display:grid!important;
+ direction:ltr!important;
+ grid-template-columns:minmax(0,1fr) 276px!important;
+ grid-template-rows:minmax(100vh,1fr)!important;
+ align-items:stretch!important;
+ min-height:100vh!important;
+}
+.app-shell>.sidebar{
+ grid-column:2!important;grid-row:1!important;
+ display:flex!important;flex-direction:column!important;
+ align-self:stretch!important;
+ width:100%!important;min-width:0!important;
+ height:100%!important;min-height:100vh!important;
+ overflow:visible!important;
+}
+.app-shell>.sidebar>.side-bottom{
+ display:block!important;
+ margin-top:auto!important;
+ flex:0 0 auto!important;
+}
+.app-shell>.main-area{
+ grid-column:1!important;grid-row:1!important;
+ display:flex!important;flex-direction:column!important;
+ align-self:stretch!important;
+ min-width:0!important;min-height:100vh!important;
+ width:100%!important;
+}
+.app-shell>.main-area>header.topbar{flex:0 0 auto}
+.app-shell>.main-area>main.wrap{
+ display:flex!important;flex-direction:column!important;
+ flex:1 0 auto!important;
+ width:100%!important;max-width:none!important;min-width:0!important;
+ box-sizing:border-box!important;
+}
+.app-shell>.main-area>main.wrap>#status{
+ display:block!important;
+ position:static!important;
+ order:90!important;
+ width:100%!important;max-width:none!important;
+ box-sizing:border-box!important;
+ margin:auto 0 0!important;
+}
+.app-shell>.main-area>main.wrap>.foot{order:91!important;margin:12px 0 0!important}
+@media(min-width:721px) and (max-width:1100px){
+ .app-shell{grid-template-columns:minmax(0,1fr) 244px!important}
+}
+@media(max-width:720px){
+ .app-shell{display:flex!important;flex-direction:column!important;min-height:100vh!important}
+ .app-shell>.sidebar{order:1!important;width:100%!important;height:auto!important;min-height:0!important}
+ .app-shell>.main-area{order:2!important;width:100%!important;min-height:0!important}
+ .app-shell>.sidebar>.side-bottom{margin-top:12px!important}
+ .app-shell>.main-area>main.wrap{flex:1 0 auto!important}
+}
+
 </style>
 
 
