@@ -260,14 +260,36 @@ jobs:
               fi
             done
 
-            # If no secret/previous mapping exists, resolve only the explicitly named
-            # active Statour tenant. Never choose an arbitrary tenant in this multi-tenant ERP.
+            # Resolve only the explicitly named active Statour tenant. Never choose an arbitrary tenant.
             if [ -z "$ERP_PARTS_TENANT_ID" ]; then
               ERP_PARTS_TENANT_ID="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT id FROM tenants WHERE slug='statour' AND status='active' ORDER BY created_at DESC LIMIT 1;" | tr -d '\\r')"
               if [ -n "$ERP_PARTS_TENANT_ID" ]; then
                 echo "Resolved the active Statour tenant from the isolated Core registry; identifier withheld."
-                export ERP_PARTS_TENANT_ID
-                python3 - <<'PY'
+              else
+                ACTIVE_TENANT_COUNT="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT count(*) FROM tenants WHERE status='active';" | tr -d '\\r')"
+                STATOUR_TENANT_COUNT="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT count(*) FROM tenants WHERE slug='statour';" | tr -d '\\r')"
+                if [ "$ACTIVE_TENANT_COUNT" = "0" ] && [ "$STATOUR_TENANT_COUNT" = "0" ]; then
+                  $COMPOSE exec -T core-db psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -c "INSERT INTO tenants (id, slug, name, status) VALUES (gen_random_uuid(), 'statour', 'استاتور', 'active') ON CONFLICT (slug) DO NOTHING;"
+                  ERP_PARTS_TENANT_ID="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT id FROM tenants WHERE slug='statour' AND status='active' LIMIT 1;" | tr -d '\\r')"
+                  if [ -n "$ERP_PARTS_TENANT_ID" ]; then
+                    echo "Bootstrapped the first active Statour tenant because the Core registry was empty; identifier withheld."
+                  fi
+                elif [ "$STATOUR_TENANT_COUNT" != "0" ]; then
+                  echo "A Statour tenant row exists but is not active; it was not reactivated automatically."
+                else
+                  echo "No active Statour tenant exists and the ERP tenant registry is non-empty ($ACTIVE_TENANT_COUNT active); no arbitrary tenant was selected."
+                fi
+              fi
+            fi
+
+            if [ -n "$ERP_PARTS_TENANT_ID" ]; then
+              export ERP_PARTS_TENANT_ID
+              TENANT_ACTIVE="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -v tenant_id="$ERP_PARTS_TENANT_ID" -c "SELECT EXISTS(SELECT 1 FROM tenants WHERE id=:'tenant_id'::uuid AND status='active');")"
+              if [ "$TENANT_ACTIVE" != "t" ]; then
+                echo "FATAL: configured Parts integration tenant is not an active tenant in the Core registry."
+                exit 1
+              fi
+              python3 - <<'PY'
             import os
             from pathlib import Path
             path = Path(".env")
@@ -282,27 +304,31 @@ jobs:
                 "PARTS_SNAPSHOT_SYNC_INTERVAL_SECONDS=900",
                 "PARTS_SNAPSHOT_SYNC_MAX_PAGES=3",
             ])
-            path.write_text("\n".join(lines) + "\n")
+            path.write_text("\\n".join(lines) + "\\n")
             path.chmod(0o600)
             PY
-                $COMPOSE config --quiet
-                $COMPOSE up -d --no-deps --force-recreate core-api core-sla-scheduler inventory-api
-                for service in core-api inventory-api; do
-                  ready=0
-                  for attempt in $(seq 1 60); do
-                    if $COMPOSE exec -T "$service" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)" >/dev/null 2>&1; then ready=1; break; fi
-                    sleep 5
-                  done
-                  if [ "$ready" != 1 ]; then
-                    echo "ERP internal service $service failed readiness after applying the Statour tenant mapping."
-                    $COMPOSE logs --tail=100 "$service"
-                    exit 1
-                  fi
-                done
-                echo "Read-only Parts snapshot staging enabled for the active Statour tenant; inventory reservation remains disabled."
+              $COMPOSE exec -T inventory-db psql -U erp_inventory -d erp_inventory -v ON_ERROR_STOP=1 -v tenant_id="$ERP_PARTS_TENANT_ID" -c "INSERT INTO warehouses (id, tenant_id, code, name, is_active) VALUES (gen_random_uuid(), :'tenant_id'::uuid, 'MAIN', 'انبار اصلی استاتور', TRUE) ON CONFLICT (tenant_id, code) DO NOTHING;"
+              MAIN_WAREHOUSE_ACTIVE="$($COMPOSE exec -T inventory-db psql -U erp_inventory -d erp_inventory -At -v tenant_id="$ERP_PARTS_TENANT_ID" -c "SELECT EXISTS(SELECT 1 FROM warehouses WHERE tenant_id=:'tenant_id'::uuid AND code='MAIN' AND is_active);")"
+              if [ "$MAIN_WAREHOUSE_ACTIVE" = "t" ]; then
+                echo "Statour MAIN warehouse is ready; no stock was created and reservations remain disabled."
               else
-                echo "No active tenant with the exact slug 'statour' exists; Parts integration remains disabled until an approved tenant ID is configured."
+                echo "WARNING: Statour MAIN warehouse is not active; inventory reservations remain disabled."
               fi
+              $COMPOSE config --quiet
+              $COMPOSE up -d --no-deps --force-recreate core-api core-sla-scheduler inventory-api
+              for service in core-api inventory-api; do
+                ready=0
+                for attempt in $(seq 1 60); do
+                  if $COMPOSE exec -T "$service" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)" >/dev/null 2>&1; then ready=1; break; fi
+                  sleep 5
+                done
+                if [ "$ready" != 1 ]; then
+                  echo "ERP internal service $service failed readiness after applying the Statour tenant mapping."
+                  $COMPOSE logs --tail=100 "$service"
+                  exit 1
+                fi
+              done
+              echo "Read-only Parts snapshot staging enabled for the active Statour tenant; inventory reservation remains disabled."
             fi
 
             # Configure the Parts outbox only when a tenant ID is available.
