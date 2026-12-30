@@ -370,6 +370,48 @@ def test_stock_projection_delivery_uses_parts_hmac_contract(monkeypatch):
     assert finished == [(42, True, "")]
 
 
+def test_stale_stock_projection_version_is_acknowledged_but_other_conflicts_retry(monkeypatch):
+    import asyncio
+    import httpx
+    from app import main as inventory_main
+
+    finished = []
+    monkeypatch.setattr(
+        inventory_main,
+        "_finish_stock_projection",
+        lambda event_pk, success, error="": finished.append((event_pk, success, error)),
+    )
+    payload = {
+        "event_id": "erp-stock-test-stale",
+        "sku": "SKU-PROJECTION-STALE",
+        "available_quantity": 4,
+        "source_version": 2,
+    }
+
+    async def stale_handler(request):
+        return httpx.Response(409, text="Stale stock projection version")
+
+    async def conflict_handler(request):
+        return httpx.Response(409, text="Event ID was already used with a different payload")
+
+    async def deliver(handler, event_pk):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            await inventory_main._deliver_stock_projection(
+                client,
+                (event_pk, payload["event_id"] + str(event_pk), payload),
+                "https://parts.example/api/v1/integrations/erp/stock-projection",
+                "parts-projection-test-secret",
+            )
+
+    asyncio.run(deliver(stale_handler, 43))
+    assert finished == [(43, True, "")]
+
+    finished.clear()
+    asyncio.run(deliver(conflict_handler, 44))
+    assert len(finished) == 1 and finished[0][0:2] == (44, False)
+    assert "HTTPStatusError" in finished[0][2]
+
+
 def test_parts_product_import_requires_service_token_and_is_idempotent(monkeypatch):
     import uuid
     tenant = str(uuid.uuid4())
