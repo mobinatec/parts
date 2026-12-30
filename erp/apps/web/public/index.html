@@ -481,6 +481,19 @@ const clientId = "erp-web";
 let accessToken = null, activeTenantId = "", tenantList = [], inventoryItems = [], warehouses = [], financeAccounts = [], inventorySuppliers = [];
 let sessionWarnings = [], moduleLoadFailures = [];
 const $ = id => document.getElementById(id);
+/* Keep the global session/tenant status inside the content column, never in the sidebar grid. */
+function placeGlobalStatusInContent(){
+ const status=$("status"),contentArea=document.querySelector(".main-area>.wrap");
+ if(status&&contentArea&&status.parentElement!==contentArea)contentArea.appendChild(status);
+ if(status){
+  status.style.setProperty("position","static","important");
+  status.style.setProperty("grid-column","auto","important");
+  status.style.setProperty("width","100%","important");
+  status.style.setProperty("max-width","none","important");
+  status.style.setProperty("box-sizing","border-box","important");
+ }
+}
+placeGlobalStatusInContent();
 
 function activatePanel(panel,source){
  const panelIds=["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"];
