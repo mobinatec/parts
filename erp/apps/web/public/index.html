@@ -471,6 +471,37 @@ const apiBase = "https://api.erp.partstator.ir";
 const clientId = "erp-web";
 let accessToken = null, activeTenantId = "", tenantList = [], inventoryItems = [], warehouses = [], financeAccounts = [], inventorySuppliers = [];
 const $ = id => document.getElementById(id);
+
+// Keep navigation functional even if a later module initializer fails.
+document.addEventListener("click",event=>{
+ const submenuButton=event.target.closest(".side-submenu button[data-panel]");
+ const groupTrigger=event.target.closest(".side-group-trigger");
+ if(!submenuButton&&!groupTrigger)return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ const panel=submenuButton?.dataset.panel||groupTrigger.dataset.menu;
+ const group=submenuButton?.closest(".nav-group")||groupTrigger.closest(".nav-group");
+ if(!panel)return;
+ ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"].forEach(id=>{
+  const el=$(id);if(el)el.classList.toggle("hidden",id!==panel);
+ });
+ document.querySelectorAll(".navtabs button").forEach(button=>button.classList.toggle("active",button.dataset.panel===panel));
+ document.querySelectorAll(".side-nav .nav-group").forEach(item=>item.classList.toggle("active",item===group));
+ document.querySelectorAll(".side-submenu button").forEach(button=>button.classList.toggle("active",button===submenuButton));
+ document.querySelectorAll(".side-nav>button[data-home]").forEach(button=>button.classList.remove("active"));
+ if(group){
+  group.classList.add("open");
+  group.querySelector(".side-group-trigger")?.setAttribute("aria-expanded","true");
+ }
+ if(panel==="platformPanel"){
+  const view=submenuButton?.dataset.target||"platformOverviewSection";
+  ["platformOverviewSection","platformUsersSection","platformAuditSection","partsIntegrationPanel"].forEach(id=>{
+   const el=$(id);if(el)el.classList.toggle("hidden",id!==view);
+  });
+ }
+ const target=submenuButton?$(submenuButton.dataset.target):$(panel);
+ (target||$(panel))?.scrollIntoView({behavior:"smooth",block:"start"});
+},true);
 function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 async function digest(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))}
 function randomString(n=64){const a=new Uint8Array(n);crypto.getRandomValues(a);return b64url(a)}
