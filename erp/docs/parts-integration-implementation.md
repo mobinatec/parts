@@ -80,7 +80,8 @@ Use guided workflows with progressive disclosure: show the next required action,
 
 The Core Integration Center uses these server-only environment values:
 
-- `PARTS_SNAPSHOT_URL`: absolute HTTPS URL of the Parts `/integrations/erp/snapshot` endpoint.
+- `PARTS_SNAPSHOT_URL`: absolute HTTPS URL of the Parts `/api/v1/integrations/erp/snapshot` endpoint.
+- `PARTS_STOCK_PROJECTION_URL`: absolute HTTPS URL of the Parts `/api/v1/integrations/erp/stock-projection` endpoint.
 - `STATOUR_FINANCE_INTEGRATION_SECRET`: the same HMAC key used by the Parts production backend. The automated ERP deploy reads this from the existing Parts production environment file when the GitHub environment secret is blank, and refuses a mismatch when both are supplied.
 - `PARTS_INTEGRATION_TENANT_ID`: exact UUID of the ERP tenant authorized for this Parts connection.
 - `PARTS_STOCK_PROJECTION_ENABLED` and `PARTS_STOCK_PROJECTION_URL`: remain disabled/empty until SKU and warehouse mappings plus opening stock have been reconciled.

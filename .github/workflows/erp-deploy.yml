@@ -111,7 +111,10 @@ jobs:
             from pathlib import Path
             for line in Path("/srv/auto-parts/app/.env.production").read_text().splitlines():
                 if line.startswith("STATOUR_FINANCE_INTEGRATION_SECRET="):
-                    print(line.split("=", 1)[1])
+                    value = line.split("=", 1)[1].strip()
+                    if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+                        value = value[1:-1]
+                    print(value)
                     break
             PY
               )"
@@ -173,6 +176,121 @@ jobs:
                 exit 1
               fi
             done
+
+            # Wait for the internal services used by the Parts integration and
+            # report readiness as booleans only; never print credentials or tenant IDs.
+            for service in core-api inventory-api; do
+              ready=0
+              for attempt in $(seq 1 60); do
+                if $COMPOSE exec -T "$service" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)" >/dev/null 2>&1; then ready=1; break; fi
+                sleep 5
+              done
+              if [ "$ready" != 1 ]; then
+                echo "ERP internal service $service failed readiness."
+                $COMPOSE logs --tail=100 "$service"
+                exit 1
+              fi
+            done
+
+            $COMPOSE exec -T core-api python - <<'PY'
+            import os, uuid
+            from urllib.parse import urlparse
+            checks = {
+                "Core shared HMAC secret": "STATOUR_FINANCE_INTEGRATION_SECRET",
+                "Parts snapshot URL": "PARTS_SNAPSHOT_URL",
+                "Parts tenant UUID": "PARTS_INTEGRATION_TENANT_ID",
+                "Private Inventory API URL": "INVENTORY_API_URL",
+                "ERP internal service token": "ERP_INTERNAL_SERVICE_TOKEN",
+            }
+            for label, key in checks.items():
+                print(f"{label}: {'configured' if os.getenv(key, '').strip() else 'missing'}")
+            secret = os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "")
+            print("Core HMAC key length valid:", len(secret) >= 32)
+            try:
+                uuid.UUID(os.getenv("PARTS_INTEGRATION_TENANT_ID", ""))
+                print("Core Parts tenant UUID valid: True")
+            except ValueError:
+                print("Core Parts tenant UUID valid: False")
+            snapshot_url = urlparse(os.getenv("PARTS_SNAPSHOT_URL", ""))
+            print("Parts snapshot HTTPS URL valid:", snapshot_url.scheme == "https" and bool(snapshot_url.hostname))
+            PY
+            $COMPOSE exec -T inventory-api python - <<'PY'
+            import os, uuid
+            from urllib.parse import urlparse
+            checks = {
+                "Inventory shared HMAC secret": "STATOUR_FINANCE_INTEGRATION_SECRET",
+                "Parts tenant UUID": "PARTS_INTEGRATION_TENANT_ID",
+                "Parts stock projection URL": "PARTS_STOCK_PROJECTION_URL",
+            }
+            for label, key in checks.items():
+                print(f"{label}: {'configured' if os.getenv(key, '').strip() else 'missing'}")
+            secret = os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "")
+            print("Inventory HMAC key length valid:", len(secret) >= 32)
+            try:
+                uuid.UUID(os.getenv("PARTS_INTEGRATION_TENANT_ID", ""))
+                print("Inventory Parts tenant UUID valid: True")
+            except ValueError:
+                print("Inventory Parts tenant UUID valid: False")
+            projection_url = urlparse(os.getenv("PARTS_STOCK_PROJECTION_URL", ""))
+            print("Parts stock projection HTTPS URL valid:", projection_url.scheme == "https" and bool(projection_url.hostname))
+            print("Parts stock projection enabled:", os.getenv("PARTS_STOCK_PROJECTION_ENABLED", "false").strip().lower() in {"1", "true", "yes"})
+            PY
+            python3 - <<'PY'
+            from pathlib import Path
+            from urllib.parse import urlparse
+            import hmac
+            import uuid
+            def read_env(path):
+                values = {}
+                if path.exists():
+                    for line in path.read_text().splitlines():
+                        if "=" in line and not line.lstrip().startswith("#"):
+                            key, value = line.split("=", 1)
+                            values[key.strip()] = value.strip().strip('"').strip("'")
+                return values
+            values = read_env(Path("/srv/auto-parts/app/.env.production"))
+            erp_values = read_env(Path(".env"))
+            erp_tenant = erp_values.get("PARTS_INTEGRATION_TENANT_ID", "")
+            erp_secret = erp_values.get("STATOUR_FINANCE_INTEGRATION_SECRET", "")
+            parts_secret = values.get("STATOUR_FINANCE_INTEGRATION_SECRET", "")
+            print("ERP/Parts shared HMAC keys match:", bool(
+                erp_secret and parts_secret and hmac.compare_digest(erp_secret, parts_secret)
+            ))
+            print("Parts finance tenant matches ERP tenant:", bool(
+                erp_tenant and values.get("ERP_FINANCE_TENANT_ID") == erp_tenant
+            ))
+            print("Parts inventory tenant matches ERP tenant:", bool(
+                erp_tenant and values.get("ERP_INVENTORY_TENANT_ID") == erp_tenant
+            ))
+            parts_secret = values.get("STATOUR_FINANCE_INTEGRATION_SECRET", "")
+            print("Parts shared HMAC secret configured:", bool(parts_secret))
+            print("Parts shared HMAC key length valid:", len(parts_secret) >= 32)
+            for label, key in {
+                "Parts finance event URL": "ERP_FINANCE_INTEGRATION_URL",
+                "Parts finance tenant UUID": "ERP_FINANCE_TENANT_ID",
+                "Parts inventory URL": "ERP_INVENTORY_INTEGRATION_URL",
+                "Parts inventory tenant UUID": "ERP_INVENTORY_TENANT_ID",
+                "Parts inventory warehouse code": "ERP_INVENTORY_WAREHOUSE_CODE",
+            }.items():
+                print(f"{label}: {'configured' if values.get(key) else 'missing'}")
+            for label, key in {
+                "Parts finance event URL": "ERP_FINANCE_INTEGRATION_URL",
+                "Parts inventory URL": "ERP_INVENTORY_INTEGRATION_URL",
+            }.items():
+                parsed = urlparse(values.get(key, ""))
+                print(f"{label} HTTPS URL valid:", parsed.scheme == "https" and bool(parsed.hostname))
+            for label, key in {
+                "Parts finance tenant UUID": "ERP_FINANCE_TENANT_ID",
+                "Parts inventory tenant UUID": "ERP_INVENTORY_TENANT_ID",
+            }.items():
+                try:
+                    uuid.UUID(values.get(key, ""))
+                    valid = True
+                except ValueError:
+                    valid = False
+                print(f"{label} valid:", valid)
+            print("Parts inventory reservations enabled:", values.get("ERP_INVENTORY_RESERVATIONS_ENABLED", "false").lower() in {"1", "true", "yes", "on"})
+            PY
 
             EDGE_CONTAINER=codesazan-edge-1
             EDGE_CONFIG=/srv/codesazan/deploy/nginx/default.conf
