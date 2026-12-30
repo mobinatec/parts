@@ -659,7 +659,7 @@ function activatePanel(panel,source){
  const targetId=source?.dataset.target||"";
  showOnlySelectedModuleSection(panel,targetId);
  const target=targetId&&selected.contains($(targetId))?$(targetId):selected;
- requestAnimationFrame(()=>{selected.scrollIntoView({behavior:"auto",block:"start"});});
+ // Keep the fixed header/status and the selected module together in normal document flow.\n // Scrolling the module element itself moved the header out of view and created an apparent blank workspace.\n requestAnimationFrame(()=>window.scrollTo({top:0,behavior:"auto"}));
  if(["workflowPanel","financePanel","inventoryPanel","hrPanel"].includes(panel))refreshModule(panel);
  return true;
 }
