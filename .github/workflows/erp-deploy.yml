@@ -481,7 +481,7 @@ jobs:
               if cert_has_san "$EDGE_CERT_SOURCE/live/$host/fullchain.pem" "$host"; then
                 echo "Existing certificate SAN covers $host; no renewal needed."
               else
-                if [[ "$(date -u +%s)" -lt "$(date -u -d '2026-12-31 15:20:00' +%s)" ]]; then
+                if [ "$(date -u +%s)" -lt "$(date -u -d '2026-12-31 15:20:00' +%s)" ]; then
                   echo "FATAL: SAN mismatch for $host; refusing Certbot reissue before the exact-set rate limit resets."
                   exit 1
                 fi
