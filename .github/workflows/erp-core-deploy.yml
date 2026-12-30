@@ -1,0 +1,59 @@
+name: Statour ERP Core Deploy
+
+on:
+  push:
+    branches: [erp/modular-foundation]
+    paths:
+      - "erp/services/core/**"
+      - ".github/workflows/erp-core-deploy.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: statour-erp-core-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-core:
+    name: Deploy only ERP core API
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout ERP branch
+        uses: actions/checkout@v4
+        with:
+          ref: erp/modular-foundation
+
+      - name: Rebuild and restart only core-api
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
+          command_timeout: 20m
+          script: |
+            set -eu
+            ROOT=/srv/statour-erp
+            git -C "$ROOT" fetch origin erp/modular-foundation
+            git -C "$ROOT" checkout -B erp/modular-foundation FETCH_HEAD
+            cd "$ROOT/erp"
+            docker compose --env-file .env config --quiet
+            docker compose --env-file .env build core-api
+            docker compose --env-file .env up -d --no-deps --force-recreate core-api
+            for attempt in $(seq 1 30); do
+              CID="$(docker compose --env-file .env ps -q core-api)"
+              if [ -n "$CID" ] && [ "$(docker inspect --format '{{.State.Health.Status}}' "$CID" 2>/dev/null || true)" = "healthy" ]; then
+                echo "ERP_CORE_LOCAL_OK"
+                break
+              fi
+              if [ "$attempt" -eq 30 ]; then
+                docker compose --env-file .env logs --tail=100 core-api
+                exit 1
+              fi
+              sleep 3
+            done
+            curl --fail --silent --show-error https://api.erp.partstator.ir/health >/dev/null
+            echo "ERP_CORE_HTTPS_OK"
