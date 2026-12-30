@@ -117,6 +117,10 @@ body{background:linear-gradient(180deg,#f6f8fc 0,#f1f4f9 100%);color:var(--ink)}
 .side-submenu button:hover,.side-submenu button.active{background:#ffffff13;border-right:2px solid #6bd0c7}
 .side-bottom{border-color:#ffffff20;background:linear-gradient(145deg,#ffffff0c,#ffffff05);border-radius:15px}
 .main-area{min-height:100vh}
+/* Module workspace: remove dashboard-only blocks and align the selected module below the sticky header. */
+.main-area.module-view .wrap>.hero,.main-area.module-view .wrap>.grid,.main-area.module-view #workspace{display:none!important}
+.main-area.module-view .wrap{padding-top:16px}
+.main-area.module-view .wrap>.panel:not(.hidden){margin-top:0;scroll-margin-top:92px}
 .topbar{
  min-height:76px;height:auto;gap:16px;padding:12px clamp(20px,3vw,44px);
  background:#ffffffed;border-bottom:1px solid #e5eaf2;box-shadow:0 3px 16px #1a2c4607;
@@ -494,6 +498,8 @@ function activatePanel(panel,source){
    if(el.classList.contains("main-area"))break;
   }
  };
+ const mainArea=document.querySelector(".main-area");
+ if(mainArea)mainArea.classList.add("module-view");
  const workspace=$("workspace");
  if(workspace)reveal(workspace);
  panelIds.forEach(id=>{
@@ -533,7 +539,7 @@ function activatePanel(panel,source){
  }
  const targetId=source?.dataset.target||"";
  const target=targetId&&selected.contains($(targetId))?$(targetId):selected;
- requestAnimationFrame(()=>target.scrollIntoView({behavior:"smooth",block:"start"}));
+ requestAnimationFrame(()=>{const top=selected.getBoundingClientRect().top+window.scrollY-(document.querySelector(".topbar")?.offsetHeight||0)-12;window.scrollTo({top:Math.max(0,top),behavior:"smooth"});});
  if(["workflowPanel","financePanel","inventoryPanel","hrPanel"].includes(panel))refreshModule(panel);
  return true;
 }
@@ -558,6 +564,7 @@ document.querySelectorAll(".side-nav button[data-home]").forEach(button=>{
   ["workflowPanel","financePanel","inventoryPanel","hrPanel","guidePanel","platformPanel"].forEach(id=>{
    const el=$(id);if(el){el.hidden=true;el.setAttribute("hidden","");el.classList.add("hidden");el.style.removeProperty("display")}
   });
+  const mainArea=document.querySelector(".main-area");if(mainArea)mainArea.classList.remove("module-view");
   const workspace=$("workspace");
   if(workspace){workspace.hidden=false;workspace.removeAttribute("hidden");workspace.classList.remove("hidden");workspace.style.removeProperty("display")}
   const title=document.querySelector(".topbar-title b");
