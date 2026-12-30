@@ -87,6 +87,26 @@ async def _finish(event_pk: int, *, success: bool, error: str = ""):
             row.status = "SENT"
             row.delivered_at = now
             row.last_error = ""
+            if row.event_type == "inventory.reservation.fulfill_requested":
+                try:
+                    order_id = int((row.payload or {}).get("order_id"))
+                    order = await db.get(Order, order_id)
+                    await db.flush()
+                    pending = (await db.scalars(select(FinanceOutboxEvent).where(
+                        FinanceOutboxEvent.tenant_id == row.tenant_id,
+                        FinanceOutboxEvent.event_type == "inventory.reservation.fulfill_requested",
+                    ))).all()
+                    order_events = [event for event in pending if str((event.payload or {}).get("order_id")) == str(order_id)]
+                    if order and order.status == "FULFILLMENT_PENDING" and order_events and all(event.status == "SENT" for event in order_events):
+                        order.status = "FULFILLED"
+                        db.add(OrderTrackingEvent(
+                            order_id=order.id,
+                            status="FULFILLED",
+                            title="تحویل انبار در ERP ثبت شد",
+                            description="تمام اقلام سفارش به حواله خروج ERP تبدیل شدند.",
+                        ))
+                except (TypeError, ValueError):
+                    pass
         else:
             row.attempts += 1
             row.last_error = error[:1000]
@@ -95,7 +115,22 @@ async def _finish(event_pk: int, *, success: bool, error: str = ""):
                 try:
                     order_id = int(row.payload.get("order_id"))
                     order = await db.get(Order, order_id)
-                    if order and order.status not in {"CANCELLED", "FULFILLED"}:
+                    if order and row.event_type == "inventory.reservation.release_requested" and order.status == "CANCELLED":
+                        db.add(OrderTrackingEvent(
+                            order_id=order.id,
+                            status="CANCELLED_STOCK_REVIEW",
+                            title="آزادسازی رزرو ERP نیازمند بررسی",
+                            description="سفارش لغو شده اما آزادسازی رزرو موجودی در ERP ناموفق مانده است؛ بررسی دستی لازم است.",
+                        ))
+                    elif order and row.event_type == "inventory.reservation.fulfill_requested" and order.status == "FULFILLMENT_PENDING":
+                        order.status = "FULFILLMENT_REVIEW"
+                        db.add(OrderTrackingEvent(
+                            order_id=order.id,
+                            status="FULFILLMENT_REVIEW",
+                            title="حواله خروج ERP نیازمند بررسی",
+                            description="ثبت حواله خروج یک یا چند قلم سفارش در ERP ناموفق مانده است؛ وضعیت تحویل نیازمند بررسی دستی است.",
+                        ))
+                    elif order and order.status not in {"CANCELLED", "FULFILLED"}:
                         order.status = "STOCK_REVIEW"
                         db.add(OrderTrackingEvent(
                             order_id=order.id,
@@ -113,9 +148,20 @@ async def _finish(event_pk: int, *, success: bool, error: str = ""):
 
 async def _deliver(client: httpx.AsyncClient, item, url: str, secret: str):
     event_pk, event_id, event_type, payload = item
-    payload["event_id"] = event_id
-    target_url = url
-    if event_type in {
+    if event_type == "inventory.reservation.requested":
+        try:
+            order_id = int(payload.get("order_id"))
+        except (TypeError, ValueError):
+            await _finish(event_pk, success=False, error="Invalid order_id in reservation event")
+            return
+        async with SessionLocal() as db:
+            order = await db.get(Order, order_id)
+            order_cancelled = bool(order and order.status == "CANCELLED")
+        if order_cancelled:
+            await _finish(event_pk, success=True)
+            return
+        target_url = url
+    elif event_type in {
         "inventory.reservation.release_requested",
         "inventory.reservation.fulfill_requested",
     }:
@@ -125,6 +171,10 @@ async def _deliver(client: httpx.AsyncClient, item, url: str, secret: str):
             return
         action = "release" if event_type.endswith("release_requested") else "fulfill"
         target_url = f"{url.rstrip('/')}/{reservation_event_id}/{action}"
+    else:
+        await _finish(event_pk, success=False, error=f"Unsupported inventory event type: {event_type}")
+        return
+    payload["event_id"] = event_id
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
     timestamp = str(int(time.time()))
     signature = hmac.new(secret.encode("utf-8"), timestamp.encode("ascii") + b"." + raw, hashlib.sha256).hexdigest()
@@ -134,6 +184,19 @@ async def _deliver(client: httpx.AsyncClient, item, url: str, secret: str):
             "X-Statour-Timestamp": timestamp,
             "X-Statour-Signature": signature,
         })
+        if event_type == "inventory.reservation.release_requested" and response.status_code == 404:
+            reservation_event_id = str(payload.get("reservation_event_id", ""))
+            async with SessionLocal() as db:
+                reservation_event = await db.scalar(select(FinanceOutboxEvent).where(
+                    FinanceOutboxEvent.event_id == reservation_event_id,
+                    FinanceOutboxEvent.event_type == "inventory.reservation.requested",
+                ))
+                reserve_pending = reservation_event and reservation_event.status in {"PENDING", "PROCESSING"}
+            if reserve_pending:
+                await _finish(event_pk, success=False, error="Reservation command is still in flight; retry release after it completes")
+            else:
+                await _finish(event_pk, success=True)
+            return
         response.raise_for_status()
         await _finish(event_pk, success=True)
     except Exception as exc:
