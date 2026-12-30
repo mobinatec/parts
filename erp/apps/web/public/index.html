@@ -67,6 +67,16 @@ table{font-size:13px}
 th{font-size:13px}
 td{font-size:13px;line-height:1.9}
 
+
+/* Global edge scrolling and back-to-top control */
+#edgeScrollTop{position:fixed;left:22px;bottom:22px;z-index:1000;width:46px;height:46px;border:0;border-radius:50%;background:#1d3557;color:#fff;box-shadow:0 8px 24px #10233b35;font-size:22px;cursor:pointer;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .2s,transform .2s,visibility .2s}
+#edgeScrollTop.visible{opacity:1;visibility:visible;transform:translateY(0)}
+#edgeScrollTop:hover{background:#2d6177}
+.edge-scroll-hint{position:fixed;z-index:999;left:50%;transform:translateX(-50%);pointer-events:none;color:#fff;background:#142943c9;border:1px solid #ffffff30;border-radius:999px;padding:5px 13px;font-size:11px;opacity:0;transition:opacity .15s}
+.edge-scroll-hint.show{opacity:1}
+@media(max-width:720px){#edgeScrollTop{left:14px;bottom:14px;width:42px;height:42px}}
+@media(prefers-reduced-motion:reduce){#edgeScrollTop{transition:none}}
+
 </style>
 
 
@@ -850,5 +860,63 @@ $("partsMappingForm").addEventListener("submit",async event=>{
   return j+" · "+g;
  };
 })();
+
+/* Pointer edge scrolling: desktop only; scrolls the nearest eligible panel first. */
+(function initEdgeScrolling(){
+ const topButton=document.getElementById("edgeScrollTop");
+ const hint=document.getElementById("edgeScrollHint");
+ if(!topButton)return;
+ let pointerX=-1,pointerY=-1,raf=0,lastHint="";
+ const EDGE=68,MAX_SPEED=17,MIN_SPEED=1.4;
+ const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ function scrollTarget(){
+  const node=document.elementFromPoint(pointerX,pointerY);
+  if(!node)return document.scrollingElement||document.documentElement;
+  let el=node instanceof Element?node:null;
+  while(el&&el!==document.body){
+   const style=getComputedStyle(el);
+   if((/(auto|scroll)/).test(style.overflowY)&&el.scrollHeight>el.clientHeight+2)return el;
+   el=el.parentElement;
+  }
+  return document.scrollingElement||document.documentElement;
+ }
+ function frame(){
+  raf=0;
+  if(pointerY<0||pointerX<0||window.innerWidth<=720)return;
+  const h=window.innerHeight;
+  let direction=0,depth=0;
+  if(pointerY<EDGE){direction=-1;depth=(EDGE-pointerY)/EDGE}
+  else if(pointerY>h-EDGE){direction=1;depth=(pointerY-(h-EDGE))/EDGE}
+  if(!direction){hint.classList.remove("show");lastHint="";return}
+  const target=scrollTarget();
+  const speed=reduced?MIN_SPEED:MIN_SPEED+Math.min(1,depth)*MAX_SPEED;
+  const before=target===document.scrollingElement||target===document.documentElement?window.scrollY:target.scrollTop;
+  if(target===document.scrollingElement||target===document.documentElement)window.scrollBy(0,direction*speed);
+  else target.scrollTop+=direction*speed;
+  const after=target===document.scrollingElement||target===document.documentElement?window.scrollY:target.scrollTop;
+  const label=direction<0?"اسکرول خودکار به بالا":"اسکرول خودکار به پایین";
+  if(after!==before){hint.textContent=label;hint.style.top=direction<0?"12px":"";hint.style.bottom=direction>0?"12px":"";hint.classList.add("show");lastHint=label}
+  else hint.classList.remove("show");
+  raf=requestAnimationFrame(frame);
+ }
+ function start(){if(!raf&&window.innerWidth>720)raf=requestAnimationFrame(frame)}
+ function stop(){if(raf){cancelAnimationFrame(raf);raf=0}hint.classList.remove("show");pointerX=-1;pointerY=-1}
+ document.addEventListener("mousemove",event=>{
+  pointerX=event.clientX;pointerY=event.clientY;
+  if(pointerY<EDGE||pointerY>window.innerHeight-EDGE)start();
+  else if(raf){cancelAnimationFrame(raf);raf=0;hint.classList.remove("show")}
+ },{passive:true});
+ document.addEventListener("mouseleave",stop);
+ window.addEventListener("blur",stop);
+ window.addEventListener("resize",()=>{if(window.innerWidth<=720)stop()},{passive:true});
+ window.addEventListener("scroll",()=>{
+  topButton.classList.toggle("visible",window.scrollY>320);
+ },{passive:true});
+ topButton.addEventListener("click",()=>window.scrollTo({top:0,behavior:reduced?"auto":"smooth"}));
+ topButton.classList.toggle("visible",window.scrollY>320);
+})();
+
 callback().catch(e=>$("status").textContent=e.message);
-</script></body></html>
+</script><button id="edgeScrollTop" type="button" aria-label="بازگشت به بالای صفحه" title="بازگشت به بالا">↑</button>
+<div id="edgeScrollHint" class="edge-scroll-hint" aria-hidden="true"></div>
+</body></html>
