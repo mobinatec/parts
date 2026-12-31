@@ -620,3 +620,65 @@ def test_fiscal_period_close_reopen_audit_and_posting_lock():
     tenant_b_periods = client.get("/api/v1/fiscal-periods", headers=HEADERS_B)
     assert tenant_b_periods.status_code == 200
     assert tenant_b_periods.json() == []
+
+
+def test_parts_order_invoice_import_requires_mapped_customer_and_is_idempotent():
+    tenant_id = HEADERS_A["X-Tenant-ID"]
+    partner_payload = {
+        "tenant_id": tenant_id, "external_id": "parts-customer-order-91",
+        "partner_type": "customer", "name": "Customer 91", "active": True,
+    }
+    partner = client.post(
+        "/internal/v1/integrations/parts/partners",
+        headers={"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "finance-test-internal-token"},
+        json=partner_payload,
+    )
+    assert partner.status_code == 201, partner.text
+    ar = client.post("/api/v1/accounts", headers=HEADERS_A, json={
+        "code": "1120", "name": "Accounts receivable", "account_type": "ASSET",
+    })
+    revenue = client.post("/api/v1/accounts", headers=HEADERS_A, json={
+        "code": "4120", "name": "Parts sales", "account_type": "REVENUE",
+    })
+    assert ar.status_code == 201 and revenue.status_code == 201
+    payload = {
+        "tenant_id": tenant_id, "order_external_id": "91",
+        "customer_external_id": "parts-customer-order-91",
+        "amount_minor": 1250000, "currency": "IRR",
+        "invoice_date": "2026-12-20", "invoice_number": "ST-91",
+        "idempotency_key": "parts-order-invoice:91",
+        "receivable_account_code": "1120", "revenue_account_code": "4120",
+    }
+    headers = {"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "finance-test-internal-token"}
+    created = client.post("/internal/v1/integrations/parts/orders/invoices", headers=headers, json=payload)
+    assert created.status_code == 201, created.text
+    assert created.json()["status"] == "DRAFT"
+    duplicate = client.post("/internal/v1/integrations/parts/orders/invoices", headers=headers, json=payload)
+    assert duplicate.status_code == 201 and duplicate.json()["duplicate"] is True
+    changed = client.post("/internal/v1/integrations/parts/orders/invoices", headers=headers,
+                          json={**payload, "amount_minor": 1250001})
+    assert changed.status_code == 409
+    invoices = client.get("/api/v1/customer-invoices", headers=HEADERS_A).json()
+    assert len([x for x in invoices if x["source_reference"] == "parts-order:91"]) == 1
+    assert not any(x["source"] == "CUSTOMER_INVOICE" for x in client.get(
+        "/api/v1/journal-entries", headers=HEADERS_A).json())
+
+
+def test_parts_order_invoice_internal_endpoint_rejects_bad_auth_and_unmapped_customer():
+    tenant_id = HEADERS_A["X-Tenant-ID"]
+    payload = {
+        "tenant_id": tenant_id, "order_external_id": "92",
+        "customer_external_id": "not-mapped", "amount_minor": 100,
+        "currency": "IRR", "invoice_date": "2026-12-20",
+        "invoice_number": "ST-92", "idempotency_key": "parts-order-invoice:92",
+        "receivable_account_code": "1120", "revenue_account_code": "4120",
+    }
+    bad_auth = client.post("/internal/v1/integrations/parts/orders/invoices",
+                           headers={"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "wrong"},
+                           json=payload)
+    assert bad_auth.status_code == 401
+    missing_partner = client.post("/internal/v1/integrations/parts/orders/invoices",
+                                  headers={"X-Tenant-ID": tenant_id,
+                                           "X-ERP-Service-Token": "finance-test-internal-token"},
+                                  json=payload)
+    assert missing_partner.status_code == 409
