@@ -99,6 +99,24 @@ class PartsPaymentReference(TenantScoped, Base):
     )
 
 
+class PartsPaymentAllocation(TenantScoped, Base):
+    """Immutable allocation of an already-recorded gateway advance to a posted invoice."""
+    __tablename__="erp_parts_payment_allocations"
+    id: Mapped[int]=mapped_column(BigInteger().with_variant(Integer,"sqlite"),primary_key=True,autoincrement=True)
+    payment_reference_id: Mapped[int]=mapped_column(ForeignKey("erp_parts_payment_references.id",ondelete="RESTRICT"),nullable=False)
+    invoice_id: Mapped[int]=mapped_column(ForeignKey("erp_customer_invoices.id",ondelete="RESTRICT"),nullable=False)
+    amount_minor: Mapped[int]=mapped_column(BigInteger,nullable=False)
+    idempotency_key: Mapped[str]=mapped_column(String(140),nullable=False)
+    journal_entry_id: Mapped[int]=mapped_column(ForeignKey("erp_journal_entries.id",ondelete="RESTRICT"),nullable=False)
+    created_at: Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow,nullable=False)
+    __table_args__=(
+        UniqueConstraint("tenant_id","idempotency_key",name="uq_parts_payment_allocation_idempotency"),
+        CheckConstraint("amount_minor > 0",name="ck_parts_payment_allocation_positive"),
+        Index("ix_parts_payment_allocation_source","tenant_id","payment_reference_id"),
+        Index("ix_parts_payment_allocation_invoice","tenant_id","invoice_id"),
+    )
+
+
 class IntegrationEvent(TenantScoped, Base):
     __tablename__="erp_finance_events"
     id: Mapped[int]=mapped_column(BigInteger().with_variant(Integer,"sqlite"),primary_key=True,autoincrement=True)
