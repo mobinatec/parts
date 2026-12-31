@@ -262,6 +262,9 @@ jobs:
             docker info --format '{{json .DefaultAddressPools}}' || true
             echo "Host IPv4 routes (for non-overlapping ERP network allocation):"
             ip -4 route show
+            # Start and health-check ERP data stores before app migrations need their DNS names.
+            # Recreate only ERP containers; persistent named volumes are preserved.
+            $COMPOSE up -d --wait --wait-timeout 240 --force-recreate core-db finance-db inventory-db hr-db identity-db authorization-db events-broker
             if ! $COMPOSE up -d --build; then
               echo 'FATAL: ERP compose startup failed; collecting ERP-only diagnostics.'
               $COMPOSE ps -a || true

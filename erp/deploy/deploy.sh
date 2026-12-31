@@ -185,6 +185,11 @@ for attempt in 1 2 3 4 5 6; do
   sleep $((10 * (2 ** (attempt - 1))))
 done
 
+# Start ERP data stores before application containers/migrations. Only ERP containers
+# are recreated; persistent named volumes are preserved.
+docker compose --env-file .env up -d --wait --wait-timeout 240 --force-recreate \
+  core-db finance-db inventory-db hr-db identity-db authorization-db events-broker
+
 # Reconcile existing ERP containers against declared networks AND their service DNS aliases.
 # Keep this logic in sync with the inline GitHub Actions deploy step; both paths must repair stale aliases.
 # Existing containers may have been manually reattached without their Compose service
