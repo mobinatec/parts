@@ -153,6 +153,19 @@ class PartsBusinessPartnerInput(BaseModel):
     active: bool = True
 
 
+class PartsOrderInvoiceInput(BaseModel):
+    tenant_id: uuid.UUID
+    order_external_id: str = Field(min_length=1, max_length=140)
+    customer_external_id: str = Field(min_length=1, max_length=160)
+    amount_minor: int = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
+    invoice_date: date
+    invoice_number: str = Field(min_length=1, max_length=120)
+    idempotency_key: str = Field(min_length=8, max_length=140)
+    receivable_account_code: str = Field(min_length=1, max_length=32)
+    revenue_account_code: str = Field(min_length=1, max_length=32)
+
+
 class VendorBillIn(BaseModel):
     supplier_id: str = Field(min_length=1, max_length=120)
     invoice_number: str = Field(min_length=1, max_length=120)
@@ -370,6 +383,75 @@ def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, paylo
     ]
     db.add(entry)
     return entry
+
+
+@app.post("/internal/v1/integrations/parts/orders/invoices", status_code=201)
+def create_parts_order_invoice(payload: PartsOrderInvoiceInput,
+                                x_tenant_id: str = Header(...),
+                                x_erp_service_token: str = Header(default="")):
+    """Create an idempotent DRAFT invoice from a sanitized Parts order; never post cash or settlement."""
+    if not SERVICE_TOKEN or not hmac.compare_digest(x_erp_service_token, SERVICE_TOKEN):
+        raise HTTPException(401, "ERP service authentication required")
+    try:
+        header_tenant = uuid.UUID(x_tenant_id)
+    except ValueError:
+        raise HTTPException(400, "Invalid tenant header")
+    if header_tenant != payload.tenant_id:
+        raise HTTPException(403, "Payload tenant does not match authenticated tenant")
+    currency = payload.currency.upper()
+    if len(currency) != 3 or not currency.isalpha():
+        raise HTTPException(422, "Invoice currency must be a three-letter code")
+    with SessionLocal.begin() as db:
+        existing = db.scalar(select(CustomerInvoice).where(
+            CustomerInvoice.tenant_id == payload.tenant_id,
+            CustomerInvoice.idempotency_key == payload.idempotency_key,
+        ).with_for_update())
+        if existing:
+            if existing.source_reference != f"parts-order:{payload.order_external_id}":
+                raise HTTPException(409, "Idempotency key is already bound to another source order")
+            if existing.amount_minor != payload.amount_minor or existing.currency != currency:
+                raise HTTPException(409, "Source order amount or currency changed after invoice creation")
+            return {"id": existing.id, "status": existing.status, "duplicate": True,
+                    "source_reference": existing.source_reference}
+        partner = db.scalar(select(BusinessPartner).where(
+            BusinessPartner.tenant_id == payload.tenant_id,
+            BusinessPartner.source_system == "parts",
+            BusinessPartner.external_id == payload.customer_external_id,
+            BusinessPartner.partner_type == "customer",
+            BusinessPartner.active.is_(True),
+        ))
+        if not partner:
+            raise HTTPException(409, "Active mapped Parts customer is required before invoicing")
+        receivable = db.scalar(select(LedgerAccount).where(
+            LedgerAccount.tenant_id == payload.tenant_id,
+            LedgerAccount.code == payload.receivable_account_code.strip(),
+            LedgerAccount.active.is_(True),
+        ))
+        revenue = db.scalar(select(LedgerAccount).where(
+            LedgerAccount.tenant_id == payload.tenant_id,
+            LedgerAccount.code == payload.revenue_account_code.strip(),
+            LedgerAccount.active.is_(True),
+        ))
+        if not receivable or receivable.account_type != AccountType.ASSET or receivable.currency != currency:
+            raise HTTPException(422, "Configured accounts receivable account is invalid for this tenant/currency")
+        if not revenue or revenue.account_type != AccountType.REVENUE or revenue.currency != currency:
+            raise HTTPException(422, "Configured revenue account is invalid for this tenant/currency")
+        row = CustomerInvoice(
+            tenant_id=payload.tenant_id, customer_id=str(partner.id),
+            invoice_number=payload.invoice_number.strip(),
+            source_reference=f"parts-order:{payload.order_external_id}",
+            invoice_date=datetime.combine(payload.invoice_date, datetime_time.min, tzinfo=timezone.utc),
+            amount_minor=payload.amount_minor, currency=currency,
+            receivable_account_code=receivable.code, revenue_account_code=revenue.code,
+            idempotency_key=payload.idempotency_key,
+        )
+        db.add(row)
+        try:
+            db.flush()
+        except IntegrityError:
+            raise HTTPException(409, "Parts order invoice number or idempotency key already exists")
+        return {"id": row.id, "status": row.status, "duplicate": False,
+                "source_reference": row.source_reference}
 
 
 @app.post("/internal/v1/integrations/parts/partners", status_code=201)
