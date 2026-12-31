@@ -87,16 +87,16 @@ def bootstrap_admin(env_path: Path, keycloak_url: str) -> str:
 
     app_username = values.get("IAM_APP_BOOTSTRAP_ADMIN_USERNAME", "")
     app_password = values.get("IAM_APP_BOOTSTRAP_ADMIN_PASSWORD", "")
-    if not app_username or not app_password:
+    if not app_username:
         app_username = f"erp-platform-admin-{secrets.token_hex(4)}"
         app_password = secrets.token_urlsafe(36)
-        write_env(
-            env_path,
-            {
-                "IAM_APP_BOOTSTRAP_ADMIN_USERNAME": app_username,
-                "IAM_APP_BOOTSTRAP_ADMIN_PASSWORD": app_password,
-            },
-        )
+        write_env(env_path, {
+            "IAM_APP_BOOTSTRAP_ADMIN_USERNAME": app_username,
+            "IAM_APP_BOOTSTRAP_ADMIN_PASSWORD": app_password,
+        })
+    elif not app_password:
+        # Preserve an explicitly configured existing account; never replace its username.
+        app_password = ""
 
     base = keycloak_url.rstrip("/")
     token_response = request_json(
@@ -118,6 +118,11 @@ def bootstrap_admin(env_path: Path, keycloak_url: str) -> str:
     users = request_json(f"{admin_base}/users?{query}", token=token) or []
     created = False
     if not users:
+        if not app_password:
+            if values.get("ERP_PLATFORM_ADMIN_CREATE_IF_MISSING", "").lower() != "true":
+                raise RuntimeError("The configured ERP bootstrap account does not exist in Keycloak.")
+            app_password = secrets.token_urlsafe(36)
+            write_env(env_path, {"IAM_APP_BOOTSTRAP_ADMIN_PASSWORD": app_password})
         request_json(
             f"{admin_base}/users",
             method="POST",
@@ -126,13 +131,7 @@ def bootstrap_admin(env_path: Path, keycloak_url: str) -> str:
                 "username": app_username,
                 "enabled": True,
                 "emailVerified": True,
-                "credentials": [
-                    {
-                        "type": "password",
-                        "value": app_password,
-                        "temporary": False,
-                    }
-                ],
+                "credentials": [{"type": "password", "value": app_password, "temporary": False}],
             },
         )
         users = request_json(f"{admin_base}/users?{query}", token=token) or []
@@ -169,6 +168,42 @@ def bootstrap_admin(env_path: Path, keycloak_url: str) -> str:
             token=token,
             json_body=[role],
         )
+
+    # Grant platform administration to the explicitly configured human operator.
+    # Existing passwords are never changed; production creation is disabled by default.
+    operator_username = values.get("ERP_PLATFORM_ADMIN_USERNAME", "").strip()
+    if operator_username:
+        operator_query = urllib.parse.urlencode({"username": operator_username, "exact": "true"})
+        operator_users = request_json(f"{admin_base}/users?{operator_query}", token=token) or []
+        if not operator_users:
+            if values.get("ERP_PLATFORM_ADMIN_CREATE_IF_MISSING", "").lower() != "true":
+                raise RuntimeError("The configured ERP operator account was not found in Keycloak.")
+            operator_password = values.get("ERP_PLATFORM_ADMIN_PASSWORD", "") or secrets.token_urlsafe(36)
+            request_json(
+                f"{admin_base}/users", method="POST", token=token,
+                json_body={
+                    "username": operator_username, "enabled": True, "emailVerified": True,
+                    "credentials": [{"type": "password", "value": operator_password, "temporary": False}],
+                },
+            )
+            write_env(env_path, {"ERP_PLATFORM_ADMIN_PASSWORD": operator_password})
+            operator_users = request_json(f"{admin_base}/users?{operator_query}", token=token) or []
+        if not operator_users or not operator_users[0].get("id"):
+            raise RuntimeError("Keycloak did not return the configured ERP operator account.")
+        operator = operator_users[0]
+        operator_id = str(operator["id"])
+        if not operator.get("enabled", False):
+            raise RuntimeError("The configured ERP operator account is disabled in Keycloak.")
+        operator_mappings = request_json(
+            f"{admin_base}/users/{urllib.parse.quote(operator_id, safe='')}/role-mappings/realm",
+            token=token,
+        ) or []
+        if not any(str(item.get("id", "")) == role_id for item in operator_mappings):
+            request_json(
+                f"{admin_base}/users/{urllib.parse.quote(operator_id, safe='')}/role-mappings/realm",
+                method="POST", token=token, json_body=[role],
+            )
+        write_env(env_path, {"ERP_PLATFORM_ADMIN_SUBJECT": operator_id})
 
     return "created" if created else "verified"
 
