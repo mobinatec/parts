@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
     await page.locator('#loginBtn').waitFor({ state: 'visible', timeout: 30000 });
     await page.locator('#loginBtn').click();
     try {
-      await page.waitForURL(/127\\.0\\.0\\.1:18240\\/realms\\/statour\\//, { timeout: 8000 });
+      await page.waitForURL(/127\.0\.0\.1:18240\/realms\/statour\//, { timeout: 8000 });
     } catch (error) {
       throw new Error('Login click did not redirect to Keycloak. ' + JSON.stringify({
         currentUrl: page.url(),
