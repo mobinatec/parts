@@ -312,6 +312,8 @@ jobs:
           assert 'ERP_COMPOSE_CONFIG="$(docker compose --env-file .env config --format json)"' in manual
           assert 'docker network connect "$network" "$container_id"' in workflow
           assert 'docker network connect "$network" "$container_id"' in manual
+          assert 'required ERP private network missing' in workflow
+          assert 'required ERP private network missing' in manual
           assert 'docker compose ps -a -q' not in workflow
           assert 'workflow_run:' not in workflow
           assert 'schedule:' not in workflow
@@ -500,7 +502,18 @@ jobs:
           ERP_RABBITMQ_USER: erp_ci
           ERP_RABBITMQ_PASSWORD: ci_event_bus_password
           FINANCE_ALLOWED_ORIGINS: http://127.0.0.1:18110
-        run: docker compose config --quiet
+        run: |
+          docker compose config --quiet
+          python - <<'PY'
+          import yaml
+          compose = yaml.safe_load(open("docker-compose.yml", encoding="utf-8"))
+          expected = ["core-data","core-api-net","finance-data","finance-api-net","inventory-data","inventory-api-net","hr-data","hr-api-net","identity-data","authorization-data","identity-api","authorization-api","event-bus","parts-egress","web-edge","identity-edge","gateway-edge"]
+          for name in expected:
+              network = compose["networks"][name]
+              assert network.get("external") is True, f"{name} must be external"
+              assert network.get("name") == f"statour-erp_{name}", name
+          print("PASS: all ERP networks are external and use their existing production names")
+          PY
       - name: Validate OpenFGA authorization model
         run: docker run --rm -v "${GITHUB_WORKSPACE}/erp/identity/openfga:/workspace" openfga/cli:latest model validate --file /workspace/model.fga
       - name: Build isolated ERP service images
