@@ -270,14 +270,20 @@ jobs:
               container_id="$($COMPOSE ps -a -q "$service" | head -n 1)"
               [ -n "$container_id" ] || continue
               docker network inspect "$network" >/dev/null
-              network_state="$(docker inspect "$container_id" --format "{{json (index .NetworkSettings.Networks \"$network\")}}")"
-              if [ "$network_state" = "<no value>" ] || [ "$network_state" = "null" ]; then
+              # Query the network's authoritative endpoint list; container inspect may be stale
+              # after Compose recreates or reattaches a service during a rolling deployment.
+              network_members="$(docker network inspect "$network" --format '{{json .Containers}}')"
+              endpoint_state="$(printf '%s' "$network_members" | python3 -c 'import json,sys; d=json.load(sys.stdin) or {}; target=sys.argv[1]; matches=[v for k,v in d.items() if k == target or k.startswith(target[:12])]; print(json.dumps(matches[0]) if matches else "null")' "$container_id")"
+              if [ "$endpoint_state" = "null" ]; then
                 echo "Attaching ERP service $service to $network with DNS alias $alias."
                 docker network connect --alias "$alias" "$network" "$container_id"
-              elif ! printf '%s' "$network_state" | python3 -c 'import json,sys; x=json.load(sys.stdin); sys.exit(0 if sys.argv[1] in (x.get("Aliases") or []) else 1)' "$alias"; then
-                echo "Repairing missing ERP DNS alias $alias on $network for $service."
-                docker network disconnect "$network" "$container_id"
-                docker network connect --alias "$alias" "$network" "$container_id"
+              else
+                endpoint_aliases="$(printf '%s' "$endpoint_state" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin).get("Aliases") or []))')"
+                if ! printf '%s' "$endpoint_aliases" | python3 -c 'import json,sys; sys.exit(0 if sys.argv[1] in json.load(sys.stdin) else 1)' "$alias"; then
+                  echo "Repairing missing ERP DNS alias $alias on $network for $service."
+                  docker network disconnect "$network" "$container_id"
+                  docker network connect --alias "$alias" "$network" "$container_id"
+                fi
               fi
             done < <(printf '%s' "$ERP_COMPOSE_CONFIG" | python3 -c 'import json,sys; c=json.load(sys.stdin); p=c.get("name","statour-erp"); d=c.get("networks",{}); [(print("|".join((s, d.get(n,{}).get("name") or p+"_"+n, s)))) for s,v in c.get("services",{}).items() for n in (v.get("networks") or {}).keys()]')
             if ! $COMPOSE up -d --build; then
