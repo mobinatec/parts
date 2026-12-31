@@ -135,8 +135,11 @@ jobs:
                          "customer_phone": "09120000000", "name": "قطعه"}],
           })
           assert order["shipping_city"] == "تهران"
-          assert "customer_external_id" not in order
-          assert not ({"shipping_name", "shipping_phone", "shipping_address"} & order.keys())
+          # This numeric source key is retained only as a pseudonymous join reference;
+          # it contains no customer name, phone, email, postal code or address.
+          assert order["customer_external_id"] == "17"
+          assert not ({"shipping_name", "shipping_phone", "shipping_address", "customer_name",
+                       "customer_phone", "customer_email"} & order.keys())
           assert "customer_phone" not in order["items"][0]
 
           payment = sanitize_snapshot_item("payments", {
