@@ -175,6 +175,75 @@ jobs:
             ON CONFLICT (tenant_id, subject) DO UPDATE SET role='owner', active=TRUE;
             SQL
             echo "PASS: staging Statour tenant and configured operator owner membership are provisioned."
+
+            # Exercise real Keycloak login, refresh-token rotation, API role checks,
+            # tenant visibility, and membership using the isolated staging account.
+            python3 - <<'PY'
+            import base64, json, urllib.parse, urllib.request
+            from pathlib import Path
+
+            env = {}
+            for line in Path(".env").read_text().splitlines():
+                if "=" in line and not line.lstrip().startswith("#"):
+                    key, value = line.split("=", 1)
+                    env[key.strip()] = value.strip().strip('"').strip("'")
+            username = env.get("ERP_PLATFORM_ADMIN_USERNAME", "")
+            password = env.get("ERP_PLATFORM_ADMIN_PASSWORD", "")
+            subject = env.get("ERP_PLATFORM_ADMIN_SUBJECT", "")
+            if username != "mobina" or not password or not subject:
+                raise SystemExit("FATAL: staging operator bootstrap values are incomplete.")
+
+            token_url = "http://127.0.0.1:18240/realms/statour/protocol/openid-connect/token"
+            def post(form):
+                request = urllib.request.Request(
+                    token_url, data=urllib.parse.urlencode(form).encode("ascii"),
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                )
+                with urllib.request.urlopen(request, timeout=20) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            login = post({
+                "grant_type": "password", "client_id": "erp-web",
+                "username": username, "password": password, "scope": "openid profile email",
+            })
+            if not login.get("access_token") or not login.get("refresh_token"):
+                raise SystemExit("FATAL: Keycloak did not issue both access and refresh tokens.")
+            print("PASS: staging operator login and refresh-token issuance")
+
+            refreshed = post({
+                "grant_type": "refresh_token", "client_id": "erp-web",
+                "refresh_token": login["refresh_token"],
+            })
+            if not refreshed.get("access_token"):
+                raise SystemExit("FATAL: Keycloak refresh-token exchange failed.")
+            new_refresh = refreshed.get("refresh_token", login["refresh_token"])
+            if not new_refresh:
+                raise SystemExit("FATAL: refresh-token rotation returned an empty token.")
+            print("PASS: staging refresh-token exchange")
+
+            claims = json.loads(base64.urlsafe_b64decode(
+                refreshed["access_token"].split(".")[1] + "==="
+            ))
+            if claims.get("sub") != subject or "platform-admin" not in claims.get("realm_access", {}).get("roles", []):
+                raise SystemExit("FATAL: staging operator identity or platform-admin role is incorrect.")
+            headers = {"Authorization": "Bearer " + refreshed["access_token"]}
+            def get(path):
+                request = urllib.request.Request("http://127.0.0.1:18250" + path, headers=headers)
+                with urllib.request.urlopen(request, timeout=20) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            mine = get("/api/v1/me/tenants")
+            statour = next((row for row in mine if row.get("slug") == "statour"), None)
+            if not statour or statour.get("role") != "owner":
+                raise SystemExit("FATAL: staging operator does not have active Statour owner membership.")
+            companies = get("/api/v1/platform/tenants")
+            if not any(row.get("id") == statour["id"] and row.get("slug") == "statour" for row in companies):
+                raise SystemExit("FATAL: Statour tenant is not visible in the platform registry.")
+            members = get("/api/v1/platform/tenants/" + statour["id"] + "/members")
+            if not any(row.get("subject") == subject and row.get("role") == "owner" and row.get("active") for row in members):
+                raise SystemExit("FATAL: Statour owner membership is missing from the member registry.")
+            print("PASS: staging operator profile claims and platform-admin role")
+            print("PASS: staging Statour tenant appears in the signed-in user's company list")
+            print("PASS: staging Statour owner membership appears in the company member registry")
+            PY
             $COMPOSE ps
 
             wait_url() {
