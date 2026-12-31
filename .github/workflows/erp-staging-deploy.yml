@@ -100,6 +100,7 @@ jobs:
             FINANCE_ADMIN_TOKEN=$(openssl rand -hex 48)
             STATOUR_FINANCE_INTEGRATION_SECRET=$(openssl rand -hex 48)
             FINANCE_ALLOWED_ORIGINS=http://127.0.0.1:18260
+            ERP_WEB_ORIGIN=http://127.0.0.1:18260
             ERP_RABBITMQ_USER=erp_staging_events
             ERP_RABBITMQ_PASSWORD=$(openssl rand -hex 32)
             ERP_KEYCLOAK_HOST_PORT=18240
@@ -111,7 +112,160 @@ jobs:
               chmod 600 .env
             else
               chmod 600 .env
-              grep -q '^ERP_ENV=staging$' .env
+              grep -q '^ERP_ENV=staging
+              grep -q '^ERP_KEYCLOAK_HOST_PORT=18240$' .env
+              grep -q '^ERP_GATEWAY_HOST_PORT=18250$' .env
+              grep -q '^ERP_WEB_HOST_PORT=18260$' .env
+              grep -q '^PARTS_SNAPSHOT_SYNC_ENABLED=false$' .env
+              grep -q '^PARTS_STOCK_PROJECTION_ENABLED=false$' .env
+            fi
+
+            COMPOSE="docker compose --project-name statour-erp-staging --env-file .env -f docker-compose.yml"
+            $COMPOSE config --quiet
+
+            EXISTING_STAGING_CONTAINERS="$(docker ps -q --filter label=com.docker.compose.project=statour-erp-staging | wc -l | tr -d ' ')"
+            if [ "$EXISTING_STAGING_CONTAINERS" = "0" ]; then
+              python3 - <<'PY'
+            import socket
+            ports = (18240, 18250, 18260)
+            for port in ports:
+                sock = socket.socket()
+                try:
+                    sock.bind(("127.0.0.1", port))
+                except OSError as exc:
+                    raise SystemExit(f"FATAL: staging port {port} is already occupied; refusing to touch that listener: {exc}")
+                finally:
+                    sock.close()
+            print("PASS: all isolated staging ports are free.")
+            PY
+            fi
+
+            $COMPOSE up -d --build
+            python3 deploy/configure_staging_oidc.py --env-file .env
+            $COMPOSE ps
+
+            wait_url() {
+              url="$1"
+              label="$2"
+              attempt=0
+              until curl --fail --silent --show-error --max-time 5 "$url" >/dev/null 2>&1; do
+                attempt=$((attempt + 1))
+                if [ "$attempt" -ge 60 ]; then
+                  echo "FATAL: staging readiness check failed: $label"
+                  $COMPOSE ps
+                  $COMPOSE logs --tail=100
+                  exit 1
+                fi
+                sleep 5
+              done
+              echo "PASS: $label"
+            }
+
+            wait_url http://127.0.0.1:18260/ "staging web"
+            wait_url http://127.0.0.1:18250/health "staging API gateway"
+            wait_url http://127.0.0.1:18240/realms/statour/.well-known/openid-configuration "staging Keycloak OIDC realm"
+
+            for service in core-api finance-api inventory-api hr-api; do
+              ready=0
+              for attempt in $(seq 1 60); do
+                if $COMPOSE exec -T "$service" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" >/dev/null 2>&1; then
+                  ready=1
+                  break
+                fi
+                sleep 5
+              done
+              if [ "$ready" != 1 ]; then
+                echo "FATAL: staging internal service failed readiness: $service"
+                $COMPOSE logs --tail=100 "$service"
+                exit 1
+              fi
+              echo "PASS: staging $service"
+            done
+
+            wait_url http://127.0.0.1:18240/realms/statour/.well-known/openid-configuration "staging Statour OIDC realm"
+            echo "STAGING_DEPLOY_OK"
+            echo "Project: statour-erp-staging"
+            echo "Path: $ROOT"
+            echo "Local-only ports: 18240 (identity), 18250 (API), 18260 (web)"
+            echo "No shared Nginx, public vhost, Parts production environment, or production database was modified."
+ .env
+              if ! grep -q '^ERP_WEB_ORIGIN=' .env; then printf '\nERP_WEB_ORIGIN=http://127.0.0.1:18260\n' >> .env; fi
+              grep -q '^ERP_WEB_ORIGIN=http://127.0.0.1:18260
+              grep -q '^ERP_KEYCLOAK_HOST_PORT=18240$' .env
+              grep -q '^ERP_GATEWAY_HOST_PORT=18250$' .env
+              grep -q '^ERP_WEB_HOST_PORT=18260$' .env
+              grep -q '^PARTS_SNAPSHOT_SYNC_ENABLED=false$' .env
+              grep -q '^PARTS_STOCK_PROJECTION_ENABLED=false$' .env
+            fi
+
+            COMPOSE="docker compose --project-name statour-erp-staging --env-file .env -f docker-compose.yml"
+            $COMPOSE config --quiet
+
+            EXISTING_STAGING_CONTAINERS="$(docker ps -q --filter label=com.docker.compose.project=statour-erp-staging | wc -l | tr -d ' ')"
+            if [ "$EXISTING_STAGING_CONTAINERS" = "0" ]; then
+              python3 - <<'PY'
+            import socket
+            ports = (18240, 18250, 18260)
+            for port in ports:
+                sock = socket.socket()
+                try:
+                    sock.bind(("127.0.0.1", port))
+                except OSError as exc:
+                    raise SystemExit(f"FATAL: staging port {port} is already occupied; refusing to touch that listener: {exc}")
+                finally:
+                    sock.close()
+            print("PASS: all isolated staging ports are free.")
+            PY
+            fi
+
+            $COMPOSE up -d --build
+            $COMPOSE ps
+
+            wait_url() {
+              url="$1"
+              label="$2"
+              attempt=0
+              until curl --fail --silent --show-error --max-time 5 "$url" >/dev/null 2>&1; do
+                attempt=$((attempt + 1))
+                if [ "$attempt" -ge 60 ]; then
+                  echo "FATAL: staging readiness check failed: $label"
+                  $COMPOSE ps
+                  $COMPOSE logs --tail=100
+                  exit 1
+                fi
+                sleep 5
+              done
+              echo "PASS: $label"
+            }
+
+            wait_url http://127.0.0.1:18260/ "staging web"
+            wait_url http://127.0.0.1:18250/health "staging API gateway"
+            wait_url http://127.0.0.1:18240/realms/statour/.well-known/openid-configuration "staging Keycloak OIDC realm"
+
+            for service in core-api finance-api inventory-api hr-api; do
+              ready=0
+              for attempt in $(seq 1 60); do
+                if $COMPOSE exec -T "$service" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" >/dev/null 2>&1; then
+                  ready=1
+                  break
+                fi
+                sleep 5
+              done
+              if [ "$ready" != 1 ]; then
+                echo "FATAL: staging internal service failed readiness: $service"
+                $COMPOSE logs --tail=100 "$service"
+                exit 1
+              fi
+              echo "PASS: staging $service"
+            done
+
+            wait_url http://127.0.0.1:18240/realms/statour/.well-known/openid-configuration "staging Statour OIDC realm"
+            echo "STAGING_DEPLOY_OK"
+            echo "Project: statour-erp-staging"
+            echo "Path: $ROOT"
+            echo "Local-only ports: 18240 (identity), 18250 (API), 18260 (web)"
+            echo "No shared Nginx, public vhost, Parts production environment, or production database was modified."
+ .env
               grep -q '^ERP_KEYCLOAK_HOST_PORT=18240$' .env
               grep -q '^ERP_GATEWAY_HOST_PORT=18250$' .env
               grep -q '^ERP_WEB_HOST_PORT=18260$' .env
