@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - erp/rebuild-foundation-2026-12-31
+      - erp/fix-identity-membership-session-20261231
   pull_request:
     branches:
       - main
@@ -19,7 +20,9 @@ concurrency:
 jobs:
   deploy-staging:
     name: Deploy isolated ERP staging stack
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'main')
+    # Deploy the shared isolated staging stack only from branch pushes or manual dispatch;
+    # PR validation must not enqueue a second deployment against the same staging database.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     # Reuse the existing Parts deployment credentials stored in this environment.
     environment: production
@@ -47,7 +50,7 @@ jobs:
           script: |
             set -eu
             echo "STAGING_SSH_SESSION_STARTED"
-            ERP_STAGING_BRANCH=erp/rebuild-foundation-2026-12-31
+            ERP_STAGING_BRANCH="${{ github.event.pull_request.head.ref || github.ref_name }}"
             if [ "$ERP_STAGING_BRANCH" = "main" ]; then
               echo "Refusing to deploy main as staging."
               exit 1
@@ -62,7 +65,7 @@ jobs:
 
             root = Path.home() / "statour-erp-staging"
             repo = "https://github.com/mobinatec/parts.git"
-            branch = "erp/rebuild-foundation-2026-12-31"
+            branch = "${{ github.event.pull_request.head.ref || github.ref_name }}"
             print("CHECKING_STAGING_CHECKOUT_PATH", flush=True)
             if root.exists():
                 if not (root / ".git").is_dir():
@@ -94,6 +97,9 @@ jobs:
             IAM_PUBLIC_URL=http://127.0.0.1:18240
             IAM_BOOTSTRAP_ADMIN_USERNAME=erp-staging-admin
             IAM_BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -base64 36 | tr -d '\n')
+            ERP_PLATFORM_ADMIN_USERNAME=mobina
+            ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=true
+            ERP_PLATFORM_ADMIN_RESET_PASSWORD=true
             KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.0
             OPENFGA_IMAGE=openfga/openfga:v1.23.1
             OPENFGA_PRESHARED_KEY=$(openssl rand -hex 48)
@@ -101,6 +107,7 @@ jobs:
             STATOUR_FINANCE_INTEGRATION_SECRET=$(openssl rand -hex 48)
             FINANCE_ALLOWED_ORIGINS=http://127.0.0.1:18260
             ERP_WEB_ORIGIN=http://127.0.0.1:18260
+            ERP_STAGING_CSP=true
             ERP_RABBITMQ_USER=erp_staging_events
             ERP_RABBITMQ_PASSWORD=$(openssl rand -hex 32)
             ERP_KEYCLOAK_HOST_PORT=18240
@@ -113,7 +120,11 @@ jobs:
             else
               chmod 600 .env
               grep -q '^ERP_ENV=staging$' .env
+              if ! grep -q '^ERP_PLATFORM_ADMIN_USERNAME=' .env; then printf '\nERP_PLATFORM_ADMIN_USERNAME=mobina\n' >> .env; fi
+              if ! grep -q '^ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=' .env; then printf 'ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=true\n' >> .env; fi
+              if ! grep -q '^ERP_PLATFORM_ADMIN_RESET_PASSWORD=' .env; then printf 'ERP_PLATFORM_ADMIN_RESET_PASSWORD=true\n' >> .env; else sed -i 's/^ERP_PLATFORM_ADMIN_RESET_PASSWORD=.*/ERP_PLATFORM_ADMIN_RESET_PASSWORD=true/' .env; fi
               if ! grep -q '^ERP_WEB_ORIGIN=' .env; then printf '\nERP_WEB_ORIGIN=http://127.0.0.1:18260\n' >> .env; fi
+              if ! grep -q '^ERP_STAGING_CSP=' .env; then printf 'ERP_STAGING_CSP=true\n' >> .env; else sed -i 's/^ERP_STAGING_CSP=.*/ERP_STAGING_CSP=true/' .env; fi
               grep -q '^ERP_WEB_ORIGIN=http://127.0.0.1:18260$' .env
               grep -q '^ERP_KEYCLOAK_HOST_PORT=18240$' .env
               grep -q '^ERP_GATEWAY_HOST_PORT=18250$' .env
@@ -142,9 +153,92 @@ jobs:
             PY
             fi
 
-            $COMPOSE up -d --build
+            if ! $COMPOSE up -d --build; then
+              echo "FATAL: isolated staging compose startup failed; collecting migration diagnostics."
+              $COMPOSE ps -a || true
+              $COMPOSE logs --no-color --tail=250 openfga-migrate authorization-db || true
+              exit 1
+            fi
             python3 deploy/configure_staging_oidc.py --env-file .env
             python3 deploy/bootstrap_admin.py --env-file .env --keycloak-url http://127.0.0.1:18240
+
+            ERP_OPERATOR_SUBJECT="$(python3 - <<'PY'
+            from pathlib import Path
+            values = {}
+            for line in Path(".env").read_text().splitlines():
+                if "=" in line and not line.lstrip().startswith("#"):
+                    key, value = line.split("=", 1)
+                    values[key.strip()] = value.strip().strip('"').strip("'")
+            subject = values.get("ERP_PLATFORM_ADMIN_SUBJECT", "")
+            if not subject:
+                raise SystemExit("FATAL: configured ERP operator subject was not persisted.")
+            print(subject)
+            PY
+            )"
+            python3 -c 'import uuid,sys; uuid.UUID(sys.argv[1])' "$ERP_OPERATOR_SUBJECT"
+            $COMPOSE exec -T core-db psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -c "INSERT INTO tenants (id, slug, name, status, created_at) VALUES (gen_random_uuid(), 'statour', 'استاتور', 'active', NOW()) ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name;"
+            $COMPOSE exec -T core-db psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -v operator_subject="$ERP_OPERATOR_SUBJECT" <<'SQL'
+            INSERT INTO tenant_memberships (id, tenant_id, subject, role, active, created_at)
+            SELECT gen_random_uuid(), t.id, :'operator_subject', 'owner', TRUE, NOW()
+            FROM tenants t WHERE t.slug='statour' AND t.status='active'
+            ON CONFLICT (tenant_id, subject) DO UPDATE SET role='owner', active=TRUE;
+            SQL
+            $COMPOSE exec -T core-db psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -c "INSERT INTO tenants (id, slug, name, status, created_at) VALUES (gen_random_uuid(), 'staging-unassigned', 'شرکت آزمایش اتصال حساب', 'active', NOW()) ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name, status='active';"
+            echo "PASS: staging Statour tenant and configured operator owner membership are provisioned."
+
+            python3 - <<'PY'
+            import base64, json, urllib.error, urllib.parse, urllib.request
+            from pathlib import Path
+            env = {}
+            for line in Path(".env").read_text().splitlines():
+                if "=" in line and not line.lstrip().startswith("#"):
+                    key, value = line.split("=", 1)
+                    env[key.strip()] = value.strip().strip('"').strip("'")
+            username, password = env.get("ERP_PLATFORM_ADMIN_USERNAME", ""), env.get("ERP_PLATFORM_ADMIN_PASSWORD", "")
+            subject = env.get("ERP_PLATFORM_ADMIN_SUBJECT", "")
+            if username != "mobina" or not password or not subject:
+                raise SystemExit("FATAL: staging operator bootstrap values are incomplete.")
+            token_url = "http://127.0.0.1:18240/realms/statour/protocol/openid-connect/token"
+            def post(form):
+                request = urllib.request.Request(token_url, data=urllib.parse.urlencode(form).encode("ascii"),
+                    headers={"Content-Type": "application/x-www-form-urlencoded"})
+                try:
+                    with urllib.request.urlopen(request, timeout=20) as response:
+                        return json.loads(response.read().decode("utf-8"))
+                except urllib.error.HTTPError as error:
+                    detail = error.read().decode("utf-8", errors="replace")[:1200]
+                    raise SystemExit(f"FATAL: Keycloak token endpoint returned HTTP {error.code}: {detail}") from None
+            login = post({"grant_type":"password","client_id":"erp-web","username":username,
+                "password":password})
+            if not login.get("access_token") or not login.get("refresh_token"):
+                raise SystemExit("FATAL: Keycloak did not issue access and refresh tokens.")
+            print("PASS: staging operator login and refresh-token issuance")
+            refreshed = post({"grant_type":"refresh_token","client_id":"erp-web","refresh_token":login["refresh_token"]})
+            if not refreshed.get("access_token") or not refreshed.get("refresh_token"):
+                raise SystemExit("FATAL: Keycloak refresh-token exchange/rotation failed.")
+            print("PASS: staging refresh-token exchange and rotation")
+            claims = json.loads(base64.urlsafe_b64decode(refreshed["access_token"].split(".")[1] + "==="))
+            if claims.get("sub") != subject or "platform-admin" not in claims.get("realm_access",{}).get("roles",[]):
+                raise SystemExit("FATAL: staging operator identity or platform-admin role is incorrect.")
+            headers = {"Authorization":"Bearer "+refreshed["access_token"]}
+            def get(path):
+                request = urllib.request.Request("http://127.0.0.1:18250"+path, headers=headers)
+                with urllib.request.urlopen(request, timeout=20) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            mine = get("/api/v1/me/tenants")
+            statour = next((row for row in mine if row.get("slug")=="statour"),None)
+            if not statour or statour.get("role")!="owner":
+                raise SystemExit("FATAL: staging operator has no active Statour owner membership.")
+            companies = get("/api/v1/platform/tenants")
+            if not any(row.get("id")==statour["id"] and row.get("slug")=="statour" for row in companies):
+                raise SystemExit("FATAL: Statour tenant is not visible in the platform registry.")
+            members = get("/api/v1/platform/tenants/"+statour["id"]+"/members")
+            if not any(row.get("subject")==subject and row.get("role")=="owner" and row.get("active") for row in members):
+                raise SystemExit("FATAL: Statour owner membership is missing from the member registry.")
+            print("PASS: staging operator profile claims and platform-admin role")
+            print("PASS: Statour appears in the signed-in user's company list")
+            print("PASS: Statour owner membership appears in the company member registry")
+            PY
             $COMPOSE ps
 
             wait_url() {
@@ -200,6 +294,19 @@ jobs:
             grep -Fqi "access-control-allow-origin: http://127.0.0.1:18260" "$CORS_HEADERS"
             rm -f "$CORS_HEADERS"
             echo "PASS: staging browser origin is allowed by API gateway CORS"
+
+            # Exercise the actual OIDC browser redirect, refresh-token rotation,
+            # profile rendering and tenant restoration after a full page reload.
+            export ERP_TEST_USERNAME="$(python3 -c 'from pathlib import Path; print(next((x.split("=",1)[1] for x in Path(".env").read_text().splitlines() if x.startswith("ERP_PLATFORM_ADMIN_USERNAME=")), ""))')"
+            export ERP_TEST_PASSWORD="$(python3 -c 'from pathlib import Path; print(next((x.split("=",1)[1] for x in Path(".env").read_text().splitlines() if x.startswith("ERP_PLATFORM_ADMIN_PASSWORD=")), ""))')"
+            test -n "$ERP_TEST_USERNAME" && test -n "$ERP_TEST_PASSWORD"
+            docker run --rm --network host --ipc=host \
+              -e ERP_TEST_USERNAME="$ERP_TEST_USERNAME" \
+              -e ERP_TEST_PASSWORD="$ERP_TEST_PASSWORD" \
+              -v "$ROOT/erp/tests/browser:/tests:ro" \
+              mcr.microsoft.com/playwright:v1.56.1-noble \
+              bash -lc 'npm install --prefix /tmp/erp-playwright playwright@1.56.1 --no-audit --no-fund && NODE_PATH=/tmp/erp-playwright/node_modules node /tests/session.spec.js'
+            echo "STAGING_REAL_BROWSER_SESSION_TEST_OK"
             echo "STAGING_BROWSER_API_SMOKE_OK"
             echo "STAGING_DEPLOY_OK"
             echo "Project: statour-erp-staging"
