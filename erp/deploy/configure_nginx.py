@@ -85,7 +85,7 @@ server {
         proxy_set_header X-Forwarded-Proto https;
     }
 }""")
-    return "\\n\\n".join(blocks)
+    return "\n\n".join(blocks)
 
 
 def main():
@@ -103,7 +103,39 @@ def main():
         outside = before + after
     else:
         outside = original
+    # Replace only legacy server blocks explicitly naming the Finance hostname.
+    host = "finance.partstator.ir"
+    if re.search(r"(?m)^\s*server_name\s+[^;]*\b" + re.escape(host) + r"\b", outside):
+        starts = list(re.finditer(r"(?m)^\s*server\s*\{", outside))
+        removals = []
+        for match in starts:
+            depth = 0
+            quote = None
+            escaped = False
+            end = None
+            for pos in range(match.start(), len(outside)):
+                ch = outside[pos]
+                if quote:
+                    if escaped: escaped = False
+                    elif ch == "\\": escaped = True
+                    elif ch == quote: quote = None
+                    continue
+                if ch in {'"', "'"}: quote = ch
+                elif ch == "{": depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        end = pos + 1
+                        break
+            if end is None:
+                raise SystemExit("Unbalanced Nginx server block; refusing Finance replacement")
+            block_text = outside[match.start():end]
+            if re.search(r"(?m)^\s*server_name\s+[^;]*\b" + re.escape(host) + r"\b", block_text):
+                removals.append((match.start(), end))
+        for start, end in reversed(removals):
+            outside = outside[:start] + outside[end:]
     for host in HOSTS:
+        if host == "finance.partstator.ir": continue
         if re.search(r"(?m)^\s*server_name\s+[^;]*\b" + re.escape(host) + r"\b", outside):
             raise SystemExit(f"{host} already exists outside the ERP marker; refusing to modify another vhost")
     block = f"{BEGIN}\n{render(args.stage)}\n{END}"
