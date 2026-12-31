@@ -1,15 +1,9 @@
 name: Statour ERP Deploy
 
+# Production deployment is deliberately manual-only.
+# Staging must use a separate isolated workflow and Compose project.
 on:
-  workflow_run:
-    workflows: ["ERP Modular Foundation CI"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
-  # One-time retry after the observed Let's Encrypt exact-set rate limit resets.
-  # Remove this schedule after the 2026-12-31 retry has completed.
-  schedule:
-    - cron: "0 16 31 12 *"
 
 permissions:
   contents: read
@@ -21,7 +15,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy isolated ERP and append its three vhosts
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     steps:
