@@ -85,6 +85,30 @@ def test_signed_parts_payment_event_is_tenant_scoped_and_idempotent():
     assert any(x["event_id"]=="parts-payment-test-1" and x["status"]=="POSTED" for x in listed)
 
 
+def test_distinct_event_cannot_post_same_provider_transaction_twice():
+    first=_post_signed_parts_event({
+        "event_id":"parts-payment-provider-unique-1",
+        "event_type":"commerce.payment.confirmed",
+        "tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":904,"payment_transaction_id":"gateway-tx-904","gateway":"zarinpal","currency":"IRR","amount_minor":45000}
+    })
+    assert first.status_code==202 and first.json()["status"]=="POSTED"
+    replay_with_new_event_id=_post_signed_parts_event({
+        "event_id":"parts-payment-provider-unique-2",
+        "event_type":"commerce.payment.confirmed",
+        "tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":904,"payment_transaction_id":"gateway-tx-904","gateway":"zarinpal","currency":"IRR","amount_minor":45000}
+    })
+    assert replay_with_new_event_id.status_code==202
+    assert replay_with_new_event_id.json()["status"]=="NEEDS_REVIEW"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    matching=[x for x in journals if x["source"]=="PARTS_PAYMENT" and x["source_id"] in {
+        "parts-payment-provider-unique-1","parts-payment-provider-unique-2"}]
+    assert len(matching)==1
+    events=client.get("/api/v1/events?status=NEEDS_REVIEW",headers=HEADERS_A).json()
+    assert any(x["event_id"]=="parts-payment-provider-unique-2" for x in events)
+
+
 def test_payment_event_without_order_reference_is_retained_for_review():
     response=_post_signed_parts_event({
         "event_id":"parts-payment-no-order-1",
