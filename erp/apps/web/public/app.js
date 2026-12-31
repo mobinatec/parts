@@ -240,7 +240,7 @@
  });
  $("payrollForm").addEventListener("submit",async e=>{
   e.preventDefault();const message=$("payrollMessage"),button=e.currentTarget.querySelector("button[type=submit]");button.disabled=true;message.textContent="در حال محاسبه پیش‌نویس حقوق…";
-  try{const raw=$("payrollPeriod").value.trim().replace(/[۰-۹٠-٩]/g,d=>String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(d)%10)).replace("/","-");if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(raw))throw new Error("دوره را به شکل ۱۴۰۵-۱۰ وارد کنید.");const calendar=$("payrollCalendar").value;const run=await request("/api/v1/hr/payroll/runs?period_key="+encodeURIComponent(raw)+"&calendar_system="+encodeURIComponent(calendar),{method:"POST"});message.textContent="پیش‌نویس ایجاد شد؛ تعداد فیش‌های محاسبه‌شده: "+run.payslips_created;e.currentTarget.reset();await loadDashboard()}catch(error){message.textContent=error.message}finally{button.disabled=false}
+  try{const raw=$("payrollPeriod").value.trim().replace(/[۰-۹٠-٩]/g,d=>String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(d)%10)).replace("/","-");if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(raw))throw new Error("دوره را به شکل ۱۴۰۵-۱۰ وارد کنید.");const calendar=$("payrollPeriod").calendarSystem;const run=await request("/api/v1/hr/payroll/runs?period_key="+encodeURIComponent(raw)+"&calendar_system="+encodeURIComponent(calendar),{method:"POST"});message.textContent="پیش‌نویس ایجاد شد؛ تعداد فیش‌های محاسبه‌شده: "+run.payslips_created;e.currentTarget.reset();await loadDashboard()}catch(error){message.textContent=error.message}finally{button.disabled=false}
  });
  $("contractEmployee").addEventListener("change",async e=>{
   const employeeId=e.target.value;if(!employeeId){$("contractsData").textContent="ابتدا پرسنل را انتخاب کنید.";return}
