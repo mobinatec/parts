@@ -69,29 +69,31 @@
   const host=$(id);host.replaceChildren();
   if(!Array.isArray(rows)||!rows.length){host.className="empty";host.textContent="رکوردی در انتظار بررسی نیست.";return}
   host.className="tablebox";const table=document.createElement("table"),thead=document.createElement("thead"),head=document.createElement("tr");
-  const labels=kind==="product"?["SKU","نام کالا","واحد","عملیات"]:["نوع","نام","شهر","عملیات"];
+  const labels=kind==="product"?["SKU","نام کالا","واحد","عملیات"]:kind==="order"?["شناسه سفارش","مبلغ منبع","وضعیت سفارش","پرداخت","عملیات"]:["نوع","نام","شهر","عملیات"];
   labels.forEach(label=>{const th=document.createElement("th");th.textContent=label;head.appendChild(th)});thead.appendChild(head);table.appendChild(thead);
   const body=document.createElement("tbody");
   rows.forEach(row=>{const data=row.payload||{},tr=document.createElement("tr");
-   const values=kind==="product"?[data.sku||"—",data.name||"—",data.unit||"piece"]:[row.entity_type==="customer"?"مشتری":"تأمین‌کننده",data.name||"—",data.city||"—"];
+   const values=kind==="product"?[data.sku||"—",data.name||"—",data.unit||"piece"]:kind==="order"?[row.external_id,data.total||"—",data.status||"—",data.payment_status||"—"]:[row.entity_type==="customer"?"مشتری":"تأمین‌کننده",data.name||"—",data.city||"—"];
    values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value);tr.appendChild(td)});
-   const actionCell=document.createElement("td"),button=document.createElement("button"),note=document.createElement("span");button.type="button";button.className="btn";button.textContent=kind==="product"?"ثبت قلم در ERP":"ثبت شریک مالی";note.className="hint";note.style.marginRight="8px";
-   button.addEventListener("click",async()=>{const question=kind==="product"?"قلم کالا در ERP ثبت و به شناسه استاتور متصل شود؟ موجودی اولیه ایجاد نخواهد شد.":"شریک تجاری در دفتر اشخاص مالی ثبت شود؟ هیچ سند یا مانده مالی ایجاد نخواهد شد.";if(!window.confirm(question))return;button.disabled=true;button.textContent="در حال ثبت…";try{const action=kind==="product"?"apply-product":"apply-partner";await request("/api/v1/platform/integrations/parts/records/"+encodeURIComponent(row.id)+"/"+action,{method:"POST"});note.textContent="ثبت شد";await loadDashboard()}catch(error){note.textContent=error.message;button.disabled=false;button.textContent="تلاش دوباره"}});
+   const actionCell=document.createElement("td"),button=document.createElement("button"),note=document.createElement("span");button.type="button";button.className="btn";button.textContent=kind==="product"?"ثبت قلم در ERP":kind==="order"?"ایجاد پیش‌نویس فاکتور":"ثبت شریک مالی";note.className="hint";note.style.marginRight="8px";
+   button.addEventListener("click",async()=>{const question=kind==="product"?"قلم کالا در ERP ثبت و به شناسه استاتور متصل شود؟ موجودی اولیه ایجاد نخواهد شد.":kind==="order"?"برای این سفارش یک پیش‌نویس فاکتور در ERP ساخته شود؟ این کار وجه دریافتی یا تسویه فروشنده ثبت نمی‌کند.":"شریک تجاری در دفتر اشخاص مالی ثبت شود؟ هیچ سند یا مانده مالی ایجاد نخواهد شد.";if(!window.confirm(question))return;button.disabled=true;button.textContent="در حال ثبت…";try{const action=kind==="product"?"apply-product":kind==="order"?"apply-order":"apply-partner";const result=await request("/api/v1/platform/integrations/parts/records/"+encodeURIComponent(row.id)+"/"+action,{method:"POST"});note.textContent=kind==="order"?"پیش‌نویس فاکتور "+(result.internal_id||""):"ثبت شد";await loadDashboard()}catch(error){note.textContent=error.message;button.disabled=false;button.textContent="تلاش دوباره"}});
    actionCell.append(button,note);tr.appendChild(actionCell);body.appendChild(tr);
   });
   table.appendChild(body);host.appendChild(table);
  }
  async function loadIntegrationQueues(){
   const query="&tenant_id="+encodeURIComponent(activeTenant)+"&status=staged&limit=100";
-  const [products,customers,suppliers,sellers,payments]=await Promise.all([
+  const [products,customers,suppliers,sellers,payments,orders]=await Promise.all([
    request("/api/v1/platform/integrations/parts/records?entity_type=product"+query),
    request("/api/v1/platform/integrations/parts/records?entity_type=customer"+query),
    request("/api/v1/platform/integrations/parts/records?entity_type=supplier"+query),
    request("/api/v1/platform/integrations/parts/records?entity_type=seller"+query),
-   request("/api/v1/platform/integrations/parts/records?entity_type=payment"+query)
+   request("/api/v1/platform/integrations/parts/records?entity_type=payment"+query),
+   request("/api/v1/platform/integrations/parts/records?entity_type=order"+query)
   ]);
   renderActionQueue("stagedProducts",products,"product");
   renderActionQueue("stagedPartners",[...customers,...suppliers],"partner");
+  renderActionQueue("stagedOrders",orders,"order");
   renderRows("stagedStores",sellers,[{label:"شناسه",value:x=>x.external_id},{label:"نام فروشگاه",value:x=>x.payload?.name},{label:"شهر",value:x=>x.payload?.city},{label:"وضعیت",value:x=>x.payload?.status},{label:"کمیسیون",value:x=>x.payload?.commission_rate}],"فروشگاه در انتظار بررسی وجود ندارد.");
   renderRows("stagedPayments",payments,[{label:"شناسه پرداخت",value:x=>x.external_id},{label:"سفارش",value:x=>x.payload?.order_external_id},{label:"مبلغ",value:x=>x.payload?.amount},{label:"وضعیت",value:x=>x.payload?.status},{label:"درگاه",value:x=>x.payload?.gateway},{label:"تاریخ",value:x=>x.payload?.created_at?new Date(x.payload.created_at).toLocaleString("fa-IR"):"—"}],"پرداختی در انتظار بررسی وجود ندارد.");
  }
