@@ -57,11 +57,9 @@ jobs:
             ROOT=/srv/statour-erp-staging
             REPO=https://github.com/mobinatec/parts.git
 
-            if [ -e "$ROOT" ]; then
-              if [ ! -d "$ROOT/.git" ]; then
-                echo "FATAL: staging path exists but is not the expected Git checkout."
-                exit 1
-              fi
+            echo "CHECKING_STAGING_CHECKOUT_PATH"
+            if [ -d "$ROOT/.git" ]; then
+              echo "STAGING_CHECKOUT_EXISTS"
               ORIGIN="$(git -C "$ROOT" remote get-url origin)"
               if [ "$ORIGIN" != "$REPO" ]; then
                 echo "FATAL: staging checkout origin does not match the Parts repository."
@@ -69,8 +67,13 @@ jobs:
               fi
               git -C "$ROOT" fetch --no-tags origin "$ERP_STAGING_BRANCH"
               git -C "$ROOT" checkout -B "$ERP_STAGING_BRANCH" FETCH_HEAD
+            elif [ -e "$ROOT" ]; then
+              echo "FATAL: staging path exists but is not the expected Git checkout."
+              exit 1
             else
+              echo "STAGING_CLONE_START"
               git clone --single-branch --branch "$ERP_STAGING_BRANCH" "$REPO" "$ROOT"
+              echo "STAGING_CLONE_OK"
             fi
 
             cd "$ROOT/erp"
