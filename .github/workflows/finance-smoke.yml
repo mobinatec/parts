@@ -16,7 +16,7 @@ jobs:
         run: |
           set -eu
           curl --fail --silent --show-error --retry 8 --retry-delay 3 --retry-all-errors https://finance.partstator.ir/health -o /tmp/finance-health.json
-          grep -q '"service":"finance"' /tmp/finance-health.json
+          grep -q '"service":"erp-finance"' /tmp/finance-health.json
       - name: Check public finance login portal
         run: |
           set -eu

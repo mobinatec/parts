@@ -53,6 +53,14 @@ async def server_time():
 async def health():
     return {"status": "ok", "service": "erp-api-gateway"}
 
+@app.get("/internal/health/finance")
+async def finance_health(request: Request):
+    try:
+        response = await request.app.state.http.get(UPSTREAMS["finance"].rstrip("/") + "/health")
+    except httpx.HTTPError:
+        raise HTTPException(503, "Finance service is unavailable")
+    return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
+
 
 @app.get("/api/v1/meta")
 async def meta():
