@@ -46,6 +46,7 @@ Never run independent stock decrement logic in both systems. During connector ou
 ## Commerce and finance lifecycle
 
 - Customers, sellers, products, offers, orders, payment transactions, refunds and shipment/tracking data are synchronized by external ID, with read-only projections in ERP where ERP is not the system of record.
+- Snapshot exports use resource-specific allowlists: customer full names/contact/address/postal data, seller/supplier personal contact and payout identifiers, order recipient/contact/address fields, and payment customer/provider references are excluded before the payload reaches ERP. Customer display names are reduced to a business name or an opaque external-ID label. Any future field addition requires a privacy test update.
 - Verified payment events create customer-advance / gateway-clearing journals; payment success is not revenue recognition.
 - Fulfillment events allocate seller payable and platform revenue according to the accepted contract snapshot.
 - Refunds before fulfillment reverse advances/clearing. Refunds after fulfillment require seller payable and revenue reversal workflow and must enter review if allocation cannot be proven.
