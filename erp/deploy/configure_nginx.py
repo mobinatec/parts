@@ -17,6 +17,8 @@ END = "# END STATOUR ERP ROUTES"
 def render(stage: str) -> str:
     blocks = []
     for host, (upstream, port) in HOSTS.items():
+        if host == "finance.partstator.ir" and stage == "tls":
+            continue
         blocks.append(f"""server {{
     listen 80;
     server_name {host};
