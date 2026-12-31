@@ -185,6 +185,21 @@ jobs:
             done
 
             wait_url http://127.0.0.1:18240/realms/statour/.well-known/openid-configuration "staging Statour OIDC realm"
+            curl --fail --silent http://127.0.0.1:18260/app.js | grep -Fq "const localStaging="
+            echo "PASS: staging browser asset selects isolated loopback identity and API endpoints"
+            OIDC_ISSUER="$(curl --fail --silent http://127.0.0.1:18240/realms/statour/.well-known/openid-configuration | python3 -c 'import json,sys; print(json.load(sys.stdin)["issuer"])')"
+            test "$OIDC_ISSUER" = "http://127.0.0.1:18240/realms/statour"
+            echo "PASS: staging OIDC issuer matches the loopback gateway trust configuration"
+            curl --fail --silent http://127.0.0.1:18250/api/v1/server-time | python3 -c 'import json,sys; assert int(json.load(sys.stdin)["unix_time"]) > 0'
+            AUTH_STATUS="$(curl --silent --output /dev/null --write-out "%{http_code}" http://127.0.0.1:18250/api/v1/me/tenants)"
+            test "$AUTH_STATUS" = "401"
+            echo "PASS: unauthenticated tenant API access is rejected"
+            CORS_HEADERS="$(mktemp)"
+            curl --silent --show-error --output /dev/null --dump-header "$CORS_HEADERS" --request OPTIONS --header "Origin: http://127.0.0.1:18260" --header "Access-Control-Request-Method: GET" http://127.0.0.1:18250/api/v1/me/tenants
+            grep -Fqi "access-control-allow-origin: http://127.0.0.1:18260" "$CORS_HEADERS"
+            rm -f "$CORS_HEADERS"
+            echo "PASS: staging browser origin is allowed by API gateway CORS"
+            echo "STAGING_BROWSER_API_SMOKE_OK"
             echo "STAGING_DEPLOY_OK"
             echo "Project: statour-erp-staging"
             echo "Path: $ROOT"
