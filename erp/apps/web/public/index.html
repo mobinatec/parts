@@ -246,6 +246,47 @@ th{font-size:12px;font-weight:750}td{font-size:12px}
  .status{font-size:11.5px}.panel h2{font-size:17px}
  .tablewrap{overflow-x:auto;overscroll-behavior-x:contain}
 }
+
+/* Bootstrap 5 RTL-inspired component system — consistent controls and forms */
+:root{--bs-primary:#0d6efd;--bs-border:#ced4da;--bs-focus:rgba(13,110,253,.18);--bs-radius:.5rem}
+body{font-family:Vazirmatn,Tahoma,Arial,sans-serif;color:#212529}
+button,input,select,textarea{font-family:inherit}
+.panel,.subpanel{color:#212529}
+.panel{border:1px solid #dee2e6;border-radius:.75rem;box-shadow:0 .125rem .5rem rgba(33,37,41,.045);background:#fff}
+.panel h2{font-size:1.15rem;font-weight:700;color:#212529}
+.panel h3,.subpanel h3{font-size:1rem;font-weight:700;color:#343a40}
+.form-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1rem;margin:1rem 0 1.25rem}
+.form-grid>.field,.form-grid>label,.form-grid>.form-group{grid-column:span 4;min-width:0}
+.form-grid>.btn{grid-column:span 2;align-self:end;justify-self:stretch;min-height:42px}
+.field, input.field, select.field, textarea.field,
+.form-control,.form-select{
+ display:block;width:100%;min-width:0;min-height:42px;padding:.5rem .75rem;
+ border:1px solid #ced4da;border-radius:.5rem;background-color:#fff;color:#212529;
+ font:400 .875rem/1.5 Vazirmatn,Tahoma,Arial,sans-serif;box-shadow:inset 0 1px 2px rgba(0,0,0,.035);
+ transition:border-color .15s ease-in-out,box-shadow .15s ease-in-out
+}
+textarea.field{min-height:92px;resize:vertical}
+.field:focus,.form-control:focus,.form-select:focus{
+ border-color:#86b7fe;outline:0;box-shadow:0 0 0 .22rem var(--bs-focus);background:#fff
+}
+.field::placeholder,.form-control::placeholder{color:#6c757d;opacity:1}
+label{display:block;color:#343a40;font-size:.84rem;font-weight:600;line-height:1.6}
+label .field,label input,label select{margin-top:.35rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:40px;padding:.5rem .9rem;border:1px solid #0d6efd;border-radius:.5rem;background:#0d6efd;color:white;font-size:.84rem;font-weight:650;line-height:1.5;box-shadow:none;white-space:nowrap}
+.btn:hover{background:#0b5ed7;border-color:#0a58ca;transform:none;filter:none}
+.btn.secondary{background:#fff;color:#495057;border-color:#adb5bd}
+.btn.secondary:hover{background:#f8f9fa;color:#212529}
+.btn.danger,.danger{background:#dc3545;border-color:#dc3545}
+.tablewrap{border:1px solid #dee2e6;border-radius:.625rem;box-shadow:0 .1rem .3rem rgba(0,0,0,.025)}
+table{font-size:.82rem}
+th,td{padding:.7rem .8rem;border-bottom:1px solid #dee2e6}
+th{background:#f8f9fa;color:#343a40;font-weight:700}
+td{color:#343a40}
+.metric{border:1px solid #dee2e6;border-radius:.625rem;background:#fff}
+.navtabs button{border-radius:.5rem}
+@media(max-width:992px){.form-grid>.field,.form-grid>label,.form-grid>.form-group{grid-column:span 6}.form-grid>.btn{grid-column:span 3}}
+@media(max-width:576px){.form-grid{gap:.75rem}.form-grid>.field,.form-grid>label,.form-grid>.form-group,.form-grid>.btn{grid-column:1/-1}.panel{padding:1rem}}
+
 </style>
 
 
