@@ -312,7 +312,17 @@ jobs:
           assert workflow.index('--force-renewal') > workflow.index('Certificate missing for')
           assert 'Manual deployment explicitly requested' not in workflow
           assert 'including manual dispatch' in workflow
-          assert '0 16 31 12 *' in workflow
+          assert 'workflow_dispatch:' in workflow
+          assert 'workflow_run:' not in workflow
+          assert 'schedule:' not in workflow
+          assert "if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'" in workflow
+          staging = open('.github/workflows/erp-staging-deploy.yml', encoding='utf-8').read()
+          staging_parsed = yaml.safe_load(staging)
+          assert isinstance(staging_parsed, dict) and isinstance(staging_parsed.get('jobs'), dict)
+          assert 'statour-erp-staging' in staging
+          assert '18240' in staging and '18250' in staging and '18260' in staging
+          assert 'DEPLOY_HOST' in staging and 'DEPLOY_SSH_KEY' in staging
+          assert 'No shared Nginx' in staging
           assert '2026-12-31' in workflow
           assert "date -u -d '2026-12-31 15:20:00' +%s" in workflow
           assert "steps.retry.outputs.should_deploy" in workflow
