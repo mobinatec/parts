@@ -47,9 +47,11 @@ jobs:
           script_stop: true
           script: |
             set -eu
-            case "$ERP_STAGING_BRANCH" in
-              main|"") echo "Refusing to deploy main as staging."; exit 1 ;;
-            esac
+            python3 -c 'import re,sys; value=sys.argv[1]; assert re.fullmatch(r"[A-Za-z0-9._/-]+", value) and value != "main", "invalid staging branch"' "$ERP_STAGING_BRANCH"
+            if [ -z "$ERP_STAGING_BRANCH" ] || [ "$ERP_STAGING_BRANCH" = "main" ]; then
+              echo "Refusing to deploy main as staging."
+              exit 1
+            fi
             ROOT=/srv/statour-erp-staging
             REPO=https://github.com/mobinatec/parts.git
 
