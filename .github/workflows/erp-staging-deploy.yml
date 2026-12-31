@@ -190,15 +190,6 @@ jobs:
             echo "Path: $ROOT"
             echo "Local-only ports: 18240 (identity), 18250 (API), 18260 (web)"
             echo "No shared Nginx, public vhost, Parts production environment, or production database was modified."
- .env
-              if ! grep -q '^ERP_WEB_ORIGIN=' .env; then printf '\nERP_WEB_ORIGIN=http://127.0.0.1:18260\n' >> .env; fi
-              grep -q '^ERP_WEB_ORIGIN=http://127.0.0.1:18260
-              grep -q '^ERP_KEYCLOAK_HOST_PORT=18240$' .env
-              grep -q '^ERP_GATEWAY_HOST_PORT=18250$' .env
-              grep -q '^ERP_WEB_HOST_PORT=18260$' .env
-              grep -q '^PARTS_SNAPSHOT_SYNC_ENABLED=false$' .env
-              grep -q '^PARTS_STOCK_PROJECTION_ENABLED=false$' .env
-            fi
 
             COMPOSE="docker compose --project-name statour-erp-staging --env-file .env -f docker-compose.yml"
             $COMPOSE config --quiet
@@ -221,6 +212,7 @@ jobs:
             fi
 
             $COMPOSE up -d --build
+            python3 deploy/configure_staging_oidc.py --env-file .env
             $COMPOSE ps
 
             wait_url() {
