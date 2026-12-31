@@ -209,6 +209,12 @@ jobs:
             path.chmod(0o600)
             print("ERP Parts tenant configured; read-only snapshot staging enabled." if tenant else "ERP core environment prepared; Parts tenant absent, so snapshot staging remains disabled.")
             PY
+            # Promote only the explicitly named existing owner account; never reset its password.
+            if ! grep -q '^ERP_PLATFORM_ADMIN_USERNAME=' .env; then printf '\nERP_PLATFORM_ADMIN_USERNAME=mobina\n' >> .env; fi
+            if ! grep -q '^ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=' .env; then printf 'ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=false\n' >> .env; fi
+            # Promote only the explicitly named existing owner account; never reset its password.
+            if ! grep -q '^ERP_PLATFORM_ADMIN_USERNAME=' .env; then printf '\nERP_PLATFORM_ADMIN_USERNAME=mobina\n' >> .env; fi
+            if ! grep -q '^ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=' .env; then printf 'ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=false\n' >> .env; fi
             chmod 600 .env
 
             COMPOSE="docker compose --env-file .env"
@@ -342,6 +348,27 @@ jobs:
                   exit 1
                 fi
               fi
+              ERP_OPERATOR_SUBJECT="$(python3 - <<'PY'
+            from pathlib import Path
+            values = {}
+            for line in Path(".env").read_text().splitlines():
+                if "=" in line and not line.lstrip().startswith("#"):
+                    key, value = line.split("=", 1)
+                    values[key.strip()] = value.strip().strip('"').strip("'")
+            subject = values.get("ERP_PLATFORM_ADMIN_SUBJECT", "")
+            if not subject:
+                raise SystemExit("FATAL: configured ERP operator subject was not persisted.")
+            print(subject)
+            PY
+              )"
+              python3 -c 'import uuid,sys; uuid.UUID(sys.argv[1])' "$ERP_OPERATOR_SUBJECT"
+              $COMPOSE exec -T core-db psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -v operator_subject="$ERP_OPERATOR_SUBJECT" -v tenant_id="$ERP_PARTS_TENANT_ID" <<'SQL'
+            INSERT INTO tenant_memberships (id, tenant_id, subject, role, active, created_at)
+            VALUES (gen_random_uuid(), :'tenant_id'::uuid, :'operator_subject', 'owner', TRUE, NOW())
+            ON CONFLICT (tenant_id, subject) DO UPDATE SET role='owner', active=TRUE;
+            SQL
+              echo "PASS: configured operator is an owner of the active Statour tenant."
+
               python3 - <<'PY'
             import os
             from pathlib import Path
