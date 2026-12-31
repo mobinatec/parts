@@ -144,6 +144,7 @@ jobs:
 
             $COMPOSE up -d --build
             python3 deploy/configure_staging_oidc.py --env-file .env
+            python3 deploy/bootstrap_admin.py --env-file .env --keycloak-url http://127.0.0.1:18240
             $COMPOSE ps
 
             wait_url() {
