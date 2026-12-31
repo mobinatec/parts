@@ -6,6 +6,7 @@ import time
 import hmac
 import hashlib
 from datetime import datetime, timezone, timedelta
+from decimal import Decimal, InvalidOperation
 from typing import Generator, Literal
 
 import jwt
@@ -654,6 +655,140 @@ def sync_parts_snapshot(resource: Literal["customers", "sellers", "suppliers", "
             failed_state.last_error = summary
         db.commit()
         raise HTTPException(502, "Parts snapshot could not be applied; cursor was not advanced")
+
+
+@app.post("/api/v1/platform/integrations/parts/records/{record_id}/apply-order")
+def apply_parts_order_record(record_id: uuid.UUID, claims: dict = Depends(platform_admin),
+                             db: Session = Depends(db_session)):
+    record = db.get(IntegrationSnapshotRecord, record_id)
+    if not record or record.source_system != "parts" or record.entity_type != "order":
+        raise HTTPException(404, "Staged Parts order record not found")
+    if record.status == "applied":
+        mapping = db.scalar(select(IntegrationMapping).where(
+            IntegrationMapping.tenant_id == record.tenant_id,
+            IntegrationMapping.source_system == "parts",
+            IntegrationMapping.entity_type == "order",
+            IntegrationMapping.external_id == record.external_id,
+            IntegrationMapping.status == "active",
+        ))
+        return {"record_id": str(record.id), "external_id": record.external_id,
+                "internal_id": mapping.internal_id if mapping else None,
+                "status": "applied", "duplicate": True}
+    if record.status not in {"staged", "mapped"}:
+        raise HTTPException(409, "Only staged or mapped Parts orders can be invoiced")
+    tenant = db.get(Tenant, record.tenant_id)
+    if not tenant or tenant.status != "active":
+        raise HTTPException(404, "Active ERP tenant not found")
+    configured_tenant = os.getenv("PARTS_INTEGRATION_TENANT_ID", "").strip()
+    if not configured_tenant or configured_tenant != str(record.tenant_id):
+        raise HTTPException(409, "Configured Parts integration tenant does not match the staged order tenant")
+    data = record.payload or {}
+    order_status = str(data.get("status") or "").strip().upper()
+    if order_status not in {"CONFIRMED", "PAID", "PROCESSING", "COMPLETED", "FULFILLED"}:
+        raise HTTPException(409, "Only confirmed, paid or processing Parts orders can become ERP invoices")
+    customer_external_id = str(data.get("customer_external_id") or "").strip()
+    if not customer_external_id:
+        raise HTTPException(409, "Sanitized Parts customer reference is missing; order cannot be invoiced")
+    customer_mapping = db.scalar(select(IntegrationMapping).where(
+        IntegrationMapping.tenant_id == record.tenant_id,
+        IntegrationMapping.source_system == "parts",
+        IntegrationMapping.entity_type == "customer",
+        IntegrationMapping.external_id == customer_external_id,
+        IntegrationMapping.status == "active",
+    ))
+    if not customer_mapping:
+        raise HTTPException(409, "Active ERP customer mapping is required before invoicing this order")
+    try:
+        source_amount = Decimal(str(data.get("total", "")))
+        multiplier = int(os.getenv("PARTS_ORDER_AMOUNT_MULTIPLIER", "").strip())
+        amount_minor_decimal = source_amount * multiplier
+        if not source_amount.is_finite() or source_amount <= 0 or multiplier <= 0:
+            raise ValueError("invalid amount or multiplier")
+        if amount_minor_decimal != amount_minor_decimal.to_integral_value():
+            raise ValueError("amount conversion is not an integer minor-unit value")
+        amount_minor = int(amount_minor_decimal)
+    except (InvalidOperation, ValueError, TypeError):
+        raise HTTPException(422, "Order amount or PARTS_ORDER_AMOUNT_MULTIPLIER is missing or invalid")
+    currency = os.getenv("PARTS_ORDER_CURRENCY", "").strip().upper()
+    receivable_code = os.getenv("PARTS_AR_ACCOUNT_CODE", "").strip()
+    revenue_code = os.getenv("PARTS_REVENUE_ACCOUNT_CODE", "").strip()
+    if len(currency) != 3 or not receivable_code or not revenue_code:
+        raise HTTPException(503, "Parts invoice currency and receivable/revenue account codes must be configured")
+    try:
+        invoice_date = datetime.fromisoformat(str(data.get("created_at")).replace("Z", "+00:00")).date()
+    except (ValueError, TypeError):
+        raise HTTPException(422, "Parts order creation date is required for invoice dating")
+    finance_url = os.getenv("FINANCE_API_URL", "").strip().rstrip("/")
+    service_token = os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "").strip()
+    if not finance_url or not service_token:
+        raise HTTPException(503, "Private Finance service connection is not configured")
+    request_payload = {
+        "tenant_id": str(record.tenant_id),
+        "order_external_id": record.external_id,
+        "customer_external_id": customer_external_id,
+        "amount_minor": amount_minor,
+        "currency": currency,
+        "invoice_date": invoice_date.isoformat(),
+        "invoice_number": f"ST-{record.external_id}",
+        "idempotency_key": f"parts-order-invoice:{record.external_id}",
+        "receivable_account_code": receivable_code,
+        "revenue_account_code": revenue_code,
+    }
+    try:
+        with httpx.Client(timeout=httpx.Timeout(15.0, connect=5.0), follow_redirects=False) as client:
+            response = client.post(finance_url + "/internal/v1/integrations/parts/orders/invoices",
+                json=request_payload, headers={
+                    "X-Tenant-ID": str(record.tenant_id),
+                    "X-ERP-Service-Token": service_token,
+                })
+            if response.status_code in {409, 422}:
+                raise HTTPException(response.status_code, "ERP Finance rejected the Parts order invoice; verify customer mapping, amount and account configuration")
+            response.raise_for_status()
+            result = response.json()
+    except HTTPException:
+        raise
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(502, f"ERP Finance returned HTTP {exc.response.status_code}")
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(502, "ERP Finance order invoice creation failed")
+    invoice_id = str(result.get("id") or "")
+    if not invoice_id:
+        raise HTTPException(502, "ERP Finance did not return an invoice identifier")
+    mapping = db.scalar(select(IntegrationMapping).where(
+        IntegrationMapping.tenant_id == record.tenant_id,
+        IntegrationMapping.source_system == "parts",
+        IntegrationMapping.entity_type == "order",
+        IntegrationMapping.external_id == record.external_id,
+    ))
+    if mapping and mapping.status == "active" and mapping.internal_id != invoice_id:
+        raise HTTPException(409, "Existing Parts order mapping points to a different ERP invoice")
+    if mapping:
+        mapping.internal_id = invoice_id
+        mapping.status = "active"
+        mapping.metadata_json = {"invoice_status": result.get("status", "DRAFT"),
+                                 "amount_minor": amount_minor, "currency": currency}
+    else:
+        db.add(IntegrationMapping(
+            tenant_id=record.tenant_id, source_system="parts", entity_type="order",
+            external_id=record.external_id, internal_id=invoice_id,
+            metadata_json={"invoice_status": result.get("status", "DRAFT"),
+                           "amount_minor": amount_minor, "currency": currency},
+            status="active",
+        ))
+    record.status = "applied"
+    audit_event(db, claims["sub"], "integration.order.invoiced", "integration_snapshot_record",
+                record.id, record.tenant_id, {"external_id": record.external_id,
+                "invoice_id": invoice_id, "amount_minor": amount_minor, "currency": currency,
+                "invoice_status": result.get("status", "DRAFT")})
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "ERP invoice is already mapped to another Parts order")
+    return {"record_id": str(record.id), "external_id": record.external_id,
+            "internal_id": invoice_id, "invoice_status": result.get("status", "DRAFT"),
+            "amount_minor": amount_minor, "currency": currency,
+            "status": "applied", "duplicate": bool(result.get("duplicate"))}
 
 
 @app.post("/api/v1/platform/integrations/parts/records/{record_id}/apply-product")
