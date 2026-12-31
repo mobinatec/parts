@@ -1,6 +1,6 @@
 name: Statour ERP Deploy
 
-# Production deployment is deliberately manual-only (or one-shot guarded push marker).
+# Production deployment is manual-only; one-shot guarded push marker for approved rollout.
 # Staging must use a separate isolated workflow and Compose project.
 on:
   workflow_dispatch:
