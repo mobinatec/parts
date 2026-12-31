@@ -50,6 +50,7 @@ jobs:
           python -m py_compile backend/app/main.py
           python -m py_compile erp/deploy/configure_nginx.py
           python -m py_compile erp/deploy/bootstrap_admin.py
+          python -m py_compile erp/deploy/configure_staging_oidc.py
           bash -n erp/deploy/deploy.sh
           python -m json.tool erp/identity/keycloak/statour-realm.json >/dev/null
       - name: Verify Parts inventory outbox routing
