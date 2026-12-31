@@ -127,6 +127,13 @@ path.chmod(0o600)
 PY
 
 docker compose --env-file .env config --quiet
+# All ERP networks already exist; fail safely instead of consuming default Docker address pools.
+for net in statour-erp_core-data statour-erp_core-api-net statour-erp_finance-data statour-erp_finance-api-net statour-erp_inventory-data statour-erp_inventory-api-net statour-erp_hr-data statour-erp_hr-api-net statour-erp_identity-data statour-erp_authorization-data statour-erp_identity-api statour-erp_authorization-api statour-erp_event-bus statour-erp_parts-egress; do
+  if ! docker network inspect "$net" >/dev/null 2>&1; then
+    echo "FATAL: required ERP private network missing: $net; refusing automatic subnet allocation." >&2
+    exit 1
+  fi
+done
 
 # Registry/CDN downloads can time out on this VPS. Pull one image at a time,
 # retry transient failures, and do not start a partial stack.

@@ -229,6 +229,14 @@ jobs:
                 docker network create "$net"
               fi
             done
+            # All ERP networks already exist on this host. Keep them external so Compose
+            # cannot remove/recreate them or consume Docker's exhausted default address pools.
+            for net in statour-erp_core-data statour-erp_core-api-net statour-erp_finance-data statour-erp_finance-api-net statour-erp_inventory-data statour-erp_inventory-api-net statour-erp_hr-data statour-erp_hr-api-net statour-erp_identity-data statour-erp_authorization-data statour-erp_identity-api statour-erp_authorization-api statour-erp_event-bus statour-erp_parts-egress; do
+              if ! docker network inspect "$net" >/dev/null 2>&1; then
+                echo "FATAL: required ERP private network missing: $net; refusing automatic subnet allocation."
+                exit 1
+              fi
+            done
             $COMPOSE config --quiet
             echo "Docker network allocation diagnostics (names and CIDRs only):"
             docker network ls --format '{{.ID}} {{.Name}}'

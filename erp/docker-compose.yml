@@ -316,33 +316,47 @@ volumes:
   erp_events_data:
 networks:
   core-data:
-    internal: true
+    external: true
+    name: statour-erp_core-data
   core-api-net:
-    internal: true
+    external: true
+    name: statour-erp_core-api-net
   finance-data:
-    internal: true
+    external: true
+    name: statour-erp_finance-data
   finance-api-net:
-    internal: true
+    external: true
+    name: statour-erp_finance-api-net
   inventory-data:
-    internal: true
+    external: true
+    name: statour-erp_inventory-data
   inventory-api-net:
-    internal: true
+    external: true
+    name: statour-erp_inventory-api-net
   hr-data:
-    internal: true
+    external: true
+    name: statour-erp_hr-data
   hr-api-net:
-    internal: true
+    external: true
+    name: statour-erp_hr-api-net
   identity-data:
-    internal: true
+    external: true
+    name: statour-erp_identity-data
   authorization-data:
-    internal: true
+    external: true
+    name: statour-erp_authorization-data
   identity-api:
-    internal: true
+    external: true
+    name: statour-erp_identity-api
   authorization-api:
-    internal: true
+    external: true
+    name: statour-erp_authorization-api
   event-bus:
-    internal: true
+    external: true
+    name: statour-erp_event-bus
   parts-egress:
-    internal: false
+    external: true
+    name: statour-erp_parts-egress
   web-edge:
     external: true
     name: statour-erp_web-edge
