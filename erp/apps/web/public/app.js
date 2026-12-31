@@ -8,7 +8,7 @@
  async function check(){const dot=document.getElementById("healthDot"),label=document.getElementById("healthText"),desc=document.getElementById("connectionText");try{const r=await fetch(api+"/health",{headers:{Accept:"application/json"},cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);dot.classList.add("ok");label.textContent="هسته ERP در دسترس";desc.textContent="Gateway پاسخ‌گو است؛ دریافت داده‌های سازمانی نیازمند ورود امن است.";}catch(e){dot.classList.remove("ok");label.textContent="عدم تایید ارتباط";desc.textContent="وضعیت API از مرورگر تایید نشد. داده‌ها مخفی باقی می‌مانند.";}}
  check();
 (()=>{
- const issuer=(localStaging?"http://127.0.0.1:18240":"https://identity.partstator.ir")+"/realms/statour",apiBase=api,clientId="erp-web";
+ const issuer=localStaging?"http://127.0.0.1:18240/realms/statour":"https://identity.partstator.ir/realms/statour",apiBase=api,clientId="erp-web";
  let token=null,refreshToken=null,refreshing=null,tenants=[],activeTenant="";
  const $=id=>document.getElementById(id);
  const b64url=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
