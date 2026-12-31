@@ -179,6 +179,7 @@ jobs:
             FROM tenants t WHERE t.slug='statour' AND t.status='active'
             ON CONFLICT (tenant_id, subject) DO UPDATE SET role='owner', active=TRUE;
             SQL
+            $COMPOSE exec -T core-db psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -c "INSERT INTO tenants (id, slug, name, status, created_at) VALUES (gen_random_uuid(), 'staging-unassigned', 'شرکت آزمایش اتصال حساب', 'active', NOW()) ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name, status='active';"
             echo "PASS: staging Statour tenant and configured operator owner membership are provisioned."
 
             python3 - <<'PY'
