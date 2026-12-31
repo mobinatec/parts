@@ -160,6 +160,18 @@ for attempt in 1 2 3 4 5 6; do
   sleep $((10 * (2 ** (attempt - 1))))
 done
 
+# Repair only the affected ERP service network attachments; leave all networks and volumes intact.
+for spec in "finance-db|statour-erp_finance-data" "openfga|statour-erp_authorization-data"; do
+  service="${spec%%|*}"
+  network="${spec#*|}"
+  container_id="$(docker compose --env-file .env ps -q "$service")"
+  if [[ -n "$container_id" ]] && docker network inspect "$network" >/dev/null 2>&1; then
+    if ! docker inspect "$container_id" --format '{{range $name, $cfg := .NetworkSettings.Networks}}{{println $name}}{{end}}' | grep -Fxq "$network"; then
+      echo "Repairing missing ERP-only network attachment for $service."
+      docker network connect "$network" "$container_id"
+    fi
+  fi
+done
 docker compose --env-file .env up -d --build
 docker compose --env-file .env ps
 
