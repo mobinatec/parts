@@ -310,8 +310,8 @@ jobs:
           assert 'workflow_dispatch:' in workflow
           assert 'ERP_COMPOSE_CONFIG="$($COMPOSE config --format json)"' in workflow
           assert 'ERP_COMPOSE_CONFIG="$(docker compose --env-file .env config --format json)"' in manual
-          assert 'docker network connect "$network" "$container_id"' in workflow
-          assert 'docker network connect "$network" "$container_id"' in manual
+          assert 'docker network connect --alias "$alias" "$network" "$container_id"' in workflow
+          assert 'docker network connect --alias "$alias" "$network" "$container_id"' in manual
           assert 'Recreating missing ERP-only network $net with its original subnet $subnet.' in workflow
           assert 'Recreating missing ERP-only network $net with its original subnet $subnet.' in manual
           assert 'docker compose ps -a -q' not in workflow
