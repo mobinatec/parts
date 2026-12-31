@@ -145,7 +145,54 @@ jobs:
           })
           assert "customer_external_id" not in payment
           assert "provider_reference" not in payment
-          print("PASS: ERP snapshots exclude customer contact, shipping PII and payout identifiers")
+
+          # A customer without a company name must receive a stable opaque label,
+          # never the person's full name.
+          anonymous_customer = sanitize_snapshot_item("customers", {
+              "external_id": "18", "name": "نام و نام خانوادگی", "company_name": None,
+              "phone": "09120000000", "email": "private@example.test",
+          })
+          assert anonymous_customer["name"] == "مشتری 18"
+          assert set(anonymous_customer) <= {
+              "external_id", "company_name", "city", "is_active", "created_at", "name"
+          }
+
+          # Unknown and sensitive fields must also be dropped from product and
+          # nested order-line records, not just the currently known PII examples.
+          product = sanitize_snapshot_item("products", {
+              "external_id": "61", "sku": "SKU-61", "name": "قطعه",
+              "price": "250000", "legacy_site_quantity": 3,
+              "owner_user_external_id": "999", "supplier_phone": "09120000000",
+              "internal_notes": "private",
+          })
+          assert product["sku"] == "SKU-61"
+          assert not ({"owner_user_external_id", "supplier_phone", "internal_notes"} & product.keys())
+
+          nested_order = sanitize_snapshot_item("orders", {
+              "external_id": "42", "total": "5000",
+              "items": [{
+                  "external_id": "2", "sku": "SKU-2", "quantity": 1,
+                  "unit_price": "5000", "seller_net": "4500",
+                  "seller_phone": "09120000000", "owner_user_external_id": "999",
+                  "shipping_address": "private", "arbitrary_secret": "private",
+              }],
+              "customer_email": "private@example.test",
+          })
+          assert set(nested_order["items"][0]) <= {
+              "external_id", "product_external_id", "sku", "name", "quantity",
+              "unit_price", "seller_external_id", "platform_commission", "seller_net"
+          }
+          assert not ({"customer_email", "arbitrary_secret"} & nested_order.keys())
+
+          sanitized_supplier = sanitize_supplier_item({
+              "external_id": "32", "name": "تأمین‌کننده دوم",
+              "phone": "09120000000", "owner_user_external_id": "999",
+              "bank_account": "private", "city": "شیراز",
+          })
+          assert set(sanitized_supplier) <= {
+              "external_id", "entity_type", "name", "city", "verified", "rating", "delivery_days"
+          }
+          print("PASS: ERP snapshots enforce allowlists, opaque customer labels and nested PII redaction")
           PY
 
       - name: Apply database migrations
