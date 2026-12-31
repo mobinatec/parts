@@ -197,13 +197,17 @@ while IFS='|' read -r service network alias; do
     echo "FATAL: expected ERP network $network is missing for $service." >&2
     exit 1
   fi
-  network_state="$(docker inspect "$container_id" --format "{{json (index .NetworkSettings.Networks \"$network\")}}")"
-  if [[ "$network_state" == "<no value>" || "$network_state" == "null" ]]; then
+  # Use the network's authoritative endpoint list; container inspect may be stale
+  # after Compose recreates or reattaches a service during deployment.
+  network_members="$(docker network inspect "$network" --format '{{json .Containers}}')"
+  endpoint_state="$(printf '%s' "$network_members" | python3 -c 'import json,sys; d=json.load(sys.stdin) or {}; target=sys.argv[1]; matches=[v for k,v in d.items() if k == target or k.startswith(target[:12])]; print(json.dumps(matches[0]) if matches else "null")' "$container_id")"
+  if [[ "$endpoint_state" == "null" ]]; then
     echo "Attaching ERP service $service to $network with DNS alias $alias."
     docker network connect --alias "$alias" "$network" "$container_id"
     continue
   fi
-  if ! printf '%s' "$network_state" | python3 -c 'import json,sys; x=json.load(sys.stdin); sys.exit(0 if sys.argv[1] in (x.get("Aliases") or []) else 1)' "$alias"; then
+  endpoint_aliases="$(printf '%s' "$endpoint_state" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin).get("Aliases") or []))')"
+  if ! printf '%s' "$endpoint_aliases" | python3 -c 'import json,sys; sys.exit(0 if sys.argv[1] in json.load(sys.stdin) else 1)' "$alias"; then
     echo "Repairing missing ERP DNS alias $alias on $network for $service."
     docker network disconnect "$network" "$container_id"
     docker network connect --alias "$alias" "$network" "$container_id"
