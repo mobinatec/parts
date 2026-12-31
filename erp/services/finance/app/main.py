@@ -402,17 +402,6 @@ def create_parts_order_invoice(payload: PartsOrderInvoiceInput,
     if len(currency) != 3 or not currency.isalpha():
         raise HTTPException(422, "Invoice currency must be a three-letter code")
     with SessionLocal.begin() as db:
-        existing = db.scalar(select(CustomerInvoice).where(
-            CustomerInvoice.tenant_id == payload.tenant_id,
-            CustomerInvoice.idempotency_key == payload.idempotency_key,
-        ).with_for_update())
-        if existing:
-            if existing.source_reference != f"parts-order:{payload.order_external_id}":
-                raise HTTPException(409, "Idempotency key is already bound to another source order")
-            if existing.amount_minor != payload.amount_minor or existing.currency != currency:
-                raise HTTPException(409, "Source order amount or currency changed after invoice creation")
-            return {"id": existing.id, "status": existing.status, "duplicate": True,
-                    "source_reference": existing.source_reference}
         partner = db.scalar(select(BusinessPartner).where(
             BusinessPartner.tenant_id == payload.tenant_id,
             BusinessPartner.source_system == "parts",
@@ -422,6 +411,18 @@ def create_parts_order_invoice(payload: PartsOrderInvoiceInput,
         ))
         if not partner:
             raise HTTPException(409, "Active mapped Parts customer is required before invoicing")
+        existing = db.scalar(select(CustomerInvoice).where(
+            CustomerInvoice.tenant_id == payload.tenant_id,
+            CustomerInvoice.idempotency_key == payload.idempotency_key,
+        ).with_for_update())
+        if existing:
+            if (existing.source_reference != f"parts-order:{payload.order_external_id}"
+                    or existing.customer_id != str(partner.id)):
+                raise HTTPException(409, "Idempotency key is already bound to another source order/customer")
+            if existing.amount_minor != payload.amount_minor or existing.currency != currency:
+                raise HTTPException(409, "Source order amount or currency changed after invoice creation")
+            return {"id": existing.id, "status": existing.status, "duplicate": True,
+                    "source_reference": existing.source_reference}
         receivable = db.scalar(select(LedgerAccount).where(
             LedgerAccount.tenant_id == payload.tenant_id,
             LedgerAccount.code == payload.receivable_account_code.strip(),
