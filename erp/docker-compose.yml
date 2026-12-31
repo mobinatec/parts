@@ -222,7 +222,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [finance-data, finance-api-net, event-bus]
+    networks: [finance-data, finance-api-net, event-bus, gateway-edge]
   inventory-api:
     build: ./services/inventory
     restart: unless-stopped
@@ -305,7 +305,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [web-edge]
+    networks: [web-edge, gateway-edge]
 volumes:
   erp_core_data:
   erp_finance_data:
