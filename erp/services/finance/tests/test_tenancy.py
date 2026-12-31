@@ -804,3 +804,51 @@ def test_parts_gateway_advance_allocates_to_matching_invoice_without_second_cash
         a["id"] for a in client.get("/api/v1/accounts",headers=HEADERS_A).json()
         if a["code"]=="1105") and line["debit"]>0 for line in entry["lines"])
         for entry in allocations)
+
+
+def test_invoice_allocation_rejected_after_order_fulfillment_consumes_advance():
+    tenant_id=HEADERS_A["X-Tenant-ID"]
+    payment_event_id="parts-payment-fulfillment-guard"
+    payment=_post_signed_parts_event({
+        "event_id":payment_event_id,"event_type":"commerce.payment.confirmed","tenant_id":tenant_id,
+        "data":{"order_id":905,"payment_transaction_id":"gateway-tx-fulfillment-905",
+                "gateway":"zarinpal","currency":"IRR","amount_minor":45000}
+    })
+    assert payment.status_code==202 and payment.json()["status"]=="POSTED"
+    fulfilled=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-guard-905","event_type":"commerce.order.fulfilled",
+        "tenant_id":tenant_id,
+        "data":{"order_id":905,"payment_event_id":payment_event_id,"amount_minor":45000,
+                "subtotal_minor":45000,"discount_minor":0,"shipping_cost_minor":0,"currency":"IRR",
+                "items":[{"gross_minor":45000,"platform_commission_minor":4500,
+                          "seller_net_minor":40500,"seller_store_id":905}]}
+    })
+    assert fulfilled.status_code==202 and fulfilled.json()["status"]=="POSTED",fulfilled.text
+
+    partner=client.post("/internal/v1/integrations/parts/partners",
+        headers={"X-Tenant-ID":tenant_id,"X-ERP-Service-Token":"finance-test-internal-token"},
+        json={"tenant_id":tenant_id,"external_id":"parts-customer-fulfillment-905",
+              "partner_type":"customer","name":"Fulfillment customer","active":True})
+    assert partner.status_code==201,partner.text
+    for payload in [
+        {"code":"FUL-GUARD-AR","name":"Fulfillment guard receivable","account_type":"ASSET"},
+        {"code":"FUL-GUARD-REV","name":"Fulfillment guard revenue","account_type":"REVENUE"},
+    ]:
+        created=client.post("/api/v1/accounts",headers=HEADERS_A,json=payload)
+        assert created.status_code==201,created.text
+    invoice=client.post("/internal/v1/integrations/parts/orders/invoices",
+        headers={"X-Tenant-ID":tenant_id,"X-ERP-Service-Token":"finance-test-internal-token"},
+        json={"tenant_id":tenant_id,"order_external_id":"905",
+              "customer_external_id":"parts-customer-fulfillment-905","amount_minor":45000,
+              "currency":"IRR","invoice_date":"2026-12-31","invoice_number":"ST-FUL-GUARD-905",
+              "idempotency_key":"parts-order-invoice:fulfillment-905",
+              "receivable_account_code":"FUL-GUARD-AR","revenue_account_code":"FUL-GUARD-REV"})
+    assert invoice.status_code==201,invoice.text
+    invoice_id=invoice.json()["id"]
+    posted=client.post(f"/api/v1/customer-invoices/{invoice_id}/post",headers=HEADERS_A)
+    assert posted.status_code==201,posted.text
+    allocation=client.post(f"/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations",
+        headers=HEADERS_A,json={"payment_event_id":payment_event_id,"amount_minor":45000,
+                               "idempotency_key":"alloc-after-fulfillment-905"})
+    assert allocation.status_code==409
+    assert "already consumed" in allocation.json()["detail"]
