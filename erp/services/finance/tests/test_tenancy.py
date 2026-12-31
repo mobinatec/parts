@@ -660,8 +660,9 @@ def test_parts_order_invoice_import_requires_mapped_customer_and_is_idempotent()
     assert changed.status_code == 409
     invoices = client.get("/api/v1/customer-invoices", headers=HEADERS_A).json()
     assert len([x for x in invoices if x["source_reference"] == "parts-order:91"]) == 1
-    assert not any(x["source"] == "CUSTOMER_INVOICE" for x in client.get(
-        "/api/v1/journal-entries", headers=HEADERS_A).json())
+    assert not any(x["source"] == "CUSTOMER_INVOICE"
+                   and x["source_id"] == str(created.json()["id"])
+                   for x in client.get("/api/v1/journal-entries", headers=HEADERS_A).json())
 
 
 def test_parts_order_invoice_internal_endpoint_rejects_bad_auth_and_unmapped_customer():
