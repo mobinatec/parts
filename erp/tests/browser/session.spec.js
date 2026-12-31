@@ -4,7 +4,10 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const pageErrors = [];
+  const browserErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()); });
+  page.on('requestfailed', request => browserErrors.push('REQUEST_FAILED ' + request.url() + ' ' + (request.failure()?.errorText || '')));
   try {
     await page.goto('http://127.0.0.1:18260/', { waitUntil: 'domcontentloaded' });
     await page.locator('#loginBtn').waitFor({ state: 'visible', timeout: 30000 });
