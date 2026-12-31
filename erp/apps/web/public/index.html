@@ -210,35 +210,41 @@ button:focus-visible,.field:focus-visible{outline:3px solid #70a4ff80;outline-of
 }
 
 
-/* Readability pass: stronger contrast and comfortable Persian type sizes */
-body{font-size:15px;line-height:1.95;color:#172b49}
-.side-nav>button,.side-group-trigger{font-size:13px;font-weight:750;color:#f0f6ff}
-.nav-text{font-size:13px;font-weight:800}
-.side-submenu button{font-size:13.5px;font-weight:650;color:#263f60;line-height:1.85}
-.brand{font-size:20px}.tag{font-size:11px;color:#d0deee}
-.topbar-title{font-size:13px;color:#465a76}.topbar-title b{font-size:16px;color:#172b49}
-.user-pill{font-size:12.5px;color:#344b69;font-weight:650}
-.status{font-size:13.5px;font-weight:600;color:#244c7d;line-height:2}
-.hero-kicker,.section-kicker{font-size:12px}.hero h1{font-size:28px}.hero p{font-size:14px;color:#edf5fc}
-.card h3{font-size:15.5px;color:#172b49}.card p{font-size:13.5px;color:#4b5e78}
-.btn{font-size:13.5px;font-weight:800}
-.field{font-size:14.5px;color:#172b49;font-weight:550}.field::placeholder{color:#65758c;opacity:1}
-.panel h2{font-size:21px;color:#142b49}.panel h3,.subpanel h3{font-size:16.5px;color:#203b5d}
-.panel h4{font-size:14.5px;color:#263e60}.panel p{font-size:14px;color:#3d506b}
-.hint{font-size:13px;color:#52647c;line-height:2.05}
-.metric{font-size:13px;color:#405572}.metric b{font-size:23px;color:#17365e}
-.navtabs button{font-size:13px;font-weight:650;color:#3f5571}
-table{font-size:13.5px;color:#263b58}th{font-size:13.5px;color:#263f60;font-weight:800}td{color:#263b58}
-.section-banner h3{font-size:19px}.section-banner p{font-size:13.5px;color:#edf5fc}
-.section-heading h3{font-size:19px}.section-heading p{font-size:13.5px;color:#4c607b}
-.admin-overview-card b{font-size:14.5px;color:#203854}.admin-overview-card p{font-size:13px;color:#52647c}
-.audit-explainer b{font-size:14px;color:#203854}.audit-explainer p{font-size:13px;color:#405572}
-.audit-explainer span{font-size:12px;color:#52647c}
-@media(max-width:1100px){.side-nav>button,.side-group-trigger,.nav-text{font-size:12.5px}}
+/* Balanced Persian typography: B Yekan when installed, with Persian-friendly fallbacks */
+:root{font-family:"B Yekan","B Yekan+",BYekan,Vazirmatn,Tahoma,sans-serif}
+body,button,input,select,textarea{font-family:"B Yekan","B Yekan+",BYekan,Vazirmatn,Tahoma,sans-serif}
+body{font-size:14px;line-height:1.8;color:#172b49}
+.brand{font-size:19px}.tag{font-size:10.5px}
+.side-nav>button,.side-group-trigger{font-size:12px;font-weight:700;white-space:nowrap}
+.nav-text{font-size:12px;font-weight:750}
+.side-submenu button{font-size:12px;font-weight:600;line-height:1.7;white-space:nowrap}
+.topbar-title{font-size:12px;color:#52627a}.topbar-title b{font-size:15px}
+.user-pill{font-size:11px;font-weight:600}
+.status{font-size:12px;font-weight:550;line-height:1.9}
+.hero-kicker,.section-kicker{font-size:11px}.hero h1{font-size:26px}.hero p{font-size:13px}
+.card h3{font-size:14px}.card p{font-size:12px}
+.btn{font-size:12px;font-weight:750;white-space:nowrap}
+.field{font-size:13px;font-weight:500}.field::placeholder{color:#66758a;opacity:1}
+.panel h2{font-size:19px}.panel h3,.subpanel h3{font-size:15px}
+.panel h4{font-size:13px}.panel p{font-size:13px}
+.hint{font-size:11.5px;color:#52647c;line-height:1.9}
+.metric{font-size:11.5px}.metric b{font-size:21px}
+.navtabs button{font-size:12px;white-space:nowrap}
+table{font-size:12px;white-space:nowrap}
+th,td{white-space:nowrap;padding:10px 12px}
+th{font-size:12px;font-weight:750}td{font-size:12px}
+.section-banner h3{font-size:18px}.section-banner p{font-size:12px}
+.section-heading h3{font-size:18px}.section-heading p{font-size:12px}
+.admin-overview-card b{font-size:13px}.admin-overview-card p{font-size:11px}
+.audit-explainer b{font-size:13px}.audit-explainer p{font-size:12px}.audit-explainer span{font-size:11px}
+@media(max-width:1100px){
+ .side-nav>button,.side-group-trigger,.nav-text{font-size:11.5px}
+}
 @media(max-width:760px){
- .side-nav>button,.side-group-trigger,.nav-text{font-size:12.5px}
- .topbar-title{font-size:12.5px}.topbar-title b{font-size:15px}
- .status{font-size:13px}.panel h2{font-size:19px}
+ .side-nav>button,.side-group-trigger,.nav-text{font-size:11.5px}
+ .topbar-title{font-size:11.5px}.topbar-title b{font-size:14px}
+ .status{font-size:11.5px}.panel h2{font-size:17px}
+ .tablewrap{overflow-x:auto;overscroll-behavior-x:contain}
 }
 </style>
 
