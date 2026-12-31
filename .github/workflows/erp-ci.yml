@@ -310,7 +310,7 @@ jobs:
           assert 'workflow_dispatch:' in workflow
           assert 'workflow_run:' not in workflow
           assert 'schedule:' not in workflow
-          assert "if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[deploy-erp-prod]')))" in workflow
+          assert "if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'" in workflow
           staging = open('.github/workflows/erp-staging-deploy.yml', encoding='utf-8').read()
           staging_parsed = yaml.safe_load(staging)
           assert isinstance(staging_parsed, dict) and isinstance(staging_parsed.get('jobs'), dict)
