@@ -43,7 +43,6 @@ jobs:
           port: ${{ secrets.DEPLOY_PORT }}
           fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
           command_timeout: 45m
-          script_stop: true
           debug: true
           script: |
             set -eu
