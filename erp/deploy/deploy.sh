@@ -202,7 +202,7 @@ while IFS='|' read -r service network alias; do
     docker network connect --alias "$alias" "$network" "$container_id"
     continue
   fi
-  if ! printf '%s' "$network_state" | python3 -c 'import json,sys; x=json.load(sys.stdin); sys.exit(0 if "ALIAS" in (x.get("Aliases") or []) else 1)'; then
+  if ! printf '%s' "$network_state" | python3 -c 'import json,sys; x=json.load(sys.stdin); sys.exit(0 if sys.argv[1] in (x.get("Aliases") or []) else 1)' "$alias"; then
     echo "Repairing missing ERP DNS alias $alias on $network for $service."
     docker network disconnect "$network" "$container_id"
     docker network connect --alias "$alias" "$network" "$container_id"
