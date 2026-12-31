@@ -733,3 +733,74 @@ def test_parts_order_invoice_internal_endpoint_rejects_bad_auth_and_unmapped_cus
                                            "X-ERP-Service-Token": "finance-test-internal-token"},
                                   json=payload)
     assert missing_partner.status_code == 409
+
+
+def test_parts_gateway_advance_allocates_to_matching_invoice_without_second_cash_debit():
+    tenant_id=HEADERS_A["X-Tenant-ID"]
+    event_id="parts-payment-allocation-904"
+    payment=_post_signed_parts_event({
+        "event_id":event_id,"event_type":"commerce.payment.confirmed","tenant_id":tenant_id,
+        "data":{"order_id":904,"payment_transaction_id":"gateway-allocation-904",
+                "gateway":"zarinpal","currency":"IRR","amount_minor":45000}
+    })
+    assert payment.status_code==202 and payment.json()["status"]=="POSTED"
+
+    partner=client.post("/internal/v1/integrations/parts/partners",
+        headers={"X-Tenant-ID":tenant_id,"X-ERP-Service-Token":"finance-test-internal-token"},
+        json={"tenant_id":tenant_id,"external_id":"parts-customer-allocation-904",
+              "partner_type":"customer","name":"Allocation customer","active":True})
+    assert partner.status_code==201,partner.text
+    ar=client.post("/api/v1/accounts",headers=HEADERS_A,
+        json={"code":"ALLOC-AR-904","name":"Allocation receivables","account_type":"ASSET"})
+    revenue=client.post("/api/v1/accounts",headers=HEADERS_A,
+        json={"code":"ALLOC-REV-904","name":"Allocation revenue","account_type":"REVENUE"})
+    assert ar.status_code==201 and revenue.status_code==201
+
+    invoice=client.post("/internal/v1/integrations/parts/orders/invoices",
+        headers={"X-Tenant-ID":tenant_id,"X-ERP-Service-Token":"finance-test-internal-token"},
+        json={"tenant_id":tenant_id,"order_external_id":"904",
+              "customer_external_id":"parts-customer-allocation-904","amount_minor":45000,
+              "currency":"IRR","invoice_date":"2026-12-31","invoice_number":"ST-ALLOC-904",
+              "idempotency_key":"parts-order-invoice:allocation-904",
+              "receivable_account_code":"ALLOC-AR-904","revenue_account_code":"ALLOC-REV-904"})
+    assert invoice.status_code==201,invoice.text
+    invoice_id=invoice.json()["id"]
+    posted=client.post(f"/api/v1/customer-invoices/{invoice_id}/post",headers=HEADERS_A)
+    assert posted.status_code==201,posted.text
+
+    mismatch=client.post(f"/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations",
+        headers=HEADERS_A,json={"payment_event_id":"not-the-order-payment","amount_minor":1000,
+                               "idempotency_key":"alloc-missing-payment-904"})
+    assert mismatch.status_code==404
+
+    first=client.post(f"/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations",
+        headers=HEADERS_A,json={"payment_event_id":event_id,"amount_minor":30000,
+                               "idempotency_key":"alloc-payment-904-part-a"})
+    assert first.status_code==201,first.text
+    assert first.json()["status"]=="PARTIALLY_RECEIVED"
+    assert first.json()["outstanding_minor"]==15000
+    duplicate=client.post(f"/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations",
+        headers=HEADERS_A,json={"payment_event_id":event_id,"amount_minor":30000,
+                               "idempotency_key":"alloc-payment-904-part-a"})
+    assert duplicate.status_code==201 and duplicate.json()["duplicate"] is True
+
+    over=client.post(f"/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations",
+        headers=HEADERS_A,json={"payment_event_id":event_id,"amount_minor":15001,
+                               "idempotency_key":"alloc-payment-904-over"})
+    assert over.status_code==422
+    final=client.post(f"/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations",
+        headers=HEADERS_A,json={"payment_event_id":event_id,"amount_minor":15000,
+                               "idempotency_key":"alloc-payment-904-part-b"})
+    assert final.status_code==201,final.text
+    assert final.json()["status"]=="PAID" and final.json()["outstanding_minor"]==0
+
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    source=[x for x in journals if x["source"]=="PARTS_PAYMENT" and x["source_id"]==event_id]
+    allocations=[x for x in journals if x["source"]=="PARTS_PAYMENT_ALLOCATION"]
+    assert len(source)==1 and len(allocations)==2
+    assert sum(line["debit"] for line in source[0]["lines"])==45000
+    assert sum(line["debit"] for entry in allocations for line in entry["lines"])==45000
+    assert all(not any(line["account_id"]==next(
+        a["id"] for a in client.get("/api/v1/accounts",headers=HEADERS_A).json()
+        if a["code"]=="1105") and line["debit"]>0 for line in entry["lines"])
+        for entry in allocations)
