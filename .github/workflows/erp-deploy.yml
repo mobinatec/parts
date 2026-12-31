@@ -215,6 +215,14 @@ jobs:
             chmod 600 .env
 
             COMPOSE="docker compose --env-file .env"
+            # These edge networks are shared with the existing reverse proxy.
+            # Create them independently and let Compose treat them as external,
+            # so an ERP update can never remove/recreate a network used by Codesazan.
+            for net in statour-erp_web-edge statour-erp_identity-edge statour-erp_gateway-edge; do
+              if ! docker network inspect "$net" >/dev/null 2>&1; then
+                docker network create "$net"
+              fi
+            done
             $COMPOSE config --quiet
             echo "Docker network allocation diagnostics (names and CIDRs only):"
             docker network ls --format '{{.ID}} {{.Name}}'

@@ -344,8 +344,11 @@ networks:
   parts-egress:
     internal: false
   web-edge:
-    internal: false
+    external: true
+    name: statour-erp_web-edge
   identity-edge:
-    internal: false
+    external: true
+    name: statour-erp_identity-edge
   gateway-edge:
-    internal: false
+    external: true
+    name: statour-erp_gateway-edge
