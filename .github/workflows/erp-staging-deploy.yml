@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - erp/rebuild-foundation-2026-12-31
+      - erp/fix-identity-membership-session-20261231
   pull_request:
     branches:
       - main
