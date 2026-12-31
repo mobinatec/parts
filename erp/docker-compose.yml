@@ -131,6 +131,7 @@ services:
     networks: [identity-edge, identity-data, identity-api]
   events-broker-volume-init:
     image: rabbitmq:3.13-alpine
+    network_mode: none
     user: "0:0"
     restart: 'no'
     entrypoint: ["/bin/sh", "-ec"]
@@ -310,20 +311,54 @@ volumes:
   erp_authorization_data:
   erp_events_data:
 networks:
-  core-data: {internal: true}
-  core-api-net: {internal: true}
-  finance-data: {internal: true}
-  finance-api-net: {internal: true}
-  inventory-data: {internal: true}
-  inventory-api-net: {internal: true}
-  hr-data: {internal: true}
-  hr-api-net: {internal: true}
-  identity-data: {internal: true}
-  authorization-data: {internal: true}
-  identity-api: {internal: true}
-  authorization-api: {internal: true}
-  event-bus: {internal: true}
-  parts-egress: {internal: false}
-  web-edge: {internal: false}
-  identity-edge: {internal: false}
-  gateway-edge: {internal: false}
+  core-data:
+    internal: true
+    ipam: {config: [{subnet: 10.253.0.0/24}]}
+  core-api-net:
+    internal: true
+    ipam: {config: [{subnet: 10.253.1.0/24}]}
+  finance-data:
+    internal: true
+    ipam: {config: [{subnet: 10.253.2.0/24}]}
+  finance-api-net:
+    internal: true
+    ipam: {config: [{subnet: 10.253.3.0/24}]}
+  inventory-data:
+    internal: true
+    ipam: {config: [{subnet: 10.253.4.0/24}]}
+  inventory-api-net:
+    internal: true
+    ipam: {config: [{subnet: 10.253.5.0/24}]}
+  hr-data:
+    internal: true
+    ipam: {config: [{subnet: 10.253.6.0/24}]}
+  hr-api-net:
+    internal: true
+    ipam: {config: [{subnet: 10.253.7.0/24}]}
+  identity-data:
+    internal: true
+    ipam: {config: [{subnet: 10.253.8.0/24}]}
+  authorization-data:
+    internal: true
+    ipam: {config: [{subnet: 10.253.9.0/24}]}
+  identity-api:
+    internal: true
+    ipam: {config: [{subnet: 10.253.10.0/24}]}
+  authorization-api:
+    internal: true
+    ipam: {config: [{subnet: 10.253.11.0/24}]}
+  event-bus:
+    internal: true
+    ipam: {config: [{subnet: 10.253.12.0/24}]}
+  parts-egress:
+    internal: false
+    ipam: {config: [{subnet: 10.253.13.0/24}]}
+  web-edge:
+    internal: false
+    ipam: {config: [{subnet: 10.253.14.0/24}]}
+  identity-edge:
+    internal: false
+    ipam: {config: [{subnet: 10.253.15.0/24}]}
+  gateway-edge:
+    internal: false
+    ipam: {config: [{subnet: 10.253.16.0/24}]}
