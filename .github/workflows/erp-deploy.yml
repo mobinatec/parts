@@ -359,9 +359,9 @@ jobs:
             PY
               )"
               python3 -c 'import uuid,sys; uuid.UUID(sys.argv[1])' "$ERP_OPERATOR_SUBJECT"
-              $COMPOSE exec -T core-db psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -v operator_subject="$ERP_OPERATOR_SUBJECT" -v tenant_id="$ERP_PARTS_TENANT_ID" <<'SQL'
+              $COMPOSE exec -T core-db psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -v operator_subject="$ERP_OPERATOR_SUBJECT" <<SQL
             INSERT INTO tenant_memberships (id, tenant_id, subject, role, active, created_at)
-            VALUES (gen_random_uuid(), :'tenant_id'::uuid, :'operator_subject', 'owner', TRUE, NOW())
+            VALUES (gen_random_uuid(), '$ERP_PARTS_TENANT_ID'::uuid, :'operator_subject', 'owner', TRUE, NOW())
             ON CONFLICT (tenant_id, subject) DO UPDATE SET role='owner', active=TRUE;
             SQL
               echo "PASS: configured operator is an owner of the active Statour tenant."
