@@ -161,7 +161,7 @@ jobs:
 
             wait_url http://127.0.0.1:18260/ "staging web"
             wait_url http://127.0.0.1:18250/health "staging API gateway"
-            wait_url http://127.0.0.1:18240/health/ready "staging Keycloak process"
+            wait_url http://127.0.0.1:18240/realms/statour/.well-known/openid-configuration "staging Keycloak OIDC realm"
 
             for service in core-api finance-api inventory-api hr-api; do
               ready=0
