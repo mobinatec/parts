@@ -1360,6 +1360,13 @@ def allocate_parts_payment_to_invoice(invoice_id:int,payload:PartsPaymentAllocat
     expected_source=f"parts-order:{payment.order_id}"
     if invoice.source_reference!=expected_source:
         raise HTTPException(409,"Payment order does not match this invoice")
+    fulfilled_order_events=db.scalars(select(IntegrationEvent).where(
+        IntegrationEvent.tenant_id==tenant_id,
+        IntegrationEvent.event_type=="commerce.order.fulfilled",
+        IntegrationEvent.status=="POSTED")).all()
+    if any(((row.payload or {}).get("data") or {}).get("order_id")==payment.order_id
+           for row in fulfilled_order_events):
+        raise HTTPException(409,"Order fulfillment has already consumed the customer advance; a second invoice allocation is prohibited")
     event=db.scalar(select(IntegrationEvent).where(
         IntegrationEvent.tenant_id==tenant_id,
         IntegrationEvent.event_id==payment.event_id,
