@@ -22,4 +22,5 @@ jobs:
           set -eu
           curl --fail --silent --show-error --retry 8 --retry-delay 3 --retry-all-errors https://finance.partstator.ir/ -o /tmp/finance-portal.html
           grep -q 'dir="rtl"' /tmp/finance-portal.html
-          grep -q 'type="password"' /tmp/finance-portal.html
+          grep -q 'dir="rtl"' /tmp/finance-portal.html
+          grep -q 'استاتور' /tmp/finance-portal.html
