@@ -25,7 +25,16 @@ const { chromium } = require('playwright');
     await page.locator('#username').fill(process.env.ERP_TEST_USERNAME);
     await page.locator('#password').fill(process.env.ERP_TEST_PASSWORD);
     await page.locator('button[type="submit"]').click();
-    await page.waitForURL('http://127.0.0.1:18260/', { timeout: 45000 });
+    try {
+      await page.waitForURL('http://127.0.0.1:18260/', { timeout: 45000 });
+    } catch (error) {
+      throw new Error('OIDC callback did not complete. ' + JSON.stringify({
+        currentUrl: page.url(),
+        connectionText: await page.locator('#connectionText').innerText().catch(() => ''),
+        browserErrors,
+        pageErrors
+      }));
+    }
     await page.locator('#profileWrap').waitFor({ state: 'visible', timeout: 30000 });
     const firstName = (await page.locator('#profileName').innerText()).trim();
     if (!firstName) throw new Error('Profile name is empty after OIDC callback.');
