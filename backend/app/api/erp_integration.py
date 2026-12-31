@@ -82,7 +82,7 @@ _SNAPSHOT_ALLOWED_FIELDS = {
                 "status", "plan_code", "commission_rate", "created_at"},
     "products": {"external_id", "sku", "name", "category", "brand", "unit", "price",
                  "legacy_site_quantity", "is_active", "price_on_request", "image_url"},
-    "orders": {"external_id", "total", "subtotal", "discount", "shipping_cost", "status",
+    "orders": {"external_id", "customer_external_id", "total", "subtotal", "discount", "shipping_cost", "status",
                "payment_status", "shipping_city", "created_at", "items"},
     "payments": {"external_id", "order_external_id", "gateway", "amount", "status",
                  "created_at", "verified_at"},
@@ -97,7 +97,7 @@ _SUPPLIER_ALLOWED_FIELDS = {
 
 
 def sanitize_snapshot_item(resource: str, row: dict) -> dict:
-    """Allowlist operational snapshot fields; never export direct customer contact or payout data."""
+    """Allowlist operational snapshot fields; customer_external_id is an opaque join key only."""
     allowed = _SNAPSHOT_ALLOWED_FIELDS[resource]
     clean = {key: value for key, value in row.items() if key in allowed}
     if resource == "customers":
