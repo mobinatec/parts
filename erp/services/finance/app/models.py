@@ -81,6 +81,24 @@ class Settlement(TenantScoped, Base):
     created_at: Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow,nullable=False)
     __table_args__=(UniqueConstraint("tenant_id","idempotency_key",name="uq_erp_settlement_idempotency"),CheckConstraint("amount_minor > 0",name="ck_erp_settlement_positive"),)
 
+class PartsPaymentReference(TenantScoped, Base):
+    """Unique provider transaction identity; prevents distinct event IDs double-posting one payment."""
+    __tablename__="erp_parts_payment_references"
+    id: Mapped[int]=mapped_column(BigInteger().with_variant(Integer,"sqlite"),primary_key=True,autoincrement=True)
+    gateway: Mapped[str]=mapped_column(String(40),nullable=False)
+    transaction_id: Mapped[str]=mapped_column(String(160),nullable=False)
+    event_id: Mapped[str]=mapped_column(String(140),nullable=False)
+    order_id: Mapped[int]=mapped_column(BigInteger,nullable=False)
+    amount_minor: Mapped[int]=mapped_column(BigInteger,nullable=False)
+    currency: Mapped[str]=mapped_column(String(3),nullable=False)
+    created_at: Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow,nullable=False)
+    __table_args__=(
+        UniqueConstraint("tenant_id","gateway","transaction_id",name="uq_parts_payment_provider_transaction"),
+        UniqueConstraint("tenant_id","event_id",name="uq_parts_payment_reference_event"),
+        CheckConstraint("order_id > 0 AND amount_minor > 0",name="ck_parts_payment_reference_positive"),
+    )
+
+
 class IntegrationEvent(TenantScoped, Base):
     __tablename__="erp_finance_events"
     id: Mapped[int]=mapped_column(BigInteger().with_variant(Integer,"sqlite"),primary_key=True,autoincrement=True)
