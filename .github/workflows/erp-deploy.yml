@@ -4,6 +4,10 @@ name: Statour ERP Deploy
 # Staging must use a separate isolated workflow and Compose project.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/erp-deploy.yml
 
 permissions:
   contents: read
@@ -15,7 +19,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy isolated ERP and append its three vhosts
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[deploy-erp-prod]')))
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -60,7 +64,9 @@ jobs:
               fi
             }
             trap cleanup EXIT
-            ROOT=/srv/statour-erp
+            ROOT="$HOME/statour-erp-production"
+            mkdir -p "$HOME"
+            echo "Using ERP-only deployment checkout: $ROOT"
             if [ -d "$ROOT/.git" ]; then
               git -C "$ROOT" fetch https://github.com/mobinatec/parts.git main
               git -C "$ROOT" checkout -B main FETCH_HEAD
