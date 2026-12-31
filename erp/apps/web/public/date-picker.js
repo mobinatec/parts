@@ -70,7 +70,7 @@
       const display = monthMode ? (currentValue || "") : (currentValue ? fmtDate(new Date(currentValue + "T12:00:00Z"), mode) : "");
       const label = monthMode ? "انتخاب ماه" : "انتخاب تاریخ";
       this.innerHTML = '<div class="st-date-wrap" dir="rtl">' +
-        '<div class="st-date-control"><input class="st-date-input field statour-date-picker-input" type="text" readonly aria-label="' + label + '" placeholder="' + (this.getAttribute("placeholder") || label) + '" value="' + display + '"' + (this.hasAttribute("required") ? " required" : "") + (this.hasAttribute("disabled") ? " disabled" : "") + '><button type="button" class="st-date-open" aria-label="باز کردن تقویم"' + (this.hasAttribute("disabled") ? " disabled" : "") + '>▦</button></div>' +
+        '<div class="st-date-control"><input class="st-date-input field statour-date-picker-input" type="text" aria-label="' + label + '" placeholder="' + (this.getAttribute("placeholder") || label) + '" value="' + display + '"' + (this.hasAttribute("required") ? " required" : "") + (this.hasAttribute("disabled") ? " disabled" : "") + '><button type="button" class="st-date-open" aria-label="باز کردن تقویم"' + (this.hasAttribute("disabled") ? " disabled" : "") + '>▦</button></div>' +
         '<div class="st-date-panel" hidden><div class="st-date-toolbar"><button type="button" data-nav="-1" aria-label="ماه قبل">‹</button><strong>' + monthTitle(first, mode) + '</strong><button type="button" data-nav="1" aria-label="ماه بعد">›</button></div>' +
         '<div class="st-date-modes"><button type="button" data-mode="jalali" class="' + (mode === "jalali" ? "active" : "") + '">شمسی</button><button type="button" data-mode="gregorian" class="' + (mode === "gregorian" ? "active" : "") + '">میلادی</button></div>' +
         (monthMode ? '<div class="st-date-month-hint">برای انتخاب دوره، یکی از روزهای ماه را انتخاب کنید.</div>' : '') +
@@ -80,6 +80,9 @@
       const open = () => { panel.hidden = !panel.hidden; };
       this.querySelector(".st-date-open").addEventListener("click", open);
       this.querySelector(".st-date-input").addEventListener("click", open);
+      const visibleInput = this.querySelector(".st-date-input");
+      visibleInput.addEventListener("keydown", event => { if (event.key !== "Tab") event.preventDefault(); });
+      visibleInput.addEventListener("input", () => { visibleInput.value = display; });
       this.querySelectorAll("[data-nav]").forEach(b => b.addEventListener("click", () => { this._viewDate = shiftMonth(this._viewDate, Number(b.dataset.nav), this._mode); this.render(); this.querySelector(".st-date-panel").hidden = false; }));
       this.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => { this._mode = b.dataset.mode; this.setAttribute("calendar", this._mode); this._viewDate = firstOfMonth(this._selectedDate || new Date(), this._mode); this.render(); this.querySelector(".st-date-panel").hidden = false; }));
       this.querySelectorAll("[data-day]").forEach(b => b.addEventListener("click", () => {
