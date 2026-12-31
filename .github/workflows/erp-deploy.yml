@@ -226,7 +226,12 @@ jobs:
             docker info --format '{{json .DefaultAddressPools}}' || true
             echo "Host IPv4 routes (for non-overlapping ERP network allocation):"
             ip -4 route show
-            $COMPOSE up -d --build
+            if ! $COMPOSE up -d --build; then
+              echo 'FATAL: ERP compose startup failed; collecting ERP-only diagnostics.'
+              $COMPOSE ps -a || true
+              $COMPOSE logs --no-color --tail=250 events-broker events-broker-volume-init || true
+              exit 1
+            fi
             $COMPOSE ps
 
             # Join the shared reverse proxy only to three dedicated ERP edge networks.
