@@ -212,9 +212,6 @@ jobs:
             # Promote only the explicitly named existing owner account; never reset its password.
             if ! grep -q '^ERP_PLATFORM_ADMIN_USERNAME=' .env; then printf '\nERP_PLATFORM_ADMIN_USERNAME=mobina\n' >> .env; fi
             if ! grep -q '^ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=' .env; then printf 'ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=false\n' >> .env; fi
-            # Promote only the explicitly named existing owner account; never reset its password.
-            if ! grep -q '^ERP_PLATFORM_ADMIN_USERNAME=' .env; then printf '\nERP_PLATFORM_ADMIN_USERNAME=mobina\n' >> .env; fi
-            if ! grep -q '^ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=' .env; then printf 'ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=false\n' >> .env; fi
             chmod 600 .env
 
             COMPOSE="docker compose --env-file .env"
