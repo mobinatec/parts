@@ -13,7 +13,7 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import engine, SessionLocal
-from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner, FiscalPeriod, FiscalPeriodEvent
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, PartsPaymentReference, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner, FiscalPeriod, FiscalPeriodEvent
 
 SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
@@ -370,7 +370,20 @@ def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, paylo
     currency=str(data.get("currency","IRR")).upper()
     if len(currency)!=3 or not currency.isalpha():
         raise ValueError("Payment currency must be a three-letter code")
-    gateway=str(data.get("gateway","zarinpal"))[:40]
+    gateway=str(data.get("gateway","zarinpal")).strip().lower()[:40]
+    if not gateway:
+        raise ValueError("Payment gateway is required")
+    transaction_id=str(transaction_id).strip()
+    prior_transaction=db.scalar(select(PartsPaymentReference).where(
+        PartsPaymentReference.tenant_id==tenant_id,
+        PartsPaymentReference.gateway==gateway,
+        PartsPaymentReference.transaction_id==transaction_id))
+    if prior_transaction:
+        raise ValueError("Provider transaction reference was already recorded under another event")
+    db.add(PartsPaymentReference(
+        tenant_id=tenant_id,gateway=gateway,transaction_id=transaction_id,
+        event_id=event_id,order_id=order_id,amount_minor=amount,currency=currency))
+    db.flush()
     clearing=_ensure_system_account(db,tenant_id,"1105",f"Gateway clearing - {gateway}",AccountType.ASSET,currency)
     advances=_ensure_system_account(db,tenant_id,"2205","Customer order advances",AccountType.LIABILITY,currency)
     digest=hashlib.sha256(event_id.encode()).hexdigest()[:24].upper()
