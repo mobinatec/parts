@@ -204,6 +204,25 @@ def bootstrap_admin(env_path: Path, keycloak_url: str) -> str:
             write_env(env_path, {"ERP_PLATFORM_ADMIN_PASSWORD": operator_password})
         if not operator.get("enabled", False):
             raise RuntimeError("The configured ERP operator account is disabled in Keycloak.")
+        # The isolated staging operator is used by a non-interactive CI login.
+        # Complete only this staging account's pending Keycloak setup actions;
+        # never rewrite production users' required actions or profile state.
+        if values.get("ERP_ENV") == "staging":
+            pending_actions = operator.get("requiredActions") or []
+            needs_profile_update = bool(pending_actions) or not operator.get("emailVerified", False)
+            if needs_profile_update:
+                operator["requiredActions"] = []
+                operator["emailVerified"] = True
+                request_json(
+                    f"{admin_base}/users/{urllib.parse.quote(operator_id, safe='')}",
+                    method="PUT", token=token, json_body=operator,
+                )
+            verified_operator = request_json(
+                f"{admin_base}/users/{urllib.parse.quote(operator_id, safe='')}",
+                token=token,
+            ) or {}
+            if verified_operator.get("requiredActions") or not verified_operator.get("emailVerified", False):
+                raise RuntimeError("The staging operator still has pending Keycloak account setup actions.")
         operator_mappings = request_json(
             f"{admin_base}/users/{urllib.parse.quote(operator_id, safe='')}/role-mappings/realm",
             token=token,
