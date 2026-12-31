@@ -20,7 +20,9 @@ concurrency:
 jobs:
   deploy-staging:
     name: Deploy isolated ERP staging stack
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'main')
+    # Deploy the shared isolated staging stack only from branch pushes or manual dispatch;
+    # PR validation must not enqueue a second deployment against the same staging database.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     # Reuse the existing Parts deployment credentials stored in this environment.
     environment: production
