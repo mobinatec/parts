@@ -1,6 +1,9 @@
 name: Statour ERP Isolated Staging Deploy
 
 on:
+  push:
+    branches:
+      - erp/rebuild-foundation-2026-12-31
   workflow_dispatch:
 
 permissions:
@@ -104,6 +107,24 @@ jobs:
 
             COMPOSE="docker compose --project-name statour-erp-staging --env-file .env -f docker-compose.yml"
             $COMPOSE config --quiet
+
+            EXISTING_STAGING_CONTAINERS="$(docker ps -q --filter label=com.docker.compose.project=statour-erp-staging | wc -l | tr -d ' ')"
+            if [ "$EXISTING_STAGING_CONTAINERS" = "0" ]; then
+              python3 - <<'PY'
+            import socket
+            ports = (18240, 18250, 18260)
+            for port in ports:
+                sock = socket.socket()
+                try:
+                    sock.bind(("127.0.0.1", port))
+                except OSError as exc:
+                    raise SystemExit(f"FATAL: staging port {port} is already occupied; refusing to touch that listener: {exc}")
+                finally:
+                    sock.close()
+            print("PASS: all isolated staging ports are free.")
+            PY
+            fi
+
             $COMPOSE up -d --build
             $COMPOSE ps
 
