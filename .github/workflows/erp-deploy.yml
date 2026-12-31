@@ -224,6 +224,8 @@ jobs:
             done
             echo "Docker daemon default address pools:"
             docker info --format '{{json .DefaultAddressPools}}' || true
+            echo "Host IPv4 routes (for non-overlapping ERP network allocation):"
+            ip -4 route show
             $COMPOSE up -d --build
             $COMPOSE ps
 
