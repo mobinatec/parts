@@ -249,20 +249,20 @@ th{font-size:12px;font-weight:750}td{font-size:12px}
 
 /* Bootstrap 5 RTL-inspired component system — consistent controls and forms */
 :root{--bs-primary:#0d6efd;--bs-border:#ced4da;--bs-focus:rgba(13,110,253,.18);--bs-radius:.5rem}
-body{font-family:Vazirmatn,Tahoma,Arial,sans-serif;color:#212529}
+body{font-family:"B Yekan","B Yekan+",BYekan,Vazirmatn,Tahoma,Arial,sans-serif;color:#212529}
 button,input,select,textarea{font-family:inherit}
 .panel,.subpanel{color:#212529}
 .panel{border:1px solid #dee2e6;border-radius:.75rem;box-shadow:0 .125rem .5rem rgba(33,37,41,.045);background:#fff}
 .panel h2{font-size:1.15rem;font-weight:700;color:#212529}
 .panel h3,.subpanel h3{font-size:1rem;font-weight:700;color:#343a40}
 .form-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1rem;margin:1rem 0 1.25rem}
-.form-grid>.field,.form-grid>label,.form-grid>.form-group{grid-column:span 4;min-width:0}
+.form-grid>.field,.form-grid>label,.form-grid>.form-group{grid-column:span 4;min-width:0}.form-grid>[type="hidden"]{display:none!important}
 .form-grid>.btn{grid-column:span 2;align-self:end;justify-self:stretch;min-height:42px}
 .field, input.field, select.field, textarea.field,
 .form-control,.form-select{
  display:block;width:100%;min-width:0;min-height:42px;padding:.5rem .75rem;
  border:1px solid #ced4da;border-radius:.5rem;background-color:#fff;color:#212529;
- font:400 .875rem/1.5 Vazirmatn,Tahoma,Arial,sans-serif;box-shadow:inset 0 1px 2px rgba(0,0,0,.035);
+ font:400 .875rem/1.5 "B Yekan","B Yekan+",BYekan,Vazirmatn,Tahoma,Arial,sans-serif;box-shadow:inset 0 1px 2px rgba(0,0,0,.035);
  transition:border-color .15s ease-in-out,box-shadow .15s ease-in-out
 }
 textarea.field{min-height:92px;resize:vertical}
@@ -462,7 +462,7 @@ td{color:#343a40}
 </div>
 <div class="status" id="wfIntegrationStatus">وضعیت اتصال قطعه‌یار پس از بارگذاری صف عملیات نمایش داده می‌شود.</div>
 <div class="subpanel"><h3>ایجاد و ارجاع کار</h3>
-<form id="workflowTaskForm">
+<form id="workflowTaskForm" class="form-grid">
  <div class="form-grid">
   <input id="wfTitle" class="field" placeholder="عنوان کار؛ مثلاً بررسی مغایرت سفارش" required minlength="2" maxlength="240">
   <input id="wfAssignee" class="field" placeholder="شناسه کاربر مسئول (OIDC sub، اختیاری)">
@@ -482,7 +482,7 @@ td{color:#343a40}
 <div class="metricgrid"><div class="metric">تعداد حساب‌ها<b id="finAccountCount">—</b></div><div class="metric">اسناد اخیر<b id="finJournalCount">—</b></div><div class="metric">تسویه‌های باز<b id="finSettlementCount">—</b></div><div class="metric">رویدادهای نیازمند بررسی<b id="finReviewCount">—</b></div></div>
 <div class="subpanel"><h3>سرفصل حساب‌ها</h3><form id="finAccountForm" class="form-grid"><input id="finAccCode" class="field" placeholder="کد حساب مثل 1101" required><input id="finAccName" class="field" placeholder="عنوان حساب" required><select id="finAccType" class="field"><option>ASSET</option><option>LIABILITY</option><option>EQUITY</option><option>REVENUE</option><option>EXPENSE</option></select><select id="finAccCurrency" class="field"><option value="IRR">IRR - ریال</option><option value="USD">USD</option><option value="EUR">EUR</option></select><button class="btn" type="submit">افزودن حساب</button></form>
 <div class="tablewrap"><table><thead><tr><th>کد</th><th>عنوان</th><th>نوع</th><th>ارز</th><th>مانده (واحد خرد)</th></tr></thead><tbody id="finAccountRows"></tbody></table></div></div>
-<div class="subpanel"><h3>ثبت سند حسابداری دستی</h3><form id="finJournalForm"><div class="form-grid"><input id="finJournalRef" class="field" placeholder="شماره سند یکتا" required><input id="finJournalSource" class="field" value="MANUAL" placeholder="منبع" required><input id="finJournalSourceId" class="field" placeholder="شناسه مرجع یکتا" required><input id="finJournalDesc" class="field" placeholder="شرح سند"><select id="finJournalCurrency" class="field"><option>IRR</option><option>USD</option><option>EUR</option></select></div><div class="form-grid"><select id="finDebitAccount" class="field" required></select><input id="finDebitAmount" class="field" type="number" min="1" step="1" placeholder="مبلغ بدهکار" required><select id="finCreditAccount" class="field" required></select><input id="finCreditAmount" class="field" type="number" min="1" step="1" placeholder="مبلغ بستانکار" required></div><p class="hint">در این فرم ساده، یک ردیف بدهکار و یک ردیف بستانکار ثبت می‌شود. مبلغ دو طرف باید دقیقاً برابر باشد.</p><button class="btn" type="submit">ثبت سند متوازن</button></form>
+<div class="subpanel"><h3>ثبت سند حسابداری دستی</h3><form id="finJournalForm" class="form-grid"><div class="form-grid"><input id="finJournalRef" class="field" placeholder="شماره سند یکتا" required><input id="finJournalSource" class="field" value="MANUAL" placeholder="منبع" required><input id="finJournalSourceId" class="field" placeholder="شناسه مرجع یکتا" required><input id="finJournalDesc" class="field" placeholder="شرح سند"><select id="finJournalCurrency" class="field"><option>IRR</option><option>USD</option><option>EUR</option></select></div><div class="form-grid"><select id="finDebitAccount" class="field" required></select><input id="finDebitAmount" class="field" type="number" min="1" step="1" placeholder="مبلغ بدهکار" required><select id="finCreditAccount" class="field" required></select><input id="finCreditAmount" class="field" type="number" min="1" step="1" placeholder="مبلغ بستانکار" required></div><p class="hint">در این فرم ساده، یک ردیف بدهکار و یک ردیف بستانکار ثبت می‌شود. مبلغ دو طرف باید دقیقاً برابر باشد.</p><button class="btn" type="submit">ثبت سند متوازن</button></form>
 <div class="tablewrap"><table><thead><tr><th>شماره</th><th>شرح</th><th>منبع</th><th>وضعیت</th><th>تاریخ</th><th>عملیات</th></tr></thead><tbody id="finJournalRows"></tbody></table></div></div>
 <div class="subpanel"><h3>قرارداد شرکا و مدل همکاری</h3><form id="finContractForm" class="form-grid"><input id="finPartnerId" class="field" placeholder="شناسه شریک / فروشنده" required list="financePartnerOptions"><input id="finContractName" class="field" placeholder="عنوان قرارداد" required><select id="finContractModel" class="field"><option value="marketplace">بازارگاه</option><option value="reseller">نمایندگی فروش</option><option value="hybrid">ترکیبی</option><option value="partnership">مشارکت</option><option value="commission">کارمزدی</option><option value="fixed_fee">حق‌الزحمه ثابت</option><option value="revenue_share">سهم از درآمد</option></select><input id="finCommissionBps" class="field" type="number" min="0" max="10000" value="0" placeholder="کارمزد (basis points)"><input id="finFixedFee" class="field" type="number" min="0" value="0" placeholder="مبلغ ثابت به واحد خرد"><button class="btn secondary" type="submit">ثبت قرارداد</button></form><div id="finContractRows" class="tablewrap"></div></div>
 <div class="subpanel"><h3>دفتر شرکای مالی؛ مشتریان و تأمین‌کنندگان</h3><div class="tablewrap"><table><thead><tr><th>نام</th><th>نوع</th><th>شناسه ERP</th><th>شناسه قطعه‌یار</th><th>تلفن</th><th>وضعیت</th></tr></thead><tbody id="finBusinessPartnerRows"></tbody></table></div></div>
@@ -503,8 +503,8 @@ td{color:#343a40}
 <section id="inventoryPanel" class="panel hidden">
 <h2>انبار و کالا</h2>
 <div class="form-grid">
-<form id="warehouseForm"><input id="warehouseCode" class="field" placeholder="کد انبار" required><input id="warehouseName" class="field" placeholder="نام انبار" required><button class="btn" type="submit">ثبت انبار</button></form>
-<form id="itemForm"><input id="itemSku" class="field" placeholder="کد کالا / SKU" required><input id="itemName" class="field" placeholder="نام کالا" required><input id="itemUnit" class="field" value="piece" placeholder="واحد"><button class="btn" type="submit">ثبت کالا</button></form>
+<form id="warehouseForm" class="form-grid"><input id="warehouseCode" class="field" placeholder="کد انبار" required><input id="warehouseName" class="field" placeholder="نام انبار" required><button class="btn" type="submit">ثبت انبار</button></form>
+<form id="itemForm" class="form-grid"><input id="itemSku" class="field" placeholder="کد کالا / SKU" required><input id="itemName" class="field" placeholder="نام کالا" required><input id="itemUnit" class="field" value="piece" placeholder="واحد"><button class="btn" type="submit">ثبت کالا</button></form>
 </div>
 <h3>ثبت گردش موجودی</h3>
 <form id="movementForm" class="form-grid">
@@ -525,18 +525,18 @@ td{color:#343a40}
 <section id="hrPanel" class="panel hidden">
 <h2>منابع انسانی و حقوق و پورسانت</h2>
 <div class="form-grid">
-<form id="employeeForm"><input id="employeeCode" class="field" placeholder="کد پرسنلی" required><input id="employeeFirst" class="field" placeholder="نام" required><input id="employeeLast" class="field" placeholder="نام خانوادگی" required><select id="employeeType" class="field"><option value="employee">کارمند ثابت</option><option value="marketer">بازاریاب</option><option value="contractor">پیمانکار</option><option value="intern">کارآموز</option></select><button class="btn" type="submit">ثبت پرسنل</button></form>
-<form id="contractForm"><select id="contractEmployee" class="field" required></select><input id="contractStart" class="field" type="date" required><input id="contractSalary" class="field" type="number" min="0" step="0.01" placeholder="حقوق پایه" required><input id="contractCommission" class="field" type="number" min="0" max="100" step="0.01" placeholder="درصد پورسانت" value="0"><button class="btn secondary" type="submit">ثبت قرارداد</button></form>
+<form id="employeeForm" class="form-grid"><input id="employeeCode" class="field" placeholder="کد پرسنلی" required><input id="employeeFirst" class="field" placeholder="نام" required><input id="employeeLast" class="field" placeholder="نام خانوادگی" required><select id="employeeType" class="field"><option value="employee">کارمند ثابت</option><option value="marketer">بازاریاب</option><option value="contractor">پیمانکار</option><option value="intern">کارآموز</option></select><button class="btn" type="submit">ثبت پرسنل</button></form>
+<form id="contractForm" class="form-grid"><select id="contractEmployee" class="field" required></select><input id="contractStart" class="field" type="date" required><input id="contractSalary" class="field" type="number" min="0" step="0.01" placeholder="حقوق پایه" required><input id="contractCommission" class="field" type="number" min="0" max="100" step="0.01" placeholder="درصد پورسانت" value="0"><button class="btn secondary" type="submit">ثبت قرارداد</button></form>
 </div>
 <h3>کارکنان</h3><div class="tablewrap"><table><thead><tr><th>کد</th><th>نام</th><th>نوع همکاری</th><th>ایمیل</th></tr></thead><tbody id="employeeRows"><tr><td colspan="4">داده‌ای بارگذاری نشده است.</td></tr></tbody></table></div>
 <div class="form-grid">
-<form id="attendanceForm"><select id="attendanceEmployee" class="field" required></select><input id="attendanceDate" class="field" type="date" required><input id="attendanceMinutes" class="field" type="number" min="0" max="1440" value="480"><select id="attendanceStatus" class="field"><option value="present">حاضر</option><option value="remote">دورکار</option><option value="half_day">نیم‌روز</option><option value="absent">غایب</option><option value="sick">بیماری</option><option value="holiday">تعطیل</option></select><button class="btn" type="submit">ثبت حضور</button></form>
-<form id="commissionForm"><select id="commissionEmployee" class="field" required></select><input id="commissionDate" class="field" type="date" required><input id="commissionAmount" class="field" type="number" min="0.01" step="0.01" placeholder="مبلغ پورسانت" required><input id="commissionRef" class="field" placeholder="مرجع فروش / سفارش"><button class="btn secondary" type="submit">ثبت پورسانت</button></form>
+<form id="attendanceForm" class="form-grid"><select id="attendanceEmployee" class="field" required></select><input id="attendanceDate" class="field" type="date" required><input id="attendanceMinutes" class="field" type="number" min="0" max="1440" value="480"><select id="attendanceStatus" class="field"><option value="present">حاضر</option><option value="remote">دورکار</option><option value="half_day">نیم‌روز</option><option value="absent">غایب</option><option value="sick">بیماری</option><option value="holiday">تعطیل</option></select><button class="btn" type="submit">ثبت حضور</button></form>
+<form id="commissionForm" class="form-grid"><select id="commissionEmployee" class="field" required></select><input id="commissionDate" class="field" type="date" required><input id="commissionAmount" class="field" type="number" min="0.01" step="0.01" placeholder="مبلغ پورسانت" required><input id="commissionRef" class="field" placeholder="مرجع فروش / سفارش"><button class="btn secondary" type="submit">ثبت پورسانت</button></form>
 </div>
 <h3>درخواست مرخصی</h3><form id="leaveForm" class="form-grid"><select id="leaveEmployee" class="field" required></select><input id="leaveStart" class="field" type="date" required><input id="leaveEnd" class="field" type="date" required><select id="leaveType" class="field"><option value="annual">استحقاقی</option><option value="sick">استعلاجی</option><option value="unpaid">بدون حقوق</option><option value="other">سایر</option></select><input id="leaveNote" class="field" placeholder="توضیحات"><button class="btn secondary" type="submit">ثبت درخواست مرخصی</button></form><div class="tablewrap"><table><thead><tr><th>کارمند</th><th>از</th><th>تا</th><th>نوع</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="leaveRows"></tbody></table></div>
 <h3>پورسانت‌های در انتظار تأیید</h3><div id="commissionRows" class="tablewrap">در حال بارگذاری...</div>
 <h3>حقوق و دستمزد</h3>
-<form id="payrollForm" class="rowline"><label class="hint" for="payrollPeriodPickerInput">انتخاب ماه حقوق (شمسی یا میلادی)</label><input id="payrollPeriod" type="hidden"><input id="payrollCalendarSystem" type="hidden" value="jalali"><statour-date-picker id="payrollPeriodPicker" type="month" calendar="jalali" placeholder="انتخاب ماه حقوق" required></statour-date-picker><span class="hint">دوره دقیق بر اساس تقویم انتخابی محاسبه می‌شود؛ نیازی به انتخاب روز نیست.</span><button class="btn" type="submit">ساخت پیش‌نویس حقوق</button></form>
+<form id="payrollForm" class="form-grid"><label class="hint" for="payrollPeriodPickerInput">انتخاب ماه حقوق (شمسی یا میلادی)</label><input id="payrollPeriod" type="hidden"><input id="payrollCalendarSystem" type="hidden" value="jalali"><statour-date-picker id="payrollPeriodPicker" type="month" calendar="jalali" placeholder="انتخاب ماه حقوق" required></statour-date-picker><span class="hint">دوره دقیق بر اساس تقویم انتخابی محاسبه می‌شود؛ نیازی به انتخاب روز نیست.</span><button class="btn" type="submit">ساخت پیش‌نویس حقوق</button></form>
 <div class="tablewrap"><table><thead><tr><th>دوره</th><th>وضعیت</th><th>شناسه</th><th>عملیات</th></tr></thead><tbody id="payrollRows"><tr><td colspan="4">هنوز دوره‌ای ثبت نشده است.</td></tr></tbody></table></div>
 </section>
 </main></section>
