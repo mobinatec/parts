@@ -8,6 +8,7 @@ on:
     paths:
       - 'erp/**'
       - '.github/workflows/erp-deploy.yml'
+      - '.github/workflows/erp-ci.yml'
   workflow_dispatch:
 
 permissions:
