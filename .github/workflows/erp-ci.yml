@@ -312,8 +312,8 @@ jobs:
           assert 'ERP_COMPOSE_CONFIG="$(docker compose --env-file .env config --format json)"' in manual
           assert 'docker network connect "$network" "$container_id"' in workflow
           assert 'docker network connect "$network" "$container_id"' in manual
-          assert 'required ERP private network missing' in workflow
-          assert 'required ERP private network missing' in manual
+          assert 'Recreating missing ERP-only network $net with its original subnet $subnet.' in workflow
+          assert 'Recreating missing ERP-only network $net with its original subnet $subnet.' in manual
           assert 'docker compose ps -a -q' not in workflow
           assert 'workflow_run:' not in workflow
           assert 'schedule:' not in workflow
@@ -505,6 +505,7 @@ jobs:
         run: |
           docker compose config --quiet
           python - <<'PY'
+          import json
           import yaml
           compose = yaml.safe_load(open("docker-compose.yml", encoding="utf-8"))
           expected = ["core-data","core-api-net","finance-data","finance-api-net","inventory-data","inventory-api-net","hr-data","hr-api-net","identity-data","authorization-data","identity-api","authorization-api","event-bus","parts-egress","web-edge","identity-edge","gateway-edge"]
@@ -512,7 +513,14 @@ jobs:
               network = compose["networks"][name]
               assert network.get("external") is True, f"{name} must be external"
               assert network.get("name") == f"statour-erp_{name}", name
-          print("PASS: all ERP networks are external and use their existing production names")
+          from pathlib import Path
+          network_map = json.loads(Path("deploy/network-map.json").read_text())
+          assert len(network_map["networks"]) == len(expected)
+          assert len({item["subnet"] for item in network_map["networks"]}) == len(expected)
+          for item in network_map["networks"]:
+              assert item["name"] == f"statour-erp_{item['name'].removeprefix('statour-erp_')}"
+              assert item["subnet"].startswith("10.253.")
+          print("PASS: all ERP networks are external and their original CIDRs are unique and recorded")
           PY
       - name: Validate OpenFGA authorization model
         run: docker run --rm -v "${GITHUB_WORKSPACE}/erp/identity/openfga:/workspace" openfga/cli:latest model validate --file /workspace/model.fga

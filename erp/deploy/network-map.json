@@ -1,0 +1,89 @@
+{
+  "networks": [
+    {
+      "name": "statour-erp_core-data",
+      "subnet": "10.253.0.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_core-api-net",
+      "subnet": "10.253.1.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_finance-data",
+      "subnet": "10.253.2.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_finance-api-net",
+      "subnet": "10.253.3.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_inventory-data",
+      "subnet": "10.253.4.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_inventory-api-net",
+      "subnet": "10.253.5.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_hr-data",
+      "subnet": "10.253.6.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_hr-api-net",
+      "subnet": "10.253.7.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_identity-data",
+      "subnet": "10.253.8.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_authorization-data",
+      "subnet": "10.253.9.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_identity-api",
+      "subnet": "10.253.10.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_authorization-api",
+      "subnet": "10.253.11.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_event-bus",
+      "subnet": "10.253.12.0/24",
+      "internal": true
+    },
+    {
+      "name": "statour-erp_parts-egress",
+      "subnet": "10.253.13.0/24",
+      "internal": false
+    },
+    {
+      "name": "statour-erp_web-edge",
+      "subnet": "10.253.14.0/24",
+      "internal": false
+    },
+    {
+      "name": "statour-erp_identity-edge",
+      "subnet": "10.253.15.0/24",
+      "internal": false
+    },
+    {
+      "name": "statour-erp_gateway-edge",
+      "subnet": "10.253.16.0/24",
+      "internal": false
+    }
+  ]
+}

@@ -127,13 +127,31 @@ path.chmod(0o600)
 PY
 
 docker compose --env-file .env config --quiet
-# All ERP networks already exist; fail safely instead of consuming default Docker address pools.
-for net in statour-erp_core-data statour-erp_core-api-net statour-erp_finance-data statour-erp_finance-api-net statour-erp_inventory-data statour-erp_inventory-api-net statour-erp_hr-data statour-erp_hr-api-net statour-erp_identity-data statour-erp_authorization-data statour-erp_identity-api statour-erp_authorization-api statour-erp_event-bus statour-erp_parts-egress; do
-  if ! docker network inspect "$net" >/dev/null 2>&1; then
-    echo "FATAL: required ERP private network missing: $net; refusing automatic subnet allocation." >&2
-    exit 1
+# Recreate only missing ERP networks using their original, non-overlapping CIDRs.
+# Existing networks are never changed; all 17 names are external to Compose.
+while IFS='|' read -r net subnet internal; do
+  if docker network inspect "$net" >/dev/null 2>&1; then
+    actual_subnet="$(docker network inspect "$net" --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}')"
+    actual_internal="$(docker network inspect "$net" --format '{{.Internal}}')"
+    if [[ "$actual_subnet" != "$subnet" || "$actual_internal" != "$internal" ]]; then
+      echo "FATAL: existing ERP network $net does not match its recorded subnet/internal setting; refusing to alter it." >&2
+      exit 1
+    fi
+  else
+    echo "Recreating missing ERP-only network $net with its original subnet $subnet."
+    if [[ "$internal" == "true" ]]; then
+      docker network create --driver bridge --internal --subnet "$subnet" "$net" >/dev/null
+    else
+      docker network create --driver bridge --subnet "$subnet" "$net" >/dev/null
+    fi
   fi
-done
+done < <(python3 - <<'PY'
+import json
+from pathlib import Path
+for item in json.loads(Path("deploy/network-map.json").read_text())["networks"]:
+    print(f"{item['name']}|{item['subnet']}|{str(item['internal']).lower()}")
+PY
+)
 
 # Registry/CDN downloads can time out on this VPS. Pull one image at a time,
 # retry transient failures, and do not start a partial stack.
