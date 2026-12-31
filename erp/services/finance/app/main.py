@@ -889,7 +889,12 @@ def approve_settlement(settlement_id:int,ctx=Depends(can_write),db:Session=Depen
     if row.status==SettlementStatus.APPROVED: return {"id":row.id,"status":row.status.value,"duplicate":True}
     if row.status!=SettlementStatus.PENDING: raise HTTPException(409,"Only pending settlements can be approved")
     partner_code=f"21S{row.partner_id}" if str(row.partner_id).isdigit() else ""
-    payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==partner_code,LedgerAccount.active.is_(True))) if partner_code else None
+    payable=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==ctx["tenant_id"], LedgerAccount.code==partner_code,
+        LedgerAccount.active.is_(True)).with_for_update()) if partner_code else None
+    # Serialize all approvals/payments for this seller through the payable account row.
+    # Locking only the settlement row is insufficient: two different pending settlements
+    # could otherwise both observe the same unreserved balance and over-approve it.
     if not payable or payable.account_type!=AccountType.LIABILITY or payable.currency!=row.currency:
         raise HTTPException(409,"No matching seller payable account exists for this partner and currency")
     balance=db.scalar(select(func.coalesce(func.sum(JournalLine.credit-JournalLine.debit),0)).join(JournalEntry,JournalEntry.id==JournalLine.entry_id).where(
@@ -914,7 +919,9 @@ def mark_settlement_paid(settlement_id:int,bank_account_code:str,ctx=Depends(can
     if row.status!=SettlementStatus.APPROVED: raise HTTPException(409,"Settlement must be approved before it can be marked paid")
     _assert_posting_period_open(db, ctx["tenant_id"])
     partner_code=f"21S{row.partner_id}" if str(row.partner_id).isdigit() else ""
-    payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==partner_code,LedgerAccount.active.is_(True))) if partner_code else None
+    payable=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==ctx["tenant_id"], LedgerAccount.code==partner_code,
+        LedgerAccount.active.is_(True)).with_for_update()) if partner_code else None
     bank=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==bank_account_code.strip(),LedgerAccount.active.is_(True)))
     if not payable or payable.account_type!=AccountType.LIABILITY or payable.currency!=row.currency:
         raise HTTPException(409,"Seller payable account is unavailable")
