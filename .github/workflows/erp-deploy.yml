@@ -277,7 +277,13 @@ jobs:
             if ! $COMPOSE up -d --build; then
               echo 'FATAL: ERP compose startup failed; collecting ERP-only diagnostics.'
               $COMPOSE ps -a || true
-              $COMPOSE logs --no-color --tail=250 events-broker events-broker-volume-init || true
+              # Capture the services that gate the ERP startup, not only the broker.
+              # Keep this project-scoped; never inspect or restart other stacks.
+              $COMPOSE logs --no-color --tail=200 \
+                hr-api hr-db finance-api finance-db inventory-api inventory-db \
+                core-api core-db api-gateway openfga openfga-migrate keycloak \
+                events-broker events-broker-volume-init || true
+              echo 'ERP startup diagnostic collection complete.'
               exit 1
             fi
             $COMPOSE ps
