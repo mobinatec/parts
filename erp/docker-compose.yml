@@ -148,9 +148,10 @@ services:
       events-broker-volume-init: {condition: service_completed_successfully}
     healthcheck:
       test: [CMD, rabbitmq-diagnostics, -q, ping]
+      start_period: 10m
       interval: 10s
-      timeout: 5s
-      retries: 12
+      timeout: 10s
+      retries: 30
     networks: [event-bus]
   core-api:
     build: ./services/core
