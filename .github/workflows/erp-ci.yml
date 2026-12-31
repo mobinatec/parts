@@ -298,15 +298,9 @@ jobs:
           assert 'PARTS_INTEGRATION_TENANT_ID: ${{ secrets.ERP_FINANCE_TENANT_ID || vars.ERP_FINANCE_TENANT_ID }}' in workflow
           assert 'https://partstator.ir/api/v1/integrations/erp/snapshot' in workflow
           assert 'PARTS_STOCK_PROJECTION_ENABLED=false' in workflow
-          assert 'ERP_FINANCE_INTEGRATION_URL' in workflow
-          assert 'ERP_INVENTORY_INTEGRATION_URL' in workflow
-          assert 'ERP_INVENTORY_RESERVATIONS_ENABLED=false' in workflow
           assert 'existing ERP and Parts tenant IDs disagree' in workflow
           assert 'secret or variable ERP_FINANCE_TENANT_ID' in workflow
-          assert 'Parts finance outbox remains disconnected until ERP_FINANCE_TENANT_ID is configured' in workflow
           assert 'PARTS_SNAPSHOT_SYNC_ENABLED=false' in workflow
-          assert 'docker compose -p "$PARTS_PROJECT"' in workflow
-          assert 'Parts backend did not become healthy' in workflow
           assert '--force-renewal --no-directory-hooks' in workflow
           assert '--renew-with-new-domains' not in workflow
           assert '--force-renewal' in workflow
@@ -333,15 +327,12 @@ jobs:
           assert 'Parts production integration secrets differ' in manual
           assert 'for service in core-api inventory-api' in workflow
           assert 'Parts snapshot URL' in workflow
-          assert 'Parts finance event URL' in workflow
           assert 'Parts shared HMAC key length valid:' in workflow
-          assert 'ERP/Parts shared HMAC keys match:' in workflow
-          assert 'Parts finance tenant matches ERP tenant:' in workflow
-          assert 'Parts inventory tenant matches ERP tenant:' in workflow
-          assert 'Parts inventory reservations enabled:' in workflow
+          assert 'ERP-only cutover: Parts production configuration and containers remain untouched.' in workflow
+          assert 'PARTS_ENV_CHANGED' not in workflow
+          assert 'docker compose -p "$PARTS_PROJECT"' not in workflow
           assert 'Core HMAC key length valid:' in workflow
           assert 'Core Parts tenant UUID valid:' in workflow
-          assert 'Parts finance tenant UUID' in workflow and 'print(f\"{label} valid:\", valid)' in workflow
           assert "SELECT id FROM tenants WHERE slug='statour' AND status='active'" in workflow
           assert 'Resolved the active Statour tenant from the isolated Core registry; identifier withheld.' in workflow
           assert 'PARTS_SNAPSHOT_SYNC_ENABLED=true' in workflow
@@ -391,7 +382,6 @@ jobs:
           assert 'identifier withheld' in workflow
           assert 'PARTS_SNAPSHOT_SYNC_ENABLED=true' in workflow
           assert '$COMPOSE up -d --no-deps --force-recreate core-api core-sla-scheduler inventory-api' in workflow
-          assert 'path.write_text("\\n".join(lines) + "\\n")' in workflow
           print('PASS: deployment YAML valid; existing SANs are verified and origin SNI waits for Nginx reload')
           PY
       - name: Test ERP Keycloak bootstrap administrator
