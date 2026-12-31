@@ -368,6 +368,14 @@ def parts_integration_status(tenant_id: uuid.UUID | None = None,
         "finance_partner_apply_ready": bool(
             os.getenv("FINANCE_API_URL", "").strip() and os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "").strip()
         ),
+        "parts_order_invoice_ready": bool(
+            os.getenv("FINANCE_API_URL", "").strip()
+            and os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "").strip()
+            and os.getenv("PARTS_ORDER_CURRENCY", "").strip()
+            and os.getenv("PARTS_ORDER_AMOUNT_MULTIPLIER", "").strip()
+            and os.getenv("PARTS_AR_ACCOUNT_CODE", "").strip()
+            and os.getenv("PARTS_REVENUE_ACCOUNT_CODE", "").strip()
+        ),
         "inventory_product_import_configured": bool(
             os.getenv("INVENTORY_API_URL", "").strip() and
             os.getenv("ERP_INTERNAL_SERVICE_TOKEN", "").strip()
