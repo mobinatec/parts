@@ -208,15 +208,19 @@ def bootstrap_admin(env_path: Path, keycloak_url: str) -> str:
         # Complete only this staging account's pending Keycloak setup actions;
         # never rewrite production users' required actions or profile state.
         if values.get("ERP_ENV") == "staging":
-            pending_actions = operator.get("requiredActions") or []
-            needs_profile_update = bool(pending_actions) or not operator.get("emailVerified", False)
-            if needs_profile_update:
-                operator["requiredActions"] = []
-                operator["emailVerified"] = True
-                request_json(
-                    f"{admin_base}/users/{urllib.parse.quote(operator_id, safe='')}",
-                    method="PUT", token=token, json_body=operator,
-                )
+            # This is a disposable CI identity, not the human's production profile.
+            # Populate the required Keycloak profile fields and clear interactive
+            # setup actions so the isolated password-grant smoke test can complete.
+            operator["requiredActions"] = []
+            operator["emailVerified"] = True
+            operator["enabled"] = True
+            operator["firstName"] = operator.get("firstName") or operator_username
+            operator["lastName"] = operator.get("lastName") or "Staging Operator"
+            operator["email"] = operator.get("email") or f"{operator_username}@staging.invalid"
+            request_json(
+                f"{admin_base}/users/{urllib.parse.quote(operator_id, safe='')}",
+                method="PUT", token=token, json_body=operator,
+            )
             verified_operator = request_json(
                 f"{admin_base}/users/{urllib.parse.quote(operator_id, safe='')}",
                 token=token,
