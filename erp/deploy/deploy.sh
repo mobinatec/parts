@@ -160,18 +160,18 @@ for attempt in 1 2 3 4 5 6; do
   sleep $((10 * (2 ** (attempt - 1))))
 done
 
-# Repair only the affected ERP service network attachments; leave all networks and volumes intact.
-for spec in "finance-db|statour-erp_finance-data" "openfga|statour-erp_authorization-data"; do
-  service="${spec%%|*}"
-  network="${spec#*|}"
-  container_id="$(docker compose --env-file .env ps -q "$service")"
+# Reconcile existing ERP containers against the networks declared by this Compose project.
+# This is idempotent, project-scoped, and never removes networks or persistent volumes.
+ERP_COMPOSE_CONFIG="$(docker compose --env-file .env config --format json)"
+while IFS='|' read -r service network; do
+  container_id="$(docker compose --env-file .env ps -a -q "$service" | head -n 1)"
   if [[ -n "$container_id" ]] && docker network inspect "$network" >/dev/null 2>&1; then
     if ! docker inspect "$container_id" --format '{{range $name, $cfg := .NetworkSettings.Networks}}{{println $name}}{{end}}' | grep -Fxq "$network"; then
       echo "Repairing missing ERP-only network attachment for $service."
       docker network connect "$network" "$container_id"
     fi
   fi
-done
+done < <(printf '%s' "$ERP_COMPOSE_CONFIG" | python3 -c 'import json,sys; c=json.load(sys.stdin); project=c.get("name","statour-erp"); defs=c.get("networks",{}); [(print(f"{service}|{defs.get(network,{}).get(chr(110)+chr(97)+chr(109)+chr(101)) or project+chr(95)+network}")) for service,spec in c.get("services",{}).items() for network in (spec.get("networks") or {}).keys()]')
 docker compose --env-file .env up -d --build
 docker compose --env-file .env ps
 
