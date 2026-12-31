@@ -47,7 +47,7 @@ jobs:
           script: |
             set -eu
             echo "STAGING_SSH_SESSION_STARTED"
-            ERP_STAGING_BRANCH=erp/rebuild-foundation-2026-12-31
+            ERP_STAGING_BRANCH="${{ github.event.pull_request.head.ref || github.ref_name }}"
             if [ "$ERP_STAGING_BRANCH" = "main" ]; then
               echo "Refusing to deploy main as staging."
               exit 1
@@ -62,7 +62,7 @@ jobs:
 
             root = Path.home() / "statour-erp-staging"
             repo = "https://github.com/mobinatec/parts.git"
-            branch = "erp/rebuild-foundation-2026-12-31"
+            branch = "${{ github.event.pull_request.head.ref || github.ref_name }}"
             print("CHECKING_STAGING_CHECKOUT_PATH", flush=True)
             if root.exists():
                 if not (root / ".git").is_dir():
