@@ -505,6 +505,7 @@ jobs:
         run: |
           docker compose config --quiet
           python - <<'PY'
+          import json
           import yaml
           compose = yaml.safe_load(open("docker-compose.yml", encoding="utf-8"))
           expected = ["core-data","core-api-net","finance-data","finance-api-net","inventory-data","inventory-api-net","hr-data","hr-api-net","identity-data","authorization-data","identity-api","authorization-api","event-bus","parts-egress","web-edge","identity-edge","gateway-edge"]
