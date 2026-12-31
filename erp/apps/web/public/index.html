@@ -256,7 +256,7 @@ button,input,select,textarea{font-family:inherit}
 .panel h2{font-size:1.15rem;font-weight:700;color:#212529}
 .panel h3,.subpanel h3{font-size:1rem;font-weight:700;color:#343a40}
 .form-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1rem;margin:1rem 0 1.25rem}
-.form-grid>.field,.form-grid>label,.form-grid>.form-group,.form-grid>statour-date-picker{grid-column:span 4;min-width:0}.form-grid>.form-grid,.form-grid>.hint,.form-grid>span{grid-column:1/-1;min-width:0}.form-grid>[type="hidden"]{display:none!important}
+.form-grid>form.form-grid{grid-column:span 6;grid-template-columns:repeat(6,minmax(0,1fr));min-width:0}.form-grid>.field,.form-grid>label,.form-grid>.form-group,.form-grid>statour-date-picker{grid-column:span 4;min-width:0}.form-grid>.form-grid,.form-grid>.hint,.form-grid>span{grid-column:1/-1;min-width:0}.form-grid>[type="hidden"]{display:none!important}
 .form-grid>.btn{grid-column:span 2;align-self:end;justify-self:stretch;min-height:42px}
 .field, input.field, select.field, textarea.field,
 .form-control,.form-select{
@@ -285,7 +285,7 @@ td{color:#343a40}
 .metric{border:1px solid #dee2e6;border-radius:.625rem;background:#fff}
 .navtabs button{border-radius:.5rem}
 @media(max-width:992px){.form-grid>.field,.form-grid>label,.form-grid>.form-group{grid-column:span 6}.form-grid>.btn{grid-column:span 3}}
-@media(max-width:576px){.form-grid{gap:.75rem}.form-grid>.field,.form-grid>label,.form-grid>.form-group,.form-grid>.btn{grid-column:1/-1}.panel{padding:1rem}}
+@media(max-width:576px){.form-grid{gap:.75rem}.form-grid>form.form-grid,.form-grid>.field,.form-grid>label,.form-grid>.form-group,.form-grid>.btn{grid-column:1/-1}.form-grid>form.form-grid{grid-template-columns:1fr}.panel{padding:1rem}}
 
 </style>
 
