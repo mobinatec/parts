@@ -12,7 +12,16 @@ const { chromium } = require('playwright');
     await page.goto('http://127.0.0.1:18260/', { waitUntil: 'domcontentloaded' });
     await page.locator('#loginBtn').waitFor({ state: 'visible', timeout: 30000 });
     await page.locator('#loginBtn').click();
-    await page.waitForURL(/127\.0\.0\.1:18240\/realms\/statour\//, { timeout: 30000 });
+    try {
+      await page.waitForURL(/127\\.0\\.0\\.1:18240\\/realms\\/statour\\//, { timeout: 8000 });
+    } catch (error) {
+      throw new Error('Login click did not redirect to Keycloak. ' + JSON.stringify({
+        currentUrl: page.url(),
+        connectionText: await page.locator('#connectionText').innerText().catch(() => ''),
+        browserErrors,
+        pageErrors
+      }));
+    }
     await page.locator('#username').fill(process.env.ERP_TEST_USERNAME);
     await page.locator('#password').fill(process.env.ERP_TEST_PASSWORD);
     await page.locator('button[type="submit"]').click();
