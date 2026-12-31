@@ -3,11 +3,12 @@
  function show(id){if(!titles[id])return;document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.view===id));document.getElementById("pageTitle").textContent=titles[id];}
  document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));
  document.querySelectorAll("[data-view-link]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.viewLink)));
- const api="https://api.erp.partstator.ir";
+ const localStaging=(location.hostname==="127.0.0.1"||location.hostname==="localhost")&&location.port==="18260";
+ const api=localStaging?"http://127.0.0.1:18250":"https://api.erp.partstator.ir";
  async function check(){const dot=document.getElementById("healthDot"),label=document.getElementById("healthText"),desc=document.getElementById("connectionText");try{const r=await fetch(api+"/health",{headers:{Accept:"application/json"},cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);dot.classList.add("ok");label.textContent="هسته ERP در دسترس";desc.textContent="Gateway پاسخ‌گو است؛ دریافت داده‌های سازمانی نیازمند ورود امن است.";}catch(e){dot.classList.remove("ok");label.textContent="عدم تایید ارتباط";desc.textContent="وضعیت API از مرورگر تایید نشد. داده‌ها مخفی باقی می‌مانند.";}}
  check();
 (()=>{
- const issuer="https://identity.partstator.ir/realms/statour",apiBase="https://api.erp.partstator.ir",clientId="erp-web";
+ const issuer=(localStaging?"http://127.0.0.1:18240":"https://identity.partstator.ir")+"/realms/statour",apiBase=api,clientId="erp-web";
  let token=null,refreshToken=null,refreshing=null,tenants=[],activeTenant="";
  const $=id=>document.getElementById(id);
  const b64url=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
