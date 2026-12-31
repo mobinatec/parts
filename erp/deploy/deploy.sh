@@ -189,6 +189,7 @@ done
 # Keep this logic in sync with the inline GitHub Actions deploy step; both paths must repair stale aliases.
 # Existing containers may have been manually reattached without their Compose service
 # DNS alias. Repair only ERP containers and only when the expected alias is missing.
+docker compose --env-file .env up -d --build
 ERP_COMPOSE_CONFIG="$(docker compose --env-file .env config --format json)"
 while IFS='|' read -r service network alias; do
   container_id="$(docker compose --env-file .env ps -a -q "$service" | head -n 1)"
@@ -213,7 +214,6 @@ while IFS='|' read -r service network alias; do
     docker network connect --alias "$alias" "$network" "$container_id"
   fi
 done < <(printf '%s' "$ERP_COMPOSE_CONFIG" | python3 -c 'import json,sys; c=json.load(sys.stdin); p=c.get("name","statour-erp"); d=c.get("networks",{}); [(print("|".join((s, d.get(n,{}).get("name") or p+"_"+n, s)))) for s,v in c.get("services",{}).items() for n in (v.get("networks") or {}).keys()]')
-docker compose --env-file .env up -d --build
 docker compose --env-file .env ps
 
 # Join the shared proxy only to the three dedicated ERP ingress networks.
