@@ -169,6 +169,46 @@ button:focus-visible,.field:focus-visible{outline:3px solid #70a4ff80;outline-of
  .grid,.admin-overview-grid{grid-template-columns:1fr}.hero-actions{width:100%}.hero-actions .btn{flex:1}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* Focused layout corrections for active module views */
+.main-area.module-view{
+ display:flex!important;flex-direction:column!important;justify-content:flex-start!important;
+ align-items:stretch!important;min-height:0!important;height:auto!important
+}
+.main-area.module-view>.main-fixed-area{flex:0 0 auto!important;margin:0!important;padding:0!important}
+.main-area.module-view .topbar{min-height:60px;padding-top:8px;padding-bottom:8px}
+.main-area.module-view>.main-content-area{
+ display:block!important;flex:0 0 auto!important;align-self:stretch!important;
+ width:100%!important;min-height:0!important;height:auto!important;margin:0!important;padding:0 0 18px!important
+}
+.main-area.module-view #status{margin:10px clamp(18px,3.2vw,48px) 0!important}
+.main-area.module-view .wrap{padding-top:8px!important;padding-bottom:24px!important}
+.main-area.module-view .wrap>.panel:not(.hidden){
+ margin:0!important;padding:22px clamp(18px,2vw,28px)!important;min-height:0!important;height:auto!important
+}
+.main-area.module-view .wrap>.panel:not(.hidden)>h2{margin:0 0 12px!important;padding-bottom:12px;border-bottom:1px solid #e7edf4}
+.main-area.module-view .wrap>.panel:not(.hidden)>.subpanel{margin-top:12px!important;padding-top:12px!important}
+.main-area.module-view .wrap>.panel:not(.hidden)>.subpanel>h3{margin:0 0 10px!important}
+.main-area.module-view .wrap>.panel:not(.hidden)>.subpanel>form.form-grid{
+ display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+ align-items:center!important;gap:10px!important;margin:10px 0 14px!important
+}
+.main-area.module-view .wrap>.panel:not(.hidden)>.subpanel>form.form-grid>.field{width:100%!important;min-width:0!important}
+.main-area.module-view .wrap>.panel:not(.hidden)>.subpanel>form.form-grid>.btn{
+ justify-self:start!important;align-self:stretch!important;min-width:150px
+}
+.main-area.module-view .wrap>.panel:not(.hidden)>.subpanel>.tablewrap{margin-top:10px}
+.main-area.module-view .wrap>.panel:not(.hidden)>.subpanel>.hint{margin:10px 0 0!important}
+@media(max-width:1050px){
+ .main-area.module-view .wrap>.panel:not(.hidden)>.subpanel>form.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:560px){
+ .main-area.module-view .wrap{padding:5px 10px 18px!important}
+ .main-area.module-view .wrap>.panel:not(.hidden){padding:15px 12px!important}
+ .main-area.module-view .wrap>.panel:not(.hidden)>.subpanel>form.form-grid{grid-template-columns:minmax(0,1fr)!important}
+ .main-area.module-view .wrap>.panel:not(.hidden)>.subpanel>form.form-grid>.btn{width:100%}
+}
+
 </style>
 
 
