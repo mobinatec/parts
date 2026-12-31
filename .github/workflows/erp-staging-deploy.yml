@@ -44,8 +44,10 @@ jobs:
           fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
           command_timeout: 45m
           script_stop: true
+          debug: true
           script: |
             set -eu
+            echo "STAGING_SSH_SESSION_STARTED"
             ERP_STAGING_BRANCH=erp/rebuild-foundation-2026-12-31
             python3 -c 'import re,sys; value=sys.argv[1]; assert re.fullmatch(r"[A-Za-z0-9._/-]+", value) and value != "main", "invalid staging branch"' "$ERP_STAGING_BRANCH"
             if [ -z "$ERP_STAGING_BRANCH" ] || [ "$ERP_STAGING_BRANCH" = "main" ]; then
