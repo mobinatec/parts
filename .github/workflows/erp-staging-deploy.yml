@@ -289,6 +289,19 @@ jobs:
             grep -Fqi "access-control-allow-origin: http://127.0.0.1:18260" "$CORS_HEADERS"
             rm -f "$CORS_HEADERS"
             echo "PASS: staging browser origin is allowed by API gateway CORS"
+
+            # Exercise the actual OIDC browser redirect, refresh-token rotation,
+            # profile rendering and tenant restoration after a full page reload.
+            export ERP_TEST_USERNAME="$(python3 -c 'from pathlib import Path; print(next((x.split("=",1)[1] for x in Path(".env").read_text().splitlines() if x.startswith("ERP_PLATFORM_ADMIN_USERNAME=")), ""))')"
+            export ERP_TEST_PASSWORD="$(python3 -c 'from pathlib import Path; print(next((x.split("=",1)[1] for x in Path(".env").read_text().splitlines() if x.startswith("ERP_PLATFORM_ADMIN_PASSWORD=")), ""))')"
+            test -n "$ERP_TEST_USERNAME" && test -n "$ERP_TEST_PASSWORD"
+            docker run --rm --network host --ipc=host \
+              -e ERP_TEST_USERNAME="$ERP_TEST_USERNAME" \
+              -e ERP_TEST_PASSWORD="$ERP_TEST_PASSWORD" \
+              -v "$ROOT/erp/tests/browser:/tests:ro" \
+              mcr.microsoft.com/playwright:v1.56.1-noble \
+              bash -lc 'npm install --prefix /tmp/erp-playwright playwright@1.56.1 --no-audit --no-fund && NODE_PATH=/tmp/erp-playwright/node_modules node /tests/session.spec.js'
+            echo "STAGING_REAL_BROWSER_SESSION_TEST_OK"
             echo "STAGING_BROWSER_API_SMOKE_OK"
             echo "STAGING_DEPLOY_OK"
             echo "Project: statour-erp-staging"
