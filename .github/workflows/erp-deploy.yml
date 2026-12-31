@@ -1,13 +1,9 @@
 name: Statour ERP Deploy
 
-# Production deployment is manual-only; one-shot guarded push marker for approved rollout.
+# Production deployment is deliberately manual-only.
 # Staging must use a separate isolated workflow and Compose project.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/erp-deploy.yml
 
 permissions:
   contents: read
@@ -19,7 +15,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy isolated ERP and append its three vhosts
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[deploy-erp-prod]')))
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     steps:
