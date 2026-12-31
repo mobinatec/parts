@@ -852,3 +852,63 @@ def test_invoice_allocation_rejected_after_order_fulfillment_consumes_advance():
                                "idempotency_key":"alloc-after-fulfillment-905"})
     assert allocation.status_code==409
     assert "already consumed" in allocation.json()["detail"]
+
+
+def test_seller_settlement_approval_reserves_payable_and_blocks_overcommit():
+    payable = client.post("/api/v1/accounts", headers=HEADERS_A, json={
+        "code": "21S777", "name": "Seller 777 payable", "account_type": "LIABILITY",
+    })
+    bank = client.post("/api/v1/accounts", headers=HEADERS_A, json={
+        "code": "SET-BANK-777", "name": "Settlement bank", "account_type": "ASSET",
+    })
+    assert payable.status_code == 201 and bank.status_code == 201
+
+    accrued = client.post("/api/v1/journal-entries", headers=HEADERS_A, json={
+        "reference": "seller-payable-accrual-777",
+        "source": "settlement-test", "source_id": "seller-777-accrual",
+        "currency": "IRR",
+        "lines": [
+            {"account_id": payable.json()["id"], "debit": 0, "credit": 10000},
+            {"account_id": bank.json()["id"], "debit": 10000, "credit": 0},
+        ],
+    })
+    assert accrued.status_code == 201, accrued.text
+
+    first = client.post("/api/v1/settlements", headers=HEADERS_A, json={
+        "partner_id": "777", "amount_minor": 7000, "currency": "IRR",
+        "destination_ref": "seller-bank-777-a", "idempotency_key": "seller-settle-777-a",
+    })
+    second = client.post("/api/v1/settlements", headers=HEADERS_A, json={
+        "partner_id": "777", "amount_minor": 7000, "currency": "IRR",
+        "destination_ref": "seller-bank-777-b", "idempotency_key": "seller-settle-777-b",
+    })
+    assert first.status_code == 201 and second.status_code == 201
+
+    approved = client.post(
+        f"/api/v1/settlements/{first.json()['id']}/approve", headers=HEADERS_A
+    )
+    assert approved.status_code == 200 and approved.json()["status"] == "APPROVED"
+
+    overcommit = client.post(
+        f"/api/v1/settlements/{second.json()['id']}/approve", headers=HEADERS_A
+    )
+    assert overcommit.status_code == 409
+    assert "Insufficient unreserved" in overcommit.json()["detail"]
+
+    paid = client.post(
+        f"/api/v1/settlements/{first.json()['id']}/paid?bank_account_code=SET-BANK-777",
+        headers=HEADERS_A,
+    )
+    assert paid.status_code == 200 and paid.json()["status"] == "PAID"
+    duplicate = client.post(
+        f"/api/v1/settlements/{first.json()['id']}/paid?bank_account_code=SET-BANK-777",
+        headers=HEADERS_A,
+    )
+    assert duplicate.status_code == 200 and duplicate.json()["duplicate"] is True
+
+    journals = client.get("/api/v1/journal-entries", headers=HEADERS_A).json()
+    settlement_entries = [
+        item for item in journals
+        if item["source"] == "SETTLEMENT_PAID" and item["source_id"] == str(first.json()["id"])
+    ]
+    assert len(settlement_entries) == 1
