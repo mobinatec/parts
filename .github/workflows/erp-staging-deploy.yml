@@ -97,6 +97,7 @@ jobs:
             IAM_BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -base64 36 | tr -d '\n')
             ERP_PLATFORM_ADMIN_USERNAME=mobina
             ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=true
+            ERP_PLATFORM_ADMIN_RESET_PASSWORD=true
             KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.0
             OPENFGA_IMAGE=openfga/openfga:v1.23.1
             OPENFGA_PRESHARED_KEY=$(openssl rand -hex 48)
