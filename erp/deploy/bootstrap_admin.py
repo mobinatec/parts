@@ -192,6 +192,16 @@ def bootstrap_admin(env_path: Path, keycloak_url: str) -> str:
             raise RuntimeError("Keycloak did not return the configured ERP operator account.")
         operator = operator_users[0]
         operator_id = str(operator["id"])
+        if values.get("ERP_PLATFORM_ADMIN_RESET_PASSWORD", "").lower() == "true":
+            if values.get("ERP_ENV") != "staging":
+                raise RuntimeError("Refusing to reset the configured operator password outside isolated staging.")
+            operator_password = secrets.token_urlsafe(36)
+            request_json(
+                f"{admin_base}/users/{urllib.parse.quote(operator_id, safe='')}/reset-password",
+                method="PUT", token=token,
+                json_body={"type": "password", "value": operator_password, "temporary": False},
+            )
+            write_env(env_path, {"ERP_PLATFORM_ADMIN_PASSWORD": operator_password})
         if not operator.get("enabled", False):
             raise RuntimeError("The configured ERP operator account is disabled in Keycloak.")
         operator_mappings = request_json(
