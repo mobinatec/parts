@@ -20,6 +20,7 @@ from app.main import (
     list_parts_snapshot_records,
     apply_parts_product_record,
     apply_parts_partner_record,
+    apply_parts_order_record,
 )
 from app.models import Base, Tenant, AuditEvent, IntegrationMapping, IntegrationSnapshotRecord, IntegrationSyncRun, IntegrationSyncState, TenantMembership
 
@@ -381,3 +382,130 @@ def test_parts_order_summaries_require_tenant_role_and_omit_customer_pii():
             assert False, "non-authorized tenant role must be rejected"
         except HTTPException as error:
             assert error.status_code == 403
+
+
+def test_apply_staged_parts_order_creates_idempotent_draft_invoice(monkeypatch):
+    import httpx
+    from app import main as core_main
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id, record_id = uuid.uuid4(), uuid.uuid4()
+    claims = {"sub": "platform-admin-subject"}
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", str(tenant_id))
+    monkeypatch.setenv("PARTS_ORDER_AMOUNT_MULTIPLIER", "10")
+    monkeypatch.setenv("PARTS_ORDER_CURRENCY", "IRR")
+    monkeypatch.setenv("PARTS_AR_ACCOUNT_CODE", "1100")
+    monkeypatch.setenv("PARTS_REVENUE_ACCOUNT_CODE", "4100")
+    monkeypatch.setenv("FINANCE_API_URL", "http://finance-api:8000")
+    monkeypatch.setenv("ERP_INTERNAL_SERVICE_TOKEN", "order-invoice-test-token")
+    received = []
+    invoice_id = 731
+    def handler(request):
+        assert request.url.path == "/internal/v1/integrations/parts/orders/invoices"
+        assert request.headers["X-Tenant-ID"] == str(tenant_id)
+        assert request.headers["X-ERP-Service-Token"] == "order-invoice-test-token"
+        body = __import__("json").loads(request.content)
+        received.append(body)
+        return httpx.Response(201, json={"id": invoice_id, "status": "DRAFT", "duplicate": len(received) > 1})
+    original_client = httpx.Client
+    monkeypatch.setattr(core_main.httpx, "Client", lambda **kwargs: original_client(
+        transport=httpx.MockTransport(handler), **kwargs))
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="parts-order-invoice", name="Parts Order Invoice"))
+        db.add(IntegrationMapping(
+            tenant_id=tenant_id, source_system="parts", entity_type="customer",
+            external_id="cust-501", internal_id="finance-partner-501", status="active",
+        ))
+        db.add(IntegrationSnapshotRecord(
+            id=record_id, tenant_id=tenant_id, source_system="parts", entity_type="order",
+            external_id="order-501", source_cursor=501,
+            payload={"external_id": "order-501", "customer_external_id": "cust-501",
+                     "total": "125000", "status": "PAID", "payment_status": "SUCCESS",
+                     "created_at": "2026-12-20T10:30:00+03:30"},
+            status="staged",
+        ))
+        db.commit()
+        first = apply_parts_order_record(record_id, claims, db)
+        assert first["internal_id"] == str(invoice_id)
+        assert first["invoice_status"] == "DRAFT"
+        assert first["amount_minor"] == 1_250_000
+        assert received[0]["customer_external_id"] == "cust-501"
+        assert received[0]["invoice_number"] == "ST-order-501"
+        mapping = db.scalar(select(IntegrationMapping).where(
+            IntegrationMapping.tenant_id == tenant_id,
+            IntegrationMapping.entity_type == "order",
+            IntegrationMapping.external_id == "order-501",
+        ))
+        assert mapping and mapping.internal_id == str(invoice_id)
+        record = db.get(IntegrationSnapshotRecord, record_id)
+        assert record.status == "applied"
+        second = apply_parts_order_record(record_id, claims, db)
+        assert second["duplicate"] is True
+        assert len(received) == 1
+        assert db.query(AuditEvent).filter_by(
+            tenant_id=tenant_id, action="integration.order.invoiced"
+        ).count() == 1
+
+
+def test_apply_parts_order_fails_closed_for_wrong_tenant_and_missing_customer_mapping(monkeypatch):
+    from fastapi import HTTPException
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id, record_id = uuid.uuid4(), uuid.uuid4()
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", str(uuid.uuid4()))
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="parts-order-tenant-guard", name="Order Tenant Guard"))
+        db.add(IntegrationSnapshotRecord(
+            id=record_id, tenant_id=tenant_id, source_system="parts", entity_type="order",
+            external_id="order-502", payload={"customer_external_id": "cust-missing",
+            "total": "100", "status": "PAID", "created_at": "2026-12-20T00:00:00Z"},
+            status="staged",
+        ))
+        db.commit()
+        try:
+            apply_parts_order_record(record_id, {"sub": "platform-admin"}, db)
+            assert False, "tenant mismatch must be rejected"
+        except HTTPException as error:
+            assert error.status_code == 409
+        monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", str(tenant_id))
+        monkeypatch.setenv("PARTS_ORDER_AMOUNT_MULTIPLIER", "10")
+        try:
+            apply_parts_order_record(record_id, {"sub": "platform-admin"}, db)
+            assert False, "unmapped customer must be rejected"
+        except HTTPException as error:
+            assert error.status_code == 409
+        assert db.query(IntegrationMapping).filter_by(tenant_id=tenant_id).count() == 0
+
+
+def test_apply_parts_order_rejects_unconfirmed_order_and_invalid_amount(monkeypatch):
+    from fastapi import HTTPException
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id, record_id = uuid.uuid4(), uuid.uuid4()
+    monkeypatch.setenv("PARTS_INTEGRATION_TENANT_ID", str(tenant_id))
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="parts-order-status-guard", name="Order Status Guard"))
+        db.add(IntegrationMapping(
+            tenant_id=tenant_id, source_system="parts", entity_type="customer",
+            external_id="cust-503", internal_id="partner-503", status="active",
+        ))
+        record = IntegrationSnapshotRecord(
+            id=record_id, tenant_id=tenant_id, source_system="parts", entity_type="order",
+            external_id="order-503", payload={"customer_external_id": "cust-503",
+            "total": "0", "status": "CANCELLED", "created_at": "2026-12-20T00:00:00Z"},
+            status="staged",
+        )
+        db.add(record)
+        db.commit()
+        try:
+            apply_parts_order_record(record_id, {"sub": "platform-admin"}, db)
+            assert False, "cancelled orders must not be invoiced"
+        except HTTPException as error:
+            assert error.status_code == 409
+        record.payload = {**record.payload, "status": "PAID"}
+        db.commit()
+        try:
+            apply_parts_order_record(record_id, {"sub": "platform-admin"}, db)
+            assert False, "zero amount must not be invoiced"
+        except HTTPException as error:
+            assert error.status_code == 422
