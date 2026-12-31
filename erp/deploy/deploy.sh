@@ -296,7 +296,7 @@ cert_has_san() {
   cert_text_has_san "$cert_text" "$host"
 }
 
-for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
+for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir finance.partstator.ir; do
   cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"
   if cert_has_san "$host"; then
     echo "Existing edge certificate SAN covers $host; no renewal needed."
@@ -336,7 +336,7 @@ for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
     --register-unsafely-without-email --force-renewal --no-directory-hooks
 done
 
-for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
+for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir finance.partstator.ir; do
   cert_file="$EDGE_CERT_SOURCE/live/$host/fullchain.pem"
   file_san="$(cert_text_for_host "$host" | grep -F "DNS:$host" || true)"
   printf 'Certificate file SAN for %s:\n%s\n' "$host" "$file_san"
@@ -351,7 +351,7 @@ docker exec "$EDGE_CONTAINER" nginx -t
 docker exec "$EDGE_CONTAINER" nginx -s reload
 
 # Nginx reload is asynchronous; retry origin SNI before declaring a mismatch.
-for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir; do
+for host in erp.partstator.ir identity.partstator.ir api.erp.partstator.ir finance.partstator.ir; do
   presented_cert=""
   origin_sni_ok=0
   for attempt in $(seq 1 20); do
