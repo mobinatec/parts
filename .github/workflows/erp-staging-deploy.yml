@@ -57,24 +57,28 @@ jobs:
             ROOT=/srv/statour-erp-staging
             REPO=https://github.com/mobinatec/parts.git
 
-            echo "CHECKING_STAGING_CHECKOUT_PATH"
-            if [ -d "$ROOT/.git" ]; then
-              echo "STAGING_CHECKOUT_EXISTS"
-              ORIGIN="$(git -C "$ROOT" remote get-url origin)"
-              if [ "$ORIGIN" != "$REPO" ]; then
-                echo "FATAL: staging checkout origin does not match the Parts repository."
-                exit 1
-              fi
-              git -C "$ROOT" fetch --no-tags origin "$ERP_STAGING_BRANCH"
-              git -C "$ROOT" checkout -B "$ERP_STAGING_BRANCH" FETCH_HEAD
-            elif [ -e "$ROOT" ]; then
-              echo "FATAL: staging path exists but is not the expected Git checkout."
-              exit 1
-            else
-              echo "STAGING_CLONE_START"
-              git clone --single-branch --branch "$ERP_STAGING_BRANCH" "$REPO" "$ROOT"
-              echo "STAGING_CLONE_OK"
-            fi
+            python3 - <<'PY'
+            from pathlib import Path
+            import subprocess
+
+            root = Path("/srv/statour-erp-staging")
+            repo = "https://github.com/mobinatec/parts.git"
+            branch = "erp/rebuild-foundation-2026-12-31"
+            print("CHECKING_STAGING_CHECKOUT_PATH", flush=True)
+            if root.exists():
+                if not (root / ".git").is_dir():
+                    raise SystemExit("FATAL: staging path exists but is not the expected Git checkout.")
+                origin = subprocess.check_output(
+                    ["git", "-C", str(root), "remote", "get-url", "origin"], text=True
+                ).strip()
+                if origin != repo:
+                    raise SystemExit("FATAL: staging checkout origin does not match the Parts repository.")
+                subprocess.run(["git", "-C", str(root), "fetch", "--no-tags", "origin", branch], check=True)
+                subprocess.run(["git", "-C", str(root), "checkout", "-B", branch, "FETCH_HEAD"], check=True)
+            else:
+                subprocess.run(["git", "clone", "--single-branch", "--branch", branch, repo, str(root)], check=True)
+            print("STAGING_CHECKOUT_READY", flush=True)
+            PY
 
             cd "$ROOT/erp"
             if [ ! -s .env ]; then
