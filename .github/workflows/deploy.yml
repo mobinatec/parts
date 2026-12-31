@@ -4,6 +4,13 @@ name: Parts CI/CD
 on:
   push:
     branches: [main]
+    # ERP-only changes use the isolated ERP deploy workflow; do not redeploy Parts.
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'finance-service/**'
+      - 'docker-compose.production.yml'
+      - 'scripts/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
