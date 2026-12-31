@@ -185,7 +185,8 @@ for attempt in 1 2 3 4 5 6; do
   sleep $((10 * (2 ** (attempt - 1))))
 done
 
-# Reconcile existing ERP containers against the networks declared by this Compose project.
+# Reconcile existing ERP containers against declared networks AND their service DNS aliases.
+# Keep this logic in sync with the inline GitHub Actions deploy step; both paths must repair stale aliases.
 # Existing containers may have been manually reattached without their Compose service
 # DNS alias. Repair only ERP containers and only when the expected alias is missing.
 ERP_COMPOSE_CONFIG="$(docker compose --env-file .env config --format json)"
