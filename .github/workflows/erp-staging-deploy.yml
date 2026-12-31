@@ -1,0 +1,153 @@
+name: Statour ERP Isolated Staging Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: statour-erp-isolated-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging:
+    name: Deploy isolated ERP staging stack
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate staging branch
+        shell: bash
+        env:
+          ERP_STAGING_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$ERP_STAGING_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]]
+          [[ "$ERP_STAGING_BRANCH" != "main" ]]
+          echo "Staging branch accepted: $ERP_STAGING_BRANCH"
+
+      - name: Deploy over the existing Parts SSH connection
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          ERP_STAGING_BRANCH: ${{ github.ref_name }}
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
+          envs: ERP_STAGING_BRANCH
+          command_timeout: 45m
+          script_stop: true
+          script: |
+            set -eu
+            case "$ERP_STAGING_BRANCH" in
+              main|"") echo "Refusing to deploy main as staging."; exit 1 ;;
+            esac
+            ROOT=/srv/statour-erp-staging
+            REPO=https://github.com/mobinatec/parts.git
+
+            if [ -e "$ROOT" ]; then
+              if [ ! -d "$ROOT/.git" ]; then
+                echo "FATAL: staging path exists but is not the expected Git checkout."
+                exit 1
+              fi
+              ORIGIN="$(git -C "$ROOT" remote get-url origin)"
+              if [ "$ORIGIN" != "$REPO" ]; then
+                echo "FATAL: staging checkout origin does not match the Parts repository."
+                exit 1
+              fi
+              git -C "$ROOT" fetch --no-tags origin "$ERP_STAGING_BRANCH"
+              git -C "$ROOT" checkout -B "$ERP_STAGING_BRANCH" FETCH_HEAD
+            else
+              git clone --single-branch --branch "$ERP_STAGING_BRANCH" "$REPO" "$ROOT"
+            fi
+
+            cd "$ROOT/erp"
+            if [ ! -s .env ]; then
+              umask 077
+              cat > .env <<EOF
+            ERP_ENV=staging
+            CORE_DB_PASSWORD=$(openssl rand -hex 32)
+            FINANCE_DB_PASSWORD=$(openssl rand -hex 32)
+            INVENTORY_DB_PASSWORD=$(openssl rand -hex 32)
+            HR_DB_PASSWORD=$(openssl rand -hex 32)
+            IAM_DB_PASSWORD=$(openssl rand -hex 32)
+            AUTHZ_DB_PASSWORD=$(openssl rand -hex 32)
+            ERP_INTERNAL_SERVICE_TOKEN=$(openssl rand -hex 48)
+            IAM_PUBLIC_URL=http://127.0.0.1:18240
+            IAM_BOOTSTRAP_ADMIN_USERNAME=erp-staging-admin
+            IAM_BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -base64 36 | tr -d '\n')
+            KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.0
+            OPENFGA_IMAGE=openfga/openfga:v1.23.1
+            OPENFGA_PRESHARED_KEY=$(openssl rand -hex 48)
+            FINANCE_ADMIN_TOKEN=$(openssl rand -hex 48)
+            STATOUR_FINANCE_INTEGRATION_SECRET=$(openssl rand -hex 48)
+            FINANCE_ALLOWED_ORIGINS=http://127.0.0.1:18260
+            ERP_RABBITMQ_USER=erp_staging_events
+            ERP_RABBITMQ_PASSWORD=$(openssl rand -hex 32)
+            ERP_KEYCLOAK_HOST_PORT=18240
+            ERP_GATEWAY_HOST_PORT=18250
+            ERP_WEB_HOST_PORT=18260
+            PARTS_SNAPSHOT_SYNC_ENABLED=false
+            PARTS_STOCK_PROJECTION_ENABLED=false
+            EOF
+              chmod 600 .env
+            else
+              chmod 600 .env
+              grep -q '^ERP_ENV=staging$' .env
+              grep -q '^ERP_KEYCLOAK_HOST_PORT=18240$' .env
+              grep -q '^ERP_GATEWAY_HOST_PORT=18250$' .env
+              grep -q '^ERP_WEB_HOST_PORT=18260$' .env
+              grep -q '^PARTS_SNAPSHOT_SYNC_ENABLED=false$' .env
+              grep -q '^PARTS_STOCK_PROJECTION_ENABLED=false$' .env
+            fi
+
+            COMPOSE="docker compose --project-name statour-erp-staging --env-file .env -f docker-compose.yml"
+            $COMPOSE config --quiet
+            $COMPOSE up -d --build
+            $COMPOSE ps
+
+            wait_url() {
+              url="$1"
+              label="$2"
+              attempt=0
+              until curl --fail --silent --show-error --max-time 5 "$url" >/dev/null 2>&1; do
+                attempt=$((attempt + 1))
+                if [ "$attempt" -ge 60 ]; then
+                  echo "FATAL: staging readiness check failed: $label"
+                  $COMPOSE ps
+                  $COMPOSE logs --tail=100
+                  exit 1
+                fi
+                sleep 5
+              done
+              echo "PASS: $label"
+            }
+
+            wait_url http://127.0.0.1:18260/ "staging web"
+            wait_url http://127.0.0.1:18250/health "staging API gateway"
+            wait_url http://127.0.0.1:18240/health/ready "staging Keycloak process"
+
+            for service in core-api finance-api inventory-api hr-api; do
+              ready=0
+              for attempt in $(seq 1 60); do
+                if $COMPOSE exec -T "$service" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" >/dev/null 2>&1; then
+                  ready=1
+                  break
+                fi
+                sleep 5
+              done
+              if [ "$ready" != 1 ]; then
+                echo "FATAL: staging internal service failed readiness: $service"
+                $COMPOSE logs --tail=100 "$service"
+                exit 1
+              fi
+              echo "PASS: staging $service"
+            done
+
+            wait_url http://127.0.0.1:18240/realms/statour/.well-known/openid-configuration "staging Statour OIDC realm"
+            echo "STAGING_DEPLOY_OK"
+            echo "Project: statour-erp-staging"
+            echo "Path: $ROOT"
+            echo "Local-only ports: 18240 (identity), 18250 (API), 18260 (web)"
+            echo "No shared Nginx, public vhost, Parts production environment, or production database was modified."
