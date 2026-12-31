@@ -130,13 +130,13 @@ def main():
             if end is None:
                 raise SystemExit("Unbalanced Nginx server block; refusing Finance replacement")
             block_text = outside[match.start():end]
-            if re.search(r"(?m)^\s*server_name\s+[^;]*\b" + re.escape(host) + r"\\b", block_text):
+            if re.search(r"(?m)^\s*server_name\s+[^;]*\b" + re.escape(host) + r"\b", block_text):
                 removals.append((match.start(), end))
         for start, end in reversed(removals):
             outside = outside[:start] + outside[end:]
     for host in HOSTS:
         if host == "finance.partstator.ir": continue
-        if re.search(r"(?m)^\\s*server_name\\s+[^;]*\\b" + re.escape(host) + r"\\b", outside):
+        if re.search(r"(?m)^\s*server_name\s+[^;]*\b" + re.escape(host) + r"\b", outside):
             raise SystemExit(f"{host} already exists outside the ERP marker; refusing to modify another vhost")
     block = f"{BEGIN}\n{render(args.stage)}\n{END}"
     updated = outside.rstrip() + "\n\n" + block + "\n"
