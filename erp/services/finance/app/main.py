@@ -358,6 +358,12 @@ def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, paylo
     data=payload.get("data") or {}
     if not isinstance(data,dict):
         raise ValueError("Payment event data must be an object")
+    order_id=data.get("order_id")
+    if isinstance(order_id,bool) or not isinstance(order_id,int) or order_id<=0:
+        raise ValueError("Payment order_id must be a positive integer")
+    transaction_id=data.get("payment_transaction_id")
+    if isinstance(transaction_id,bool) or not isinstance(transaction_id,(str,int)) or not str(transaction_id).strip():
+        raise ValueError("Payment transaction reference is required")
     amount=data.get("amount_minor")
     if isinstance(amount,bool) or not isinstance(amount,int) or amount<=0:
         raise ValueError("Payment amount_minor must be a positive integer")
