@@ -336,8 +336,15 @@ jobs:
               fi
               TENANT_ACTIVE="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT EXISTS(SELECT 1 FROM tenants WHERE id='$ERP_PARTS_TENANT_ID'::uuid AND status='active');")"
               if [ "$TENANT_ACTIVE" != "t" ]; then
-                echo "FATAL: configured Parts integration tenant is not an active tenant in the Core registry."
-                exit 1
+                TENANT_ID_EXISTS="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT EXISTS(SELECT 1 FROM tenants WHERE id='$ERP_PARTS_TENANT_ID'::uuid);")"
+                STATOUR_SLUG_EXISTS="$($COMPOSE exec -T core-db psql -U erp_core -d erp_core -At -c "SELECT EXISTS(SELECT 1 FROM tenants WHERE slug='statour');")"
+                if [ "$TENANT_ID_EXISTS" = "f" ] && [ "$STATOUR_SLUG_EXISTS" = "f" ]; then
+                  $COMPOSE exec -T core-db psql -U erp_core -d erp_core -v ON_ERROR_STOP=1 -c "INSERT INTO tenants (id, slug, name, status, created_at) VALUES ('$ERP_PARTS_TENANT_ID'::uuid, 'statour', 'استاتور', 'active', NOW());"
+                  echo "Provisioned the explicitly configured Statour integration tenant in the isolated ERP registry."
+                else
+                  echo "FATAL: configured Parts tenant conflicts with an existing ERP tenant; refusing automatic reassignment."
+                  exit 1
+                fi
               fi
               python3 - <<'PY'
             import os
