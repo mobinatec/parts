@@ -30,22 +30,10 @@ jobs:
             echo "=== ERP checkout ==="
             test -d "$ROOT/erp"
             echo "checkout_present=true"
-            echo "=== ERP container states ==="
-            docker ps -a --filter name=statour-erp --format 'table {{.Names}}\t{{.Status}}'
-            echo "=== ERP compose state ==="
-            if [ -s "$ROOT/erp/.env" ]; then
-              cd "$ROOT/erp"
-              docker compose --env-file .env ps
-            else
-              echo "ERP_ENV_FILE_MISSING"
-            fi
-            echo "=== ERP health endpoints ==="
+            echo "=== ERP loopback health ==="
             for spec in "18140|http://127.0.0.1:18140/realms/statour/.well-known/openid-configuration" "18150|http://127.0.0.1:18150/health" "18160|http://127.0.0.1:18160/"; do
               port="${spec%%|*}"
               url="${spec#*|}"
-              if curl --connect-timeout 2 --max-time 5 --fail --silent "$url" >/dev/null; then
-                echo "port_${port}=healthy"
-              else
-                echo "port_${port}=not_ready"
-              fi
+              code="$(curl --connect-timeout 2 --max-time 8 -sS -o /dev/null -w '%{http_code}' "$url" || true)"
+              echo "port_${port}_http=${code:-no_response}"
             done
