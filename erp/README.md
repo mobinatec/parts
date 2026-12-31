@@ -1,32 +1,41 @@
-# Statour ERP — Modular Foundation
+# Statour ERP
 
-This directory is an independently deployable ERP platform foundation. It is intentionally isolated from the Parts website deployment.
+Independent modular ERP platform for Statour and, later, other organizations. The ERP has its own web application, API gateway, identity realm, service boundaries and PostgreSQL databases. It is not part of the Parts customer-facing frontend.
 
-## Design rules
+## Architecture boundaries
 
-1. Each bounded context owns its source folder, migrations, runtime and PostgreSQL database.
-2. No service reads or writes another service's tables.
-3. Cross-module communication uses versioned HTTP APIs and asynchronous domain events.
-4. Events are delivered at least once; consumers must be idempotent.
-5. The platform is portable: no business rule depends on a Parts domain name, URL, database or deployment path.
-6. Existing production services are not changed by this foundation stack.
+- **Core:** organization/tenant registry, memberships, platform administration, audit trail, integration snapshots and workflow tasks.
+- **Finance:** double-entry ledger, accounts, journal entries, fiscal periods, business partners, settlements, customer invoices, vendor bills and reconciliation.
+- **Inventory:** warehouses, locations, items, stock balances and movements, reservations, purchase orders/receipts, transfers and stock counts.
+- **HR:** employees, employment contracts, attendance, leave, commissions, payroll runs and payslips.
+- **Identity:** Keycloak realm `statour`, public OIDC client `erp-web`, Authorization Code + PKCE.
+- **Authorization:** tenant membership checks at the API gateway and service boundary; OpenFGA is provisioned as a separate authorization service for relationship-based policies as those policies are introduced.
+- **Web:** independent Persian RTL application served from `erp/apps/web/public/index.html`.
 
-## Current modules
+## Tenant and security model
 
-| Module | Source | Database | Responsibility |
-|---|---|---|---|
-| Core | services/core | erp_core | Tenant/org registry and platform metadata (identity integration is a later milestone) |
-| Finance | ../finance-service (existing service) | erp_finance | Accounting and treasury; existing service retained pending domain migration |
-| Inventory | services/inventory | erp_inventory | Warehouses, locations and stock operations |
-| HR | services/hr | erp_hr | Employees, contracts, attendance, leave, commission review and draft payroll |
-| Identity | identity/keycloak (runtime) | erp_identity | Central login, SSO, MFA and federation |
-| Authorization | identity/openfga | erp_authorization | Fine-grained tenant/resource authorization |
+1. Browser login uses OIDC Authorization Code + PKCE with in-memory refresh-token rotation. Tokens are held in memory, not localStorage.
+2. The browser selects an active tenant from `GET /api/v1/me/tenants`.
+3. Every module request carries `X-Tenant-ID`; the gateway verifies the JWT and active membership before proxying to the owning service.
+4. Module role policy is checked by the gateway (owner/admin/finance/inventory/hr as appropriate); services also scope data by tenant ID.
+5. Internal service calls use a separate service token. Parts integration events are HMAC-signed, time-bounded and idempotent.
+6. Posted accounting entries are not edited in place; corrections use reversal workflows.
+7. Inventory is initially displayed as read-only in the rebuilt workspace. Stator remains the source of truth until an explicitly approved ownership transition.
 
-Each database has a separate PostgreSQL container, named volume, credentials and private network. The application containers receive only their own database URL.
+## Stator integration
 
-## Central identity foundation
+The Parts backend exposes signed cursor-based snapshots for customers, sellers, products, orders and payments. The ERP integration adapter stages snapshots, tracks tenant-filtered cursors/runs and mappings, and imports approved partner/product records into the owning ERP modules. A dedicated tenant-authorized order-summary endpoint exposes only operational summary fields to permitted tenant roles and omits customer contact/address data. Signed commerce events are accepted through the gateway and delivered to Finance/Core workflows. Inventory reservation, release and fulfillment commands use the authenticated internal integration bridge.
 
-Keycloak and OpenFGA are isolated services with dedicated PostgreSQL databases and private networks. Configure IAM_PUBLIC_URL, IAM_BOOTSTRAP_ADMIN_USERNAME, IAM_BOOTSTRAP_ADMIN_PASSWORD, IAM_DB_PASSWORD, AUTHZ_DB_PASSWORD and OPENFGA_PRESHARED_KEY in the local .env file. The Keycloak endpoint is loopback-only at 127.0.0.1:18140 until a separately reviewed TLS/reverse-proxy route is configured. OpenFGA has no published host port. See docs/identity-architecture.md for tenancy, OIDC, lifecycle and authorization decisions. This is infrastructure foundation only: realm/client provisioning, JWT middleware, tenant registry migrations and authorization tuple management are not yet implemented.
+The rebuilt web workspace currently:
+- displays tenant-scoped inventory items, stock, warehouses and the latest 100 read-only stock movements;
+- displays Finance journal entries and account counts;
+- displays tenant-scoped HR employee records;
+- displays tenant-scoped Stator order summaries to owner/admin/finance/inventory/viewer memberships, with customer contact fields omitted;
+- provides platform-admin cursor-safe Snapshot sync controls, tenant/membership administration, staged seller/payment visibility and review queues to apply staged Stator products into ERP item mappings (without creating opening stock) and customers/suppliers into Finance business-partner records;
+- provides role-gated manual balanced journal posting, explicit immutable journal reversal and HR employee and employment-contract creation, attendance views, leave decisions, marketer commission entry/review and Jalali/Gregorian payroll draft, payslip adjustments and finalization;
+- provides platform-admin tenant-filtered audit-event reporting and tenant-scoped Finance trial balance and seller settlement ledger, customer invoice and vendor bill views;
+- provides tenant-scoped task listing, self-assigned task creation, assignee/manager status transitions and audit tracking.
+- does not fabricate records when an API returns no data or the user lacks the relevant role.
 
 ## Local isolated startup
 
@@ -34,25 +43,28 @@ From this directory:
 
 ```bash
 cp .env.example .env
-# Replace every CHANGE_ME value with a long random secret.
+# Replace all CHANGE_ME values with long random secrets.
+docker compose --env-file .env config --quiet
 docker compose --env-file .env up -d --build
 docker compose --env-file .env ps
 ```
 
-Local health endpoints:
-- Core, Finance, Inventory and HR are private Docker-network services; only the API gateway is intended to expose their APIs.
+The compose project has its own service containers, databases, volumes and private networks. Public ingress is not configured by local startup. Production routing must be reviewed separately and must not modify unrelated virtual hosts.
 
-This stack binds to loopback only. It does not configure Nginx, DNS, TLS or public hostnames. Do not attach it to the production proxy until deployment-specific security and routing are reviewed.
+## Development and CI
 
-## Data safety
+The isolated CI workflow compiles service code, runs tenant/integration tests, validates the web JavaScript and Compose configuration, checks the identity/authorization assets, and builds the ERP service images. A successful CI run is necessary but not sufficient for production acceptance.
 
-Never use `docker compose down -v` on a data-bearing environment. Database migrations must be versioned and run by the owning service. Backups and restore drills are mandatory before production use.
+## Production safety gates
 
-## Status
+- Do not run broad Docker prune commands.
+- Do not share or reuse Stator/Codesazan/Forsat database volumes.
+- Back up each ERP database and prove restore before production cutover.
+- Deploy under a dedicated compose project and dedicated network.
+- Modify only ERP-specific Nginx blocks after backup and `nginx -t`.
+- Verify ERP health, OIDC login, tenant isolation, module APIs, Stator event replay/idempotency and unaffected health of existing sites.
+- No production deployment is authorized by this rebuild branch; merge and deploy only after CI, security review and isolated staging acceptance.
 
-This is an executable platform foundation, not a finished ERP. The static web shell, Keycloak realm import and OIDC API gateway are included. Inventory supports tenant-scoped warehouses, locations, items, receipts/issues, transfers, reservations and count adjustments. HR supports employees, contracts, attendance, leave, commission approval and draft payroll with an initial web workspace. The Finance API remains intentionally blocked at the gateway pending tenant isolation. Versioned migrations, audit trails, statutory payroll rules, event delivery, complete module workflows, and production deployment remain subsequent milestones.
+## Current delivery status
 
-
-## First deployment
-
-See [the first-run operator guide](docs/first-run.md) for deployment prerequisites, secure retrieval of the bootstrap Keycloak administrator credential, first platform administrator creation, tenant provisioning and current module limitations.
+This repository contains substantial backend foundations for Core, Finance, Inventory, HR and Parts integration. The rebuilt web workspace is now connected to the existing OIDC and tenant-scoped module APIs. It is still an incremental delivery: automated order-to-invoice/payment reconciliation, settlement funding reconciliation, inventory write-ownership transition and full stock operations, statutory payroll/tax/insurance calculations, maker-checker approval policies, backup/restore drills and isolated staging verification remain acceptance work, not claimed as completed.

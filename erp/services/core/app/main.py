@@ -123,6 +123,50 @@ def my_tenants(claims: dict = Depends(current_user), db: Session = Depends(db_se
             for tenant, membership in rows]
 
 
+@app.get("/api/v1/me/parts/orders")
+def my_parts_orders(tenant_id: uuid.UUID, claims: dict = Depends(current_user),
+                    db: Session = Depends(db_session)):
+    membership = db.scalar(
+        select(TenantMembership)
+        .join(Tenant, Tenant.id == TenantMembership.tenant_id)
+        .where(
+            TenantMembership.tenant_id == tenant_id,
+            TenantMembership.subject == claims["sub"],
+            TenantMembership.active.is_(True),
+            Tenant.status == "active",
+        )
+    )
+    if not membership:
+        raise HTTPException(403, "Active membership in the requested tenant is required")
+    if membership.role not in {"owner", "admin", "finance", "inventory", "viewer"}:
+        raise HTTPException(403, "Order reporting permission is required")
+    rows = db.scalars(
+        select(IntegrationSnapshotRecord)
+        .where(
+            IntegrationSnapshotRecord.tenant_id == tenant_id,
+            IntegrationSnapshotRecord.source_system == "parts",
+            IntegrationSnapshotRecord.entity_type == "order",
+        )
+        .order_by(IntegrationSnapshotRecord.last_seen_at.desc())
+        .limit(100)
+    ).all()
+    return [{
+        "external_id": row.external_id,
+        "status": (row.payload or {}).get("status"),
+        "payment_status": (row.payload or {}).get("payment_status"),
+        "total": (row.payload or {}).get("total"),
+        "created_at": (row.payload or {}).get("created_at"),
+        "items_count": len((row.payload or {}).get("items") or []),
+        "items": [{
+            "sku": line.get("sku"), "name": line.get("name"),
+            "quantity": line.get("quantity"), "unit_price": line.get("unit_price"),
+            "seller_net": line.get("seller_net"),
+            "platform_commission": line.get("platform_commission"),
+        } for line in ((row.payload or {}).get("items") or []) if isinstance(line, dict)],
+        "last_seen_at": row.last_seen_at.isoformat() if row.last_seen_at else None,
+    } for row in rows]
+
+
 @app.get("/api/v1/platform/tenants")
 def list_tenants(_: dict = Depends(platform_admin), db: Session = Depends(db_session)):
     rows = db.scalars(select(Tenant).order_by(Tenant.name)).all()
@@ -303,8 +347,13 @@ def parts_integration_status(tenant_id: uuid.UUID | None = None,
                             _: dict = Depends(platform_admin), db: Session = Depends(db_session)):
     """Expose readiness booleans only; never return integration secrets or credentials."""
     tenants = db.scalars(select(Tenant).where(Tenant.status == "active")).all()
-    states = db.scalars(select(IntegrationSyncState).where(IntegrationSyncState.source_system == "parts")).all()
-    runs = db.scalars(select(IntegrationSyncRun).where(IntegrationSyncRun.source_system == "parts").order_by(IntegrationSyncRun.created_at.desc()).limit(20)).all()
+    states_query = select(IntegrationSyncState).where(IntegrationSyncState.source_system == "parts")
+    runs_query = select(IntegrationSyncRun).where(IntegrationSyncRun.source_system == "parts")
+    if tenant_id:
+        states_query = states_query.where(IntegrationSyncState.tenant_id == tenant_id)
+        runs_query = runs_query.where(IntegrationSyncRun.tenant_id == tenant_id)
+    states = db.scalars(states_query.order_by(IntegrationSyncState.resource)).all()
+    runs = db.scalars(runs_query.order_by(IntegrationSyncRun.created_at.desc()).limit(20)).all()
     return {
         "source_system": "parts",
         "secret_configured": bool(os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET", "").strip()),
@@ -325,6 +374,7 @@ def parts_integration_status(tenant_id: uuid.UUID | None = None,
         "staged_records": db.query(IntegrationSnapshotRecord).filter(
             IntegrationSnapshotRecord.source_system == "parts",
             IntegrationSnapshotRecord.status == "staged",
+            *([IntegrationSnapshotRecord.tenant_id == tenant_id] if tenant_id else []),
         ).count(),
         "active_tenants": len(tenants),
         "sync_states": [{

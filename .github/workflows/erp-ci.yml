@@ -108,28 +108,18 @@ jobs:
           python -m py_compile app/api/admin.py app/inventory_outbox.py
       - name: Validate ERP web JavaScript syntax
         run: |
+          node --check erp/apps/web/public/app.js
           python - <<'PY'
-          from html.parser import HTMLParser
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__(); self.capture=False; self.parts=[]
-              def handle_starttag(self, tag, attrs): self.capture = tag == "script"
-              def handle_endtag(self, tag):
-                  if tag == "script": self.capture=False
-              def handle_data(self, data):
-                  if self.capture: self.parts.append(data)
-          parser=Scripts()
-          parser.feed(open("erp/apps/web/public/index.html", encoding="utf-8").read())
-          open("/tmp/erp-web.js", "w", encoding="utf-8").write("\n".join(parser.parts))
-          PY
-          node --check /tmp/erp-web.js
-          python - <<'PY'
-          html = open("erp/apps/web/public/index.html", encoding="utf-8").read()
-          dockerfile = open("erp/apps/web/Dockerfile", encoding="utf-8").read()
-          assert "jalalidatepicker" not in html, "runtime Jalali CDN dependency must remain removed"
-          assert "/vendor/statour-date-picker.js" in html
-          assert "<statour-date-picker" in html
-          assert "react-multi-date-picker@4.5.2" in dockerfile
-          print("PASS: shared dual-calendar component is locally bundled and used by date/month fields")
+          from pathlib import Path
+          html = Path("erp/apps/web/public/index.html").read_text(encoding="utf-8")
+          dockerfile = Path("erp/apps/web/Dockerfile").read_text(encoding="utf-8")
+          nginx_conf = Path("erp/apps/web/nginx.conf").read_text(encoding="utf-8")
+          assert '<script src="/app.js" defer></script>' in html
+          assert "jalalidatepicker" not in html
+          assert "Content-Security-Policy" in nginx_conf and "frame-ancestors 'none'" in nginx_conf
+          assert "Permissions-Policy" in nginx_conf
+          assert "react-multi-date-picker" not in dockerfile
+          print("PASS: external workspace JavaScript, lean static image and browser security headers")
           PY
       - name: Test Core tenant registry and gateway fail-closed behavior
         run: |
@@ -227,6 +217,36 @@ jobs:
             cd erp/services/inventory
             PYTHONPATH=. pytest -q tests/test_workflows.py
           )
+      - name: Validate rebuilt ERP workspace
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          root = Path("erp/apps/web/public/index.html").read_text(encoding="utf-8")
+          js = Path("erp/apps/web/public/app.js").read_text(encoding="utf-8")
+          assert "localStorage" not in js, "OIDC tokens must not be persisted in localStorage"
+          for unsafe_api in ("innerHTML", "outerHTML", "eval(", "document.write("):
+              assert unsafe_api not in js, f"unsafe DOM/script API found in browser asset: {unsafe_api}"
+          for secret_name in ("STATOUR_FINANCE_INTEGRATION_SECRET", "ERP_INTERNAL_SERVICE_TOKEN", "DEPLOY_SSH_KEY", "IAM_BOOTSTRAP_ADMIN_PASSWORD"):
+              assert secret_name not in js, f"server secret name leaked into browser JavaScript: {secret_name}"
+          nginx_conf = Path("erp/apps/web/nginx.conf").read_text(encoding="utf-8")
+          assert '<html lang="fa" dir="rtl">' in root
+          assert '<script src="/app.js" defer></script>' in root
+          assert 'id="tenantSelect"' in root and 'id="loginBtn"' in root and 'id="logoutBtn"' in root
+          for required in ("identity.partstator.ir/realms/statour", "code_challenge_method", "grant_type:\"refresh_token\"", "erp_state", "/api/v1/me/tenants", "/api/v1/inventory/stock", "/api/v1/inventory/movements", "/api/v1/finance/journal-entries", "/api/v1/hr/employees", "/contracts", "contractsData", "/api/v1/hr/attendance", "/attendance", "/api/v1/hr/leave-requests", "/leave-requests", "/api/v1/hr/commissions", "/commissions", "/api/v1/hr/payroll/runs", "/finalize", "/payslips", "/api/v1/me/parts/orders", "/api/v1/platform/integrations/parts/status", "apply-product", "apply-partner", "/api/v1/platform/integrations/parts/sync/", "entity_type=seller", "entity_type=payment", "/api/v1/platform/tenants", "/api/v1/platform/audit-events", "/api/v1/finance/reports/trial-balance", "/api/v1/finance/settlements", "/api/v1/finance/customer-invoices", "/api/v1/finance/vendor-bills", "/api/v1/workflow/tasks", "renderTasks", "renderJournals", "renderSettlements", "renderPayslips", "method:\"PATCH\"", "/adjustments", "/reverse", "/approve", "/paid"):
+              assert required in js, f"missing authenticated integration contract: {required}"
+          for required in ('id="partsSyncData"', 'id="partsSyncFlags"', 'id="partsSyncRuns"', 'id="partsSyncActions"', 'id="partsSyncActionStatus"', 'id="stagedProducts"', 'id="stagedPartners"', 'id="journalForm"', 'id="employeeForm"', 'id="financeAccountsData"', 'id="tenantForm"', 'id="movementData"', 'id="memberForm"', 'id="auditData"', 'id="trialBalanceData"', 'id="settlementData"', 'id="customerInvoicesData"', 'id="vendorBillsData"', 'id="workflowForm"', 'id="workflowData"', 'id="contractForm"', 'id="contractsData"', 'id="payrollForm"', 'id="payrollData"', 'id="payrollDetails"', 'id="attendanceData"', 'id="attendanceForm"', 'id="leaveRequestsData"', 'id="leaveForm"', 'id="commissionData"', 'id="commissionForm"', 'id="stagedStores"', 'id="stagedPayments"'):
+              assert required in root, f"missing workspace control: {required}"
+          assert "script-src 'self';" in nginx_conf and "script-src 'self' 'unsafe-inline'" not in nginx_conf
+          class InlineScripts(HTMLParser):
+              def __init__(self): super().__init__(); self.inline=[]
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script" and not dict(attrs).get("src"): self.inline.append(attrs)
+          parser=InlineScripts(); parser.feed(root)
+          assert not parser.inline, "workspace must not contain inline scripts"
+          print("PASS: RTL workspace, external JS, OIDC, tenant APIs, module workflows and strict script CSP")
+          PY
+          node --check erp/apps/web/public/app.js
       - name: Validate ERP deployment workflow YAML
         run: |
           python - <<'PY'
@@ -496,3 +516,5 @@ jobs:
           ERP_RABBITMQ_PASSWORD: ci_event_bus_password
           FINANCE_ALLOWED_ORIGINS: http://127.0.0.1:18110
         run: docker compose build
+      - name: Validate ERP web Nginx configuration
+        run: docker run --rm statour-erp-erp-web nginx -t

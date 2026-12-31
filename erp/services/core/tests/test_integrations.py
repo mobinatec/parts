@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.main import (
     IntegrationMappingInput,
     parts_integration_status,
+    my_parts_orders,
     upsert_parts_mapping,
     list_parts_mappings,
     deactivate_parts_mapping,
@@ -20,7 +21,7 @@ from app.main import (
     apply_parts_product_record,
     apply_parts_partner_record,
 )
-from app.models import Base, Tenant, AuditEvent, IntegrationMapping, IntegrationSnapshotRecord, IntegrationSyncRun
+from app.models import Base, Tenant, AuditEvent, IntegrationMapping, IntegrationSnapshotRecord, IntegrationSyncRun, IntegrationSyncState, TenantMembership
 
 
 def test_parts_mapping_upsert_is_idempotent_audited_and_tenant_scoped():
@@ -313,3 +314,70 @@ def test_apply_staged_parts_customer_into_finance_and_create_mapping(monkeypatch
         except HTTPException as error:
             assert error.status_code == 409
         assert len(received) == 2
+
+
+def test_integration_status_is_scoped_to_selected_tenant():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_a, tenant_b = uuid.uuid4(), uuid.uuid4()
+    with Session(engine) as db:
+        db.add_all([
+            Tenant(id=tenant_a, slug="tenant-a", name="Tenant A"),
+            Tenant(id=tenant_b, slug="tenant-b", name="Tenant B"),
+        ])
+        db.flush()
+        db.add_all([
+            IntegrationSyncState(tenant_id=tenant_a, resource="orders", status="succeeded", cursor=10),
+            IntegrationSyncState(tenant_id=tenant_b, resource="payments", status="failed", cursor=20),
+            IntegrationSyncRun(tenant_id=tenant_a, resource="orders", status="succeeded", fetched_count=10),
+            IntegrationSyncRun(tenant_id=tenant_b, resource="payments", status="failed", failed_count=2),
+            IntegrationSnapshotRecord(tenant_id=tenant_a, entity_type="order", external_id="order-a", payload={"total": "100"}, status="staged"),
+            IntegrationSnapshotRecord(tenant_id=tenant_b, entity_type="order", external_id="order-b", payload={"total": "200"}, status="staged"),
+        ])
+        db.commit()
+        status = parts_integration_status(tenant_id=tenant_a, _={"sub": "platform-admin"}, db=db)
+    assert [x["resource"] for x in status["sync_states"]] == ["orders"]
+    assert len(status["recent_runs"]) == 1
+    assert status["recent_runs"][0]["tenant_id"] == str(tenant_a)
+    assert status["staged_records"] == 1
+
+
+def test_parts_order_summaries_require_tenant_role_and_omit_customer_pii():
+    from fastapi import HTTPException
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_a, tenant_b = uuid.uuid4(), uuid.uuid4()
+    with Session(engine) as db:
+        db.add_all([
+            Tenant(id=tenant_a, slug="orders-tenant-a", name="Orders Tenant A"),
+            Tenant(id=tenant_b, slug="orders-tenant-b", name="Orders Tenant B"),
+        ])
+        db.flush()
+        db.add_all([
+            TenantMembership(tenant_id=tenant_a, subject="finance-user-subject", role="finance", active=True),
+            TenantMembership(tenant_id=tenant_a, subject="member-user-subject", role="member", active=True),
+            TenantMembership(tenant_id=tenant_b, subject="other-user-subject", role="finance", active=True),
+            IntegrationSnapshotRecord(
+                tenant_id=tenant_a, entity_type="order", external_id="parts-order-101",
+                payload={"status": "PAID", "payment_status": "SUCCESS", "total": "125000",
+                         "shipping_phone": "private-phone", "items": [{"sku": "SKU-1"}]},
+                status="staged",
+            ),
+            IntegrationSnapshotRecord(
+                tenant_id=tenant_b, entity_type="order", external_id="parts-order-202",
+                payload={"status": "NEW", "payment_status": "PENDING", "total": "99000"},
+                status="staged",
+            ),
+        ])
+        db.commit()
+        rows = my_parts_orders(tenant_id=tenant_a, claims={"sub": "finance-user-subject"}, db=db)
+        assert len(rows) == 1
+        assert rows[0]["external_id"] == "parts-order-101"
+        assert rows[0]["items_count"] == 1
+        assert rows[0]["items"][0]["sku"] == "SKU-1"
+        assert "shipping_phone" not in repr(rows)
+        try:
+            my_parts_orders(tenant_id=tenant_a, claims={"sub": "member-user-subject"}, db=db)
+            assert False, "non-authorized tenant role must be rejected"
+        except HTTPException as error:
+            assert error.status_code == 403
