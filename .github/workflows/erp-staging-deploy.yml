@@ -112,7 +112,9 @@ jobs:
               chmod 600 .env
             else
               chmod 600 .env
-              grep -q '^ERP_ENV=staging
+              grep -q '^ERP_ENV=staging$' .env
+              if ! grep -q '^ERP_WEB_ORIGIN=' .env; then printf '\nERP_WEB_ORIGIN=http://127.0.0.1:18260\n' >> .env; fi
+              grep -q '^ERP_WEB_ORIGIN=http://127.0.0.1:18260$' .env
               grep -q '^ERP_KEYCLOAK_HOST_PORT=18240$' .env
               grep -q '^ERP_GATEWAY_HOST_PORT=18250$' .env
               grep -q '^ERP_WEB_HOST_PORT=18260$' .env
