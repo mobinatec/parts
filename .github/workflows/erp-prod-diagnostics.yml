@@ -1,0 +1,51 @@
+name: Statour ERP Production Diagnostics
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/erp-prod-diagnostics.yml
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[erp-prod-diagnostics]')
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Read-only production container diagnostics over Parts SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
+          command_timeout: 5m
+          script: |
+            set -eu
+            ROOT="$HOME/statour-erp-production"
+            echo "=== ERP checkout ==="
+            test -d "$ROOT/erp"
+            echo "checkout_present=true"
+            echo "=== ERP container states ==="
+            docker ps -a --filter name=statour-erp --format 'table {{.Names}}\t{{.Status}}'
+            echo "=== ERP compose state ==="
+            if [ -s "$ROOT/erp/.env" ]; then
+              cd "$ROOT/erp"
+              docker compose --env-file .env ps
+            else
+              echo "ERP_ENV_FILE_MISSING"
+            fi
+            echo "=== ERP health endpoints ==="
+            for spec in "18140|http://127.0.0.1:18140/realms/statour/.well-known/openid-configuration" "18150|http://127.0.0.1:18150/health" "18160|http://127.0.0.1:18160/"; do
+              port="${spec%%|*}"
+              url="${spec#*|}"
+              if curl --connect-timeout 2 --max-time 5 --fail --silent "$url" >/dev/null; then
+                echo "port_${port}=healthy"
+              else
+                echo "port_${port}=not_ready"
+              fi
+            done
