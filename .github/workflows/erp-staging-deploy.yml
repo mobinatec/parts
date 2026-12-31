@@ -53,14 +53,14 @@ jobs:
               exit 1
             fi
             echo "STAGING_REF_OK"
-            ROOT=/srv/statour-erp-staging
+            ROOT="$HOME/statour-erp-staging"
             REPO=https://github.com/mobinatec/parts.git
 
             python3 - <<'PY'
             from pathlib import Path
             import subprocess
 
-            root = Path("/srv/statour-erp-staging")
+            root = Path.home() / "statour-erp-staging"
             repo = "https://github.com/mobinatec/parts.git"
             branch = "erp/rebuild-foundation-2026-12-31"
             print("CHECKING_STAGING_CHECKOUT_PATH", flush=True)
