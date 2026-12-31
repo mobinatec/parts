@@ -294,7 +294,10 @@ services:
       retries: 10
     networks: [gateway-edge, core-api-net, inventory-api-net, hr-api-net, finance-api-net, identity-api]
   erp-web:
-    build: ./apps/web
+    build:
+      context: ./apps/web
+      args:
+        ERP_STAGING_CSP: ${ERP_STAGING_CSP:-false}
     restart: unless-stopped
     ports: ['127.0.0.1:${ERP_WEB_HOST_PORT:-18160}:8080']
     healthcheck:
