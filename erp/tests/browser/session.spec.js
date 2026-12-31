@@ -1,0 +1,55 @@
+const { chromium } = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage();
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  try {
+    await page.goto('http://127.0.0.1:18260/', { waitUntil: 'domcontentloaded' });
+    await page.locator('#loginBtn').waitFor({ state: 'visible', timeout: 30000 });
+    await page.locator('#loginBtn').click();
+    await page.waitForURL(/127\.0\.0\.1:18240\/realms\/statour\//, { timeout: 30000 });
+    await page.locator('#username').fill(process.env.ERP_TEST_USERNAME);
+    await page.locator('#password').fill(process.env.ERP_TEST_PASSWORD);
+    await page.locator('button[type="submit"]').click();
+    await page.waitForURL('http://127.0.0.1:18260/', { timeout: 45000 });
+    await page.locator('#profileWrap').waitFor({ state: 'visible', timeout: 30000 });
+    const firstName = (await page.locator('#profileName').innerText()).trim();
+    if (!firstName) throw new Error('Profile name is empty after OIDC callback.');
+    const firstCompanies = await page.locator('#tenantSelect option').allTextContents();
+    if (!firstCompanies.some(value => value.includes('استاتور'))) {
+      throw new Error('Statour is missing from the signed-in company selector: ' + JSON.stringify(firstCompanies));
+    }
+    const firstRefreshToken = await page.evaluate(() => sessionStorage.getItem('erp_refresh_token'));
+    if (!firstRefreshToken) throw new Error('Refresh token was not persisted in sessionStorage.');
+    console.log('PASS: real browser OIDC login, visible profile name and Statour membership');
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#profileWrap').waitFor({ state: 'visible', timeout: 45000 });
+    await page.waitForFunction(() => {
+      const select = document.querySelector('#tenantSelect');
+      return select && Array.from(select.options).some(option => option.textContent.includes('استاتور'));
+    }, { timeout: 45000 });
+    const afterReloadName = (await page.locator('#profileName').innerText()).trim();
+    const afterReloadCompany = await page.locator('#tenantSelect').inputValue();
+    const afterReloadRefreshToken = await page.evaluate(() => sessionStorage.getItem('erp_refresh_token'));
+    const loginVisible = await page.locator('#loginBtn').isVisible();
+    if (!afterReloadName || !afterReloadCompany || !afterReloadRefreshToken || loginVisible) {
+      throw new Error('Session did not survive browser reload: ' + JSON.stringify({
+        profileNamePresent: !!afterReloadName,
+        companySelected: !!afterReloadCompany,
+        refreshTokenPresent: !!afterReloadRefreshToken,
+        loginVisible
+      }));
+    }
+    if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | '));
+    console.log('PASS: hard reload restores the authenticated session without logging out');
+    console.log('PASS: profile name and selected Statour company survive hard reload');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error('ERP_BROWSER_SESSION_TEST_FAILED:', error.stack || error.message);
+  process.exit(1);
+});
