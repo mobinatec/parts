@@ -12,6 +12,7 @@ from urllib.parse import quote
 import httpx
 import jwt
 from fastapi import FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from jwt import PyJWKClient
 
@@ -46,7 +47,7 @@ app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("ERP_WEB_ORIGIN", "h
 @app.get("/api/v1/server-time")
 async def server_time():
     import time
-    return {"unix_time": int(time.time())}
+    return JSONResponse({"unix_time": time.time()}, headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache"})
 
 
 @app.get("/health")
