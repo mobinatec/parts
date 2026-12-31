@@ -33,6 +33,16 @@ const { chromium } = require('playwright');
     if (!firstCompanies.some(value => value.includes('استاتور'))) {
       throw new Error('Statour is missing from the signed-in company selector: ' + JSON.stringify(firstCompanies));
     }
+    const unassignedOption = page.locator('#tenantSelect option').filter({ hasText: 'شرکت آزمایش اتصال حساب · اتصال حساب به شرکت' });
+    await unassignedOption.waitFor({ state: 'attached', timeout: 15000 });
+    const unassignedId = await unassignedOption.getAttribute('value');
+    await page.locator('#tenantSelect').selectOption(unassignedId);
+    await page.waitForFunction(() => {
+      const select = document.querySelector('#tenantSelect');
+      const option = select?.selectedOptions?.[0];
+      return option && option.textContent.includes('شرکت آزمایش اتصال حساب') && option.textContent.includes('owner');
+    }, { timeout: 30000 });
+    console.log('PASS: platform administrator can connect the current Keycloak subject to an unassigned company from the selector');
     const firstRefreshToken = await page.evaluate(() => sessionStorage.getItem('erp_refresh_token'));
     if (!firstRefreshToken) throw new Error('Refresh token was not persisted in sessionStorage.');
     console.log('PASS: real browser OIDC login, visible profile name and Statour membership');
@@ -54,6 +64,10 @@ const { chromium } = require('playwright');
         refreshTokenPresent: !!afterReloadRefreshToken,
         loginVisible
       }));
+    }
+    const restoredCompanyLabel = await page.locator('#tenantSelect').locator('option:checked').innerText();
+    if (!restoredCompanyLabel.includes('شرکت آزمایش اتصال حساب') || !restoredCompanyLabel.includes('owner')) {
+      throw new Error('Selected company membership was not restored after reload: ' + restoredCompanyLabel);
     }
     if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | '));
     console.log('PASS: hard reload restores the authenticated session without logging out');
