@@ -8,6 +8,7 @@ HOSTS = {
     "erp.partstator.ir": ("erp-web", 8080),
     "identity.partstator.ir": ("keycloak", 8080),
     "api.erp.partstator.ir": ("api-gateway", 8000),
+    "finance.partstator.ir": ("erp-web", 8080),
 }
 BEGIN = "# BEGIN STATOUR ERP ROUTES"
 END = "# END STATOUR ERP ROUTES"
@@ -49,7 +50,40 @@ def render(stage: str) -> str:
         proxy_read_timeout 120s;
     }}
 }}""")
-    return "\n\n".join(blocks)
+    if stage == "tls":
+        blocks.append("""server {
+    listen 80;
+    server_name finance.partstator.ir;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+    }
+    location / { return 301 https://$host$request_uri; }
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name finance.partstator.ir;
+    ssl_certificate /etc/letsencrypt/live/finance.partstator.ir/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/finance.partstator.ir/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    client_max_body_size 25m;
+    location = /health {
+        proxy_pass http://finance-api:8000/health;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+    location / {
+        proxy_pass http://erp-web:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}""")
+    return "\\n\\n".join(blocks)
 
 
 def main():
