@@ -256,7 +256,8 @@ jobs:
               port="${spec%%|*}"
               url="${spec#*|}"
               ok=0
-              for attempt in $(seq 1 60); do
+              # Keycloak first-run augmentation and schema initialization can take several minutes on this host.
+              for attempt in $(seq 1 180); do
                 if curl --fail --silent --show-error "$url" >/dev/null 2>&1; then ok=1; break; fi
                 sleep 5
               done
@@ -284,7 +285,7 @@ jobs:
 
             # Wait for the imported Statour realm, not only the Keycloak process health check.
             realm_ready=0
-            for attempt in $(seq 1 30); do
+            for attempt in $(seq 1 180); do
               if curl --fail --silent --show-error --connect-timeout 2 --max-time 5 http://127.0.0.1:18140/realms/statour/.well-known/openid-configuration >/dev/null 2>&1; then
                 realm_ready=1
                 break
