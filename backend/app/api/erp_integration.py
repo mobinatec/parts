@@ -76,6 +76,46 @@ class StockProjection(BaseModel):
     source_version: int = Field(ge=1)
 
 
+_SNAPSHOT_ALLOWED_FIELDS = {
+    "customers": {"external_id", "company_name", "city", "is_active", "created_at"},
+    "sellers": {"external_id", "entity_type", "name", "slug", "city", "activity_type",
+                "status", "plan_code", "commission_rate", "created_at"},
+    "products": {"external_id", "sku", "name", "category", "brand", "unit", "price",
+                 "legacy_site_quantity", "is_active", "price_on_request", "image_url"},
+    "orders": {"external_id", "customer_external_id", "total", "subtotal", "discount", "shipping_cost", "status",
+               "payment_status", "shipping_city", "created_at", "items"},
+    "payments": {"external_id", "order_external_id", "gateway", "amount", "status",
+                 "created_at", "verified_at"},
+}
+_ORDER_ITEM_ALLOWED_FIELDS = {
+    "external_id", "product_external_id", "sku", "name", "quantity", "unit_price",
+    "seller_external_id", "platform_commission", "seller_net",
+}
+_SUPPLIER_ALLOWED_FIELDS = {
+    "external_id", "entity_type", "name", "city", "verified", "rating", "delivery_days",
+}
+
+
+def sanitize_snapshot_item(resource: str, row: dict) -> dict:
+    """Allowlist operational snapshot fields; customer_external_id is an opaque join key only."""
+    allowed = _SNAPSHOT_ALLOWED_FIELDS[resource]
+    clean = {key: value for key, value in row.items() if key in allowed}
+    if resource == "customers":
+        # Do not export full names or contact details. Use a business name or a stable opaque label.
+        clean["name"] = str(row.get("company_name") or f"مشتری {row.get('external_id', '')}")
+    elif resource == "orders":
+        clean["items"] = [
+            {key: value for key, value in item.items() if key in _ORDER_ITEM_ALLOWED_FIELDS}
+            for item in row.get("items", []) if isinstance(item, dict)
+        ]
+    return clean
+
+
+def sanitize_supplier_item(row: dict) -> dict:
+    """Keep supplier business metadata while removing personal contact and owner identifiers."""
+    return {key: value for key, value in row.items() if key in _SUPPLIER_ALLOWED_FIELDS}
+
+
 @router.post("/snapshot")
 async def export_snapshot(
     request: Request,
@@ -147,10 +187,11 @@ async def export_snapshot(
             "status": x.status, "created_at": x.created_at.isoformat() if x.created_at else None,
             "verified_at": x.verified_at.isoformat() if x.verified_at else None,
         } for x in rows]
+    data = [sanitize_snapshot_item(query.resource, row) for row in data]
     next_after_id = int(data[-1]["external_id"]) if data else query.after_id
     result = {"resource": query.resource, "items": data, "count": len(data), "next_after_id": next_after_id, "has_more": len(data) == query.limit}
     if query.resource == "sellers":
-        result["supplier_entities"] = supplier_entities
+        result["supplier_entities"] = [sanitize_supplier_item(row) for row in supplier_entities]
         result["supplier_next_after_id"] = int(supplier_entities[-1]["external_id"]) if supplier_entities else query.after_id
         result["supplier_has_more"] = len(supplier_entities) == query.limit
     return result

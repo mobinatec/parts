@@ -85,6 +85,56 @@ def test_signed_parts_payment_event_is_tenant_scoped_and_idempotent():
     assert any(x["event_id"]=="parts-payment-test-1" and x["status"]=="POSTED" for x in listed)
 
 
+def test_distinct_event_cannot_post_same_provider_transaction_twice():
+    first=_post_signed_parts_event({
+        "event_id":"parts-payment-provider-unique-1",
+        "event_type":"commerce.payment.confirmed",
+        "tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":904,"payment_transaction_id":"gateway-tx-904","gateway":"zarinpal","currency":"IRR","amount_minor":45000}
+    })
+    assert first.status_code==202 and first.json()["status"]=="POSTED"
+    replay_with_new_event_id=_post_signed_parts_event({
+        "event_id":"parts-payment-provider-unique-2",
+        "event_type":"commerce.payment.confirmed",
+        "tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":904,"payment_transaction_id":"gateway-tx-904","gateway":"zarinpal","currency":"IRR","amount_minor":45000}
+    })
+    assert replay_with_new_event_id.status_code==202
+    assert replay_with_new_event_id.json()["status"]=="NEEDS_REVIEW"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    matching=[x for x in journals if x["source"]=="PARTS_PAYMENT" and x["source_id"] in {
+        "parts-payment-provider-unique-1","parts-payment-provider-unique-2"}]
+    assert len(matching)==1
+    events=client.get("/api/v1/events?status=NEEDS_REVIEW",headers=HEADERS_A).json()
+    assert any(x["event_id"]=="parts-payment-provider-unique-2" for x in events)
+
+
+def test_payment_event_without_order_reference_is_retained_for_review():
+    response=_post_signed_parts_event({
+        "event_id":"parts-payment-no-order-1",
+        "event_type":"commerce.payment.confirmed",
+        "tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"payment_transaction_id":902,"gateway":"zarinpal","currency":"IRR","amount_minor":12000}
+    })
+    assert response.status_code==202
+    assert response.json()["status"]=="NEEDS_REVIEW"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert not any(x["source_id"]=="parts-payment-no-order-1" for x in journals)
+
+
+def test_payment_event_without_transaction_reference_is_retained_for_review():
+    response=_post_signed_parts_event({
+        "event_id":"parts-payment-no-transaction-1",
+        "event_type":"commerce.payment.confirmed",
+        "tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":903,"gateway":"zarinpal","currency":"IRR","amount_minor":12000}
+    })
+    assert response.status_code==202
+    assert response.json()["status"]=="NEEDS_REVIEW"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert not any(x["source_id"]=="parts-payment-no-transaction-1" for x in journals)
+
+
 def test_invalid_payment_event_is_retained_for_review_without_journal():
     secret=os.environ["STATOUR_FINANCE_INTEGRATION_SECRET"].encode()
     payload={"event_id":"parts-payment-invalid-1","event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],"data":{"order_id":78,"currency":"IRR","amount_minor":0}}
@@ -620,3 +670,245 @@ def test_fiscal_period_close_reopen_audit_and_posting_lock():
     tenant_b_periods = client.get("/api/v1/fiscal-periods", headers=HEADERS_B)
     assert tenant_b_periods.status_code == 200
     assert tenant_b_periods.json() == []
+
+
+def test_parts_order_invoice_import_requires_mapped_customer_and_is_idempotent():
+    tenant_id = HEADERS_A["X-Tenant-ID"]
+    partner_payload = {
+        "tenant_id": tenant_id, "external_id": "parts-customer-order-91",
+        "partner_type": "customer", "name": "Customer 91", "active": True,
+    }
+    partner = client.post(
+        "/internal/v1/integrations/parts/partners",
+        headers={"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "finance-test-internal-token"},
+        json=partner_payload,
+    )
+    assert partner.status_code == 201, partner.text
+    ar = client.post("/api/v1/accounts", headers=HEADERS_A, json={
+        "code": "1120", "name": "Accounts receivable", "account_type": "ASSET",
+    })
+    revenue = client.post("/api/v1/accounts", headers=HEADERS_A, json={
+        "code": "4120", "name": "Parts sales", "account_type": "REVENUE",
+    })
+    assert ar.status_code == 201 and revenue.status_code == 201
+    payload = {
+        "tenant_id": tenant_id, "order_external_id": "91",
+        "customer_external_id": "parts-customer-order-91",
+        "amount_minor": 1250000, "currency": "IRR",
+        "invoice_date": "2026-12-20", "invoice_number": "ST-91",
+        "idempotency_key": "parts-order-invoice:91",
+        "receivable_account_code": "1120", "revenue_account_code": "4120",
+    }
+    headers = {"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "finance-test-internal-token"}
+    created = client.post("/internal/v1/integrations/parts/orders/invoices", headers=headers, json=payload)
+    assert created.status_code == 201, created.text
+    assert created.json()["status"] == "DRAFT"
+    duplicate = client.post("/internal/v1/integrations/parts/orders/invoices", headers=headers, json=payload)
+    assert duplicate.status_code == 201 and duplicate.json()["duplicate"] is True
+    changed = client.post("/internal/v1/integrations/parts/orders/invoices", headers=headers,
+                          json={**payload, "amount_minor": 1250001})
+    assert changed.status_code == 409
+    invoices = client.get("/api/v1/customer-invoices", headers=HEADERS_A).json()
+    assert len([x for x in invoices if x["source_reference"] == "parts-order:91"]) == 1
+    assert not any(x["source"] == "CUSTOMER_INVOICE"
+                   and x["source_id"] == str(created.json()["id"])
+                   for x in client.get("/api/v1/journal-entries", headers=HEADERS_A).json())
+
+
+def test_parts_order_invoice_internal_endpoint_rejects_bad_auth_and_unmapped_customer():
+    tenant_id = HEADERS_A["X-Tenant-ID"]
+    payload = {
+        "tenant_id": tenant_id, "order_external_id": "92",
+        "customer_external_id": "not-mapped", "amount_minor": 100,
+        "currency": "IRR", "invoice_date": "2026-12-20",
+        "invoice_number": "ST-92", "idempotency_key": "parts-order-invoice:92",
+        "receivable_account_code": "1120", "revenue_account_code": "4120",
+    }
+    bad_auth = client.post("/internal/v1/integrations/parts/orders/invoices",
+                           headers={"X-Tenant-ID": tenant_id, "X-ERP-Service-Token": "wrong"},
+                           json=payload)
+    assert bad_auth.status_code == 401
+    missing_partner = client.post("/internal/v1/integrations/parts/orders/invoices",
+                                  headers={"X-Tenant-ID": tenant_id,
+                                           "X-ERP-Service-Token": "finance-test-internal-token"},
+                                  json=payload)
+    assert missing_partner.status_code == 409
+
+
+def test_parts_gateway_advance_allocates_to_matching_invoice_without_second_cash_debit():
+    tenant_id=HEADERS_A["X-Tenant-ID"]
+    event_id="parts-payment-allocation-904"
+    payment=_post_signed_parts_event({
+        "event_id":event_id,"event_type":"commerce.payment.confirmed","tenant_id":tenant_id,
+        "data":{"order_id":904,"payment_transaction_id":"gateway-allocation-904",
+                "gateway":"zarinpal","currency":"IRR","amount_minor":45000}
+    })
+    assert payment.status_code==202 and payment.json()["status"]=="POSTED"
+
+    partner=client.post("/internal/v1/integrations/parts/partners",
+        headers={"X-Tenant-ID":tenant_id,"X-ERP-Service-Token":"finance-test-internal-token"},
+        json={"tenant_id":tenant_id,"external_id":"parts-customer-allocation-904",
+              "partner_type":"customer","name":"Allocation customer","active":True})
+    assert partner.status_code==201,partner.text
+    ar=client.post("/api/v1/accounts",headers=HEADERS_A,
+        json={"code":"ALLOC-AR-904","name":"Allocation receivables","account_type":"ASSET"})
+    revenue=client.post("/api/v1/accounts",headers=HEADERS_A,
+        json={"code":"ALLOC-REV-904","name":"Allocation revenue","account_type":"REVENUE"})
+    assert ar.status_code==201 and revenue.status_code==201
+
+    invoice=client.post("/internal/v1/integrations/parts/orders/invoices",
+        headers={"X-Tenant-ID":tenant_id,"X-ERP-Service-Token":"finance-test-internal-token"},
+        json={"tenant_id":tenant_id,"order_external_id":"904",
+              "customer_external_id":"parts-customer-allocation-904","amount_minor":45000,
+              "currency":"IRR","invoice_date":"2026-12-31","invoice_number":"ST-ALLOC-904",
+              "idempotency_key":"parts-order-invoice:allocation-904",
+              "receivable_account_code":"ALLOC-AR-904","revenue_account_code":"ALLOC-REV-904"})
+    assert invoice.status_code==201,invoice.text
+    invoice_id=invoice.json()["id"]
+    posted=client.post(f"/api/v1/customer-invoices/{invoice_id}/post",headers=HEADERS_A)
+    assert posted.status_code==201,posted.text
+
+    mismatch=client.post(f"/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations",
+        headers=HEADERS_A,json={"payment_event_id":"not-the-order-payment","amount_minor":1000,
+                               "idempotency_key":"alloc-missing-payment-904"})
+    assert mismatch.status_code==404
+
+    first=client.post(f"/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations",
+        headers=HEADERS_A,json={"payment_event_id":event_id,"amount_minor":30000,
+                               "idempotency_key":"alloc-payment-904-part-a"})
+    assert first.status_code==201,first.text
+    assert first.json()["status"]=="PARTIALLY_RECEIVED"
+    assert first.json()["outstanding_minor"]==15000
+    duplicate=client.post(f"/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations",
+        headers=HEADERS_A,json={"payment_event_id":event_id,"amount_minor":30000,
+                               "idempotency_key":"alloc-payment-904-part-a"})
+    assert duplicate.status_code==201 and duplicate.json()["duplicate"] is True
+
+    over=client.post(f"/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations",
+        headers=HEADERS_A,json={"payment_event_id":event_id,"amount_minor":15001,
+                               "idempotency_key":"alloc-payment-904-over"})
+    assert over.status_code==422
+    final=client.post(f"/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations",
+        headers=HEADERS_A,json={"payment_event_id":event_id,"amount_minor":15000,
+                               "idempotency_key":"alloc-payment-904-part-b"})
+    assert final.status_code==201,final.text
+    assert final.json()["status"]=="PAID" and final.json()["outstanding_minor"]==0
+
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    source=[x for x in journals if x["source"]=="PARTS_PAYMENT" and x["source_id"]==event_id]
+    allocations=[x for x in journals if x["source"]=="PARTS_PAYMENT_ALLOCATION"]
+    assert len(source)==1 and len(allocations)==2
+    assert sum(line["debit"] for line in source[0]["lines"])==45000
+    assert sum(line["debit"] for entry in allocations for line in entry["lines"])==45000
+    assert all(not any(line["account_id"]==next(
+        a["id"] for a in client.get("/api/v1/accounts",headers=HEADERS_A).json()
+        if a["code"]=="1105") and line["debit"]>0 for line in entry["lines"])
+        for entry in allocations)
+
+
+def test_invoice_allocation_rejected_after_order_fulfillment_consumes_advance():
+    tenant_id=HEADERS_A["X-Tenant-ID"]
+    payment_event_id="parts-payment-fulfillment-guard"
+    payment=_post_signed_parts_event({
+        "event_id":payment_event_id,"event_type":"commerce.payment.confirmed","tenant_id":tenant_id,
+        "data":{"order_id":905,"payment_transaction_id":"gateway-tx-fulfillment-905",
+                "gateway":"zarinpal","currency":"IRR","amount_minor":45000}
+    })
+    assert payment.status_code==202 and payment.json()["status"]=="POSTED"
+    fulfilled=_post_signed_parts_event({
+        "event_id":"parts-fulfillment-guard-905","event_type":"commerce.order.fulfilled",
+        "tenant_id":tenant_id,
+        "data":{"order_id":905,"payment_event_id":payment_event_id,"amount_minor":45000,
+                "subtotal_minor":45000,"discount_minor":0,"shipping_cost_minor":0,"currency":"IRR",
+                "items":[{"gross_minor":45000,"platform_commission_minor":4500,
+                          "seller_net_minor":40500,"seller_store_id":905}]}
+    })
+    assert fulfilled.status_code==202 and fulfilled.json()["status"]=="POSTED",fulfilled.text
+
+    partner=client.post("/internal/v1/integrations/parts/partners",
+        headers={"X-Tenant-ID":tenant_id,"X-ERP-Service-Token":"finance-test-internal-token"},
+        json={"tenant_id":tenant_id,"external_id":"parts-customer-fulfillment-905",
+              "partner_type":"customer","name":"Fulfillment customer","active":True})
+    assert partner.status_code==201,partner.text
+    for payload in [
+        {"code":"FUL-GUARD-AR","name":"Fulfillment guard receivable","account_type":"ASSET"},
+        {"code":"FUL-GUARD-REV","name":"Fulfillment guard revenue","account_type":"REVENUE"},
+    ]:
+        created=client.post("/api/v1/accounts",headers=HEADERS_A,json=payload)
+        assert created.status_code==201,created.text
+    invoice=client.post("/internal/v1/integrations/parts/orders/invoices",
+        headers={"X-Tenant-ID":tenant_id,"X-ERP-Service-Token":"finance-test-internal-token"},
+        json={"tenant_id":tenant_id,"order_external_id":"905",
+              "customer_external_id":"parts-customer-fulfillment-905","amount_minor":45000,
+              "currency":"IRR","invoice_date":"2026-12-31","invoice_number":"ST-FUL-GUARD-905",
+              "idempotency_key":"parts-order-invoice:fulfillment-905",
+              "receivable_account_code":"FUL-GUARD-AR","revenue_account_code":"FUL-GUARD-REV"})
+    assert invoice.status_code==201,invoice.text
+    invoice_id=invoice.json()["id"]
+    posted=client.post(f"/api/v1/customer-invoices/{invoice_id}/post",headers=HEADERS_A)
+    assert posted.status_code==201,posted.text
+    allocation=client.post(f"/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations",
+        headers=HEADERS_A,json={"payment_event_id":payment_event_id,"amount_minor":45000,
+                               "idempotency_key":"alloc-after-fulfillment-905"})
+    assert allocation.status_code==409
+    assert "already consumed" in allocation.json()["detail"]
+
+
+def test_seller_settlement_approval_reserves_payable_and_blocks_overcommit():
+    payable = client.post("/api/v1/accounts", headers=HEADERS_A, json={
+        "code": "21S777", "name": "Seller 777 payable", "account_type": "LIABILITY",
+    })
+    bank = client.post("/api/v1/accounts", headers=HEADERS_A, json={
+        "code": "SET-BANK-777", "name": "Settlement bank", "account_type": "ASSET",
+    })
+    assert payable.status_code == 201 and bank.status_code == 201
+
+    accrued = client.post("/api/v1/journal-entries", headers=HEADERS_A, json={
+        "reference": "seller-payable-accrual-777",
+        "source": "settlement-test", "source_id": "seller-777-accrual",
+        "currency": "IRR",
+        "lines": [
+            {"account_id": payable.json()["id"], "debit": 0, "credit": 10000},
+            {"account_id": bank.json()["id"], "debit": 10000, "credit": 0},
+        ],
+    })
+    assert accrued.status_code == 201, accrued.text
+
+    first = client.post("/api/v1/settlements", headers=HEADERS_A, json={
+        "partner_id": "777", "amount_minor": 7000, "currency": "IRR",
+        "destination_ref": "seller-bank-777-a", "idempotency_key": "seller-settle-777-a",
+    })
+    second = client.post("/api/v1/settlements", headers=HEADERS_A, json={
+        "partner_id": "777", "amount_minor": 7000, "currency": "IRR",
+        "destination_ref": "seller-bank-777-b", "idempotency_key": "seller-settle-777-b",
+    })
+    assert first.status_code == 201 and second.status_code == 201
+
+    approved = client.post(
+        f"/api/v1/settlements/{first.json()['id']}/approve", headers=HEADERS_A
+    )
+    assert approved.status_code == 200 and approved.json()["status"] == "APPROVED"
+
+    overcommit = client.post(
+        f"/api/v1/settlements/{second.json()['id']}/approve", headers=HEADERS_A
+    )
+    assert overcommit.status_code == 409
+    assert "Insufficient unreserved" in overcommit.json()["detail"]
+
+    paid = client.post(
+        f"/api/v1/settlements/{first.json()['id']}/paid?bank_account_code=SET-BANK-777",
+        headers=HEADERS_A,
+    )
+    assert paid.status_code == 200 and paid.json()["status"] == "PAID"
+    duplicate = client.post(
+        f"/api/v1/settlements/{first.json()['id']}/paid?bank_account_code=SET-BANK-777",
+        headers=HEADERS_A,
+    )
+    assert duplicate.status_code == 200 and duplicate.json()["duplicate"] is True
+
+    journals = client.get("/api/v1/journal-entries", headers=HEADERS_A).json()
+    settlement_entries = [
+        item for item in journals
+        if item["source"] == "SETTLEMENT_PAID" and item["source_id"] == str(first.json()["id"])
+    ]
+    assert len(settlement_entries) == 1

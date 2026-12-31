@@ -13,7 +13,7 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import engine, SessionLocal
-from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner, FiscalPeriod, FiscalPeriodEvent
+from .models import Base, LedgerAccount, JournalEntry, JournalLine, PartnerContract, Settlement, IntegrationEvent, PartsPaymentReference, PartsPaymentAllocation, BankStatementLine, VendorBill, VendorBillPayment, CustomerInvoice, CustomerReceipt, AccountType, JournalStatus, SettlementStatus, BusinessPartner, FiscalPeriod, FiscalPeriodEvent
 
 SERVICE_TOKEN=os.environ["ERP_INTERNAL_SERVICE_TOKEN"]
 PARTS_INTEGRATION_SECRET=os.getenv("STATOUR_FINANCE_INTEGRATION_SECRET","").strip()
@@ -151,6 +151,25 @@ class PartsBusinessPartnerInput(BaseModel):
     address: str | None = None
     postal_code: str | None = Field(default=None, max_length=20)
     active: bool = True
+
+
+class PartsOrderInvoiceInput(BaseModel):
+    tenant_id: uuid.UUID
+    order_external_id: str = Field(min_length=1, max_length=140)
+    customer_external_id: str = Field(min_length=1, max_length=160)
+    amount_minor: int = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
+    invoice_date: date
+    invoice_number: str = Field(min_length=1, max_length=120)
+    idempotency_key: str = Field(min_length=8, max_length=140)
+    receivable_account_code: str = Field(min_length=1, max_length=32)
+    revenue_account_code: str = Field(min_length=1, max_length=32)
+
+
+class PartsPaymentAllocationIn(BaseModel):
+    payment_event_id: str = Field(min_length=1, max_length=140)
+    amount_minor: int = Field(gt=0)
+    idempotency_key: str = Field(min_length=8, max_length=140)
 
 
 class VendorBillIn(BaseModel):
@@ -345,13 +364,32 @@ def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, paylo
     data=payload.get("data") or {}
     if not isinstance(data,dict):
         raise ValueError("Payment event data must be an object")
+    order_id=data.get("order_id")
+    if isinstance(order_id,bool) or not isinstance(order_id,int) or order_id<=0:
+        raise ValueError("Payment order_id must be a positive integer")
+    transaction_id=data.get("payment_transaction_id")
+    if isinstance(transaction_id,bool) or not isinstance(transaction_id,(str,int)) or not str(transaction_id).strip():
+        raise ValueError("Payment transaction reference is required")
     amount=data.get("amount_minor")
     if isinstance(amount,bool) or not isinstance(amount,int) or amount<=0:
         raise ValueError("Payment amount_minor must be a positive integer")
     currency=str(data.get("currency","IRR")).upper()
     if len(currency)!=3 or not currency.isalpha():
         raise ValueError("Payment currency must be a three-letter code")
-    gateway=str(data.get("gateway","zarinpal"))[:40]
+    gateway=str(data.get("gateway","zarinpal")).strip().lower()[:40]
+    if not gateway:
+        raise ValueError("Payment gateway is required")
+    transaction_id=str(transaction_id).strip()
+    prior_transaction=db.scalar(select(PartsPaymentReference).where(
+        PartsPaymentReference.tenant_id==tenant_id,
+        PartsPaymentReference.gateway==gateway,
+        PartsPaymentReference.transaction_id==transaction_id))
+    if prior_transaction:
+        raise ValueError("Provider transaction reference was already recorded under another event")
+    db.add(PartsPaymentReference(
+        tenant_id=tenant_id,gateway=gateway,transaction_id=transaction_id,
+        event_id=event_id,order_id=order_id,amount_minor=amount,currency=currency))
+    db.flush()
     clearing=_ensure_system_account(db,tenant_id,"1105",f"Gateway clearing - {gateway}",AccountType.ASSET,currency)
     advances=_ensure_system_account(db,tenant_id,"2205","Customer order advances",AccountType.LIABILITY,currency)
     digest=hashlib.sha256(event_id.encode()).hexdigest()[:24].upper()
@@ -370,6 +408,76 @@ def _post_confirmed_payment(db:Session, tenant_id:uuid.UUID, event_id:str, paylo
     ]
     db.add(entry)
     return entry
+
+
+@app.post("/internal/v1/integrations/parts/orders/invoices", status_code=201)
+def create_parts_order_invoice(payload: PartsOrderInvoiceInput,
+                                x_tenant_id: str = Header(...),
+                                x_erp_service_token: str = Header(default="")):
+    """Create an idempotent DRAFT invoice from a sanitized Parts order; never post cash or settlement."""
+    if not SERVICE_TOKEN or not hmac.compare_digest(x_erp_service_token, SERVICE_TOKEN):
+        raise HTTPException(401, "ERP service authentication required")
+    try:
+        header_tenant = uuid.UUID(x_tenant_id)
+    except ValueError:
+        raise HTTPException(400, "Invalid tenant header")
+    if header_tenant != payload.tenant_id:
+        raise HTTPException(403, "Payload tenant does not match authenticated tenant")
+    currency = payload.currency.upper()
+    if len(currency) != 3 or not currency.isalpha():
+        raise HTTPException(422, "Invoice currency must be a three-letter code")
+    with SessionLocal.begin() as db:
+        partner = db.scalar(select(BusinessPartner).where(
+            BusinessPartner.tenant_id == payload.tenant_id,
+            BusinessPartner.source_system == "parts",
+            BusinessPartner.external_id == payload.customer_external_id,
+            BusinessPartner.partner_type == "customer",
+            BusinessPartner.active.is_(True),
+        ))
+        if not partner:
+            raise HTTPException(409, "Active mapped Parts customer is required before invoicing")
+        existing = db.scalar(select(CustomerInvoice).where(
+            CustomerInvoice.tenant_id == payload.tenant_id,
+            CustomerInvoice.idempotency_key == payload.idempotency_key,
+        ).with_for_update())
+        if existing:
+            if (existing.source_reference != f"parts-order:{payload.order_external_id}"
+                    or existing.customer_id != str(partner.id)):
+                raise HTTPException(409, "Idempotency key is already bound to another source order/customer")
+            if existing.amount_minor != payload.amount_minor or existing.currency != currency:
+                raise HTTPException(409, "Source order amount or currency changed after invoice creation")
+            return {"id": existing.id, "status": existing.status, "duplicate": True,
+                    "source_reference": existing.source_reference}
+        receivable = db.scalar(select(LedgerAccount).where(
+            LedgerAccount.tenant_id == payload.tenant_id,
+            LedgerAccount.code == payload.receivable_account_code.strip(),
+            LedgerAccount.active.is_(True),
+        ))
+        revenue = db.scalar(select(LedgerAccount).where(
+            LedgerAccount.tenant_id == payload.tenant_id,
+            LedgerAccount.code == payload.revenue_account_code.strip(),
+            LedgerAccount.active.is_(True),
+        ))
+        if not receivable or receivable.account_type != AccountType.ASSET or receivable.currency != currency:
+            raise HTTPException(422, "Configured accounts receivable account is invalid for this tenant/currency")
+        if not revenue or revenue.account_type != AccountType.REVENUE or revenue.currency != currency:
+            raise HTTPException(422, "Configured revenue account is invalid for this tenant/currency")
+        row = CustomerInvoice(
+            tenant_id=payload.tenant_id, customer_id=str(partner.id),
+            invoice_number=payload.invoice_number.strip(),
+            source_reference=f"parts-order:{payload.order_external_id}",
+            invoice_date=datetime.combine(payload.invoice_date, datetime_time.min, tzinfo=timezone.utc),
+            amount_minor=payload.amount_minor, currency=currency,
+            receivable_account_code=receivable.code, revenue_account_code=revenue.code,
+            idempotency_key=payload.idempotency_key,
+        )
+        db.add(row)
+        try:
+            db.flush()
+        except IntegrityError:
+            raise HTTPException(409, "Parts order invoice number or idempotency key already exists")
+        return {"id": row.id, "status": row.status, "duplicate": False,
+                "source_reference": row.source_reference}
 
 
 @app.post("/internal/v1/integrations/parts/partners", status_code=201)
@@ -781,7 +889,12 @@ def approve_settlement(settlement_id:int,ctx=Depends(can_write),db:Session=Depen
     if row.status==SettlementStatus.APPROVED: return {"id":row.id,"status":row.status.value,"duplicate":True}
     if row.status!=SettlementStatus.PENDING: raise HTTPException(409,"Only pending settlements can be approved")
     partner_code=f"21S{row.partner_id}" if str(row.partner_id).isdigit() else ""
-    payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==partner_code,LedgerAccount.active.is_(True))) if partner_code else None
+    payable=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==ctx["tenant_id"], LedgerAccount.code==partner_code,
+        LedgerAccount.active.is_(True)).with_for_update()) if partner_code else None
+    # Serialize all approvals/payments for this seller through the payable account row.
+    # Locking only the settlement row is insufficient: two different pending settlements
+    # could otherwise both observe the same unreserved balance and over-approve it.
     if not payable or payable.account_type!=AccountType.LIABILITY or payable.currency!=row.currency:
         raise HTTPException(409,"No matching seller payable account exists for this partner and currency")
     balance=db.scalar(select(func.coalesce(func.sum(JournalLine.credit-JournalLine.debit),0)).join(JournalEntry,JournalEntry.id==JournalLine.entry_id).where(
@@ -806,7 +919,9 @@ def mark_settlement_paid(settlement_id:int,bank_account_code:str,ctx=Depends(can
     if row.status!=SettlementStatus.APPROVED: raise HTTPException(409,"Settlement must be approved before it can be marked paid")
     _assert_posting_period_open(db, ctx["tenant_id"])
     partner_code=f"21S{row.partner_id}" if str(row.partner_id).isdigit() else ""
-    payable=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==partner_code,LedgerAccount.active.is_(True))) if partner_code else None
+    payable=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==ctx["tenant_id"], LedgerAccount.code==partner_code,
+        LedgerAccount.active.is_(True)).with_for_update()) if partner_code else None
     bank=db.scalar(select(LedgerAccount).where(LedgerAccount.tenant_id==ctx["tenant_id"],LedgerAccount.code==bank_account_code.strip(),LedgerAccount.active.is_(True)))
     if not payable or payable.account_type!=AccountType.LIABILITY or payable.currency!=row.currency:
         raise HTTPException(409,"Seller payable account is unavailable")
@@ -1223,6 +1338,99 @@ def post_customer_invoice(invoice_id:int,ctx=Depends(can_write),db:Session=Depen
     except IntegrityError:
         db.rollback(); raise HTTPException(409,"Customer invoice journal already exists")
     return {"id":row.id,"status":row.status,"journal_entry_id":entry.id,"duplicate":False}
+
+
+@app.post("/api/v1/customer-invoices/{invoice_id}/parts-payment-allocations", status_code=201)
+def allocate_parts_payment_to_invoice(invoice_id:int,payload:PartsPaymentAllocationIn,
+                                      ctx=Depends(can_write),db:Session=Depends(db_session)):
+    """Apply an existing gateway advance to its matching invoice; never debit bank/clearing again."""
+    tenant_id=ctx["tenant_id"]
+    existing=db.scalar(select(PartsPaymentAllocation).where(
+        PartsPaymentAllocation.tenant_id==tenant_id,
+        PartsPaymentAllocation.idempotency_key==payload.idempotency_key))
+    if existing:
+        if existing.invoice_id!=invoice_id:
+            raise HTTPException(409,"Allocation idempotency key belongs to another invoice")
+        return {"id":existing.id,"status":"POSTED","duplicate":True,
+                "amount_minor":existing.amount_minor,"journal_entry_id":existing.journal_entry_id}
+    invoice=db.scalar(select(CustomerInvoice).where(
+        CustomerInvoice.id==invoice_id,CustomerInvoice.tenant_id==tenant_id).with_for_update())
+    if not invoice:
+        raise HTTPException(404,"Customer invoice not found")
+    if invoice.status not in {"POSTED","PARTIALLY_RECEIVED"} or not invoice.journal_entry_id:
+        raise HTTPException(409,"Only a posted invoice can receive an allocated Parts payment")
+    payment=db.scalar(select(PartsPaymentReference).where(
+        PartsPaymentReference.tenant_id==tenant_id,
+        PartsPaymentReference.event_id==payload.payment_event_id).with_for_update())
+    if not payment:
+        raise HTTPException(404,"Verified Parts payment reference not found")
+    expected_source=f"parts-order:{payment.order_id}"
+    if invoice.source_reference!=expected_source:
+        raise HTTPException(409,"Payment order does not match this invoice")
+    fulfilled_order_events=db.scalars(select(IntegrationEvent).where(
+        IntegrationEvent.tenant_id==tenant_id,
+        IntegrationEvent.event_type=="commerce.order.fulfilled",
+        IntegrationEvent.status=="POSTED")).all()
+    if any(((row.payload or {}).get("data") or {}).get("order_id")==payment.order_id
+           for row in fulfilled_order_events):
+        raise HTTPException(409,"Order fulfillment has already consumed the customer advance; a second invoice allocation is prohibited")
+    event=db.scalar(select(IntegrationEvent).where(
+        IntegrationEvent.tenant_id==tenant_id,
+        IntegrationEvent.event_id==payment.event_id,
+        IntegrationEvent.event_type=="commerce.payment.confirmed",
+        IntegrationEvent.status=="POSTED"))
+    payment_journal=db.scalar(select(JournalEntry).where(
+        JournalEntry.tenant_id==tenant_id,JournalEntry.source=="PARTS_PAYMENT",
+        JournalEntry.source_id==payment.event_id,JournalEntry.status==JournalStatus.POSTED))
+    if not event or not payment_journal:
+        raise HTTPException(409,"Payment has not been posted to the customer advances ledger")
+    if payment.currency!=invoice.currency:
+        raise HTTPException(409,"Payment and invoice currencies do not match")
+    allocated=int(db.scalar(select(func.coalesce(func.sum(PartsPaymentAllocation.amount_minor),0)).where(
+        PartsPaymentAllocation.tenant_id==tenant_id,
+        PartsPaymentAllocation.payment_reference_id==payment.id)) or 0)
+    invoice_remaining=invoice.amount_minor-invoice.received_minor
+    payment_remaining=payment.amount_minor-allocated
+    if payload.amount_minor>invoice_remaining:
+        raise HTTPException(422,"Allocation exceeds invoice outstanding balance")
+    if payload.amount_minor>payment_remaining:
+        raise HTTPException(422,"Allocation exceeds the unallocated gateway payment balance")
+    advances=_ensure_system_account(db,tenant_id,"2205","Customer order advances",AccountType.LIABILITY,invoice.currency)
+    receivable=db.scalar(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==tenant_id,LedgerAccount.code==invoice.receivable_account_code,
+        LedgerAccount.active.is_(True)))
+    if not receivable or receivable.account_type!=AccountType.ASSET or receivable.currency!=invoice.currency:
+        raise HTTPException(409,"Invoice receivable account is unavailable")
+    _assert_posting_period_open(db,tenant_id)
+    digest=hashlib.sha256(payload.idempotency_key.encode()).hexdigest()[:24].upper()
+    entry=JournalEntry(tenant_id=tenant_id,reference=f"PAL-{digest}",
+        source="PARTS_PAYMENT_ALLOCATION",source_id=payload.idempotency_key,
+        description=f"Apply Parts gateway advance {payment.event_id} to invoice {invoice.invoice_number}",
+        currency=invoice.currency,actor_subject=ctx["subject"],lines=[
+            JournalLine(tenant_id=tenant_id,account_id=advances.id,debit=payload.amount_minor,credit=0,
+                        memo="Apply previously received customer advance"),
+            JournalLine(tenant_id=tenant_id,account_id=receivable.id,debit=0,credit=payload.amount_minor,
+                        memo="Settle invoice receivable from customer advance"),
+        ])
+    db.add(entry)
+    try:
+        db.flush()
+        allocation=PartsPaymentAllocation(tenant_id=tenant_id,payment_reference_id=payment.id,
+            invoice_id=invoice.id,amount_minor=payload.amount_minor,
+            idempotency_key=payload.idempotency_key,journal_entry_id=entry.id)
+        db.add(allocation)
+        invoice.received_minor+=payload.amount_minor
+        invoice.status="PAID" if invoice.received_minor==invoice.amount_minor else "PARTIALLY_RECEIVED"
+        db.commit()
+        db.refresh(allocation)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409,"Payment allocation conflicts with an existing financial record")
+    return {"id":allocation.id,"status":invoice.status,"duplicate":False,
+            "amount_minor":allocation.amount_minor,"received_minor":invoice.received_minor,
+            "outstanding_minor":invoice.amount_minor-invoice.received_minor,
+            "payment_unallocated_minor":payment_remaining-payload.amount_minor,
+            "journal_entry_id":entry.id}
 
 
 @app.post("/api/v1/customer-invoices/{invoice_id}/receipts", status_code=201)

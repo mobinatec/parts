@@ -98,6 +98,106 @@ jobs:
           print("PASS: PostgreSQL connection and SELECT 1")
           PY
 
+      - name: Verify ERP snapshot personal-data redaction
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          from app.api.erp_integration import sanitize_snapshot_item, sanitize_supplier_item
+
+          customer = sanitize_snapshot_item("customers", {
+              "external_id": "17", "name": "نام شخصی", "company_name": "فروشگاه نمونه",
+              "phone": "09120000000", "email": "private@example.test", "address": "نشانی خصوصی",
+              "postal_code": "1234567890", "city": "تهران", "is_active": True,
+          })
+          assert customer["name"] == "فروشگاه نمونه"
+          assert not ({"phone", "email", "address", "postal_code"} & customer.keys())
+
+          seller = sanitize_snapshot_item("sellers", {
+              "external_id": "21", "entity_type": "marketplace_store", "name": "فروشگاه",
+              "phone": "09120000000", "address": "نشانی", "payout_iban": "IR000",
+              "payout_name": "نام صاحب حساب", "owner_user_external_id": "999",
+          })
+          assert seller["name"] == "فروشگاه"
+          assert not ({"phone", "address", "payout_iban", "payout_name", "owner_user_external_id"} & seller.keys())
+
+          supplier = sanitize_supplier_item({
+              "external_id": "31", "entity_type": "supplier", "name": "تأمین‌کننده",
+              "phone": "09120000000", "owner_user_external_id": "999", "city": "تبریز",
+          })
+          assert supplier["name"] == "تأمین‌کننده"
+          assert not ({"phone", "owner_user_external_id"} & supplier.keys())
+
+          order = sanitize_snapshot_item("orders", {
+              "external_id": "41", "customer_external_id": "17", "shipping_name": "نام گیرنده",
+              "shipping_phone": "09120000000", "shipping_address": "نشانی خصوصی",
+              "shipping_city": "تهران", "total": "1000",
+              "items": [{"external_id": "1", "sku": "A-1", "quantity": 2,
+                         "customer_phone": "09120000000", "name": "قطعه"}],
+          })
+          assert order["shipping_city"] == "تهران"
+          # This numeric source key is retained only as a pseudonymous join reference;
+          # it contains no customer name, phone, email, postal code or address.
+          assert order["customer_external_id"] == "17"
+          assert not ({"shipping_name", "shipping_phone", "shipping_address", "customer_name",
+                       "customer_phone", "customer_email"} & order.keys())
+          assert "customer_phone" not in order["items"][0]
+
+          payment = sanitize_snapshot_item("payments", {
+              "external_id": "51", "order_external_id": "41", "customer_external_id": "17",
+              "provider_reference": "private-reference", "gateway": "test", "amount": "1000",
+          })
+          assert "customer_external_id" not in payment
+          assert "provider_reference" not in payment
+
+          # A customer without a company name must receive a stable opaque label,
+          # never the person's full name.
+          anonymous_customer = sanitize_snapshot_item("customers", {
+              "external_id": "18", "name": "نام و نام خانوادگی", "company_name": None,
+              "phone": "09120000000", "email": "private@example.test",
+          })
+          assert anonymous_customer["name"] == "مشتری 18"
+          assert set(anonymous_customer) <= {
+              "external_id", "company_name", "city", "is_active", "created_at", "name"
+          }
+
+          # Unknown and sensitive fields must also be dropped from product and
+          # nested order-line records, not just the currently known PII examples.
+          product = sanitize_snapshot_item("products", {
+              "external_id": "61", "sku": "SKU-61", "name": "قطعه",
+              "price": "250000", "legacy_site_quantity": 3,
+              "owner_user_external_id": "999", "supplier_phone": "09120000000",
+              "internal_notes": "private",
+          })
+          assert product["sku"] == "SKU-61"
+          assert not ({"owner_user_external_id", "supplier_phone", "internal_notes"} & product.keys())
+
+          nested_order = sanitize_snapshot_item("orders", {
+              "external_id": "42", "total": "5000",
+              "items": [{
+                  "external_id": "2", "sku": "SKU-2", "quantity": 1,
+                  "unit_price": "5000", "seller_net": "4500",
+                  "seller_phone": "09120000000", "owner_user_external_id": "999",
+                  "shipping_address": "private", "arbitrary_secret": "private",
+              }],
+              "customer_email": "private@example.test",
+          })
+          assert set(nested_order["items"][0]) <= {
+              "external_id", "product_external_id", "sku", "name", "quantity",
+              "unit_price", "seller_external_id", "platform_commission", "seller_net"
+          }
+          assert not ({"customer_email", "arbitrary_secret"} & nested_order.keys())
+
+          sanitized_supplier = sanitize_supplier_item({
+              "external_id": "32", "name": "تأمین‌کننده دوم",
+              "phone": "09120000000", "owner_user_external_id": "999",
+              "bank_account": "private", "city": "شیراز",
+          })
+          assert set(sanitized_supplier) <= {
+              "external_id", "entity_type", "name", "city", "verified", "rating", "delivery_days"
+          }
+          print("PASS: ERP snapshots enforce allowlists, opaque customer labels and nested PII redaction")
+          PY
+
       - name: Apply database migrations
         working-directory: backend
         run: alembic upgrade head

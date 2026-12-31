@@ -121,6 +121,23 @@ async def my_tenants(request: Request, authorization: str | None = Header(defaul
     return Response(content=response.content, status_code=response.status_code, media_type=response.headers.get("content-type"))
 
 
+@app.get("/api/v1/me/parts/orders")
+async def my_parts_orders(request: Request, authorization: str | None = Header(default=None)):
+    claims = verify_access_token(authorization)
+    try:
+        response = await request.app.state.http.get(
+            CORE_URL + "/api/v1/me/parts/orders",
+            params=request.query_params,
+            headers=bearer_headers(authorization or "", claims),
+        )
+    except httpx.TimeoutException:
+        raise HTTPException(504, "Core order summary request timed out")
+    except httpx.HTTPError:
+        raise HTTPException(503, "Core order summary service is unavailable")
+    return Response(content=response.content, status_code=response.status_code,
+                    media_type=response.headers.get("content-type"))
+
+
 @app.api_route("/api/v1/platform/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 @app.api_route("/api/v1/platform", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 async def platform_proxy(request: Request, path: str = "", authorization: str | None = Header(default=None)):
@@ -301,7 +318,7 @@ async def proxy_module(request: Request, module: str, path: str = "", authorizat
     membership_role = membership_data.get("role", "viewer")
     write_roles = {
         "core": {"owner", "admin"},
-        "workflow": {"owner", "admin", "inventory", "finance", "hr"},
+        "workflow": {"owner", "admin", "inventory", "finance", "hr", "member"},
         "inventory": {"owner", "admin", "inventory"},
         "hr": {"owner", "admin", "hr"},
         "finance": {"owner", "admin", "finance"},

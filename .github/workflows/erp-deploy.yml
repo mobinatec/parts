@@ -1,15 +1,9 @@
 name: Statour ERP Deploy
 
+# Production deployment is deliberately manual-only.
+# Staging must use a separate isolated workflow and Compose project.
 on:
-  workflow_run:
-    workflows: ["ERP Modular Foundation CI"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
-  # One-time retry after the observed Let's Encrypt exact-set rate limit resets.
-  # Remove this schedule after the 2026-12-31 retry has completed.
-  schedule:
-    - cron: "0 16 31 12 *"
 
 permissions:
   contents: read
@@ -21,7 +15,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy isolated ERP and append its three vhosts
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -443,92 +437,9 @@ jobs:
               echo "SKIP: no active Statour tenant; read-only Parts staging remains disabled."
             fi
 
-            # Configure the Parts outbox only when a tenant ID is available.
-            # Missing tenant configuration must not block delivery of the ERP workspace.
-            if [ -n "$ERP_PARTS_TENANT_ID" ]; then
-            export ERP_PARTS_TENANT_ID
-            PARTS_ENV_CHANGED="$(python3 - <<'PY'
-            import os, uuid
-            from pathlib import Path
-            path = Path("/srv/auto-parts/app/.env.production")
-            if not path.is_file():
-                raise SystemExit("FATAL: Parts production environment file is missing.")
-            lines = path.read_text().splitlines()
-            values = {}
-            for line in lines:
-                if "=" in line and not line.lstrip().startswith("#"):
-                    key, value = line.split("=", 1)
-                    values[key.strip()] = value.strip().strip('"').strip("'")
-            tenant = os.environ["ERP_PARTS_TENANT_ID"].strip()
-            uuid.UUID(tenant)
-            expected = {
-                "ERP_FINANCE_INTEGRATION_URL": "https://api.erp.partstator.ir/internal/v1/finance/parts/events",
-                "ERP_FINANCE_TENANT_ID": tenant,
-                "ERP_INVENTORY_INTEGRATION_URL": "https://api.erp.partstator.ir/internal/v1/inventory/parts/reservations",
-                "ERP_INVENTORY_TENANT_ID": tenant,
-            }
-            for key, value in expected.items():
-                current = values.get(key, "")
-                if current and current != value:
-                    raise SystemExit(f"FATAL: existing Parts {key} conflicts with the approved ERP target.")
-                if not current:
-                    lines.append(f"{key}={value}")
-            if not values.get("ERP_INVENTORY_WAREHOUSE_CODE"):
-                lines.append("ERP_INVENTORY_WAREHOUSE_CODE=MAIN")
-            if not values.get("ERP_INVENTORY_RESERVATIONS_ENABLED"):
-                lines.append("ERP_INVENTORY_RESERVATIONS_ENABLED=false")
-            changed = path.read_text() != "\n".join(lines) + "\n"
-            if changed:
-                path.write_text("\n".join(lines) + "\n")
-                path.chmod(0o600)
-            print("changed" if changed else "unchanged")
-            PY
-            )"
-            if [ "$PARTS_ENV_CHANGED" = "changed" ]; then
-              PARTS_ROOT=/srv/auto-parts/app
-              PARTS_PROJECT="$(python3 - <<'PY'
-            import json, subprocess
-            from pathlib import Path
-            root = Path("/srv/auto-parts/app").resolve()
-            ids = subprocess.check_output([
-                "docker", "ps", "-q", "--filter", "label=com.docker.compose.service=backend"
-            ], text=True).split()
-            projects = set()
-            for container_id in ids:
-                info = json.loads(subprocess.check_output(["docker", "inspect", container_id], text=True))[0]
-                labels = info.get("Config", {}).get("Labels") or {}
-                working_dir = labels.get("com.docker.compose.project.working_dir", "")
-                if working_dir and Path(working_dir).resolve() == root:
-                    project = labels.get("com.docker.compose.project", "")
-                    if project:
-                        projects.add(project)
-            if len(projects) != 1:
-                raise SystemExit("FATAL: could not uniquely identify the running Parts Compose project.")
-            print(next(iter(projects)))
-            PY
-              )"
-              docker compose -p "$PARTS_PROJECT" --project-directory "$PARTS_ROOT" -f "$PARTS_ROOT/docker-compose.production.yml" --env-file "$PARTS_ROOT/.env.production" up -d --no-deps --force-recreate backend
-              PARTS_BACKEND_CID="$(docker compose -p "$PARTS_PROJECT" --project-directory "$PARTS_ROOT" -f "$PARTS_ROOT/docker-compose.production.yml" --env-file "$PARTS_ROOT/.env.production" ps -q backend)"
-              PARTS_BACKEND_READY=0
-              for attempt in $(seq 1 60); do
-                PARTS_HEALTH="$(docker inspect "$PARTS_BACKEND_CID" --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' 2>/dev/null || true)"
-                if [ "$PARTS_HEALTH" = "healthy" ]; then PARTS_BACKEND_READY=1; break; fi
-                if [ "$PARTS_HEALTH" = "exited" ] || [ "$PARTS_HEALTH" = "dead" ]; then break; fi
-                sleep 2
-              done
-              if [ "$PARTS_BACKEND_READY" != 1 ]; then
-                echo "FATAL: Parts backend did not become healthy after applying the ERP integration environment."
-                docker logs --tail=100 "$PARTS_BACKEND_CID" || true
-                exit 1
-              fi
-              echo "Parts finance outbox configuration applied and backend health verified; inventory reservation flag was not enabled."
-            else
-              echo "Parts ERP integration environment already matches the approved tenant and endpoints."
-            fi
-            unset ERP_PARTS_TENANT_ID
-            else
-              echo "WARNING: Parts finance outbox remains disconnected until ERP_FINANCE_TENANT_ID is configured."
-            fi
+            # Domain smoke deployment is ERP-only. Do not edit Parts production env or
+            # restart/recreate any Parts container as part of the initial ERP cutover.
+            echo "ERP-only cutover: Parts production configuration and containers remain untouched."
 
             $COMPOSE exec -T core-api python - <<'PY'
             import os, uuid
