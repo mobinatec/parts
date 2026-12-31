@@ -230,9 +230,12 @@ jobs:
               if docker network inspect "$net" >/dev/null 2>&1; then
                 actual_subnet="$(docker network inspect "$net" --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}')"
                 actual_internal="$(docker network inspect "$net" --format '{{.Internal}}')"
-                if [ "$actual_subnet" != "$subnet" ] || [ "$actual_internal" != "$internal" ]; then
-                  echo "FATAL: existing ERP network $net does not match its recorded subnet/internal setting; refusing to alter it."
+                if [ "$actual_internal" != "$internal" ]; then
+                  echo "FATAL: existing ERP network $net has internal=$actual_internal but the deployment map requires internal=$internal; refusing to alter a live network."
                   exit 1
+                fi
+                if [ "$actual_subnet" != "$subnet" ]; then
+                  echo "Using existing ERP network $net with its live subnet $actual_subnet (deployment map default: $subnet); no network mutation will be performed."
                 fi
               else
                 echo "Recreating missing ERP-only network $net with its original subnet $subnet."
