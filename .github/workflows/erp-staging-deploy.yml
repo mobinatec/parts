@@ -119,6 +119,7 @@ jobs:
               grep -q '^ERP_ENV=staging$' .env
               if ! grep -q '^ERP_PLATFORM_ADMIN_USERNAME=' .env; then printf '\nERP_PLATFORM_ADMIN_USERNAME=mobina\n' >> .env; fi
               if ! grep -q '^ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=' .env; then printf 'ERP_PLATFORM_ADMIN_CREATE_IF_MISSING=true\n' >> .env; fi
+              if ! grep -q '^ERP_PLATFORM_ADMIN_RESET_PASSWORD=' .env; then printf 'ERP_PLATFORM_ADMIN_RESET_PASSWORD=true\n' >> .env; else sed -i 's/^ERP_PLATFORM_ADMIN_RESET_PASSWORD=.*/ERP_PLATFORM_ADMIN_RESET_PASSWORD=true/' .env; fi
               if ! grep -q '^ERP_WEB_ORIGIN=' .env; then printf '\nERP_WEB_ORIGIN=http://127.0.0.1:18260\n' >> .env; fi
               grep -q '^ERP_WEB_ORIGIN=http://127.0.0.1:18260$' .env
               grep -q '^ERP_KEYCLOAK_HOST_PORT=18240$' .env
