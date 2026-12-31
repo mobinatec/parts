@@ -182,7 +182,7 @@ jobs:
             echo "PASS: staging Statour tenant and configured operator owner membership are provisioned."
 
             python3 - <<'PY'
-            import base64, json, urllib.parse, urllib.request
+            import base64, json, urllib.error, urllib.parse, urllib.request
             from pathlib import Path
             env = {}
             for line in Path(".env").read_text().splitlines():
@@ -197,8 +197,12 @@ jobs:
             def post(form):
                 request = urllib.request.Request(token_url, data=urllib.parse.urlencode(form).encode("ascii"),
                     headers={"Content-Type": "application/x-www-form-urlencoded"})
-                with urllib.request.urlopen(request, timeout=20) as response:
-                    return json.loads(response.read().decode("utf-8"))
+                try:
+                    with urllib.request.urlopen(request, timeout=20) as response:
+                        return json.loads(response.read().decode("utf-8"))
+                except urllib.error.HTTPError as error:
+                    detail = error.read().decode("utf-8", errors="replace")[:1200]
+                    raise SystemExit(f"FATAL: Keycloak token endpoint returned HTTP {error.code}: {detail}") from None
             login = post({"grant_type":"password","client_id":"erp-web","username":username,
                 "password":password,"scope":"openid profile email"})
             if not login.get("access_token") or not login.get("refresh_token"):
