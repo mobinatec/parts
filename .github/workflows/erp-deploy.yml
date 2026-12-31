@@ -808,6 +808,8 @@ jobs:
               curl --fail --silent --show-error "$url" >/dev/null
             done
             curl --fail --silent --show-error https://finance.partstator.ir/health | grep -q '"service":"erp-finance"'
-            curl --fail --silent --show-error https://finance.partstator.ir/ | grep -q 'type="password"'
+            curl --fail --silent --show-error https://finance.partstator.ir/ -o /tmp/finance-portal.html
+            grep -q 'dir="rtl"' /tmp/finance-portal.html
+            grep -q 'استاتور' /tmp/finance-portal.html
             DEPLOY_SUCCESS=1
             echo "ERP and Finance containers healthy; all four isolated ERP/Finance vhosts passed HTTPS smoke tests."
