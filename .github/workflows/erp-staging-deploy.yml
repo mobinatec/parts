@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - erp/rebuild-foundation-2026-12-31
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -16,12 +19,13 @@ concurrency:
 jobs:
   deploy-staging:
     name: Deploy isolated ERP staging stack
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'main')
     runs-on: ubuntu-latest
     steps:
       - name: Validate staging branch
         shell: bash
         env:
-          ERP_STAGING_BRANCH: ${{ github.ref_name }}
+          ERP_STAGING_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           set -euo pipefail
           [[ "$ERP_STAGING_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]]
@@ -31,7 +35,7 @@ jobs:
       - name: Deploy over the existing Parts SSH connection
         uses: appleboy/ssh-action@v1.2.0
         env:
-          ERP_STAGING_BRANCH: ${{ github.ref_name }}
+          ERP_STAGING_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
