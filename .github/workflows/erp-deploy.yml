@@ -217,6 +217,13 @@ jobs:
 
             COMPOSE="docker compose --env-file .env"
             $COMPOSE config --quiet
+            echo "Docker network allocation diagnostics (names and CIDRs only):"
+            docker network ls --format '{{.ID}} {{.Name}}'
+            for network_id in $(docker network ls -q); do
+              docker network inspect "$network_id" --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}} {{end}}'
+            done
+            echo "Docker daemon default address pools:"
+            docker info --format '{{json .DefaultAddressPools}}' || true
             $COMPOSE up -d --build
             $COMPOSE ps
 
