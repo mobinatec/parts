@@ -190,6 +190,21 @@ done
 docker compose --env-file .env up -d --wait --wait-timeout 240 --force-recreate \
   core-db finance-db inventory-db hr-db identity-db authorization-db events-broker
 
+# Repair and verify database service DNS aliases before starting any ERP application/migration.
+for pair in "core-db|statour-erp_core-data" "finance-db|statour-erp_finance-data" "inventory-db|statour-erp_inventory-data" "hr-db|statour-erp_hr-data" "identity-db|statour-erp_identity-data" "authorization-db|statour-erp_authorization-data"; do
+  service="${pair%%|*}"; network="${pair#*|}"
+  container_id="$(docker compose --env-file .env ps -a -q "$service" | head -n 1)"
+  [[ -n "$container_id" ]] || { echo "FATAL: ERP database container missing: $service"; exit 1; }
+  endpoint="$(docker network inspect "$network" --format '{{json .Containers}}' | python3 -c 'import json,sys; d=json.load(sys.stdin) or {}; t=sys.argv[1]; print(json.dumps(next((v for k,v in d.items() if k==t or k.startswith(t[:12])),None)))' "$container_id")"
+  [[ "$endpoint" != "null" ]] || { echo "FATAL: $service is not attached to $network"; exit 1; }
+  aliases="$(printf '%s' "$endpoint" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin).get("Aliases") or []))')"
+  if ! printf '%s' "$aliases" | python3 -c 'import json,sys; sys.exit(0 if sys.argv[1] in json.load(sys.stdin) else 1)' "$service"; then
+    echo "Repairing pre-start database DNS alias $service on $network."
+    docker network disconnect "$network" "$container_id"
+    docker network connect --alias "$service" "$network" "$container_id"
+  fi
+done
+
 # Reconcile existing ERP containers against declared networks AND their service DNS aliases.
 # Keep this logic in sync with the inline GitHub Actions deploy step; both paths must repair stale aliases.
 # Existing containers may have been manually reattached without their Compose service
