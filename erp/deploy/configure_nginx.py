@@ -72,7 +72,7 @@ server {
     add_header Strict-Transport-Security "max-age=31536000" always;
     client_max_body_size 25m;
     location = /health {
-        proxy_pass http://finance-api:8000/health;
+        proxy_pass http://api-gateway:8000/internal/health/finance;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto https;
     }
