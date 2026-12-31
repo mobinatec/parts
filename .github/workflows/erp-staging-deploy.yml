@@ -142,7 +142,12 @@ jobs:
             PY
             fi
 
-            $COMPOSE up -d --build
+            if ! $COMPOSE up -d --build; then
+              echo "FATAL: isolated staging compose startup failed; collecting migration diagnostics."
+              $COMPOSE ps -a || true
+              $COMPOSE logs --no-color --tail=250 openfga-migrate authorization-db || true
+              exit 1
+            fi
             python3 deploy/configure_staging_oidc.py --env-file .env
             python3 deploy/bootstrap_admin.py --env-file .env --keycloak-url http://127.0.0.1:18240
             $COMPOSE ps
