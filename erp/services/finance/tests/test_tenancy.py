@@ -85,6 +85,32 @@ def test_signed_parts_payment_event_is_tenant_scoped_and_idempotent():
     assert any(x["event_id"]=="parts-payment-test-1" and x["status"]=="POSTED" for x in listed)
 
 
+def test_payment_event_without_order_reference_is_retained_for_review():
+    response=_post_signed_parts_event({
+        "event_id":"parts-payment-no-order-1",
+        "event_type":"commerce.payment.confirmed",
+        "tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"payment_transaction_id":902,"gateway":"zarinpal","currency":"IRR","amount_minor":12000}
+    })
+    assert response.status_code==202
+    assert response.json()["status"]=="NEEDS_REVIEW"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert not any(x["source_id"]=="parts-payment-no-order-1" for x in journals)
+
+
+def test_payment_event_without_transaction_reference_is_retained_for_review():
+    response=_post_signed_parts_event({
+        "event_id":"parts-payment-no-transaction-1",
+        "event_type":"commerce.payment.confirmed",
+        "tenant_id":HEADERS_A["X-Tenant-ID"],
+        "data":{"order_id":903,"gateway":"zarinpal","currency":"IRR","amount_minor":12000}
+    })
+    assert response.status_code==202
+    assert response.json()["status"]=="NEEDS_REVIEW"
+    journals=client.get("/api/v1/journal-entries",headers=HEADERS_A).json()
+    assert not any(x["source_id"]=="parts-payment-no-transaction-1" for x in journals)
+
+
 def test_invalid_payment_event_is_retained_for_review_without_journal():
     secret=os.environ["STATOUR_FINANCE_INTEGRATION_SECRET"].encode()
     payload={"event_id":"parts-payment-invalid-1","event_type":"commerce.payment.confirmed","tenant_id":HEADERS_A["X-Tenant-ID"],"data":{"order_id":78,"currency":"IRR","amount_minor":0}}
