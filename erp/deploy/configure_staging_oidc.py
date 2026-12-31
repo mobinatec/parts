@@ -61,6 +61,9 @@ def main():
         raise SystemExit("The staging erp-web OIDC client was not imported")
     redirects = set(client.get("redirectUris") or [])
     origins = set(client.get("webOrigins") or [])
+    # Password grant is enabled only in isolated loopback staging so CI can
+    # verify the real login and refresh-token lifecycle without a human browser.
+    client["directAccessGrantsEnabled"] = True
     redirects.update({web + "/", web + "/*", "http://localhost:18260/", "http://localhost:18260/*"})
     origins.update({web, "http://localhost:18260"})
     client["redirectUris"] = sorted(redirects)
@@ -71,7 +74,9 @@ def main():
     current = next((item for item in verified if item.get("clientId") == "erp-web"), {})
     if web + "/*" not in (current.get("redirectUris") or []) or web not in (current.get("webOrigins") or []):
         raise SystemExit("Staging OIDC redirect/origin read-back verification failed")
-    print("PASS: loopback-only staging OIDC redirect URIs and web origins configured")
+    if not current.get("directAccessGrantsEnabled"):
+        raise SystemExit("Staging OIDC test-login grant was not enabled")
+    print("PASS: loopback-only staging OIDC redirects, origins, and isolated test-login grant configured")
 
 if __name__ == "__main__":
     main()
