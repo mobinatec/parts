@@ -308,10 +308,11 @@ jobs:
           assert 'Manual deployment explicitly requested' not in workflow
           assert 'including manual dispatch' in workflow
           assert 'workflow_dispatch:' in workflow
-          assert 'Repairing missing ERP-only network attachment for $service.' in workflow
+          assert 'ERP_COMPOSE_CONFIG="$($COMPOSE config --format json)"' in workflow
+          assert 'ERP_COMPOSE_CONFIG="$(docker compose --env-file .env config --format json)"' in manual
           assert 'docker network connect "$network" "$container_id"' in workflow
-          assert 'Repairing missing ERP-only network attachment for $service.' in manual
           assert 'docker network connect "$network" "$container_id"' in manual
+          assert 'docker compose ps -a -q' not in workflow
           assert 'workflow_run:' not in workflow
           assert 'schedule:' not in workflow
           assert "      - 'erp/**'" in workflow
