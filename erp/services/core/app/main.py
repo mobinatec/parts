@@ -15,7 +15,7 @@ from jwt import PyJWKClient
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy.exc import IntegrityError
 import httpx
-from sqlalchemy import select, desc
+from sqlalchemy import select, desc, func
 from sqlalchemy.orm import Session
 
 from .database import SessionLocal, engine
@@ -385,6 +385,24 @@ def parts_integration_status(tenant_id: uuid.UUID | None = None,
             IntegrationSnapshotRecord.status == "staged",
             *([IntegrationSnapshotRecord.tenant_id == tenant_id] if tenant_id else []),
         ).count(),
+        "record_counts": [{
+            "entity_type": entity_type,
+            "status": status,
+            "count": count,
+        } for entity_type, status, count in db.query(
+            IntegrationSnapshotRecord.entity_type,
+            IntegrationSnapshotRecord.status,
+            func.count(IntegrationSnapshotRecord.id),
+        ).filter(
+            IntegrationSnapshotRecord.source_system == "parts",
+            *([IntegrationSnapshotRecord.tenant_id == tenant_id] if tenant_id else []),
+        ).group_by(
+            IntegrationSnapshotRecord.entity_type,
+            IntegrationSnapshotRecord.status,
+        ).order_by(
+            IntegrationSnapshotRecord.entity_type,
+            IntegrationSnapshotRecord.status,
+        ).all()],
         "active_tenants": len(tenants),
         "sync_states": [{
             "tenant_id": str(x.tenant_id), "resource": x.resource, "cursor": x.cursor,
