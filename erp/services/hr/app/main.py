@@ -14,7 +14,7 @@ from sqlalchemy.orm import sessionmaker
 from .database import engine
 from .models import (
     Base, Employee, EmploymentContract, AttendanceEntry, LeaveRequest,
-    CommissionEntry, PayrollRun, Payslip,
+    CommissionEntry, PayrollRun, Payslip, PayrollTemplate,
 )
 
 SERVICE = os.getenv("SERVICE_NAME", "erp-hr")
@@ -85,6 +85,23 @@ class PayrollAdjustments(BaseModel):
 class PayrollRunUpdate(BaseModel):
     period_key: str = Field(min_length=7, max_length=7)
     calendar_system: Literal["gregorian", "jalali"]
+
+
+class PayrollTemplateInput(BaseModel):
+    name: str = Field(default="قالب پیش‌فرض", min_length=1, max_length=120)
+    company_name: str = Field(default="", max_length=180)
+    subtitle: str = Field(default="فیش حقوق و دستمزد", max_length=180)
+    logo_url: str | None = Field(default=None, max_length=1000)
+    accent_color: str = Field(default="#176b57", pattern=r"^#[0-9A-Fa-f]{6}$")
+    footer_text: str = Field(default="این فیش به‌صورت سیستمی صادر شده است.", max_length=500)
+    show_employee_code: bool = True
+    show_signature: bool = True
+    show_logo: bool = True
+    show_period_dates: bool = True
+    show_commission: bool = True
+    show_additions: bool = True
+    show_deductions: bool = True
+    show_base_salary: bool = True
 
 
 @app.get("/health")
@@ -243,6 +260,44 @@ def decide_commission(commission_id: uuid.UUID, approved: bool, x_tenant_id: str
             raise HTTPException(409, "Only pending commissions can be reviewed")
         row.status = "approved" if approved else "rejected"
         return {"id": str(row.id), "status": row.status}
+
+
+
+
+DEFAULT_PAYSLIP_TEMPLATE = {
+    "name": "قالب پیش‌فرض", "company_name": "", "subtitle": "فیش حقوق و دستمزد",
+    "logo_url": None, "accent_color": "#176b57",
+    "footer_text": "این فیش به‌صورت سیستمی صادر شده است.",
+    "show_employee_code": True, "show_signature": True, "show_logo": True,
+    "show_period_dates": True, "show_commission": True, "show_additions": True,
+    "show_deductions": True, "show_base_salary": True,
+}
+
+
+@app.get("/api/v1/payroll/template")
+def get_payroll_template(x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal() as db:
+        row = db.scalar(select(PayrollTemplate).where(PayrollTemplate.tenant_id == tenant_id))
+        return {"name": row.name, "config": row.config} if row else {"name": DEFAULT_PAYSLIP_TEMPLATE["name"], "config": DEFAULT_PAYSLIP_TEMPLATE}
+
+
+@app.put("/api/v1/payroll/template")
+def save_payroll_template(payload: PayrollTemplateInput, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    config = payload.model_dump()
+    if config["logo_url"] and not config["logo_url"].startswith(("https://", "http://")):
+        raise HTTPException(400, "Logo URL must use HTTP or HTTPS")
+    with SessionLocal.begin() as db:
+        row = db.scalar(select(PayrollTemplate).where(PayrollTemplate.tenant_id == tenant_id))
+        if row:
+            row.name = payload.name
+            row.config = config
+        else:
+            row = PayrollTemplate(tenant_id=tenant_id, name=payload.name, config=config)
+            db.add(row)
+        db.flush()
+        return {"name": row.name, "config": row.config, "updated_at": row.updated_at.isoformat() if row.updated_at else None}
 
 
 @app.post("/api/v1/payroll/runs", status_code=201)
