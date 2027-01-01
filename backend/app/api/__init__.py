@@ -23,6 +23,7 @@ from .plugin_manager import router as plugin_manager
 from .market import router as market
 from .voice_search import router as voice_search
 from .pricing import router as pricing
+from .commerce import router as commerce
 from .catalog_commerce import router as catalog_commerce
 from .marketplace import router as marketplace
 from .android_releases import router as android_releases
@@ -47,6 +48,7 @@ api_router.include_router(plugin_manager)
 api_router.include_router(market)
 api_router.include_router(voice_search)
 api_router.include_router(pricing)
+api_router.include_router(commerce)
 api_router.include_router(catalog_commerce)
 
 api_router.include_router(marketplace)
