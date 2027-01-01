@@ -6,12 +6,12 @@ down_revision="0022_b2b_price_rules"
 branch_labels=None
 depends_on=None
 def upgrade():
-    op.add_column("parts",sa.Column("approval_status",sa.String(24),nullable=False,server_default="APPROVED"))
+    op.add_column("parts",sa.Column("approval_status",sa.String(24),nullable=False,server_default="PENDING"))
     op.add_column("parts",sa.Column("approval_note",sa.Text(),nullable=False,server_default=""))
     op.add_column("parts",sa.Column("reviewed_at",sa.DateTime(),nullable=True))
     op.add_column("parts",sa.Column("reviewed_by",sa.Integer(),sa.ForeignKey("users.id"),nullable=True))
     op.create_index("ix_parts_approval_status","parts",["approval_status"])
-    op.add_column("supplier_inventory",sa.Column("approval_status",sa.String(24),nullable=False,server_default="APPROVED"))
+    op.add_column("supplier_inventory",sa.Column("approval_status",sa.String(24),nullable=False,server_default="PENDING"))
     op.add_column("supplier_inventory",sa.Column("approval_note",sa.Text(),nullable=False,server_default=""))
     op.add_column("supplier_inventory",sa.Column("reviewed_at",sa.DateTime(),nullable=True))
     op.add_column("supplier_inventory",sa.Column("reviewed_by",sa.Integer(),sa.ForeignKey("users.id"),nullable=True))
@@ -21,7 +21,8 @@ def upgrade():
     op.add_column("marketplace_offers",sa.Column("reviewed_at",sa.DateTime(),nullable=True))
     op.add_column("marketplace_offers",sa.Column("reviewed_by",sa.Integer(),sa.ForeignKey("users.id"),nullable=True))
     op.create_index("ix_marketplace_offers_approval_status","marketplace_offers",["approval_status"])
-    op.execute("UPDATE marketplace_offers SET approval_status='APPROVED' WHERE is_active=TRUE")
+    op.execute("UPDATE marketplace_offers SET approval_status='PENDING', is_active=FALSE")
+    op.execute("UPDATE marketplace_products SET status='PENDING' WHERE status='ACTIVE'")
     op.create_table("commerce_listings",
       sa.Column("id",sa.Integer(),primary_key=True,autoincrement=True),
       sa.Column("listing_type",sa.String(24),nullable=False),
