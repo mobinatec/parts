@@ -321,6 +321,10 @@
   try{const employeeId=$("commissionEmployee").value;await request("/api/v1/hr/employees/"+encodeURIComponent(employeeId)+"/commissions",{method:"POST",json:{earned_on:$("commissionDate").dataset.isoValue||"",amount:$("commissionAmount").value,currency:"IRR",source_type:$("commissionSource").value,source_reference:$("commissionReference").value.trim()||null}});message.textContent="پورسانت ثبت شد و در انتظار تأیید است.";e.target.reset();await loadDashboard()}catch(error){message.textContent=error.message}finally{button.disabled=$("commissionEmployee").options.length<2}
  });
 
+ const payslipDesignerDialog=$("payslipTemplateDialog");
+ $("openPayslipTemplateDesigner").addEventListener("click",async()=>{if(!payslipDesignerDialog.open)payslipDesignerDialog.showModal();await loadPayslipTemplate();renderTemplatePreview()});
+ $("closePayslipTemplateDesigner").addEventListener("click",()=>payslipDesignerDialog.close());
+ payslipDesignerDialog.addEventListener("click",event=>{if(event.target===payslipDesignerDialog)payslipDesignerDialog.close()});
  $("payslipTemplateForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button[type="submit"]'),message=$("payslipTemplateMessage");button.disabled=true;message.textContent="در حال ذخیره قالب شرکت…";try{const saved=await request("/api/v1/hr/payroll/template",{method:"PUT",json:templateFromForm()});fillTemplateForm(saved.config);message.textContent="قالب شرکت ذخیره شد و برای فیش‌های بعدی قابل استفاده است."}catch(error){message.textContent="ذخیره قالب ناموفق: "+error.message}finally{button.disabled=false}});
  Object.values(templateFields).forEach(id=>{const el=$(id);if(el)el.addEventListener("input",renderTemplatePreview)});
 
