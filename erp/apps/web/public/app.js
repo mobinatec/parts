@@ -69,7 +69,26 @@
  function renderActionQueue(id,rows,kind){
   const host=$(id);host.replaceChildren();
   if(!Array.isArray(rows)||!rows.length){host.className="empty";host.textContent="رکوردی در انتظار بررسی نیست.";return}
-  host.className="tablebox";const table=document.createElement("table"),thead=document.createElement("thead"),head=document.createElement("tr");
+  host.className="tablebox";
+  if((kind==="product"||kind==="partner")&&rows.length){
+   const bulk=document.createElement("button");bulk.type="button";bulk.className="btn";bulk.style.marginBottom="10px";
+   bulk.textContent=kind==="product"?"ثبت امن همه کالاهای این صف ("+rows.length+")":"ثبت امن همه مشتریان و تأمین‌کنندگان این صف ("+rows.length+")";
+   bulk.addEventListener("click",async()=>{
+    const label=kind==="product"?"کالاها":"مشتریان و تأمین‌کنندگان";
+    if(!window.confirm("تعداد "+rows.length+" رکورد "+label+" به‌صورت ترتیبی در ERP ثبت شود؟ برای کالاها موجودی اولیه ساخته نمی‌شود و برای شرکا سند مالی یا مانده ایجاد نمی‌شود."))return;
+    bulk.disabled=true;let succeeded=0,failed=0;const errors=[];
+    for(const row of rows){
+     try{await request("/api/v1/platform/integrations/parts/records/"+encodeURIComponent(row.id)+"/"+(kind==="product"?"apply-product":"apply-partner"),{method:"POST"});succeeded++}
+     catch(error){failed++;if(errors.length<5)errors.push(row.external_id+": "+error.message)}
+     bulk.textContent="ثبت "+label+" · موفق "+succeeded+" · ناموفق "+failed+" از "+rows.length;
+    }
+    bulk.textContent="پایان ثبت "+label+" · موفق "+succeeded+" · ناموفق "+failed;
+    if(errors.length)bulk.title=errors.join("\n");
+    await loadDashboard();
+   });
+   host.appendChild(bulk);
+  }
+  const table=document.createElement("table"),thead=document.createElement("thead"),head=document.createElement("tr");
   const labels=kind==="product"?["SKU","نام کالا","واحد","عملیات"]:kind==="order"?["شناسه سفارش","مبلغ منبع","وضعیت سفارش","پرداخت","عملیات"]:["نوع","نام","شهر","عملیات"];
   labels.forEach(label=>{const th=document.createElement("th");th.textContent=label;head.appendChild(th)});thead.appendChild(head);table.appendChild(thead);
   const body=document.createElement("tbody");
