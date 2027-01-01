@@ -206,6 +206,13 @@
    const sync=await request("/api/v1/platform/integrations/parts/status?tenant_id="+encodeURIComponent(activeTenant));
    const flags=[["کلید اتصال",sync.secret_configured],["شرکت متصل",sync.selected_tenant_matches],["منبع Snapshot",sync.snapshot_source_configured],["پروژکشن موجودی",sync.stock_projection_enabled]];
    $("partsSyncFlags").textContent=flags.map(x=>x[0]+": "+(x[1]?"آماده":"غیرفعال/تنظیم‌نشده")).join(" · ")+" | رکوردهای در انتظار بررسی: "+sync.staged_records;
+   const entityLabels={customer:"مشتری",seller:"فروشگاه",supplier:"تأمین‌کننده",product:"کالا",order:"سفارش",payment:"پرداخت"};
+   const recordCounts=new Map((sync.record_counts||[]).map(x=>[x.entity_type+":"+x.status,Number(x.count||0)]));
+   const entitySummary=Object.entries(entityLabels).map(([key,label])=>{
+    const staged=recordCounts.get(key+":staged")||0,mapped=recordCounts.get(key+":mapped")||0,applied=recordCounts.get(key+":applied")||0;
+    return label+"؛ بررسی "+staged+"، متصل "+mapped+"، اعمال‌شده "+applied;
+   }).join(" | ");
+   $("partsSyncFlags").textContent+=" | وضعیت داده‌ها: "+entitySummary;
    await loadIntegrationQueues();
    const states=sync.sync_states||[];
    if(states.length)renderRows("partsSyncData",states,[{label:"منبع",value:x=>x.resource},{label:"وضعیت",value:x=>x.status},{label:"آخرین موفقیت",value:x=>x.last_succeeded_at?new Date(x.last_succeeded_at).toLocaleString("fa-IR"):"—"},{label:"خطای اخیر",value:x=>x.last_error||"—"}],"هنوز همگام‌سازی انجام نشده است.");
