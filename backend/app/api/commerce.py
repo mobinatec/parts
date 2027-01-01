@@ -112,7 +112,6 @@ async def resolve_commerce_price(
 
 # Admin controls for price lists and rules. These routes remain inside Stator;
 # they do not depend on the separate ERP service.
-from pydantic import ConfigDict
 from datetime import datetime as _datetime
 from typing import Literal
 from ..core.deps import require_roles
