@@ -1,12 +1,12 @@
 """Add organization memberships and deterministic multi-channel price rules.
 
-Revision ID: 0026_multichannel_commerce_foundation
+Revision ID: 0026_commerce_foundation
 Revises: 0025_chat_media_controls
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0026_multichannel_commerce_foundation"
+revision = "0026_commerce_foundation"
 down_revision = "0025_chat_media_controls"
 branch_labels = None
 depends_on = None
