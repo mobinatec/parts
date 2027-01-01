@@ -44,6 +44,11 @@ def test_employee_commission_payroll_lifecycle():
         slips = client.get(f"/api/v1/payroll/runs/{run_id}/payslips", headers=headers)
         assert slips.status_code == 200, slips.text
         assert slips.json()[0]["net_pay"] == "10250000.00"
+        adjusted = client.patch(f"/api/v1/payroll/payslips/{slips.json()[0]['id']}/adjustments", headers=headers, json={
+            "base_salary": "11000000", "additions": "1000", "deductions": "2000"
+        })
+        assert adjusted.status_code == 200, adjusted.text
+        assert adjusted.json()["net_pay"] == "11249000.00"
 
         finalized = client.post(f"/api/v1/payroll/runs/{run_id}/finalize", headers=headers)
         assert finalized.status_code == 200, finalized.text
