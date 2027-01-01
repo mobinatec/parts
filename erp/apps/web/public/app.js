@@ -195,7 +195,7 @@
   if(attendance.status==="fulfilled")renderRows("attendanceData",attendance.value,[{label:"کارمند",value:x=>names.get(x.employee_id)||x.employee_id},{label:"تاریخ",value:x=>new Date(x.work_date+"T00:00:00Z").toLocaleDateString("fa-IR")},{label:"وضعیت",value:x=>x.status},{label:"دقایق کار",value:x=>Number(x.minutes_worked||0).toLocaleString("fa-IR")},{label:"یادداشت",value:x=>x.note||"—"}],"حضور و غیابی برای این ماه ثبت نشده است.");else $("attendanceData").textContent="دریافت حضور و غیاب ناموفق: "+attendance.reason.message;
   if(leaves.status==="fulfilled")renderHRApprovals("leaveRequestsData",leaves.value,"leave",employees);else $("leaveRequestsData").textContent="دریافت درخواست‌های مرخصی ناموفق: "+leaves.reason.message;
   if(commissions.status==="fulfilled")renderHRApprovals("commissionData",commissions.value,"commission",employees);else $("commissionData").textContent="دریافت پورسانت‌ها ناموفق: "+commissions.reason.message;
-  if(payrollRuns.status==="fulfilled")renderPayrollRuns(payrollRuns.value,employees);loadPayslipTemplate().catch(()=>{});else $("payrollData").textContent="دریافت دوره‌های حقوق ناموفق: "+payrollRuns.reason.message;
+  if(payrollRuns.status==="fulfilled"){renderPayrollRuns(payrollRuns.value,employees);loadPayslipTemplate().catch(()=>{});}else $("payrollData").textContent="دریافت دوره‌های حقوق ناموفق: "+payrollRuns.reason.message;
  }
  async function loadOrgData(){
   const all=await request("/api/v1/platform/tenants"),host=$("tenantListData");host.replaceChildren();
