@@ -68,7 +68,7 @@ jobs:
             echo '=== STATOR RABBITMQ STATUS ==='
             docker exec autoparts-rabbitmq-1 rabbitmq-diagnostics -q status 2>&1 | tail -n 50
             echo '=== STATOR RABBITMQ QUEUE DEPTH / CONSUMERS / RATES ==='
-            docker exec autoparts-rabbitmq-1 rabbitmqctl list_queues -p / name messages_ready messages_unacknowledged consumers message_stats.publish_details.rate message_stats.deliver_get_details.rate 2>&1 | head -n 160
+            docker exec autoparts-rabbitmq-1 rabbitmqctl list_queues -p / name messages_ready messages_unacknowledged consumers 2>&1 | head -n 160
             echo '=== STATOR RABBITMQ CHANNELS ==='
             docker exec autoparts-rabbitmq-1 rabbitmqctl list_channels pid connection number consumer_count messages_unacknowledged prefetch_count 2>&1 | head -n 100
             echo '=== STATOR RABBITMQ CONNECTIONS ==='
