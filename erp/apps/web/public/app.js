@@ -202,8 +202,23 @@
  $("refreshBtn").addEventListener("click",()=>loadDashboard().catch(err=>$("connectionText").textContent=err.message));
 
  document.querySelectorAll("[data-sync-resource]").forEach(button=>button.addEventListener("click",async()=>{
-  const resource=button.dataset.syncResource,status=$("partsSyncActionStatus");button.disabled=true;status.textContent="در حال دریافت Snapshot "+resource+" از استاتور…";
-  try{const result=await request("/api/v1/platform/integrations/parts/sync/"+encodeURIComponent(resource),{method:"POST",json:{tenant_id:activeTenant,limit:100,reset_cursor:false}});status.textContent="همگام‌سازی "+resource+" انجام شد؛ دریافت: "+result.fetched_count+"، ثبت موقت: "+result.applied_count+"، نیازمند بررسی: "+result.failed_count;await loadDashboard()}catch(error){status.textContent="همگام‌سازی ناموفق: "+error.message}finally{button.disabled=false}
+  const resource=button.dataset.syncResource,status=$("partsSyncActionStatus");button.disabled=true;
+  let fetched=0,staged=0,failed=0,pages=0,lastCursor=null,hasMore=true;
+  status.textContent="در حال دریافت کامل Snapshot «"+resource+"» از استاتور…";
+  try{
+   while(hasMore&&pages<20){
+    const result=await request("/api/v1/platform/integrations/parts/sync/"+encodeURIComponent(resource),{method:"POST",json:{tenant_id:activeTenant,limit:250,reset_cursor:false}});
+    pages++;fetched+=Number(result.fetched_count||0);staged+=Number(result.applied_count||0);failed+=Number(result.failed_count||0);
+    const cursor=Number(result.cursor_after);
+    status.textContent="همگام‌سازی "+resource+" · صفحه "+pages+" · دریافت "+fetched+" · ثبت موقت "+staged+" · خطا "+failed;
+    hasMore=Boolean(result.has_more);
+    if(hasMore&&(!Number.isFinite(cursor)||cursor===lastCursor||Number(result.cursor_before)===cursor))throw new Error("نشانگر صفحه‌بندی استاتور پیشرفت نکرد؛ برای جلوگیری از حلقه متوقف شد.");
+    lastCursor=cursor;
+   }
+   status.textContent="همگام‌سازی "+resource+" "+(hasMore?"تا سقف ایمن ۲۰ صفحه پیش رفت؛ دوباره اجرا کنید تا ادامه دهد.":"کامل شد.")+" دریافت: "+fetched+"، ثبت موقت: "+staged+"، خطا: "+failed;
+   await loadDashboard();
+  }catch(error){status.textContent="همگام‌سازی "+resource+" متوقف شد؛ دریافت: "+fetched+"، ثبت موقت: "+staged+"، خطا: "+failed+"؛ "+error.message}
+  finally{button.disabled=false}
  }));
 
 
