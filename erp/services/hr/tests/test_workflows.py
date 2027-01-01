@@ -160,3 +160,28 @@ def test_payroll_draft_can_be_edited_and_deleted_before_calculation():
 
         recreated = client.post("/api/v1/payroll/runs?period_key=2027-01", headers=headers)
         assert recreated.status_code == 201, recreated.text
+
+
+def test_payroll_template_is_persisted_per_tenant_and_validated():
+    with TestClient(app) as client:
+        tenant_a = "7f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a14"
+        tenant_b = "8f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a15"
+        headers_a = {"X-Tenant-ID": tenant_a}
+        headers_b = {"X-Tenant-ID": tenant_b}
+        saved = client.put("/api/v1/payroll/template", headers=headers_a, json={
+            "name": "قالب رسمی", "company_name": "شرکت نمونه", "subtitle": "فیش ماهانه",
+            "logo_url": "https://example.com/logo.png", "accent_color": "#123456",
+            "footer_text": "محرمانه", "show_employee_code": False, "show_signature": True,
+            "show_logo": True, "show_period_dates": True, "show_commission": True,
+            "show_additions": True, "show_deductions": True, "show_base_salary": True
+        })
+        assert saved.status_code == 200, saved.text
+        loaded_a = client.get("/api/v1/payroll/template", headers=headers_a)
+        loaded_b = client.get("/api/v1/payroll/template", headers=headers_b)
+        assert loaded_a.json()["config"]["company_name"] == "شرکت نمونه"
+        assert loaded_a.json()["config"]["accent_color"] == "#123456"
+        assert loaded_b.json()["config"]["company_name"] == ""
+        invalid = client.put("/api/v1/payroll/template", headers=headers_a, json={
+            "name": "bad", "logo_url": "javascript:alert(1)"
+        })
+        assert invalid.status_code == 400
