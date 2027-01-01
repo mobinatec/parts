@@ -1,0 +1,59 @@
+name: Production read-only latency diagnostics
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/production-latency-diagnostics.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 8
+    steps:
+      - name: Collect host, container, database and request latency evidence
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.PROD_HOST }}
+          username: ${{ secrets.PROD_USER }}
+          key: ${{ secrets.PROD_SSH_KEY }}
+          port: ${{ secrets.PROD_PORT }}
+          fingerprint: ${{ secrets.PROD_FINGERPRINT }}
+          command_timeout: 6m
+          script: |
+            set +e
+            echo '=== HOST LOAD / MEMORY / DISK ==='
+            date -Is
+            uptime
+            free -h
+            df -hT /
+            vmstat 1 6
+            echo '=== TOP HOST PROCESSES ==='
+            ps -eo pid,ppid,comm,%cpu,%mem,rss,etime --sort=-%cpu | head -n 25
+            echo '=== CONTAINER RESOURCE SNAPSHOT ==='
+            docker stats --no-stream --format '{{.Name}} cpu={{.CPUPerc}} mem={{.MemUsage}} net={{.NetIO}} block={{.BlockIO}}' | sort
+            echo '=== CONTAINER RESTART / HEALTH STATE ==='
+            docker ps --format '{{.Names}} status={{.Status}}'
+            echo '=== STATOR PUBLIC LATENCY (8 SAMPLES EACH) ==='
+            for url in https://partstator.ir/ https://partstator.ir/api/v1/health https://mobinatec.ir/; do
+              echo "URL=$url"
+              i=1
+              while [ $i -le 8 ]; do
+                curl -k -L -sS -o /dev/null --connect-timeout 3 --max-time 8 -w 'sample='$i' code=%{http_code} dns=%{time_namelookup}s connect=%{time_connect}s tls=%{time_appconnect}s ttfb=%{time_starttransfer}s total=%{time_total}s size=%{size_download}\n' "$url"
+                i=$((i+1))
+              done
+            done
+            echo '=== STATOR CONTAINER LOG ERRORS LAST 15 MIN ==='
+            for c in autoparts-backend-1 autoparts-frontend-1 autoparts-finance-api-1; do
+              echo "--- $c ---"
+              docker logs --since 15m "$c" 2>&1 | grep -Ei 'error|exception|timeout|slow|traceback|pool|connection refused' | tail -n 60
+            done
+            echo '=== EDGE NGINX ERRORS LAST 15 MIN ==='
+            docker logs --since 15m codesazan-edge-1 2>&1 | grep -Ei 'error|upstream timed out|connect\(\) failed|no live upstream' | tail -n 80
+            echo '=== POSTGRES ACTIVE SESSIONS / WAITS ==='
+            docker exec autoparts-postgres-1 sh -lc 'psql -U postgres -d postgres -Atc "select coalesce(wait_event_type,\x27none\x27)||\x27|\x27||coalesce(wait_event,\x27none\x27)||\x27|\x27||state||\x27|\x27||count(*) from pg_stat_activity where datname is not null group by 1,2,3 order by 4 desc;"' 2>&1
+            echo '=== POSTGRES LONG RUNNING QUERIES (NO SQL TEXT) ==='
+            docker exec autoparts-postgres-1 sh -lc 'psql -U postgres -d postgres -Atc "select count(*), coalesce(max(extract(epoch from (now()-query_start)))::int,0) from pg_stat_activity where state=\x27active\x27 and pid <> pg_backend_pid();"' 2>&1
+            echo '=== DONE ==='
