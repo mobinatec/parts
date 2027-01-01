@@ -126,14 +126,15 @@
   const table=document.createElement("table"),head=document.createElement("thead"),hr=document.createElement("tr");
   ["کارمند","حقوق پایه","پورسانت","اضافات","کسورات","خالص پرداختی","ارز","اقدام"].forEach(label=>{const th=document.createElement("th");th.textContent=label;hr.appendChild(th)});head.appendChild(hr);table.appendChild(head);
   const body=document.createElement("tbody"),names=new Map(employees.map(x=>[x.id,(x.first_name||"")+" "+(x.last_name||"")])),role=tenants.find(t=>t.id===activeTenant)?.role||"viewer",canAdjust=run.status==="draft"&&["owner","admin","hr"].includes(role);
-  slips.forEach(slip=>{const tr=document.createElement("tr"),values=[names.get(slip.employee_id)||slip.employee_id,Number(slip.base_salary||0).toLocaleString("fa-IR"),Number(slip.commission_total||0).toLocaleString("fa-IR")];
-   values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value);tr.appendChild(td)});
-   const additions=document.createElement("input"),deductions=document.createElement("input");[additions,deductions].forEach(input=>{input.type="number";input.min="0";input.step="1";input.className="field";input.style.minWidth="100px"});
-   additions.value=slip.additions||"0";deductions.value=slip.deductions||"0";
-   const addCell=document.createElement("td"),deductCell=document.createElement("td");if(canAdjust){addCell.appendChild(additions);deductCell.appendChild(deductions)}else{addCell.textContent=Number(slip.additions||0).toLocaleString("fa-IR");deductCell.textContent=Number(slip.deductions||0).toLocaleString("fa-IR")}
-   tr.append(addCell,deductCell);
+  slips.forEach(slip=>{const tr=document.createElement("tr"),nameCell=document.createElement("td");nameCell.textContent=names.get(slip.employee_id)||slip.employee_id;tr.appendChild(nameCell);
+   const baseSalary=document.createElement("input"),additions=document.createElement("input"),deductions=document.createElement("input");
+   [baseSalary,additions,deductions].forEach(input=>{input.type="number";input.min="0";input.step="0.01";input.className="field";input.style.minWidth="100px"});
+   baseSalary.value=slip.base_salary||"0";additions.value=slip.additions||"0";deductions.value=slip.deductions||"0";
+   const baseCell=document.createElement("td"),commissionCell=document.createElement("td"),addCell=document.createElement("td"),deductCell=document.createElement("td");
+   if(canAdjust){baseCell.appendChild(baseSalary);addCell.appendChild(additions);deductCell.appendChild(deductions)}else{baseCell.textContent=Number(slip.base_salary||0).toLocaleString("fa-IR");addCell.textContent=Number(slip.additions||0).toLocaleString("fa-IR");deductCell.textContent=Number(slip.deductions||0).toLocaleString("fa-IR")}
+   commissionCell.textContent=Number(slip.commission_total||0).toLocaleString("fa-IR");tr.append(baseCell,commissionCell,addCell,deductCell);
    [Number(slip.net_pay||0).toLocaleString("fa-IR"),slip.currency].forEach(value=>{const td=document.createElement("td");td.textContent=String(value);tr.appendChild(td)});
-   const action=document.createElement("td");if(canAdjust){const save=document.createElement("button");save.type="button";save.className="btn secondary";save.textContent="ذخیره اصلاح";save.addEventListener("click",async()=>{save.disabled=true;try{await request("/api/v1/hr/payroll/payslips/"+encodeURIComponent(slip.id)+"/adjustments",{method:"PATCH",json:{additions:additions.value||"0",deductions:deductions.value||"0"}});const refreshed=await request("/api/v1/hr/payroll/runs/"+encodeURIComponent(run.id)+"/payslips");renderPayslips(run,refreshed,employees)}catch(error){save.textContent=error.message;save.disabled=false}});action.appendChild(save)}
+   const action=document.createElement("td");if(canAdjust){const save=document.createElement("button");save.type="button";save.className="btn secondary";save.textContent="ذخیره اصلاح فیش";save.addEventListener("click",async()=>{save.disabled=true;try{await request("/api/v1/hr/payroll/payslips/"+encodeURIComponent(slip.id)+"/adjustments",{method:"PATCH",json:{base_salary:baseSalary.value||"0",additions:additions.value||"0",deductions:deductions.value||"0"}});const refreshed=await request("/api/v1/hr/payroll/runs/"+encodeURIComponent(run.id)+"/payslips");renderPayslips(run,refreshed,employees)}catch(error){save.textContent=error.message;save.disabled=false}});action.appendChild(save)}
    tr.appendChild(action);body.appendChild(tr);
   });
   table.appendChild(body);host.appendChild(table);
