@@ -1,0 +1,61 @@
+name: Read-only production host diagnostics
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/host-readonly-diagnostics.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-readonly-diagnostics
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - name: Read-only host and service diagnostics
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
+          command_timeout: 8m
+          script: |
+            set +e
+            echo '=== TIME / UPTIME / LOAD ==='
+            date -Is
+            uptime
+            echo '=== MEMORY ==='
+            free -h
+            echo '=== DISK ==='
+            df -hT
+            echo '=== VMSTAT ==='
+            vmstat 1 5
+            echo '=== TOP HOST PROCESSES ==='
+            ps -eo pid,ppid,comm,%cpu,%mem,rss,etime --sort=-%cpu | head -n 18
+            echo '=== DOCKER CONTAINER RESOURCE USAGE ==='
+            docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.NetIO}}\t{{.BlockIO}}\t{{.PIDs}}'
+            echo '=== DOCKER CONTAINER STATUS ==='
+            docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+            echo '=== DOCKER DISK USAGE ==='
+            docker system df
+            echo '=== NETWORK LISTENERS ==='
+            ss -lntp | head -n 80
+            echo '=== HTTP TIMINGS (PUBLIC HOSTS) ==='
+            for url in https://partstator.ir/ https://www.partstator.ir/ https://mobinatec.ir/ https://codesazan.ir/ https://forsatqa.ir/ https://erp.partstator.ir/ https://identity.partstator.ir/realms/statour/.well-known/openid-configuration https://api.erp.partstator.ir/health; do
+              curl -k -L -sS -o /dev/null --connect-timeout 5 --max-time 15 -w '%{url_effective} code=%{http_code} dns=%{time_namelookup}s connect=%{time_connect}s tls=%{time_appconnect}s ttfb=%{time_starttransfer}s total=%{time_total}s bytes=%{size_download}\n' "$url" || true
+            done
+            echo '=== EDGE PROXY RECENT ERROR LOGS ==='
+            docker logs --since 20m --tail 120 codesazan-edge-1 2>&1 | grep -Ei 'error|crit|alert|emerg|upstream timed out|connect\(\) failed|no live upstream' | tail -n 100 || true
+            echo '=== ERP KEYCLOAK RECENT WARNINGS ==='
+            docker logs --since 20m --tail 120 statour-erp-keycloak-1 2>&1 | grep -Ei 'error|warn|timeout|failed|slow' | tail -n 100 || true
+            echo '=== HOST DIAGNOSTICS COMPLETE (NO CHANGES MADE) ==='
