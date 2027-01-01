@@ -1,0 +1,41 @@
+name: Isolate ERP staging from production workloads
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/isolate-erp-staging.yml"
+permissions:
+  contents: read
+jobs:
+  isolate:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 8
+    steps:
+      - name: Stop only isolated ERP staging containers and verify production
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
+          command_timeout: 6m
+          script: |
+            set -eu
+            echo '=== VERIFY STAGING PROJECT LABELS ==='
+            docker ps --filter 'name=statour-erp-staging' --format '{{.Names}} {{.Labels}}' | sed 's/,/\n  /g' | head -n 120
+            echo '=== STOP ONLY ERP STAGING CONTAINERS ==='
+            ids="$(docker ps -q --filter 'name=statour-erp-staging')"
+            if [ -n "$ids" ]; then docker stop $ids; else echo 'No running ERP staging containers'; fi
+            echo '=== PRODUCTION CONTAINERS MUST REMAIN RUNNING ==='
+            docker ps --filter 'name=autoparts-' --format '{{.Names}} {{.Status}}'
+            docker ps --filter 'name=statour-erp-' --format '{{.Names}} {{.Status}}' | grep -v staging
+            docker ps --filter 'name=codesazan-' --format '{{.Names}} {{.Status}}'
+            docker ps --filter 'name=forsat-' --format '{{.Names}} {{.Status}}'
+            echo '=== PUBLIC PRODUCTION SMOKE TESTS ==='
+            for url in https://partstator.ir/ https://mobinatec.ir/ https://erp.partstator.ir/ https://api.erp.partstator.ir/health; do
+              curl -k -L -sS -o /dev/null --connect-timeout 4 --max-time 10 -w '%{url_effective} code=%{http_code} ttfb=%{time_starttransfer}s total=%{time_total}s\n' "$url"
+            done
+            echo '=== REMAINING ERP STAGING CONTAINERS ==='
+            docker ps -a --filter 'name=statour-erp-staging' --format '{{.Names}} {{.Status}}'
