@@ -11,16 +11,15 @@ const api=window.StatourCalendar;
 test("Gregorian ISO parsing rejects impossible dates and preserves leap day",()=>{
  assert.equal(api.iso(api.parse("2024-02-29")),"2024-02-29");
  assert.equal(api.parse("2023-02-29"),null);
- assert.equal(api.parse("1403-01-01"),api.parse("1403-01-01"));
 });
 test("Persian calendar conversion identifies Nowruz correctly",()=>{
  const p=api.parts(new Date(Date.UTC(2024,2,20)));
- assert.deepEqual({year:p.year,month:p.month,day:p.day},{year:1403,month:1,day:1});
+ assert.equal(p.year,1403);assert.equal(p.month,1);assert.equal(p.day,1);
 });
 test("Persian month navigation finds the exact first day",()=>{
  const d=api.firstOfMonth(new Date(Date.UTC(2024,2,25)),"jalali");
  const p=api.parts(d);
- assert.deepEqual({year:p.year,month:p.month,day:p.day},{year:1403,month:1,day:1});
+ assert.equal(p.year,1403);assert.equal(p.month,1);assert.equal(p.day,1);
 });
 test("Gregorian month navigation finds first day of month",()=>{
  const d=api.firstOfMonth(new Date(Date.UTC(2024,4,15)),"gregorian");
