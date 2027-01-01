@@ -20,7 +20,7 @@ router=APIRouter(prefix='/parts',tags=['Parts'])
 @router.get('',response_model=list[PartOut])
 async def list_parts(request:Request,q:str='',category:str='',db:AsyncSession=Depends(get_db)):
     await check_limit(request,'parts',120,60)
-    stmt=select(Part).where(Part.active==True)
+    stmt=select(Part).where(Part.active==True,Part.approval_status=='APPROVED')
     if q: stmt=stmt.where(or_(Part.name.ilike(f'%{q}%'),Part.oem.ilike(f'%{q}%'),Part.brand.ilike(f'%{q}%')))
     if category: stmt=stmt.where(Part.category==category)
     rows=(await db.scalars(stmt.order_by(Part.id.desc()).limit(100))).all()
@@ -40,7 +40,7 @@ async def list_parts(request:Request,q:str='',category:str='',db:AsyncSession=De
 @router.get('/{part_id}',response_model=PartOut)
 async def get_part(part_id:int,db:AsyncSession=Depends(get_db)):
     x=await db.get(Part,part_id)
-    if not x or not x.active: from fastapi import HTTPException; raise HTTPException(404,'قطعه پیدا نشد')
+    if not x or not x.active or x.approval_status!='APPROVED': from fastapi import HTTPException; raise HTTPException(404,'قطعه پیدا نشد')
     inventory=(await db.execute(select(func.sum(SupplierInventory.stock),func.min(SupplierInventory.unit_price)).where(SupplierInventory.part_id==x.id,SupplierInventory.stock>0,SupplierInventory.unit_price>0))).one()
     stock=int(inventory[0] or 0) if inventory[0] else int(x.stock or 0)
     pricing=await resolve_part_pricing(db,x)
