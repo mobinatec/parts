@@ -38,9 +38,17 @@ def test_employee_commission_payroll_lifecycle():
         run = client.post("/api/v1/payroll/runs?period_key=2026-12", headers=headers)
         assert run.status_code == 201, run.text
         run_id = run.json()["id"]
+        calculated = client.post(f"/api/v1/payroll/runs/{run_id}/calculate", headers=headers)
+        assert calculated.status_code == 200, calculated.text
+        assert calculated.json()["payslips_created"] == 1
         slips = client.get(f"/api/v1/payroll/runs/{run_id}/payslips", headers=headers)
         assert slips.status_code == 200, slips.text
         assert slips.json()[0]["net_pay"] == "10250000.00"
+        adjusted = client.patch(f"/api/v1/payroll/payslips/{slips.json()[0]['id']}/adjustments", headers=headers, json={
+            "base_salary": "11000000", "additions": "1000", "deductions": "2000"
+        })
+        assert adjusted.status_code == 200, adjusted.text
+        assert adjusted.json()["net_pay"] == "11249000.00"
 
         finalized = client.post(f"/api/v1/payroll/runs/{run_id}/finalize", headers=headers)
         assert finalized.status_code == 200, finalized.text
@@ -85,6 +93,9 @@ def test_jalali_payroll_period_uses_exact_gregorian_boundaries():
         assert run.json()["period_end"] == "2026-04-20"
 
         run_id = run.json()["id"]
+        calculated = client.post(f"/api/v1/payroll/runs/{run_id}/calculate", headers=headers)
+        assert calculated.status_code == 200, calculated.text
+        assert calculated.json()["payslips_created"] == 1
         slips = client.get(f"/api/v1/payroll/runs/{run_id}/payslips", headers=headers)
         assert slips.status_code == 200, slips.text
         assert len(slips.json()) == 1
@@ -125,3 +136,27 @@ def test_jalali_esfand_leap_and_common_year_boundaries():
         assert common_run.json()["period_start"] == "2026-02-20"
         # Non-leap Esfand ends on 29 (2026-03-20).
         assert common_run.json()["period_end"] == "2026-03-20"
+
+
+
+def test_payroll_draft_can_be_edited_and_deleted_before_calculation():
+    with TestClient(app) as client:
+        tenant = "6f7b76b0-5ef5-45a6-8b5b-1e9d8b7d9a13"
+        headers = {"X-Tenant-ID": tenant}
+        created = client.post("/api/v1/payroll/runs?period_key=2026-12", headers=headers)
+        assert created.status_code == 201, created.text
+        run_id = created.json()["id"]
+        assert created.json()["payslips_created"] == 0
+
+        edited = client.patch(f"/api/v1/payroll/runs/{run_id}", headers=headers, json={
+            "period_key": "2027-01", "calendar_system": "gregorian"
+        })
+        assert edited.status_code == 200, edited.text
+        assert edited.json()["period_key"] == "2027-01"
+
+        deleted = client.delete(f"/api/v1/payroll/runs/{run_id}", headers=headers)
+        assert deleted.status_code == 200, deleted.text
+        assert deleted.json()["deleted"] is True
+
+        recreated = client.post("/api/v1/payroll/runs?period_key=2027-01", headers=headers)
+        assert recreated.status_code == 201, recreated.text

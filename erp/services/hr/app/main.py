@@ -78,8 +78,13 @@ class CommissionInput(BaseModel):
 
 
 class PayrollAdjustments(BaseModel):
+    base_salary: Decimal | None = Field(default=None, ge=0, max_digits=20, decimal_places=2)
     additions: Decimal = Field(default=Decimal("0"), ge=0, max_digits=20, decimal_places=2)
     deductions: Decimal = Field(default=Decimal("0"), ge=0, max_digits=20, decimal_places=2)
+
+class PayrollRunUpdate(BaseModel):
+    period_key: str = Field(min_length=7, max_length=7)
+    calendar_system: Literal["gregorian", "jalali"]
 
 
 @app.get("/health")
@@ -252,52 +257,125 @@ def create_payroll_run(
     year, month = int(period_key[:4]), int(period_key[5:])
     if calendar_system == "jalali":
         try:
-            jalali_start = jdatetime.date(year, month, 1)
-            jalali_next = jdatetime.date(year + 1, 1, 1) if month == 12 else jdatetime.date(year, month + 1, 1)
+            period_start = jdatetime.date(year, month, 1).togregorian()
+            next_month = jdatetime.date(year + 1, 1, 1) if month == 12 else jdatetime.date(year, month + 1, 1)
+            period_end = next_month.togregorian()
         except ValueError as exc:
             raise HTTPException(400, "Invalid Jalali payroll period") from exc
-        period_start = jalali_start.togregorian()
-        period_end = jalali_next.togregorian()
         stored_period_key = f"J{period_key}"
     else:
         period_start = date.fromisoformat(period_key + "-01")
         period_end = (period_start.replace(day=28) + timedelta(days=4)).replace(day=1)
         stored_period_key = period_key
-    period_last_day = period_end - timedelta(days=1)
     with SessionLocal.begin() as db:
         existing = db.scalar(select(PayrollRun).where(PayrollRun.tenant_id == tenant_id, PayrollRun.period_key == stored_period_key))
         if existing:
             raise HTTPException(409, "Payroll run already exists for this period")
-        run = PayrollRun(
-            tenant_id=tenant_id,
-            period_key=stored_period_key,
-            calendar_system=calendar_system,
-            period_start=period_start,
-            period_end=period_end,
-        )
+        run = PayrollRun(tenant_id=tenant_id, period_key=stored_period_key, calendar_system=calendar_system, period_start=period_start, period_end=period_end)
         db.add(run)
         db.flush()
+        return {"id": str(run.id), "period_key": period_key, "calendar_system": calendar_system,
+                "period_start": period_start.isoformat(), "period_end": (period_end - timedelta(days=1)).isoformat(),
+                "status": run.status, "payslips_created": 0, "calculation_status": "not_calculated"}
+
+
+@app.post("/api/v1/payroll/runs/{run_id}/calculate")
+def calculate_payroll_run(run_id: uuid.UUID, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    period_last_day = None
+    with SessionLocal.begin() as db:
+        run = db.scalar(select(PayrollRun).where(PayrollRun.id == run_id, PayrollRun.tenant_id == tenant_id))
+        if not run:
+            raise HTTPException(404, "Payroll run not found")
+        if run.status != "draft":
+            raise HTTPException(409, "Only draft payroll runs can be calculated")
+        existing_slips = db.scalars(select(Payslip).where(Payslip.tenant_id == tenant_id, Payslip.payroll_run_id == run.id)).all()
+        if existing_slips:
+            raise HTTPException(409, "Payslips already exist; delete/recreate draft calculation explicitly")
+        period_last_day = run.period_end - timedelta(days=1)
         employees = db.scalars(select(Employee).where(Employee.tenant_id == tenant_id, Employee.is_active.is_(True))).all()
-        payslips_created = 0
+        created = []
+        excluded = []
         for employee in employees:
-            contract = db.scalar(select(EmploymentContract).where(EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee.id, EmploymentContract.is_active.is_(True), EmploymentContract.starts_on <= period_start, or_(EmploymentContract.ends_on.is_(None), EmploymentContract.ends_on >= period_last_day)).order_by(EmploymentContract.starts_on.desc()))
+            contract = db.scalar(select(EmploymentContract).where(
+                EmploymentContract.tenant_id == tenant_id, EmploymentContract.employee_id == employee.id,
+                EmploymentContract.is_active.is_(True), EmploymentContract.starts_on <= run.period_start,
+                or_(EmploymentContract.ends_on.is_(None), EmploymentContract.ends_on >= period_last_day)
+            ).order_by(EmploymentContract.starts_on.desc()))
             if not contract:
+                excluded.append({"employee_id": str(employee.id), "employee_code": employee.employee_code, "reason": "قرارداد فعال منطبق با تمام دوره ندارد"})
                 continue
             if contract.pay_frequency not in {"monthly", "commission_only"}:
-                raise HTTPException(409, f"Payroll calculation for {contract.pay_frequency} contracts requires a configured pay calendar")
-            commissions = db.scalars(select(CommissionEntry).where(CommissionEntry.tenant_id == tenant_id, CommissionEntry.employee_id == employee.id, CommissionEntry.status == "approved", CommissionEntry.earned_on >= period_start, CommissionEntry.earned_on < period_end)).all()
-            commission_total = sum((x.amount for x in commissions), Decimal("0"))
+                excluded.append({"employee_id": str(employee.id), "employee_code": employee.employee_code, "reason": f"تقویم پرداخت {contract.pay_frequency} پیکربندی نشده است"})
+                continue
+            commissions = db.scalars(select(CommissionEntry).where(
+                CommissionEntry.tenant_id == tenant_id, CommissionEntry.employee_id == employee.id,
+                CommissionEntry.status == "approved", CommissionEntry.earned_on >= run.period_start,
+                CommissionEntry.earned_on < run.period_end
+            )).all()
             if any(x.currency != contract.currency for x in commissions):
-                raise HTTPException(409, "Commission currency differs from the active contract currency")
-            base = Decimal('0') if contract.pay_frequency == 'commission_only' else contract.base_salary
-            db.add(Payslip(tenant_id=tenant_id, payroll_run_id=run.id, employee_id=employee.id, base_salary=base, commission_total=commission_total, additions=Decimal("0"), deductions=Decimal("0"), net_pay=base + commission_total, currency=contract.currency))
-            payslips_created += 1
+                excluded.append({"employee_id": str(employee.id), "employee_code": employee.employee_code, "reason": "ارز پورسانت با ارز قرارداد یکسان نیست"})
+                continue
+            commission_total = sum((x.amount for x in commissions), Decimal("0"))
+            base = Decimal("0") if contract.pay_frequency == "commission_only" else contract.base_salary
+            slip = Payslip(tenant_id=tenant_id, payroll_run_id=run.id, employee_id=employee.id,
+                base_salary=base, commission_total=commission_total, additions=Decimal("0"),
+                deductions=Decimal("0"), net_pay=base + commission_total, currency=contract.currency)
+            db.add(slip)
+            created.append(str(employee.id))
         db.flush()
-        return {
-            "id": str(run.id), "period_key": period_key, "calendar_system": calendar_system,
-            "period_start": period_start.isoformat(), "period_end": (period_end - timedelta(days=1)).isoformat(),
-            "status": run.status, "payslips_created": payslips_created,
-        }
+        return {"id": str(run.id), "status": run.status, "payslips_created": len(created),
+                "excluded_employees": excluded, "eligible_employees": len(created) + len(excluded)}
+
+
+@app.patch("/api/v1/payroll/runs/{run_id}")
+def update_payroll_run(run_id: uuid.UUID, payload: PayrollRunUpdate, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    if len(payload.period_key) != 7 or payload.period_key[4] != "-" or not payload.period_key[:4].isdigit() or not (1 <= int(payload.period_key[5:]) <= 12):
+        raise HTTPException(400, "period_key must use YYYY-MM")
+    year, month = int(payload.period_key[:4]), int(payload.period_key[5:])
+    if payload.calendar_system == "jalali":
+        try:
+            start = jdatetime.date(year, month, 1).togregorian()
+            nxt = jdatetime.date(year + 1, 1, 1) if month == 12 else jdatetime.date(year, month + 1, 1)
+            end = nxt.togregorian()
+        except ValueError as exc:
+            raise HTTPException(400, "Invalid Jalali payroll period") from exc
+        key = "J" + payload.period_key
+    else:
+        start = date.fromisoformat(payload.period_key + "-01")
+        end = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        key = payload.period_key
+    with SessionLocal.begin() as db:
+        run = db.scalar(select(PayrollRun).where(PayrollRun.id == run_id, PayrollRun.tenant_id == tenant_id))
+        if not run:
+            raise HTTPException(404, "Payroll run not found")
+        if run.status != "draft":
+            raise HTTPException(409, "Only draft payroll runs can be edited")
+        if db.scalar(select(Payslip.id).where(Payslip.tenant_id == tenant_id, Payslip.payroll_run_id == run.id)):
+            raise HTTPException(409, "Delete draft payslips before changing the payroll period")
+        duplicate = db.scalar(select(PayrollRun.id).where(PayrollRun.tenant_id == tenant_id, PayrollRun.period_key == key, PayrollRun.id != run.id))
+        if duplicate:
+            raise HTTPException(409, "Payroll run already exists for this period")
+        run.period_key, run.calendar_system, run.period_start, run.period_end = key, payload.calendar_system, start, end
+        return {"id": str(run.id), "period_key": payload.period_key, "calendar_system": payload.calendar_system,
+                "period_start": start.isoformat(), "period_end": (end - timedelta(days=1)).isoformat(), "status": run.status}
+
+
+@app.delete("/api/v1/payroll/runs/{run_id}")
+def delete_payroll_run(run_id: uuid.UUID, x_tenant_id: str = Header(...)):
+    tenant_id = tenant_uuid(x_tenant_id)
+    with SessionLocal.begin() as db:
+        run = db.scalar(select(PayrollRun).where(PayrollRun.id == run_id, PayrollRun.tenant_id == tenant_id))
+        if not run:
+            raise HTTPException(404, "Payroll run not found")
+        if run.status != "draft":
+            raise HTTPException(409, "Only draft payroll runs can be deleted")
+        slips = db.scalars(select(Payslip).where(Payslip.tenant_id == tenant_id, Payslip.payroll_run_id == run.id)).all()
+        for slip in slips:
+            db.delete(slip)
+        db.delete(run)
+        return {"id": str(run_id), "deleted": True, "payslips_deleted": len(slips)}
 
 
 @app.get("/api/v1/payroll/runs")
@@ -335,6 +413,8 @@ def adjust_payslip(payslip_id: uuid.UUID, payload: PayrollAdjustments, x_tenant_
         run = db.scalar(select(PayrollRun).where(PayrollRun.id == slip.payroll_run_id, PayrollRun.tenant_id == tenant_id))
         if not run or run.status != "draft":
             raise HTTPException(409, "Adjustments are allowed only while the payroll run is draft")
+        if payload.base_salary is not None:
+            slip.base_salary = payload.base_salary
         slip.additions = payload.additions
         slip.deductions = payload.deductions
         slip.net_pay = slip.base_salary + slip.commission_total + slip.additions - slip.deductions
