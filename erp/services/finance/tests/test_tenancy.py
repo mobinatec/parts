@@ -993,3 +993,27 @@ def test_vendor_payables_aging_is_currency_and_tenant_scoped():
     assert buckets["days_31_60"]["IRR"]=={"amount_minor":7500,"bill_count":1}
     assert buckets["not_due"]["IRR"]=={"amount_minor":5000,"bill_count":1}
     assert client.get("/api/v1/vendor-bills/aging",headers=HEADERS_B).json()["buckets"]["days_31_60"]["IRR"]=={"amount_minor":99000,"bill_count":1}
+
+def test_settlement_available_balance_uses_posted_payable_and_approved_reservations():
+    payable=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"21S808","name":"Seller 808 payable","account_type":"LIABILITY"})
+    revenue=client.post("/api/v1/accounts",headers=HEADERS_A,json={"code":"4108","name":"Control revenue","account_type":"REVENUE"})
+    assert payable.status_code==201 and revenue.status_code==201
+    posted=client.post("/api/v1/journal-entries",headers=HEADERS_A,json={
+        "reference":"seller-808-earned","source":"test","source_id":"seller-808-earned-1","currency":"IRR",
+        "lines":[{"account_id":payable.json()["id"],"debit":0,"credit":12000},
+                 {"account_id":revenue.json()["id"],"debit":12000,"credit":0}]
+    })
+    assert posted.status_code==201
+    available=client.get("/api/v1/settlements/available",headers=HEADERS_A).json()
+    row=next(x for x in available if x["partner_id"]=="808")
+    assert row["payable_minor"]==12000 and row["reserved_minor"]==0 and row["available_minor"]==12000
+    request=client.post("/api/v1/settlements",headers=HEADERS_A,json={
+        "partner_id":"808","amount_minor":5000,"currency":"IRR","destination_ref":"bank-ref-808","idempotency_key":"settle-808-0001"
+    })
+    assert request.status_code==201
+    approved=client.post(f"/api/v1/settlements/{request.json()['id']}/approve",headers=HEADERS_A)
+    assert approved.status_code==200
+    after=client.get("/api/v1/settlements/available",headers=HEADERS_A).json()
+    row=next(x for x in after if x["partner_id"]=="808")
+    assert row["reserved_minor"]==5000 and row["available_minor"]==7000
+
