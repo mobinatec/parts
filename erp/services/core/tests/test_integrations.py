@@ -87,6 +87,30 @@ def test_parts_mapping_rejects_reusing_an_internal_record():
             assert error.status_code == 409
 
 
+def test_integration_status_reports_per_entity_staged_and_mapped_counts():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    tenant_id = uuid.uuid4()
+    with Session(engine) as db:
+        db.add(Tenant(id=tenant_id, slug="integration-counts", name="Integration Counts"))
+        db.flush()
+        db.add_all([
+            IntegrationSnapshotRecord(tenant_id=tenant_id, source_system="parts", entity_type="product",
+                                      external_id="p-1", source_cursor=1, payload={}, status="staged"),
+            IntegrationSnapshotRecord(tenant_id=tenant_id, source_system="parts", entity_type="product",
+                                      external_id="p-2", source_cursor=2, payload={}, status="mapped"),
+            IntegrationSnapshotRecord(tenant_id=tenant_id, source_system="parts", entity_type="customer",
+                                      external_id="c-1", source_cursor=1, payload={}, status="mapped"),
+            IntegrationSnapshotRecord(tenant_id=uuid.uuid4(), source_system="parts", entity_type="product",
+                                      external_id="other-tenant", source_cursor=3, payload={}, status="staged"),
+        ])
+        db.commit()
+        status = parts_integration_status(tenant_id=tenant_id, _={"sub": "platform-admin"}, db=db)
+    counts = {(row["entity_type"], row["status"]): row["count"] for row in status["record_counts"]}
+    assert counts == {("customer", "mapped"): 1, ("product", "mapped"): 1, ("product", "staged"): 1}
+    assert status["staged_records"] == 1
+
+
 def test_integration_status_never_exposes_secret_values(monkeypatch):
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
