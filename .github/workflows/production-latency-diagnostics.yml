@@ -65,4 +65,14 @@ jobs:
             docker exec -e PGPASSWORD= autoparts-postgres-1 psql -U "$pguser" -d "$pgdb" -Atc "select coalesce(wait_event_type,'none')||'|'||coalesce(wait_event,'none')||'|'||coalesce(state,'none')||'|'||count(*) from pg_stat_activity group by 1,2,3 order by 4 desc;" 2>&1
             docker exec -e PGPASSWORD= autoparts-postgres-1 psql -U "$pguser" -d "$pgdb" -Atc "select 'active='||count(*)||'|oldest_active_s='||coalesce(max(extract(epoch from (now()-query_start)))::int,0) from pg_stat_activity where state='active' and pid <> pg_backend_pid();" 2>&1
             docker exec -e PGPASSWORD= autoparts-postgres-1 psql -U "$pguser" -d "$pgdb" -Atc "select datname||'|commits='||xact_commit||'|rollbacks='||xact_rollback||'|deadlocks='||deadlocks from pg_stat_database where datname=current_database();" 2>&1
+            echo '=== STATOR RABBITMQ STATUS ==='
+            docker exec autoparts-rabbitmq-1 rabbitmq-diagnostics -q status 2>&1 | tail -n 50
+            echo '=== STATOR RABBITMQ QUEUE DEPTH / CONSUMERS / RATES ==='
+            docker exec autoparts-rabbitmq-1 rabbitmqctl list_queues -p / name messages_ready messages_unacknowledged consumers message_stats.publish_details.rate message_stats.deliver_get_details.rate 2>&1 | head -n 160
+            echo '=== STATOR RABBITMQ CHANNELS ==='
+            docker exec autoparts-rabbitmq-1 rabbitmqctl list_channels pid connection number consumer_count messages_unacknowledged prefetch_count 2>&1 | head -n 100
+            echo '=== STATOR RABBITMQ CONNECTIONS ==='
+            docker exec autoparts-rabbitmq-1 rabbitmqctl list_connections name peer_host peer_port state channels user 2>&1 | head -n 100
+            echo '=== STATOR RABBITMQ RECENT WARNINGS ==='
+            docker logs --since 30m autoparts-rabbitmq-1 2>&1 | grep -Ei 'alarm|blocked|flow|error|warning|timeout|memory|disk' | tail -n 100
             echo '=== DONE ==='
