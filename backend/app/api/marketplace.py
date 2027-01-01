@@ -142,7 +142,7 @@ async def marketplace_directory_filters(db:AsyncSession=Depends(get_db)):
 async def public_stores(db:AsyncSession=Depends(get_db)):
  rows=(await db.scalars(select(MarketplaceStore).where(MarketplaceStore.status=="APPROVED").order_by(MarketplaceStore.name))).all()
  product_counts=dict((await db.execute(select(MarketplaceProduct.store_id,func.count(MarketplaceProduct.id)).where(MarketplaceProduct.status=="ACTIVE").group_by(MarketplaceProduct.store_id))).all())
- offer_counts=dict((await db.execute(select(MarketplaceOffer.store_id,func.count(MarketplaceOffer.id)).where(MarketplaceOffer.is_active.is_(True),MarketplaceOffer.stock>0).group_by(MarketplaceOffer.store_id))).all())
+ offer_counts=dict((await db.execute(select(MarketplaceOffer.store_id,func.count(MarketplaceOffer.id)).where(MarketplaceOffer.is_active.is_(True),MarketplaceOffer.approval_status=='APPROVED',MarketplaceOffer.stock>0).group_by(MarketplaceOffer.store_id))).all())
  categories_by_store={}
  for store in rows:
   for activity in store_activity_list(store.activity_type): categories_by_store.setdefault(store.id,set()).add(activity)
@@ -193,7 +193,7 @@ async def public_offers(db:AsyncSession=Depends(get_db)):
 async def public_store_offers(slug:str,db:AsyncSession=Depends(get_db)):
  store=await db.scalar(select(MarketplaceStore).where(MarketplaceStore.slug==slug,MarketplaceStore.status=="APPROVED"))
  if not store: raise HTTPException(404,"فروشگاه پیدا نشد")
- rows=(await db.execute(select(MarketplaceOffer,Part).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceOffer.store_id==store.id,MarketplaceOffer.is_active.is_(True),Part.active.is_(True)).order_by(MarketplaceOffer.id.desc()))).all()
+ rows=(await db.execute(select(MarketplaceOffer,Part).join(Part,Part.id==MarketplaceOffer.part_id).where(MarketplaceOffer.store_id==store.id,MarketplaceOffer.is_active.is_(True),MarketplaceOffer.approval_status=='APPROVED',Part.active.is_(True)).order_by(MarketplaceOffer.id.desc()))).all()
  return {"store":{"name":store.name,"slug":store.slug,"city":(store_city_list(store.city)[0] if store_city_list(store.city) else ""),"cities":store_city_list(store.city),"description":store.description},"offers":[{"id":o.id,"part_id":p.id,"name":p.name,"oem":p.oem,"brand":p.brand,"image_url":p.image_url,"price":float(o.price or 0),"stock":o.stock,"warranty":o.warranty,"delivery_days":o.delivery_days} for o,p in rows]}
 
 @router.get("/seller/me")
@@ -233,7 +233,7 @@ async def upsert_offer(data:dict,user=Depends(current_user),db:AsyncSession=Depe
  row=await db.scalar(select(MarketplaceOffer).where(MarketplaceOffer.store_id==store.id,MarketplaceOffer.part_id==part_id))
  if row is None: row=MarketplaceOffer(store_id=store.id,part_id=part_id);db.add(row)
  row.price=price;row.stock=stock;row.warranty=str(data.get("warranty") or "")[:100];row.delivery_days=max(0,min(90,int(data.get("delivery_days") or 3)));row.is_active=bool(data.get("is_active",True))
- await db.commit();return {"success":True,"id":row.id}
+ await db.commit();return {"success":True,"id":row.id,"status":"PENDING","message":"پیشنهاد برای بررسی مدیر ارسال شد و تا تأیید منتشر نمی‌شود."}
 
 @router.post("/seller/payouts")
 async def request_payout(data:dict,user=Depends(current_user),db:AsyncSession=Depends(get_db)):

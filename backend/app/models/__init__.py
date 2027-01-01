@@ -76,6 +76,10 @@ class Part(Base):
     cart_enabled: Mapped[bool]=mapped_column(Boolean, nullable=False, default=True, server_default='true')
     cart_disabled_reason: Mapped[str]=mapped_column(Text, nullable=False, default='')
     custom_attributes: Mapped[str]=mapped_column(Text, default='{}')
+    approval_status: Mapped[str]=mapped_column(String(24), nullable=False, default='PENDING', index=True)
+    approval_note: Mapped[str]=mapped_column(Text, nullable=False, default='')
+    reviewed_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    reviewed_by: Mapped[int|None]=mapped_column(ForeignKey('users.id'), nullable=True)
 
 
 class PricingPolicy(Base):
@@ -367,6 +371,10 @@ class SupplierInventory(Base):
     sku: Mapped[str]=mapped_column(String(100), default='')
     condition: Mapped[str]=mapped_column(String(30), default='NEW')
     note: Mapped[str]=mapped_column(Text, default='')
+    approval_status: Mapped[str]=mapped_column(String(24), nullable=False, default='PENDING', index=True)
+    approval_note: Mapped[str]=mapped_column(Text, nullable=False, default='')
+    reviewed_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    reviewed_by: Mapped[int|None]=mapped_column(ForeignKey('users.id'), nullable=True)
     updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
     __table_args__=(UniqueConstraint('supplier_id','part_id',name='uq_supplier_inventory_part'),)
 
@@ -652,6 +660,10 @@ class MarketplaceOffer(Base):
     warranty: Mapped[str]=mapped_column(String(100), default='')
     delivery_days: Mapped[int]=mapped_column(Integer, default=3)
     is_active: Mapped[bool]=mapped_column(Boolean, default=False, index=True)
+    approval_status: Mapped[str]=mapped_column(String(24), nullable=False, default='PENDING', index=True)
+    approval_note: Mapped[str]=mapped_column(Text, nullable=False, default='')
+    reviewed_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    reviewed_by: Mapped[int|None]=mapped_column(ForeignKey('users.id'), nullable=True)
     created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
     __table_args__=(UniqueConstraint('store_id','part_id',name='uq_market_offer_store_part'),)
 
@@ -767,3 +779,18 @@ class ChatPreference(Base):
     user_id: Mapped[int]=mapped_column(ForeignKey('users.id'), unique=True, index=True)
     background: Mapped[str]=mapped_column(String(32), nullable=False, default='default')
     updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class CommerceListing(Base):
+    __tablename__='commerce_listings'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    listing_type: Mapped[str]=mapped_column(String(24), nullable=False, index=True)
+    seller_user_id: Mapped[int|None]=mapped_column(ForeignKey('users.id'), nullable=True, index=True)
+    title: Mapped[str]=mapped_column(String(220), nullable=False)
+    description: Mapped[str]=mapped_column(Text, nullable=False, default='')
+    payload: Mapped[str]=mapped_column(Text, nullable=False, default='{}')
+    status: Mapped[str]=mapped_column(String(24), nullable=False, default='PENDING', index=True)
+    approval_note: Mapped[str]=mapped_column(Text, nullable=False, default='')
+    reviewed_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    reviewed_by: Mapped[int|None]=mapped_column(ForeignKey('users.id'), nullable=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), index=True)
