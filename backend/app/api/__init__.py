@@ -24,6 +24,7 @@ from .market import router as market
 from .voice_search import router as voice_search
 from .pricing import router as pricing
 from .b2b_commerce import router as b2b_commerce
+from .moderation import router as moderation
 from .catalog_commerce import router as catalog_commerce
 from .marketplace import router as marketplace
 from .android_releases import router as android_releases
@@ -49,6 +50,7 @@ api_router.include_router(market)
 api_router.include_router(voice_search)
 api_router.include_router(pricing)
 api_router.include_router(b2b_commerce)
+api_router.include_router(moderation)
 api_router.include_router(catalog_commerce)
 
 api_router.include_router(marketplace)
