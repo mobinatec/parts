@@ -90,6 +90,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Run commerce domain unit tests
+        working-directory: backend
+        run: python -m unittest discover -s tests -p 'test_*.py'
+
       - name: Verify database connection
         working-directory: backend
         run: |
