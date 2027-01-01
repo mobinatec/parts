@@ -371,6 +371,10 @@ class SupplierInventory(Base):
     sku: Mapped[str]=mapped_column(String(100), default='')
     condition: Mapped[str]=mapped_column(String(30), default='NEW')
     note: Mapped[str]=mapped_column(Text, default='')
+    approval_status: Mapped[str]=mapped_column(String(24), nullable=False, default='APPROVED', index=True)
+    approval_note: Mapped[str]=mapped_column(Text, nullable=False, default='')
+    reviewed_at: Mapped[datetime|None]=mapped_column(DateTime, nullable=True)
+    reviewed_by: Mapped[int|None]=mapped_column(ForeignKey('users.id'), nullable=True)
     updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
     __table_args__=(UniqueConstraint('supplier_id','part_id',name='uq_supplier_inventory_part'),)
 
