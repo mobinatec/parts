@@ -962,3 +962,34 @@ def test_balance_sheet_and_general_ledger_are_balanced_and_tenant_scoped():
     foreign_ledger = client.get(f"/api/v1/reports/general-ledger/{created['BS100']}",
         headers=HEADERS_B, params={"start_date": today, "end_date": today})
     assert foreign_ledger.status_code == 404
+
+
+def test_vendor_payables_aging_is_currency_and_tenant_scoped():
+    tenant_a=uuid.UUID(HEADERS_A["X-Tenant-ID"])
+    tenant_b=uuid.UUID(HEADERS_B["X-Tenant-ID"])
+    now=datetime.now(timezone.utc)
+    with TestingSession() as db:
+        db.add_all([
+            main.VendorBill(tenant_id=tenant_a,supplier_id="aging-supplier-a",
+                invoice_number="AGING-PAST-DUE",invoice_date=now-timedelta(days=60),
+                due_date=now-timedelta(days=40),amount_minor=10000,paid_minor=2500,
+                currency="IRR",expense_account_code="5000",payable_account_code="2000",
+                status="POSTED",idempotency_key="aging-payables-a-1"),
+            main.VendorBill(tenant_id=tenant_a,supplier_id="aging-supplier-a",
+                invoice_number="AGING-NO-DUE",invoice_date=now,
+                due_date=None,amount_minor=5000,paid_minor=0,
+                currency="IRR",expense_account_code="5000",payable_account_code="2000",
+                status="POSTED",idempotency_key="aging-payables-a-2"),
+            main.VendorBill(tenant_id=tenant_b,supplier_id="aging-supplier-b",
+                invoice_number="AGING-FOREIGN",invoice_date=now-timedelta(days=60),
+                due_date=now-timedelta(days=40),amount_minor=99000,paid_minor=0,
+                currency="IRR",expense_account_code="5000",payable_account_code="2000",
+                status="POSTED",idempotency_key="aging-payables-b-1"),
+        ])
+        db.commit()
+    response=client.get("/api/v1/vendor-bills/aging",headers=HEADERS_A)
+    assert response.status_code==200
+    buckets=response.json()["buckets"]
+    assert buckets["days_31_60"]["IRR"]=={"amount_minor":7500,"bill_count":1}
+    assert buckets["not_due"]["IRR"]=={"amount_minor":5000,"bill_count":1}
+    assert client.get("/api/v1/vendor-bills/aging",headers=HEADERS_B).json()["buckets"]["days_31_60"]["IRR"]=={"amount_minor":99000,"bill_count":1}
