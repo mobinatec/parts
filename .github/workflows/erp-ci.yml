@@ -110,12 +110,18 @@ jobs:
       - name: Validate ERP web JavaScript syntax
         run: |
           node --check erp/apps/web/public/app.js
+          node --check erp/apps/web/public/calendar.js
+          node --test erp/apps/web/calendar/calendar.test.cjs
           python - <<'PY'
           from pathlib import Path
           html = Path("erp/apps/web/public/index.html").read_text(encoding="utf-8")
           dockerfile = Path("erp/apps/web/Dockerfile").read_text(encoding="utf-8")
           nginx_conf = Path("erp/apps/web/nginx.conf").read_text(encoding="utf-8")
           assert '<script src="/app.js" defer></script>' in html
+          assert '<script src="/calendar.js" defer></script>' in html
+          assert html.count('data-calendar="date"') == 6
+          assert html.count('data-calendar="month"') == 1
+          assert 'type="date"' not in html
           assert "jalalidatepicker" not in html
           assert "Content-Security-Policy" in nginx_conf and "frame-ancestors 'none'" in nginx_conf
           assert "Permissions-Policy" in nginx_conf
