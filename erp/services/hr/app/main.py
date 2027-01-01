@@ -78,6 +78,7 @@ class CommissionInput(BaseModel):
 
 
 class PayrollAdjustments(BaseModel):
+    base_salary: Decimal | None = Field(default=None, ge=0, max_digits=20, decimal_places=2)
     additions: Decimal = Field(default=Decimal("0"), ge=0, max_digits=20, decimal_places=2)
     deductions: Decimal = Field(default=Decimal("0"), ge=0, max_digits=20, decimal_places=2)
 
@@ -412,6 +413,8 @@ def adjust_payslip(payslip_id: uuid.UUID, payload: PayrollAdjustments, x_tenant_
         run = db.scalar(select(PayrollRun).where(PayrollRun.id == slip.payroll_run_id, PayrollRun.tenant_id == tenant_id))
         if not run or run.status != "draft":
             raise HTTPException(409, "Adjustments are allowed only while the payroll run is draft")
+        if payload.base_salary is not None:
+            slip.base_salary = payload.base_salary
         slip.additions = payload.additions
         slip.deductions = payload.deductions
         slip.net_pay = slip.base_salary + slip.commission_total + slip.additions - slip.deductions
