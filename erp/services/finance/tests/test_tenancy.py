@@ -912,3 +912,53 @@ def test_seller_settlement_approval_reserves_payable_and_blocks_overcommit():
         if item["source"] == "SETTLEMENT_PAID" and item["source_id"] == str(first.json()["id"])
     ]
     assert len(settlement_entries) == 1
+
+
+def test_balance_sheet_and_general_ledger_are_balanced_and_tenant_scoped():
+    headers = HEADERS_A
+    created = {}
+    for code, name, kind in [
+        ("BS100", "Cash for report", "ASSET"),
+        ("BS300", "Capital for report", "EQUITY"),
+        ("BS400", "Revenue for report", "REVENUE"),
+        ("BS500", "Expense for report", "EXPENSE"),
+    ]:
+        response = client.post("/api/v1/accounts", headers=headers,
+            json={"code": code, "name": name, "account_type": kind, "currency": "IRX"})
+        assert response.status_code == 201
+        created[code] = response.json()["id"]
+
+    def post(reference, debit_id, credit_id, amount):
+        return client.post("/api/v1/journal-entries", headers=headers, json={
+            "reference": reference, "source": "finance-report-test", "source_id": reference,
+            "description": reference, "currency": "IRX",
+            "lines": [{"account_id": debit_id, "debit": amount, "credit": 0},
+                      {"account_id": credit_id, "debit": 0, "credit": amount}],
+        })
+
+    assert post("bs-capital-1", created["BS100"], created["BS300"], 10000).status_code == 201
+    assert post("bs-revenue-1", created["BS100"], created["BS400"], 4000).status_code == 201
+    assert post("bs-expense-1", created["BS500"], created["BS100"], 2000).status_code == 201
+
+    today = datetime.now(timezone.utc).date().isoformat()
+    report = client.get("/api/v1/reports/balance-sheet",
+        headers=headers, params={"as_of": today})
+    assert report.status_code == 200
+    totals = next(row for row in report.json()["totals_by_currency"] if row["currency"] == "IRX")
+    assert totals["assets_minor"] == 12000
+    assert totals["current_earnings_minor"] == 2000
+    assert totals["balanced"] is True
+    other_tenant = client.get("/api/v1/reports/balance-sheet",
+        headers=HEADERS_B, params={"as_of": today})
+    assert other_tenant.status_code == 200
+    assert not any(row["currency"] == "IRX" for row in other_tenant.json()["totals_by_currency"])
+
+    ledger = client.get(f"/api/v1/reports/general-ledger/{created['BS100']}",
+        headers=headers, params={"start_date": today, "end_date": today})
+    assert ledger.status_code == 200
+    assert ledger.json()["opening_balance_minor"] == 0
+    assert ledger.json()["closing_balance_minor"] == 12000
+    assert len(ledger.json()["entries"]) == 3
+    foreign_ledger = client.get(f"/api/v1/reports/general-ledger/{created['BS100']}",
+        headers=HEADERS_B, params={"start_date": today, "end_date": today})
+    assert foreign_ledger.status_code == 404

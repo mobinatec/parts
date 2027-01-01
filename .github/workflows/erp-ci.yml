@@ -119,7 +119,7 @@ jobs:
           nginx_conf = Path("erp/apps/web/nginx.conf").read_text(encoding="utf-8")
           assert '<script src="/app.js" defer></script>' in html
           assert '<script src="/calendar.js" defer></script>' in html
-          assert html.count('data-calendar="date"') == 6
+          assert html.count('data-calendar="date"') == 9
           assert html.count('data-calendar="month"') == 1
           assert 'type="date"' not in html
           assert "jalalidatepicker" not in html
