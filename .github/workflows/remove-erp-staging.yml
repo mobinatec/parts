@@ -1,0 +1,73 @@
+name: Permanently remove ERP staging environment
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/remove-erp-staging.yml"
+permissions:
+  contents: read
+jobs:
+  remove-staging:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - name: Remove only the isolated staging Compose project
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
+          command_timeout: 8m
+          script: |
+            set -eu
+            project='statour-erp-staging'
+            echo '=== LOCATE STAGING PROJECT FROM DOCKER LABELS ==='
+            cid="$(docker ps -aq --filter "label=com.docker.compose.project=$project" | head -n 1)"
+            if [ -z "$cid" ]; then
+              echo 'No staging containers found; checking for leftover project directory.'
+              project_dir="/home/$(id -un)/statour-erp-staging"
+            else
+              project_dir="$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$cid")"
+            fi
+            case "$project_dir" in
+              /home/*/statour-erp-staging/erp) ;;
+              *) echo "Refusing unexpected staging path: $project_dir"; exit 2 ;;
+            esac
+            compose_file="$project_dir/docker-compose.yml"
+            env_file="$project_dir/.env"
+            if [ -f "$compose_file" ] && [ -f "$env_file" ]; then
+              echo '=== REMOVE STAGING CONTAINERS, NETWORKS AND PROJECT VOLUMES ==='
+              docker compose --project-name "$project" --file "$compose_file" --env-file "$env_file" down --volumes --remove-orphans --timeout 20
+            else
+              echo 'Compose files not present; removing any remaining containers by exact project label.'
+              ids="$(docker ps -aq --filter "label=com.docker.compose.project=$project")"
+              if [ -n "$ids" ]; then docker rm -f $ids; fi
+            fi
+            echo '=== VERIFY NO STAGING CONTAINERS OR PROJECT VOLUMES REMAIN ==='
+            if [ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$project")" ]; then
+              echo 'Staging containers remain'; exit 3
+            fi
+            if [ -n "$(docker volume ls -q --filter "label=com.docker.compose.project=$project")" ]; then
+              echo 'Staging volumes remain'; exit 4
+            fi
+            echo '=== REMOVE STAGING DEPLOYMENT DIRECTORY ==='
+            staging_root="$(dirname "$project_dir")"
+            case "$staging_root" in
+              /home/*/statour-erp-staging) ;;
+              *) echo "Refusing unexpected directory: $staging_root"; exit 5 ;;
+            esac
+            if [ -d "$staging_root" ]; then rm -rf -- "$staging_root"; fi
+            echo '=== VERIFY PRODUCTION PROJECTS STILL RUNNING ==='
+            docker ps --filter 'name=autoparts-' --format '{{.Names}} {{.Status}}'
+            docker ps --filter 'name=statour-erp-' --format '{{.Names}} {{.Status}}' | grep -v staging
+            docker ps --filter 'name=codesazan-' --format '{{.Names}} {{.Status}}'
+            docker ps --filter 'name=forsat-' --format '{{.Names}} {{.Status}}'
+            echo '=== PRODUCTION HTTP SMOKE TESTS ==='
+            for url in https://partstator.ir/ https://mobinatec.ir/ https://erp.partstator.ir/ https://api.erp.partstator.ir/health; do
+              curl -k -L -sS -o /dev/null --connect-timeout 4 --max-time 12 -w '%{url_effective} code=%{http_code} ttfb=%{time_starttransfer}s total=%{time_total}s\n' "$url"
+            done
+            echo '=== STAGING REMOVAL COMPLETE ==='
+            docker ps -a --filter 'name=statour-erp-staging' --format '{{.Names}} {{.Status}}'
