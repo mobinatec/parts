@@ -38,6 +38,9 @@ def test_employee_commission_payroll_lifecycle():
         run = client.post("/api/v1/payroll/runs?period_key=2026-12", headers=headers)
         assert run.status_code == 201, run.text
         run_id = run.json()["id"]
+        calculated = client.post(f"/api/v1/payroll/runs/{run_id}/calculate", headers=headers)
+        assert calculated.status_code == 200, calculated.text
+        assert calculated.json()["payslips_created"] == 1
         slips = client.get(f"/api/v1/payroll/runs/{run_id}/payslips", headers=headers)
         assert slips.status_code == 200, slips.text
         assert slips.json()[0]["net_pay"] == "10250000.00"
@@ -85,6 +88,9 @@ def test_jalali_payroll_period_uses_exact_gregorian_boundaries():
         assert run.json()["period_end"] == "2026-04-20"
 
         run_id = run.json()["id"]
+        calculated = client.post(f"/api/v1/payroll/runs/{run_id}/calculate", headers=headers)
+        assert calculated.status_code == 200, calculated.text
+        assert calculated.json()["payslips_created"] == 1
         slips = client.get(f"/api/v1/payroll/runs/{run_id}/payslips", headers=headers)
         assert slips.status_code == 200, slips.text
         assert len(slips.json()) == 1
