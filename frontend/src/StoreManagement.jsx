@@ -348,3 +348,61 @@ export function MarketplaceShopPage({slug,go=()=>{}}){
  return <main className="container page feature-page marketplace-storefront" dir="rtl"><button type="button" className="marketplace-back-button" onClick={()=>go('marketplace-stores')}><I.ArrowRight/> بازگشت به همه مغازه‌ها</button><div className="page-hero marketplace-apply-hero"><span className="eyebrow">STATOUR VERIFIED AUTO PARTS SHOP</span><h1>{store.name}</h1><p>{store.description||'فروشگاه تخصصی قطعات خودرو در بازار استاتور'}</p><small>{store.city||''} · {store.phone||''}</small></div><div className="marketplace-browse-tools"><b>{products.length} محصول منتشرشده</b><button className="secondary" onClick={()=>go('marketplace-stores')}>بازگشت به همه مغازه‌ها</button></div><div className="marketplace-offer-grid">{products.map(p=><article className="marketplace-offer-card" key={p.id}><img src={p.image_url||'/images/part-placeholder.svg'} alt={p.title}/><div className="marketplace-offer-copy"><small>{p.category} · {p.brand}</small><h3>{p.title}</h3><span>{p.oem?'کد OEM: '+p.oem:'کد OEM ثبت نشده'}</span><p>{p.description}</p><b>{money(p.price)}</b><small>موجودی: {p.stock} · ضمانت: {p.warranty||'اعلام نشده'}</small></div></article>)}</div>{!products.length&&<div className="table-card">این فروشگاه هنوز محصول منتشرشده‌ای ندارد.</div>}</main>
 }
 
+
+
+export function CommercePricingAdmin(){
+ const [lists,setLists]=useState([]),[rules,setRules]=useState([]),[selected,setSelected]=useState(null);
+ const [notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+ const [listForm,setListForm]=useState({code:'',name:'',channel:'ANY',sale_mode:'ANY',currency:'IRR'});
+ const [ruleForm,setRuleForm]=useState({part_id:'',buyer_segment:'ANY',min_quantity:'1',max_quantity:'',unit_price_minor:'',priority:'0',contract_reference:'',is_active:true});
+ const load=async()=>{try{const rows=await storeApi('/commerce/admin/price-lists');setLists(rows);if(selected){const exists=rows.find(x=>x.id===selected.id);if(exists)setSelected(exists);else setSelected(null)}}catch(e){setNotice(e.message)}};
+ const loadRules=async id=>{try{setRules(await storeApi('/commerce/admin/price-lists/'+id+'/rules'))}catch(e){setNotice(e.message)}};
+ useEffect(()=>{load()},[]);
+ useEffect(()=>{if(selected?.id)loadRules(selected.id);else setRules([])},[selected?.id]);
+ const createList=async e=>{e.preventDefault();setBusy(true);setNotice('');try{const row=await storeApi('/commerce/admin/price-lists',{method:'POST',body:JSON.stringify(listForm)});setListForm({code:'',name:'',channel:'ANY',sale_mode:'ANY',currency:'IRR'});await load();setSelected(row);setNotice('فهرست قیمت ایجاد شد؛ برای فعال‌سازی باید قاعده قیمت ثبت کنید.')}catch(e){setNotice(e.message)}finally{setBusy(false)}};
+ const createRule=async e=>{e.preventDefault();if(!selected)return;setBusy(true);setNotice('');try{await storeApi('/commerce/admin/price-lists/'+selected.id+'/rules',{method:'POST',body:JSON.stringify({...ruleForm,part_id:Number(ruleForm.part_id),min_quantity:Number(ruleForm.min_quantity),max_quantity:ruleForm.max_quantity===''?null:Number(ruleForm.max_quantity),unit_price_minor:Number(ruleForm.unit_price_minor),priority:Number(ruleForm.priority)})});setRuleForm({part_id:'',buyer_segment:'ANY',min_quantity:'1',max_quantity:'',unit_price_minor:'',priority:'0',contract_reference:'',is_active:true});await loadRules(selected.id);await load();setNotice('قاعده قیمت ثبت شد.')}catch(e){setNotice(e.message)}finally{setBusy(false)}};
+ const activate=async(row,status)=>{setBusy(true);try{await storeApi('/commerce/admin/price-lists/'+row.id+'/status',{method:'PATCH',body:JSON.stringify({status})});await load();setNotice('وضعیت فهرست قیمت تغییر کرد.')}catch(e){setNotice(e.message)}finally{setBusy(false)}};
+ const toggleRule=async row=>{setBusy(true);try{await storeApi('/commerce/admin/price-rules/'+row.id,{method:'PATCH',body:JSON.stringify({...row,is_active:!row.is_active})});await loadRules(selected.id);setNotice('وضعیت قاعده به‌روزرسانی شد.')}catch(e){setNotice(e.message)}finally{setBusy(false)}};
+ const fmt=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0);
+ const roles={ANY:'همه خریداران',CUSTOMER:'مشتری',SHOPKEEPER:'مغازه‌دار',REPAIR_SHOP:'تعمیرگاه'};
+ const status={DRAFT:'پیش‌نویس',ACTIVE:'فعال',ARCHIVED:'بایگانی'};
+ return <div className="store-admin-workspace" dir="rtl">
+  <div className="dash-card-head"><div><h3>موتور قیمت‌گذاری تجاری استاتور</h3><p className="panel-note">تعریف فهرست‌های قیمت مستقل برای B2C و B2B، فروش خرده و عمده، مشتریان سازمانی و قراردادهای اختصاصی. قیمت‌ها در کوچک‌ترین واحد پول ذخیره می‌شوند.</p></div><I.BadgePercent/></div>
+  {notice&&<p className="store-admin-notice" role="status">{notice}</p>}
+  <section className="table-card" style={{padding:16,marginBottom:16}}>
+   <h4>ایجاد فهرست قیمت</h4>
+   <form className="store-admin-form-grid" onSubmit={createList}>
+    <Field label="کد یکتا"><input required pattern="[A-Za-z0-9_-]+" value={listForm.code} onChange={e=>setListForm(v=>({...v,code:e.target.value}))} placeholder="B2B-WHOLESALE-IRR"/></Field>
+    <Field label="نام فهرست"><input required value={listForm.name} onChange={e=>setListForm(v=>({...v,name:e.target.value}))} placeholder="قیمت همکاری مغازه‌داران"/></Field>
+    <Field label="کانال"><select value={listForm.channel} onChange={e=>setListForm(v=>({...v,channel:e.target.value}))}><option value="ANY">همه کانال‌ها</option><option value="B2C">B2C</option><option value="B2B">B2B</option></select></Field>
+    <Field label="مدل فروش"><select value={listForm.sale_mode} onChange={e=>setListForm(v=>({...v,sale_mode:e.target.value}))}><option value="ANY">همه</option><option value="RETAIL">خرده</option><option value="WHOLESALE">عمده</option></select></Field>
+    <Field label="واحد پول"><select value={listForm.currency} onChange={e=>setListForm(v=>({...v,currency:e.target.value}))}><option value="IRR">ریال (IRR)</option><option value="IRT">تومان (IRT)</option></select></Field>
+    <div className="store-admin-dialog-actions"><button className="primary" disabled={busy}>{busy?'در حال ثبت…':'ایجاد فهرست'}</button></div>
+   </form>
+  </section>
+  <section className="table-card" style={{padding:16,marginBottom:16}}>
+   <h4>فهرست‌های قیمت تعریف‌شده</h4>
+   <div className="store-admin-table-wrap"><table className="store-admin-table"><thead><tr><th>فهرست</th><th>کانال / مدل</th><th>قواعد</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+    {lists.map(row=><tr key={row.id}><td><b>{row.name}</b><small>{row.code} · نسخه {row.version}</small></td><td>{row.channel} / {row.sale_mode}</td><td>{fmt(row.rule_count)}</td><td>{status[row.status]||row.status}</td><td><div className="admin-row-actions"><button type="button" className="table-action" onClick={()=>setSelected(row)}>قواعد قیمت</button>{row.status!=='ACTIVE'?<button type="button" className="table-action" disabled={busy||!row.rule_count} onClick={()=>activate(row,'ACTIVE')}>فعال‌سازی</button>:<button type="button" className="table-action danger" disabled={busy} onClick={()=>activate(row,'DRAFT')}>تعلیق</button>}</div></td></tr>)}
+    {!lists.length&&<tr><td colSpan="5">هنوز فهرست قیمتی ثبت نشده است.</td></tr>}
+   </tbody></table></div>
+  </section>
+  {selected&&<section className="table-card" style={{padding:16}}>
+   <div className="dash-card-head"><div><h4>قواعد قیمت: {selected.name}</h4><p className="panel-note">قیمت هر قطعه می‌تواند بر اساس نوع خریدار، حداقل/حداکثر تعداد و قرارداد تعیین شود.</p></div><button type="button" className="table-action" onClick={()=>setSelected(null)}>بستن</button></div>
+   <form className="store-admin-form-grid" onSubmit={createRule}>
+    <Field label="شناسه قطعه (Part ID)"><input required type="number" min="1" value={ruleForm.part_id} onChange={e=>setRuleForm(v=>({...v,part_id:e.target.value}))}/></Field>
+    <Field label="بخش خریدار"><select value={ruleForm.buyer_segment} onChange={e=>setRuleForm(v=>({...v,buyer_segment:e.target.value}))}>{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>
+    <Field label="حداقل تعداد"><input required type="number" min="1" value={ruleForm.min_quantity} onChange={e=>setRuleForm(v=>({...v,min_quantity:e.target.value}))}/></Field>
+    <Field label="حداکثر تعداد (اختیاری)"><input type="number" min="1" value={ruleForm.max_quantity} onChange={e=>setRuleForm(v=>({...v,max_quantity:e.target.value}))}/></Field>
+    <Field label="قیمت واحد (واحد خرد پول)"><input required type="number" min="0" value={ruleForm.unit_price_minor} onChange={e=>setRuleForm(v=>({...v,unit_price_minor:e.target.value}))}/></Field>
+    <Field label="اولویت قاعده"><input type="number" value={ruleForm.priority} onChange={e=>setRuleForm(v=>({...v,priority:e.target.value}))}/></Field>
+    <Field label="شماره قرارداد / توافق"><input value={ruleForm.contract_reference} onChange={e=>setRuleForm(v=>({...v,contract_reference:e.target.value}))}/></Field>
+    <div className="store-admin-dialog-actions"><button className="primary" disabled={busy}>{busy?'در حال ثبت…':'افزودن قاعده قیمت'}</button></div>
+   </form>
+   <div className="store-admin-table-wrap"><table className="store-admin-table"><thead><tr><th>قطعه</th><th>خریدار</th><th>تعداد</th><th>قیمت واحد</th><th>قرارداد</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+    {rules.map(row=><tr key={row.id}><td>#{row.part_id}</td><td>{roles[row.buyer_segment]||row.buyer_segment}</td><td>{fmt(row.min_quantity)} تا {row.max_quantity==null?'∞':fmt(row.max_quantity)}</td><td>{fmt(row.unit_price_minor)}</td><td>{row.contract_reference||'—'}</td><td>{row.is_active?'فعال':'غیرفعال'}</td><td><button type="button" className="table-action" disabled={busy} onClick={()=>toggleRule(row)}>{row.is_active?'غیرفعال‌سازی':'فعال‌سازی'}</button></td></tr>)}
+    {!rules.length&&<tr><td colSpan="7">برای این فهرست هنوز قاعده‌ای ثبت نشده است.</td></tr>}
+   </tbody></table></div>
+  </section>}
+ </div>;
+}
