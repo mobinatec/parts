@@ -54,7 +54,7 @@ async def for_part(part_id: int, db: AsyncSession=Depends(get_db)):
     if not part or not part.active:
         raise HTTPException(status_code=404, detail='قطعه پیدا نشد')
     rows = (await db.execute(select(SupplierInventory, Supplier).join(Supplier, Supplier.id == SupplierInventory.supplier_id)
-        .where(SupplierInventory.part_id == part_id, SupplierInventory.stock > 0)
+        .where(SupplierInventory.part_id == part_id, SupplierInventory.stock > 0, SupplierInventory.approval_status == 'APPROVED')
         .order_by(Supplier.verified.desc(), Supplier.rating.desc(), SupplierInventory.unit_price))).all()
     return [{
         'id': row.id, 'supplier_id': supplier.id, 'supplier_name': supplier.name, 'city': supplier.city,
@@ -90,10 +90,11 @@ async def upsert(data: dict, user=Depends(require_roles('SUPPLIER','SUPPLIER_ADM
         row.sku = str(data.get('sku') or '')[:100]
         row.condition = condition
         row.note = str(data.get('note') or '')[:1000]
+        row.approval_status = 'PENDING'; row.approval_note = ''; row.reviewed_at = None; row.reviewed_by = None
     else:
         row = SupplierInventory(supplier_id=supplier.id, part_id=part_id, stock=stock,
             unit_price=unit_price, sku=str(data.get('sku') or '')[:100],
-            condition=condition, note=str(data.get('note') or '')[:1000])
+            condition=condition, note=str(data.get('note') or '')[:1000], approval_status='PENDING')
         db.add(row)
     await db.commit()
     if old_stock <= 0 and stock > 0:
@@ -141,7 +142,7 @@ async def upsert(data: dict, user=Depends(require_roles('SUPPLIER','SUPPLIER_ADM
             ), {"pid": part.id})
         await db.commit()
     await db.refresh(row)
-    return serialize(row, part, supplier)
+    return {**serialize(row, part, supplier), 'approval_status': row.approval_status, 'approval_note': row.approval_note, 'message': 'برای انتشار عمومی در انتظار تأیید مدیر است.'}
 
 @router.delete('/{inventory_id}')
 async def delete(inventory_id: int, user=Depends(require_roles('SUPPLIER','SUPPLIER_ADMIN')), db: AsyncSession=Depends(get_db)):
