@@ -877,6 +877,29 @@ def create_settlement(payload:SettlementIn,ctx=Depends(can_write),db:Session=Dep
         raise HTTPException(409,"Settlement could not be created")
     return {"id":row.id,"status":row.status.value,"duplicate":False}
 
+@app.get("/api/v1/settlements/available")
+def list_available_settlements(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    accounts=db.scalars(select(LedgerAccount).where(
+        LedgerAccount.tenant_id==ctx["tenant_id"], LedgerAccount.code.like("21S%"),
+        LedgerAccount.account_type==AccountType.LIABILITY, LedgerAccount.active.is_(True),
+    ).order_by(LedgerAccount.code)).all()
+    result=[]
+    for account in accounts:
+        partner_id=account.code[3:]
+        if not partner_id: continue
+        balance=db.scalar(select(func.coalesce(func.sum(JournalLine.credit-JournalLine.debit),0)).join(
+            JournalEntry,JournalEntry.id==JournalLine.entry_id
+        ).where(JournalLine.tenant_id==ctx["tenant_id"],JournalLine.account_id==account.id,
+            JournalEntry.tenant_id==ctx["tenant_id"],JournalEntry.status==JournalStatus.POSTED)) or 0
+        reserved=db.scalar(select(func.coalesce(func.sum(Settlement.amount_minor),0)).where(
+            Settlement.tenant_id==ctx["tenant_id"],Settlement.partner_id==partner_id,
+            Settlement.currency==account.currency,Settlement.status==SettlementStatus.APPROVED)) or 0
+        result.append({"partner_id":partner_id,"account_code":account.code,"currency":account.currency,
+            "payable_minor":int(balance),"reserved_minor":int(reserved),
+            "available_minor":max(0,int(balance)-int(reserved))})
+    return result
+
+
 @app.get("/api/v1/settlements")
 def list_settlements(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
     rows=db.scalars(select(Settlement).where(Settlement.tenant_id==ctx["tenant_id"]).order_by(Settlement.id.desc())).all()
