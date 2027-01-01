@@ -694,7 +694,7 @@ def test_parts_order_invoice_import_requires_mapped_customer_and_is_idempotent()
     payload = {
         "tenant_id": tenant_id, "order_external_id": "91",
         "customer_external_id": "parts-customer-order-91",
-        "amount_minor": 1250000, "currency": "IRR",
+        "amount_minor": 1250000, "currency": "IRX",
         "invoice_date": "2026-12-20", "invoice_number": "ST-91",
         "idempotency_key": "parts-order-invoice:91",
         "receivable_account_code": "1120", "revenue_account_code": "4120",
@@ -720,7 +720,7 @@ def test_parts_order_invoice_internal_endpoint_rejects_bad_auth_and_unmapped_cus
     payload = {
         "tenant_id": tenant_id, "order_external_id": "92",
         "customer_external_id": "not-mapped", "amount_minor": 100,
-        "currency": "IRR", "invoice_date": "2026-12-20",
+        "currency": "IRX", "invoice_date": "2026-12-20",
         "invoice_number": "ST-92", "idempotency_key": "parts-order-invoice:92",
         "receivable_account_code": "1120", "revenue_account_code": "4120",
     }
@@ -866,7 +866,7 @@ def test_seller_settlement_approval_reserves_payable_and_blocks_overcommit():
     accrued = client.post("/api/v1/journal-entries", headers=HEADERS_A, json={
         "reference": "seller-payable-accrual-777",
         "source": "settlement-test", "source_id": "seller-777-accrual",
-        "currency": "IRR",
+        "currency": "IRX",
         "lines": [
             {"account_id": payable.json()["id"], "debit": 0, "credit": 10000},
             {"account_id": bank.json()["id"], "debit": 10000, "credit": 0},
@@ -875,11 +875,11 @@ def test_seller_settlement_approval_reserves_payable_and_blocks_overcommit():
     assert accrued.status_code == 201, accrued.text
 
     first = client.post("/api/v1/settlements", headers=HEADERS_A, json={
-        "partner_id": "777", "amount_minor": 7000, "currency": "IRR",
+        "partner_id": "777", "amount_minor": 7000, "currency": "IRX",
         "destination_ref": "seller-bank-777-a", "idempotency_key": "seller-settle-777-a",
     })
     second = client.post("/api/v1/settlements", headers=HEADERS_A, json={
-        "partner_id": "777", "amount_minor": 7000, "currency": "IRR",
+        "partner_id": "777", "amount_minor": 7000, "currency": "IRX",
         "destination_ref": "seller-bank-777-b", "idempotency_key": "seller-settle-777-b",
     })
     assert first.status_code == 201 and second.status_code == 201
@@ -924,14 +924,14 @@ def test_balance_sheet_and_general_ledger_are_balanced_and_tenant_scoped():
         ("BS500", "Expense for report", "EXPENSE"),
     ]:
         response = client.post("/api/v1/accounts", headers=headers,
-            json={"code": code, "name": name, "account_type": kind, "currency": "IRR"})
+            json={"code": code, "name": name, "account_type": kind, "currency": "IRX"})
         assert response.status_code == 201
         created[code] = response.json()["id"]
 
     def post(reference, debit_id, credit_id, amount):
         return client.post("/api/v1/journal-entries", headers=headers, json={
             "reference": reference, "source": "finance-report-test", "source_id": reference,
-            "description": reference, "currency": "IRR",
+            "description": reference, "currency": "IRX",
             "lines": [{"account_id": debit_id, "debit": amount, "credit": 0},
                       {"account_id": credit_id, "debit": 0, "credit": amount}],
         })
@@ -944,7 +944,7 @@ def test_balance_sheet_and_general_ledger_are_balanced_and_tenant_scoped():
     report = client.get("/api/v1/reports/balance-sheet",
         headers=headers, params={"as_of": today})
     assert report.status_code == 200
-    totals = next(row for row in report.json()["totals_by_currency"] if row["currency"] == "IRR")
+    totals = next(row for row in report.json()["totals_by_currency"] if row["currency"] == "IRX")
     assert totals["assets_minor"] >= 12000
     assert totals["current_earnings_minor"] >= 2000
     assert totals["balanced"] is True
