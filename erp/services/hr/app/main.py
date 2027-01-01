@@ -102,6 +102,12 @@ class PayrollTemplateInput(BaseModel):
     show_additions: bool = True
     show_deductions: bool = True
     show_base_salary: bool = True
+    paper_size: Literal["A4", "A5"] = "A4"
+    orientation: Literal["portrait", "landscape"] = "portrait"
+    density: Literal["comfortable", "compact"] = "comfortable"
+    field_order: list[str] = Field(default_factory=lambda: ["employee_name", "employee_code", "period", "period_dates", "base_salary", "commission", "additions", "deductions", "net_pay"], max_length=20)
+    visible_fields: list[str] = Field(default_factory=lambda: ["employee_name", "employee_code", "period", "period_dates", "base_salary", "commission", "additions", "deductions", "net_pay"], max_length=20)
+    field_labels: dict[str, str] = Field(default_factory=dict)
 
 
 @app.get("/health")
@@ -286,6 +292,13 @@ def get_payroll_template(x_tenant_id: str = Header(...)):
 def save_payroll_template(payload: PayrollTemplateInput, x_tenant_id: str = Header(...)):
     tenant_id = tenant_uuid(x_tenant_id)
     config = payload.model_dump()
+    allowed_fields = {"employee_name", "employee_code", "period", "period_dates", "base_salary", "commission", "additions", "deductions", "net_pay"}
+    if len(set(config["field_order"])) != len(config["field_order"]) or set(config["field_order"]) - allowed_fields:
+        raise HTTPException(400, "Invalid payslip field order")
+    if set(config["visible_fields"]) - allowed_fields:
+        raise HTTPException(400, "Invalid visible payslip fields")
+    if set(config["field_labels"]) - allowed_fields or any(len(label) > 80 for label in config["field_labels"].values()):
+        raise HTTPException(400, "Invalid payslip field labels")
     if config["logo_url"] and not config["logo_url"].startswith(("https://", "http://")):
         raise HTTPException(400, "Logo URL must use HTTP or HTTPS")
     with SessionLocal.begin() as db:
