@@ -84,6 +84,37 @@ export function StoreAdminPanel({section='store_overview'}){
  </div>;
 }
 
+
+function B2BPriceRulesManager(){
+ const [rules,setRules]=useState([]),[products,setProducts]=useState([]),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+ const [form,setForm]=useState({part_id:'',seller_type:'STATOR',seller_id:'platform',buyer_segment:'REPAIR_PROFESSIONAL',channel:'STATOR_DIRECT',sale_mode:'WHOLESALE',min_qty:1,max_qty:'',unit_price:'',currency:'IRR',buyer_org_id:'',priority:100,effective_from:'',effective_until:''});
+ const load=async()=>{try{const [r,p]=await Promise.all([storeApi('/commerce/pricing/rules'),storeApi('/admin/catalog/wholesale')]);setRules(r.rules||[]);setProducts(p||[])}catch(e){setNotice(e.message)}};
+ useEffect(()=>{load()},[]);
+ const save=async e=>{e.preventDefault();setBusy(true);setNotice('');try{await storeApi('/commerce/pricing/rules',{method:'POST',body:JSON.stringify({...form,part_id:Number(form.part_id),min_qty:Number(form.min_qty),max_qty:form.max_qty===''?null:Number(form.max_qty),unit_price:Number(form.unit_price),priority:Number(form.priority),effective_from:form.effective_from?new Date(form.effective_from).toISOString():null,effective_until:form.effective_until?new Date(form.effective_until).toISOString():null})});await load();setNotice('قاعده قیمت B2B ذخیره شد.')}catch(e){setNotice(e.message)}finally{setBusy(false)}};
+ return <div className="store-admin-workspace" dir="rtl">
+  <div className="dash-card-head"><div><h3>موتور قیمت‌گذاری اختصاصی B2B</h3><p className="panel-note">قیمت را بر اساس فروشنده، نوع خریدار، کانال معامله، روش فروش، تعداد و قرارداد اختصاصی تعریف کنید. این قواعد جایگزین قیمت مصرف‌کننده نمی‌شوند.</p></div><I.BadgePercent/></div>
+  {notice&&<p className="store-admin-notice" role="status">{notice}</p>}
+  <form className="store-admin-form-grid" onSubmit={save}>
+   <Field label="کالا"><select required value={form.part_id} onChange={e=>setForm(v=>({...v,part_id:e.target.value}))}><option value="">انتخاب کالا</option>{products.map(p=><option key={p.id} value={p.id}>{p.name} — {p.oem}</option>)}</select></Field>
+   <Field label="نوع فروشنده"><select value={form.seller_type} onChange={e=>setForm(v=>({...v,seller_type:e.target.value,seller_id:e.target.value==='STATOR'?'platform':''}))}><option value="STATOR">فروشگاه استاتور</option><option value="SUPPLIER">تأمین‌کننده</option><option value="SHOPKEEPER">مغازه‌دار</option><option value="WORKSHOP">تعمیرگاه</option></select></Field>
+   {form.seller_type!=='STATOR'&&<Field label="شناسه فروشنده"><input required value={form.seller_id} onChange={e=>setForm(v=>({...v,seller_id:e.target.value}))} placeholder="شناسه سازمان/فروشنده"/></Field>}
+   <Field label="گروه خریدار"><select value={form.buyer_segment} onChange={e=>setForm(v=>({...v,buyer_segment:e.target.value}))}><option value="CUSTOMER_RETAIL">مشتری عادی</option><option value="REPAIR_PROFESSIONAL">تعمیرکار</option><option value="SHOPKEEPER">مغازه‌دار</option><option value="SUPPLIER">تأمین‌کننده</option></select></Field>
+   <Field label="کانال معامله"><select value={form.channel} onChange={e=>setForm(v=>({...v,channel:e.target.value}))}><option value="STATOR_DIRECT">فروش مستقیم استاتور</option><option value="MARKETPLACE_STORE">بازارگاه مغازه‌داران</option><option value="SUPPLIER_DIRECT">فروش مستقیم تأمین‌کننده</option><option value="WORKSHOP">تعمیرگاه</option><option value="RFQ">استعلام و توافق B2B</option></select></Field>
+   <Field label="روش فروش"><select value={form.sale_mode} onChange={e=>setForm(v=>({...v,sale_mode:e.target.value}))}><option value="RETAIL">خرده‌فروشی</option><option value="WHOLESALE">عمده‌فروشی</option><option value="CONTRACT">قراردادی</option><option value="NEGOTIATED">توافقی</option></select></Field>
+   <Field label="حداقل تعداد"><input type="number" min="1" required value={form.min_qty} onChange={e=>setForm(v=>({...v,min_qty:e.target.value}))}/></Field>
+   <Field label="حداکثر تعداد (اختیاری)"><input type="number" min="1" value={form.max_qty} onChange={e=>setForm(v=>({...v,max_qty:e.target.value}))}/></Field>
+   <Field label="قیمت واحد"><input type="number" min="0" step="0.01" required value={form.unit_price} onChange={e=>setForm(v=>({...v,unit_price:e.target.value}))}/></Field>
+   <Field label="واحد پول"><select value={form.currency} onChange={e=>setForm(v=>({...v,currency:e.target.value}))}><option value="IRR">ریال</option><option value="IRT">تومان</option></select></Field>
+   <Field label="شناسه خریدار/قرارداد (اختیاری)"><input value={form.buyer_org_id} onChange={e=>setForm(v=>({...v,buyer_org_id:e.target.value}))}/></Field>
+   <Field label="اولویت"><input type="number" value={form.priority} onChange={e=>setForm(v=>({...v,priority:e.target.value}))}/></Field>
+   <Field label="شروع اعتبار"><input type="datetime-local" value={form.effective_from} onChange={e=>setForm(v=>({...v,effective_from:e.target.value}))}/></Field>
+   <Field label="پایان اعتبار"><input type="datetime-local" value={form.effective_until} onChange={e=>setForm(v=>({...v,effective_until:e.target.value}))}/></Field>
+   <div className="store-admin-dialog-actions"><button className="primary" disabled={busy||!form.part_id}>{busy?'در حال ذخیره…':'ثبت قاعده قیمت'}</button></div>
+  </form>
+  <div className="store-admin-table-wrap"><table className="store-admin-table"><thead><tr>{['کالا','فروشنده','خریدار','کانال','روش','بازه تعداد','قیمت واحد','ارز','اولویت'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rules.map(r=><tr key={r.id}><td>#{r.part_id}</td><td>{r.seller_type} / {r.seller_id}</td><td>{r.buyer_segment}{r.buyer_org_id?' · '+r.buyer_org_id:''}</td><td>{r.channel}</td><td>{r.sale_mode}</td><td>{r.min_qty} تا {r.max_qty??'∞'}</td><td>{money(r.unit_price)}</td><td>{r.currency}</td><td>{r.priority}</td></tr>)}</tbody></table>{!rules.length&&<p className="store-admin-empty">هنوز قاعده قیمت B2B ثبت نشده است.</p>}</div>
+ </div>;
+}
+
 export function CatalogCommerceAdmin({section='store_groups'}){
  const [rows,setRows]=useState([]),[products,setProducts]=useState([]),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState(null);
  const [form,setForm]=useState({name:'',slug:'',description:'',group_type:'CUSTOM',criteria:'{}',is_active:true});
