@@ -1128,6 +1128,115 @@ def income_statement(start_date: date, end_date: date, ctx=Depends(tenant_contex
             ]}
 
 
+
+@app.get("/api/v1/reports/balance-sheet")
+def balance_sheet(as_of: date, ctx=Depends(tenant_context), db: Session=Depends(db_session)):
+    """Tenant-scoped balance sheet with current-period earnings included in equity."""
+    cutoff = datetime.combine(as_of + timedelta(days=1), datetime_time.min, tzinfo=timezone.utc)
+    aggregates = db.execute(
+        select(JournalLine.account_id,
+               func.coalesce(func.sum(JournalLine.debit), 0),
+               func.coalesce(func.sum(JournalLine.credit), 0))
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .where(JournalLine.tenant_id == ctx["tenant_id"],
+               JournalEntry.tenant_id == ctx["tenant_id"],
+               JournalEntry.status == JournalStatus.POSTED,
+               JournalEntry.created_at < cutoff)
+        .group_by(JournalLine.account_id)
+    ).all()
+    totals = {int(account_id): (int(debit), int(credit))
+              for account_id, debit, credit in aggregates}
+    accounts = db.scalars(select(LedgerAccount).where(
+        LedgerAccount.tenant_id == ctx["tenant_id"],
+        LedgerAccount.account_type.in_([AccountType.ASSET, AccountType.LIABILITY, AccountType.EQUITY,
+                                        AccountType.REVENUE, AccountType.EXPENSE]),
+    ).order_by(LedgerAccount.code)).all()
+    sections = {"assets": [], "liabilities": [], "equity": []}
+    buckets = {}
+    for account in accounts:
+        debit, credit = totals.get(account.id, (0, 0))
+        bucket = buckets.setdefault(account.currency, {"assets_minor": 0, "liabilities_minor": 0,
+            "equity_minor": 0, "revenue_minor": 0, "expense_minor": 0})
+        if account.account_type == AccountType.ASSET:
+            amount = debit - credit
+            bucket["assets_minor"] += amount
+            section = "assets"
+        elif account.account_type == AccountType.LIABILITY:
+            amount = credit - debit
+            bucket["liabilities_minor"] += amount
+            section = "liabilities"
+        elif account.account_type == AccountType.EQUITY:
+            amount = credit - debit
+            bucket["equity_minor"] += amount
+            section = "equity"
+        elif account.account_type == AccountType.REVENUE:
+            bucket["revenue_minor"] += credit - debit
+            continue
+        else:
+            bucket["expense_minor"] += debit - credit
+            continue
+        sections[section].append({"account_id": account.id, "code": account.code,
+            "name": account.name, "currency": account.currency, "balance_minor": amount})
+    totals_by_currency = []
+    for currency, bucket in sorted(buckets.items()):
+        earnings = bucket["revenue_minor"] - bucket["expense_minor"]
+        bucket["equity_including_earnings_minor"] = bucket["equity_minor"] + earnings
+        difference = bucket["assets_minor"] - bucket["liabilities_minor"] - bucket["equity_minor"] - earnings
+        totals_by_currency.append({"currency": currency, **bucket, "current_earnings_minor": earnings,
+                                   "difference_minor": difference, "balanced": difference == 0})
+        if earnings:
+            sections["equity"].append({"account_id": None, "code": "CURRENT_EARNINGS",
+                "name": "سود و زیان انباشته تا تاریخ گزارش", "currency": currency,
+                "balance_minor": earnings})
+    return {"as_of": as_of.isoformat(), "sections": sections,
+            "totals_by_currency": totals_by_currency}
+
+
+@app.get("/api/v1/reports/general-ledger/{account_id}")
+def general_ledger(account_id: int, start_date: date, end_date: date,
+                   ctx=Depends(tenant_context), db: Session=Depends(db_session), limit: int=250):
+    if end_date < start_date or (end_date - start_date).days > 3660:
+        raise HTTPException(422, "Date range must be valid and no longer than ten years")
+    limit = max(1, min(limit, 500))
+    tenant_id = ctx["tenant_id"]
+    account = db.scalar(select(LedgerAccount).where(
+        LedgerAccount.id == account_id, LedgerAccount.tenant_id == tenant_id))
+    if not account:
+        raise HTTPException(404, "Ledger account not found")
+    start_at = datetime.combine(start_date, datetime_time.min, tzinfo=timezone.utc)
+    end_at = datetime.combine(end_date + timedelta(days=1), datetime_time.min, tzinfo=timezone.utc)
+    base = select(JournalLine, JournalEntry).join(
+        JournalEntry, JournalEntry.id == JournalLine.entry_id
+    ).where(JournalLine.tenant_id == tenant_id, JournalEntry.tenant_id == tenant_id,
+            JournalLine.account_id == account_id, JournalEntry.status == JournalStatus.POSTED)
+    opening = db.execute(select(
+        func.coalesce(func.sum(JournalLine.debit), 0),
+        func.coalesce(func.sum(JournalLine.credit), 0)
+    ).select_from(JournalLine).join(JournalEntry, JournalEntry.id == JournalLine.entry_id).where(
+        JournalLine.tenant_id == tenant_id, JournalEntry.tenant_id == tenant_id,
+        JournalLine.account_id == account_id, JournalEntry.status == JournalStatus.POSTED,
+        JournalEntry.created_at < start_at)).one()
+    opening_debit, opening_credit = int(opening[0]), int(opening[1])
+    rows = db.execute(base.where(JournalEntry.created_at >= start_at,
+        JournalEntry.created_at < end_at).order_by(JournalEntry.created_at, JournalEntry.id,
+        JournalLine.id).limit(limit)).all()
+    normal_debit = account.account_type in {AccountType.ASSET, AccountType.EXPENSE}
+    running = opening_debit - opening_credit if normal_debit else opening_credit - opening_debit
+    entries = []
+    for line, journal in rows:
+        running += line.debit - line.credit if normal_debit else line.credit - line.debit
+        entries.append({"journal_entry_id": journal.id, "reference": journal.reference,
+            "source": journal.source, "description": journal.description,
+            "created_at": journal.created_at.isoformat(), "debit_minor": line.debit,
+            "credit_minor": line.credit, "memo": line.memo, "running_balance_minor": running})
+    return {"account": {"id": account.id, "code": account.code, "name": account.name,
+            "account_type": account.account_type.value, "currency": account.currency},
+            "start_date": start_date.isoformat(), "end_date": end_date.isoformat(),
+            "opening_balance_minor": opening_debit - opening_credit if normal_debit else opening_credit - opening_debit,
+            "entries": entries, "closing_balance_minor": running, "limit": limit,
+            "truncated": len(entries) == limit}
+
+
 @app.post("/api/v1/vendor-bills", status_code=201)
 def create_vendor_bill(payload: VendorBillIn, ctx=Depends(can_write), db: Session=Depends(db_session)):
     tenant_id=ctx["tenant_id"]
