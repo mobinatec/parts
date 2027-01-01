@@ -255,6 +255,33 @@
   try{await request("/api/v1/hr/employees",{method:"POST",json:{employee_code:$("employeeCode").value.trim(),first_name:$("employeeFirst").value.trim(),last_name:$("employeeLast").value.trim(),phone:$("employeePhone").value.trim()||null,email:$("employeeEmail").value.trim()||null,employment_type:$("employeeType").value}});message.textContent="پرونده پرسنلی ثبت شد.";e.currentTarget.reset();await loadDashboard()}catch(error){message.textContent=error.message}finally{button.disabled=false}
  });
 
+
+ $("balanceSheetLoad").addEventListener("click",async()=>{
+  const host=$("balanceSheetData"),asOf=$("balanceSheetDate").dataset.isoValue||"";
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(asOf)){host.textContent="تاریخ معتبر را از تقویم شمسی یا میلادی انتخاب کنید.";return}
+  host.textContent="در حال محاسبه ترازنامه…";
+  try{
+   const report=await request("/api/v1/finance/reports/balance-sheet?as_of="+encodeURIComponent(asOf));host.replaceChildren();
+   for(const [key,label] of [["assets","دارایی‌ها"],["liabilities","بدهی‌ها"],["equity","حقوق مالکانه"]]){
+    const heading=document.createElement("h4");heading.textContent=label;host.append(heading);
+    const rows=report.sections?.[key]||[];
+    if(!rows.length){const empty=document.createElement("p");empty.textContent="ردیفی وجود ندارد.";host.append(empty);continue}
+    const table=document.createElement("table"),thead=document.createElement("thead"),hr=document.createElement("tr");
+    ["کد","عنوان حساب","ارز","مانده"].forEach(v=>{const th=document.createElement("th");th.textContent=v;hr.append(th)});thead.append(hr);table.append(thead);
+    const body=document.createElement("tbody");rows.forEach(row=>{const tr=document.createElement("tr");[row.code,row.name,row.currency,Number(row.balance_minor||0).toLocaleString("fa-IR")].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});body.append(tr)});table.append(body);host.append(table);
+   }
+   const totals=document.createElement("p");totals.className="hint";totals.textContent=(report.totals_by_currency||[]).map(x=>x.currency+" · دارایی "+Number(x.assets_minor).toLocaleString("fa-IR")+" · بدهی "+Number(x.liabilities_minor).toLocaleString("fa-IR")+" · حقوق مالکانه با سود "+Number(x.equity_including_earnings_minor).toLocaleString("fa-IR")+" · "+(x.balanced?"متوازن":"اختلاف "+Number(x.difference_minor).toLocaleString("fa-IR"))).join(" | ")||"داده‌ای برای این تاریخ ثبت نشده است.";host.append(totals);
+  }catch(error){host.textContent="تهیه ترازنامه ناموفق: "+error.message}
+ });
+ $("ledgerReportForm").addEventListener("submit",async e=>{
+  e.preventDefault();const message=$("ledgerReportMessage"),host=$("ledgerReportData"),account=$("ledgerAccount").value,start=$("ledgerStartDate").dataset.isoValue||"",end=$("ledgerEndDate").dataset.isoValue||"",button=e.currentTarget.querySelector("button[type=submit]");
+  if(!account||!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(end)){message.textContent="حساب و هر دو تاریخ را از تقویم انتخاب کنید.";return}
+  button.disabled=true;message.textContent="در حال دریافت گردش حساب…";
+  try{const report=await request("/api/v1/finance/reports/general-ledger/"+encodeURIComponent(account)+"?start_date="+encodeURIComponent(start)+"&end_date="+encodeURIComponent(end)+"&limit=500");
+   const summary=document.createElement("p");summary.className="hint";summary.textContent="مانده اول دوره: "+Number(report.opening_balance_minor||0).toLocaleString("fa-IR")+" "+report.account.currency+" · مانده پایان: "+Number(report.closing_balance_minor||0).toLocaleString("fa-IR")+" "+report.account.currency+(report.truncated?" · نتایج به سقف ۵۰۰ ردیف رسیده‌اند.":"");
+   host.replaceChildren(summary);renderRows("ledgerReportData",report.entries,[{label:"تاریخ",value:x=>new Date(x.created_at).toLocaleString("fa-IR")},{label:"مرجع",value:x=>x.reference},{label:"شرح",value:x=>x.memo||x.description},{label:"بدهکار",value:x=>Number(x.debit_minor).toLocaleString("fa-IR")},{label:"بستانکار",value:x=>Number(x.credit_minor).toLocaleString("fa-IR")},{label:"مانده",value:x=>Number(x.running_balance_minor).toLocaleString("fa-IR")}],"در این بازه گردش ثبت‌شده‌ای وجود ندارد.");host.prepend(summary);message.textContent="دفتر معین دریافت شد.";
+  }catch(error){message.textContent="دریافت دفتر معین ناموفق: "+error.message}finally{button.disabled=false}
+ });
  callback().then(async()=>{if(!token&&refreshToken){try{await refreshAccessToken()}catch(error){sessionStorage.removeItem("erp_refresh_token");refreshToken=null;$("connectionText").textContent="تمدید نشست انجام نشد: "+error.message+"؛ لطفاً ورود امن را انتخاب کنید."}}if(token){$("loginBtn").style.display="none";$("logoutBtn").style.display="inline-block";$("healthText").textContent="ورود مرکزی موفق";$("healthDot").classList.add("ok");await loadUserProfile();renderProfile();try{await loadTenants()}catch(error){$("connectionText").textContent="ورود شما به سامانه هویت موفق است، اما دریافت اطلاعات شرکت/مجوز از ERP ناموفق بود: "+error.message+"؛ نشست ورود حفظ شده است.";$("healthText").textContent="ورود موفق · خطای دسترسی ERP";$("healthDot").classList.add("ok")}}}).catch(e=>{$("connectionText").textContent="ورود مرکزی ناموفق: "+e.message;$("healthText").textContent="ورود ناموفق";$("loginBtn").style.display="inline-block";$("logoutBtn").style.display="none";$("profileWrap").style.display="none"});
 })();
 })();
