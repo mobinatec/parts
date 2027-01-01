@@ -1589,6 +1589,24 @@ def receive_customer_invoice(invoice_id:int,payload:CustomerReceiptIn,ctx=Depend
         "outstanding_minor":row.amount_minor-row.received_minor,"journal_entry_id":entry.id,"duplicate":False}
 
 
+@app.get("/api/v1/vendor-bills/aging")
+def vendor_payables_aging(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
+    rows=db.scalars(select(VendorBill).where(
+        VendorBill.tenant_id==ctx["tenant_id"],
+        VendorBill.status.in_(["POSTED","PARTIALLY_PAID"]))).all()
+    today=date.today()
+    buckets={"not_due":{},"days_1_30":{},"days_31_60":{},"days_61_90":{},"days_over_90":{}}
+    for row in rows:
+        outstanding=row.amount_minor-row.paid_minor
+        if outstanding<=0: continue
+        days=(today-row.due_date.date()).days if row.due_date else -1
+        key=("not_due" if days<=0 else "days_1_30" if days<=30 else
+             "days_31_60" if days<=60 else "days_61_90" if days<=90 else "days_over_90")
+        bucket=buckets[key].setdefault(row.currency,{"amount_minor":0,"bill_count":0})
+        bucket["amount_minor"]+=outstanding; bucket["bill_count"]+=1
+    return {"as_of":today.isoformat(),"buckets":buckets}
+
+
 @app.get("/api/v1/customer-invoices/aging")
 def customer_receivables_aging(ctx=Depends(tenant_context),db:Session=Depends(db_session)):
     rows=db.scalars(select(CustomerInvoice).where(
