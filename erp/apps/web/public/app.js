@@ -118,9 +118,12 @@
   renderRows("stagedPayments",payments,[{label:"شناسه پرداخت",value:x=>x.external_id},{label:"سفارش",value:x=>x.payload?.order_external_id},{label:"مبلغ",value:x=>x.payload?.amount},{label:"وضعیت",value:x=>x.payload?.status},{label:"درگاه",value:x=>x.payload?.gateway},{label:"تاریخ",value:x=>x.payload?.created_at?new Date(x.payload.created_at).toLocaleString("fa-IR"):"—"}],"پرداختی در انتظار بررسی وجود ندارد.");
  }
  function renderPayslips(run,slips,employees){
-  const host=$("payrollDetails");host.replaceChildren();
-  if(!Array.isArray(slips)||!slips.length){host.className="empty";host.textContent="برای این دوره فیشی محاسبه نشده است.";return}
-  host.className="tablewrap";const table=document.createElement("table"),head=document.createElement("thead"),hr=document.createElement("tr");
+  const host=$("payrollDetails");host.replaceChildren();host.className="tablewrap";
+  const title=document.createElement("h3");title.textContent="پیش‌نمایش دوره حقوق "+run.period_key+" · "+(run.calendar_system==="jalali"?"شمسی":"میلادی");host.appendChild(title);
+  const summary=document.createElement("p");summary.className="hint";summary.textContent="از "+new Date(run.period_start+"T00:00:00Z").toLocaleDateString("fa-IR")+" تا "+new Date(run.period_end+"T00:00:00Z").toLocaleDateString("fa-IR")+" · وضعیت: "+run.status;host.appendChild(summary);
+  if(!Array.isArray(slips)||!slips.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="برای این دوره هنوز فیشی محاسبه نشده است. از عملیات دوره، «محاسبه فیش‌ها» را اجرا کنید.";host.appendChild(empty);return}
+  const count=document.createElement("p");count.className="hint";count.textContent="تعداد فیش‌ها: "+slips.length;host.appendChild(count);
+  const table=document.createElement("table"),head=document.createElement("thead"),hr=document.createElement("tr");
   ["کارمند","حقوق پایه","پورسانت","اضافات","کسورات","خالص پرداختی","ارز","اقدام"].forEach(label=>{const th=document.createElement("th");th.textContent=label;hr.appendChild(th)});head.appendChild(hr);table.appendChild(head);
   const body=document.createElement("tbody"),names=new Map(employees.map(x=>[x.id,(x.first_name||"")+" "+(x.last_name||"")])),role=tenants.find(t=>t.id===activeTenant)?.role||"viewer",canAdjust=run.status==="draft"&&["owner","admin","hr"].includes(role);
   slips.forEach(slip=>{const tr=document.createElement("tr"),values=[names.get(slip.employee_id)||slip.employee_id,Number(slip.base_salary||0).toLocaleString("fa-IR"),Number(slip.commission_total||0).toLocaleString("fa-IR")];
