@@ -1,0 +1,60 @@
+name: Focused production CPU and application-path diagnostics
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/focused-production-diagnostics.yml"
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - name: Read-only process, Docker and API diagnostics
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_FINGERPRINT }}
+          command_timeout: 8m
+          script: |
+            set +e
+            echo '=== HOST LOAD AND CPU PRESSURE ==='
+            uptime
+            vmstat 1 10
+            ps -eo pid,ppid,comm,pcpu,pmem,rss,etime,args --sort=-pcpu | head -n 35
+            echo '=== REPEATED CONTAINER CPU SAMPLES ==='
+            for n in 1 2 3 4 5 6; do
+              date -Is
+              docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}}' | sort -k2 -hr | head -n 18
+              sleep 5
+            done
+            echo '=== FORSAT QA API PROCESS TREE / LIMITS ==='
+            docker top forsat-qa-api-1 -eo pid,ppid,comm,pcpu,pmem,rss,etime,args
+            docker inspect forsat-qa-api-1 --format 'memory={{.HostConfig.Memory}} nano_cpus={{.HostConfig.NanoCpus}} cpu_quota={{.HostConfig.CpuQuota}} cpu_period={{.HostConfig.CpuPeriod}} restart={{.RestartCount}} started={{.State.StartedAt}}'
+            echo '=== FORSAT QA API RECENT WARNINGS / REQUEST ERRORS ==='
+            docker logs --since 30m --tail 1800 forsat-qa-api-1 2>&1 | grep -Ei 'error|exception|traceback|timeout|slow|warning|429|500|502|503|504' | tail -n 160
+            echo '=== STATOR BACKEND PROCESS / LIMITS ==='
+            docker top autoparts-backend-1 -eo pid,ppid,comm,pcpu,pmem,rss,etime,args
+            docker inspect autoparts-backend-1 --format 'memory={{.HostConfig.Memory}} nano_cpus={{.HostConfig.NanoCpus}} cpu_quota={{.HostConfig.CpuQuota}} cpu_period={{.HostConfig.CpuPeriod}} restart={{.RestartCount}} started={{.State.StartedAt}}'
+            echo '=== STATOR AUTH ROUTE AND ERROR LOGS ==='
+            docker logs --since 30m --tail 1800 autoparts-backend-1 2>&1 | grep -Ei 'auth|login|otp|token|error|exception|traceback|timeout|pool|connection' | sed -E 's/(Bearer )[A-Za-z0-9._~-]+/\1[REDACTED]/g; s/([0-9]{10,})/[REDACTED]/g' | tail -n 180
+            echo '=== STATOR API PUBLIC ROUTE LATENCY ==='
+            for path in / /api/v1/health /api/v1/parts /api/v1/categories /api/v1/brands; do
+              for n in 1 2 3; do
+                curl -k -L -sS -o /dev/null --connect-timeout 3 --max-time 10 -w "path=$path sample=$n code=%{http_code} ttfb=%{time_starttransfer}s total=%{time_total}s bytes=%{size_download}\n" "https://partstator.ir$path"
+              done
+            done
+            echo '=== POSTGRES CONTAINER RESOURCE / ACTIVITY ==='
+            docker stats --no-stream autoparts-postgres-1
+            docker exec autoparts-postgres-1 sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -c "select state,wait_event_type,wait_event,count(*) from pg_stat_activity group by 1,2,3 order by count(*) desc;" -c "select pid, now()-query_start as age, state, wait_event_type, wait_event from pg_stat_activity where state <> ''idle'' order by query_start limit 25;"'
+            echo '=== EDGE NGINX UPSTREAM ERRORS ==='
+            docker logs --since 30m codesazan-edge-1 2>&1 | grep -Ei 'upstream timed out|connect\(\) failed|no live upstream|partstator|mobinatec| 50[0-9] ' | tail -n 160
+            echo '=== PUBLIC SITE FINAL SMOKE TEST ==='
+            for url in https://partstator.ir/ https://mobinatec.ir/; do
+              curl -k -L -sS -o /dev/null --connect-timeout 4 --max-time 12 -w '%{url_effective} code=%{http_code} dns=%{time_namelookup}s tls=%{time_appconnect}s ttfb=%{time_starttransfer}s total=%{time_total}s\n' "$url"
+            done
